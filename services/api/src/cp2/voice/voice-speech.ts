@@ -61,6 +61,7 @@ export type VoiceTranscriber = (input: {
 
 export type VoiceSpeaker = (input: {
   text: string;
+  language?: "en" | "sw";
   signal?: AbortSignal;
 }) => Promise<{ audio: Buffer; contentType: string; model: string; voice: string }>;
 
@@ -145,11 +146,13 @@ export function createOpenRouterVoiceSpeaker(input: {
   apiKey: string;
   model: string;
   voice: string;
+  swahiliVoice?: string;
   timeoutMs?: number;
   request?: typeof fetch;
 }): VoiceSpeaker {
   return async (call) => {
     requireKey(input.apiKey);
+    const voice = call.language === "sw" ? (input.swahiliVoice ?? input.voice) : input.voice;
     const { bytes, contentType } = await withConnectionRetry(
       () =>
         hostedBytesRequest({
@@ -167,7 +170,7 @@ export function createOpenRouterVoiceSpeaker(input: {
             body: JSON.stringify({
               model: input.model,
               input: call.text,
-              voice: input.voice,
+              voice,
               response_format: "mp3",
               provider
             })
@@ -185,7 +188,7 @@ export function createOpenRouterVoiceSpeaker(input: {
       audio: bytes,
       contentType: contentType.startsWith("audio/") ? contentType : "audio/mpeg",
       model: input.model,
-      voice: input.voice
+      voice
     };
   };
 }
@@ -217,12 +220,15 @@ export function createVoiceServices(
     environment.VOICE_TRANSCRIPTION_MODEL?.trim() || defaultVoiceTranscriptionModel;
   const speechModel = environment.VOICE_SPEECH_MODEL?.trim() || defaultVoiceSpeechModel;
   const voice = environment.VOICE_SPEECH_VOICE?.trim() || defaultVoiceSpeechVoice;
+  const swahiliVoice = environment.VOICE_SPEECH_VOICE_SW?.trim();
   if (transcriptionModel !== "off" && !modelPattern.test(transcriptionModel))
     throw new Error("VOICE_TRANSCRIPTION_MODEL must be an OpenRouter model id or off.");
   if (speechModel !== "off" && !modelPattern.test(speechModel))
     throw new Error("VOICE_SPEECH_MODEL must be an OpenRouter model id or off.");
   if (!/^[A-Za-z0-9_.-]{1,64}$/u.test(voice))
     throw new Error("VOICE_SPEECH_VOICE must be a provider voice id.");
+  if (swahiliVoice && !/^[A-Za-z0-9_.-]{1,64}$/u.test(swahiliVoice))
+    throw new Error("VOICE_SPEECH_VOICE_SW must be a provider voice id.");
   const shared = { apiKey, timeoutMs, ...(request ? { request } : {}) };
   return {
     ...(transcriptionModel === "off"
@@ -234,7 +240,12 @@ export function createVoiceServices(
     ...(speechModel === "off"
       ? {}
       : {
-          speaker: createOpenRouterVoiceSpeaker({ ...shared, model: speechModel, voice }),
+          speaker: createOpenRouterVoiceSpeaker({
+            ...shared,
+            model: speechModel,
+            voice,
+            ...(swahiliVoice ? { swahiliVoice } : {})
+          }),
           speechModel
         })
   };
@@ -305,7 +316,7 @@ export function parseTranscriptionRequest(body: unknown): {
 }
 
 /** Validates a read-aloud request: `{ text }`, 1 to voiceSpeechMaxCharacters characters. */
-export function parseSpeechRequest(body: unknown): { text: string } {
+export function parseSpeechRequest(body: unknown): { text: string; language?: "en" | "sw" } {
   const record = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const text = typeof record.text === "string" ? record.text.trim() : "";
   if (!text) throw new VoiceRequestError("voice_text_invalid", "There is no text to read aloud.");
@@ -314,5 +325,7 @@ export function parseSpeechRequest(body: unknown): { text: string } {
       "voice_text_too_long",
       `Read aloud at most ${voiceSpeechMaxCharacters} characters at a time.`
     );
-  return { text };
+  if (record.language !== undefined && record.language !== "en" && record.language !== "sw")
+    throw new VoiceRequestError("voice_text_invalid", "Voice language is not supported.");
+  return { text, ...(record.language ? { language: record.language as "en" | "sw" } : {}) };
 }

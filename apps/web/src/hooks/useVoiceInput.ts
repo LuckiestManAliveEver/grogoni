@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { startVoiceInput, type BrowserSpeechRecognition } from "../chat-message-plumbing";
+import { readVoiceLanguage } from "../messaging/voice-language";
 import { isExplicitOfflineMode } from "../offline-runtime";
 import {
   browserVoiceNoteEnvironment,
@@ -77,6 +78,7 @@ export function useVoiceInput(
     try {
       const text = await transcribeRecording(post.current, file, {
         signal: controller.signal,
+        language: readVoiceLanguage(),
         online: globalThis.navigator?.onLine !== false
       });
       failed.current = null;

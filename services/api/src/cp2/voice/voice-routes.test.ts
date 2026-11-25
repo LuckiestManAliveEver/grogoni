@@ -399,6 +399,28 @@ describe("voice limits and retry safety", () => {
 });
 
 describe("voice speech route", () => {
+  it("uses the configured Swahili voice only for Swahili speech", async () => {
+    const { app, request } = await fixture({ environment: { VOICE_SPEECH_VOICE_SW: "sw-voice" } });
+    try {
+      const result = await app.inject({
+        method: "POST",
+        url: voiceSpeakPath,
+        payload: { text: "Habari", language: "sw" }
+      });
+      expect(result.statusCode).toBe(200);
+      expect(result.json().voice).toBe("sw-voice");
+      expect(JSON.parse(request.mock.calls[0]![1]!.body as string).voice).toBe("sw-voice");
+      const english = await app.inject({
+        method: "POST",
+        url: voiceSpeakPath,
+        payload: { text: "Hello", language: "en" }
+      });
+      expect(english.statusCode).toBe(200);
+      expect(english.json().voice).toBe("sarah");
+    } finally {
+      await app.close();
+    }
+  });
   it("asks OpenRouter for MP3 speech in the configured voice and returns it as base64", async () => {
     const { app, request } = await fixture({ environment: { VOICE_SPEECH_VOICE: "nova" } });
     try {

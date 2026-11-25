@@ -229,8 +229,9 @@ function registerVoicePair(
       await admit(request, options.limits.speak);
       const { speaker, speechModel } = options.services();
       if (!speaker) throw unavailable();
-      const { text } = parseSpeechRequest(request.body);
-      const result = await speaker({ text, signal: disconnectSignal(reply) });
+      const speech = parseSpeechRequest(request.body);
+      const { text } = speech;
+      const result = await speaker({ ...speech, signal: disconnectSignal(reply) });
       trace(request, "info", {
         event: "voice.spoken",
         audience,

@@ -21,6 +21,8 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   button sends the same audio again; nothing has to be said twice. Taps while the microphone
   is opening or while the text is coming back are ignored, and leaving the chat releases the
   microphone and cancels any upload.
+- **Language.** Choose English or Kiswahili beside the microphone. The choice is remembered on
+  the device and sent with transcription and speech requests; browser speech uses it too.
 - **Listen.** Agent replies have a Listen button. Long replies are split at sentence ends
   (900 characters per request). The next part is fetched while the current one plays, so a
   long reply does not pause between parts. Stop ends playback. Only one reply plays at a time.
@@ -98,7 +100,7 @@ Play declarations: `docs/android/play-console-submission.md`.
 - `language` is an optional ISO-639-1 code (`en`, `sw`). Without it, the model detects the
   language.
 
-`POST /v1/voice/speak` with `{ text }` (1 to 1000 characters) returns
+`POST /v1/voice/speak` with `{ text, language? }` (1 to 1000 characters; language `en` or `sw`) returns
 `{ audioBase64, contentType, model, voice }`.
 
 Both routes need a signed-in session and answer with `cache-control: no-store`. Each account
@@ -127,6 +129,7 @@ Set these as Supabase Edge secrets or in the Node API environment:
 | `VOICE_TRANSCRIPTION_MODEL` | `openai/gpt-4o-transcribe`   | An OpenRouter model id, or `off`.                                                                          |
 | `VOICE_SPEECH_MODEL`        | `elevenlabs/eleven-v4-turbo` | An OpenRouter model id that returns MP3, or `off`. Gemini TTS returns PCM only and does not fit.           |
 | `VOICE_SPEECH_VOICE`        | `sarah`                      | Must be a voice the speech model lists: `GET https://openrouter.ai/api/v1/audio/speech/models/<model id>`. |
+| `VOICE_SPEECH_VOICE_SW`     | same as default voice        | Optional provider voice for Kiswahili requests.                                                            |
 | `VOICE_TIMEOUT_MS`          | `30000`                      | 1000 to 35000 (the web client waits 45 s; a connect retry can add 10 s).                                   |
 
 If any of these is invalid, the Node API stops at startup. The Edge API logs

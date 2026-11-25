@@ -40,13 +40,16 @@ Local tracking file (gitignored via `/voicecom.md`). Audited 2026-11-24 against 
 
 - [ ] P3.1 Conversation mode: speak, auto send, agent reply auto spoken, mic reopens; barge-in stops playback.
 - [ ] P3.2 Streamed TTS: start speaking the first sentence while the agent is still streaming.
-- [ ] P3.3 Language selection (en, sw) passed to STT and voice choice per language.
+- [x] P3.3 Language selection (en, sw) passed to STT and voice choice per language.
 - [ ] P3.4 Usage metering: seconds transcribed and characters spoken per account, daily quota, trace line per call.
-- [ ] P3.5 Offline STT (on-device Whisper via the existing device model engine) when no network.
+- [ ] P3.5 **BLOCKED**: Offline STT (on-device Whisper via the existing device model engine) when no network.
 
 ## Progress log
 
 - 2026-11-25: Phase 2 implementation gates passed: 161 focused tests across voice routes, guest voice, agent and encrypted-message paths, duration parsing, Edge deferral, Android readiness and web playback; conversation API transcript check passed; Android `:app:testDebugUnitTest`, workspace typecheck, touched-file lint/format, boundary, route coverage and Edge bundle checks passed. Edge bundle: 4,836,263 / 5,000,000 bytes. No Play release.
+- 2026-11-25: Phase 2 deployed at `7e528033`; production web build identity matches, and connected deployment, API liveness, database, readiness and storefront checks passed.
+- 2026-11-25: P3.3 language choice, transcription language and optional Kiswahili voice implemented; 90 focused tests passed, including UI persistence, Swahili transcription and language-specific speech voice. The existing voice eval includes a Swahili phrase; live eval remains pending.
+- 2026-11-25: P3.5 blocked on the specified engine: installed `@mlc-ai/web-llm` 0.2.85 exposes 163 prebuilt models, none with whisper, speech or audio in the model id; `device-model-engine.ts` calls the text chat completions API and has no audio input. The installed package occupies 14 MiB and the existing lazy engine bundle is approximately 6,053,045 bytes. Production CSP allows WebAssembly, blob workers and Hugging Face downloads, but a different speech runtime and model would need an independent bundle, model-size and device-memory evaluation before it can be supported. No offline transcription is claimed.
 - 2026-11-24: audit done, checklist written.
 - 2026-11-24: P1.1-P1.8 built. Gate tests: 29 files / 285 tests green (voice-routes 31, voice-speech 17, voice-input-hook 4, edge voice case). `pnpm eval:voice` PASS: WER 0 on mp3 and Chromium webm/Opus, 12/12, report /tmp/voicecom/eval/report.json; bake-off in /tmp/voicecom/bakeoff/. Found + fixed: stale TTS model id, eval scorer number words, connection-drop retry.
 - 2026-11-24: critic round 1 FAIL (13 findings, /tmp/voicecom/critique/round-1.md); all fixed, 41 files / 386 tests green, eval PASS again. Critic round 2 running.

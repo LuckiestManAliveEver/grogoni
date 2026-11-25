@@ -5,6 +5,7 @@ import { readCurrentOwnerRoute } from "./browser-navigation";
 import { chatAttachmentAccept } from "./grogoni-application-shared";
 import { chatModuleCommands } from "./chat-module-commands";
 import { useComposerVoiceInput } from "./hooks/useVoiceInput";
+import { VoiceLanguageSelect } from "./VoiceLanguageSelect";
 import { formatChannelProvider } from "./formatters";
 import { useComposerVoiceNote, VoiceInputButton, VoiceNoteBar } from "./VoiceNoteBar";
 import type { ChatComposerProps } from "./chat-composer-contracts";
@@ -268,6 +269,7 @@ export function ChatComposer({
                 Cancel
               </button>
             ) : null}
+            <VoiceLanguageSelect />
             <VoiceInputButton voiceInput={voiceInput} />
             <button
               className="send-button"

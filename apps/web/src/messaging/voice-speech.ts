@@ -7,6 +7,7 @@
 
 import { apiFetch, ApiRequestError } from "../lib/api";
 import { dataUrlToBlob } from "./voice-note";
+import { readVoiceLanguage } from "./voice-language";
 
 /** Dictation stops itself here; the server accepts up to two minutes. */
 export const dictationMaxMs = 60_000;
@@ -263,7 +264,7 @@ export function browserSpeechEnvironment(post: VoicePost): SpeechEnvironment {
         ? {
             speak: (text, onEnd) => {
               const utterance = new Utterance(text);
-              utterance.lang = globalThis.navigator?.language || "en";
+              utterance.lang = readVoiceLanguage();
               utterance.onend = () => onEnd(true);
               // Every error, "interrupted" included (an incoming call on iOS), is a failure; our
               // own Stop is told apart by the caller, which checks whether it stopped first.
@@ -338,7 +339,7 @@ export function speakReply(environment: SpeechEnvironment, text: string): Speech
     try {
       const result = await environment.post<{ audioBase64?: unknown; contentType?: unknown }>(
         "/v1/voice/speak",
-        { text: chunk },
+        { text: chunk, language: readVoiceLanguage() },
         { timeoutMs: 45_000, signal: controller.signal }
       );
       const type = typeof result.contentType === "string" ? result.contentType : "audio/mpeg";

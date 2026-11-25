@@ -17,6 +17,7 @@ import { parseInventoryTaskObjective } from "@grogoni/tool-core";
 import { type DecryptedMessage } from "./e2ee";
 
 import { getUserFacingErrorMessage } from "./user-facing-error";
+import { readVoiceLanguage } from "./messaging/voice-language";
 
 import {
   type DocumentExtractionResponse,
@@ -576,7 +577,7 @@ export function startVoiceInput(
     return null;
   }
   const recognition = new SpeechRecognitionConstructor();
-  recognition.lang = navigator.language || "en";
+  recognition.lang = readVoiceLanguage();
   recognition.interimResults = false;
   recognition.onresult = (event) => onTranscript(event.results[0]?.[0].transcript ?? "");
   recognition.onerror = onError;

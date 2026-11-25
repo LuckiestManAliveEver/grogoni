@@ -26,6 +26,7 @@ vi.mock("../apps/web/src/messaging/voice-note", async (original) => ({
 const { useComposerVoiceInput } = await import("../apps/web/src/hooks/useVoiceInput");
 const { ApiRequestError } = await import("../apps/web/src/lib/api");
 const { resetServerVoiceAvailability } = await import("../apps/web/src/messaging/voice-speech");
+const { saveVoiceLanguage } = await import("../apps/web/src/messaging/voice-language");
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -43,6 +44,7 @@ function Harness() {
 
 let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
+  saveVoiceLanguage("en");
   draft = "Order:";
   apiFetch.mockReset();
   recording.stop.mockReset();
@@ -83,13 +85,24 @@ describe("composer voice typing", () => {
       expect.objectContaining({
         method: "POST",
         urgent: true,
-        body: { audioBase64: "AQID", contentType: "audio/webm" }
+        body: { audioBase64: "AQID", contentType: "audio/webm", language: "en" }
       })
     );
     expect(draft).toBe("Order: two crates of soda");
     expect(voice.listening).toBe(false);
     expect(voice.transcribing).toBe(false);
     expect(voice.error).toBeNull();
+  });
+
+  it("sends the saved Swahili choice with the recording", async () => {
+    saveVoiceLanguage("sw");
+    apiFetch.mockResolvedValue({ text: "Habari", model: "fixture" });
+    await tap();
+    await tap();
+    expect(apiFetch).toHaveBeenCalledWith(
+      "/v1/voice/transcribe",
+      expect.objectContaining({ body: expect.objectContaining({ language: "sw" }) })
+    );
   });
 
   it("shows why a transcription failed and leaves the draft alone", async () => {
