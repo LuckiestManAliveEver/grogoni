@@ -75,6 +75,8 @@ export function browserVoiceNoteEnvironment(): VoiceNoteEnvironment | null {
 
 export interface VoiceNoteRecording {
   startedAt: Date;
+  /** The captured stream, available until the recording is stopped or cancelled. */
+  stream?: MediaStream;
   /** Stops and resolves the recorded file; null when nothing was captured. */
   stop(): Promise<File | null>;
   /** Stops and throws the recording away. */
@@ -146,6 +148,7 @@ export async function startVoiceNoteRecording(
   };
   return {
     startedAt,
+    stream,
     stop: () => {
       finish();
       return stopped;
@@ -155,6 +158,19 @@ export async function startVoiceNoteRecording(
       finish();
     }
   };
+}
+
+/** Request echo cancellation while listening during spoken agent replies. */
+export function startConversationRecording(): Promise<VoiceNoteRecording> {
+  const environment = browserVoiceNoteEnvironment();
+  if (!environment) return startVoiceNoteRecording(null);
+  return startVoiceNoteRecording({
+    ...environment,
+    getUserMedia: () =>
+      navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true }
+      })
+  });
 }
 
 /**

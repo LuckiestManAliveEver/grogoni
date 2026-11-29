@@ -33,6 +33,7 @@ export function useVoiceInput(
   } = {}
 ) {
   const [listening, setListening] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [canRetry, setCanRetry] = useState(false);
@@ -143,6 +144,7 @@ export function useVoiceInput(
 
   async function startServerDictation() {
     phase.current = "starting";
+    setStarting(true);
     try {
       const started = await startVoiceNoteRecording();
       // Unmounted while the microphone was opening: release it, upload nothing.
@@ -169,6 +171,8 @@ export function useVoiceInput(
             : "This device cannot record for voice typing."
           : "Voice typing could not start. Please try again."
       );
+    } finally {
+      if (mounted.current) setStarting(false);
     }
   }
 
@@ -204,7 +208,7 @@ export function useVoiceInput(
     void transcribe(file);
   }
 
-  return { listening, transcribing, error, canRetry, toggle, retry };
+  return { listening, starting, transcribing, error, canRetry, toggle, retry };
 }
 
 /** The composer's voice input: each transcript is appended to the draft as it stands then. */

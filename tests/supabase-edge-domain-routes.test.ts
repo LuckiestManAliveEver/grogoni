@@ -219,7 +219,14 @@ describe("Edge shared user and business routes", () => {
       throw new Error("Voice must not open a snapshot transaction");
     });
     let signedIn = true;
-    const findUser = vi.fn(async () => (signedIn ? { userId: "owner" } : null));
+    const findUser = vi.fn(async () =>
+      signedIn ? { userId: "owner", accountId: "account" } : null
+    );
+    const reservation = { id: "reservation", accountId: "account", day: "2026-11-25" };
+    const voiceUsage = {
+      reserve: vi.fn(async (): Promise<typeof reservation | null> => reservation),
+      finish: vi.fn(async () => {})
+    };
     const fetch = vi.fn(async (url: string | URL) =>
       String(url).endsWith("/audio/transcriptions")
         ? Response.json({ text: "two crates of soda" })
@@ -231,7 +238,8 @@ describe("Edge shared user and business routes", () => {
     try {
       const { routes } = await createEdgeDomainRoutes({
         transaction,
-        daemon: { queue: {} as never, hint: null, findUser }
+        daemon: { queue: {} as never, hint: null, findUser },
+        voiceUsage
       });
       const post = (path: string, body: unknown) =>
         routes(
@@ -243,9 +251,22 @@ describe("Edge shared user and business routes", () => {
           path
         );
       const lines = vi.spyOn(console, "log").mockImplementation(() => {});
+      const wav = Buffer.alloc(1044);
+      wav.write("RIFF", 0);
+      wav.writeUInt32LE(1036, 4);
+      wav.write("WAVEfmt ", 8);
+      wav.writeUInt32LE(16, 16);
+      wav.writeUInt16LE(1, 20);
+      wav.writeUInt16LE(1, 22);
+      wav.writeUInt32LE(1000, 24);
+      wav.writeUInt32LE(1000, 28);
+      wav.writeUInt16LE(1, 32);
+      wav.writeUInt16LE(8, 34);
+      wav.write("data", 36);
+      wav.writeUInt32LE(1000, 40);
       const heard = await post("/v1/voice/transcribe", {
-        audioBase64: Buffer.from([0x1a, 0x45, 0xdf, 0xa3]).toString("base64"),
-        contentType: "audio/webm"
+        audioBase64: wav.toString("base64"),
+        contentType: "audio/wav"
       });
       expect(heard!.status).toBe(200);
       expect(await heard!.json()).toEqual({
@@ -260,8 +281,8 @@ describe("Edge shared user and business routes", () => {
       expect(JSON.parse(traced[0]!)).toMatchObject({
         event: "voice.transcribed",
         model: "openai/gpt-4o-transcribe",
-        format: "webm",
-        audioBytes: 4,
+        format: "wav",
+        audioBytes: wav.length,
         transcriptChars: 18
       });
       expect(traced[0]).not.toContain("crates");
@@ -284,6 +305,14 @@ describe("Edge shared user and business routes", () => {
         (await post("/v1/voice/transcribe", { audioBase64: "AAAA", contentType: "audio/webm" }))!
           .status
       ).toBe(401);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(voiceUsage.reserve).toHaveBeenCalledWith("account", { seconds: 1, characters: 0 });
+      expect(voiceUsage.finish).toHaveBeenCalledWith(reservation, true);
+      signedIn = true;
+      voiceUsage.reserve.mockResolvedValueOnce(null);
+      const exhausted = await post("/v1/voice/speak", { text: "Over quota" });
+      expect(exhausted!.status).toBe(429);
+      expect(await exhausted!.json()).toMatchObject({ code: "voice_quota_exceeded" });
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(transaction).not.toHaveBeenCalled();
     } finally {

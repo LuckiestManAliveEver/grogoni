@@ -3,6 +3,8 @@ import { ModelRuntimeError } from "../../inference/model-runtime.js";
 import { Cp2Error } from "../cp2-error.js";
 import { sendCp2Error } from "../route-helpers.js";
 import { readSessionCookie, type Cp2Store } from "../store.js";
+import { voiceAudioDurationSeconds } from "./audio-duration.js";
+import { runWithVoiceUsage, type VoiceUsage } from "./voice-usage.js";
 import {
   parseSpeechRequest,
   parseTranscriptionRequest,
@@ -68,6 +70,7 @@ export function registerVoiceRoutes(
     authenticate?: (request: FastifyRequest) => Promise<{ accountId: string } | null>;
     services: () => VoiceServices;
     limits?: VoiceLimits;
+    usage?: VoiceUsage;
     /**
      * Where the per-call trace line goes. Default: the request logger. The Edge app runs Fastify
      * with logging off, so it passes a JSON console line.
@@ -91,6 +94,7 @@ export function registerVoiceRoutes(
       speak: createVoiceRateLimiter({ max: 40, windowMs: 60_000 })
     },
     services: options.services,
+    ...(options.usage ? { usage: options.usage } : {}),
     ...(options.trace ? { trace: options.trace } : {})
   });
 }
@@ -144,6 +148,7 @@ function registerVoicePair(
     limits: VoiceLimits;
     services: () => VoiceServices;
     trace?: VoiceTrace;
+    usage?: VoiceUsage;
   }
 ): void {
   const trace: VoiceTrace =
@@ -156,7 +161,10 @@ function registerVoicePair(
     });
     return controller.signal;
   };
-  const admit = async (request: FastifyRequest, allow: (key: string) => boolean): Promise<void> => {
+  const admit = async (
+    request: FastifyRequest,
+    allow: (key: string) => boolean
+  ): Promise<string> => {
     const key = await options.identify(request);
     if (!key) throw options.unauthorized();
     if (!allow(key))
@@ -166,6 +174,7 @@ function registerVoicePair(
         "Too many voice requests. Wait a minute and try again.",
         true
       );
+    return key;
   };
   const unavailable = () =>
     new Cp2Error(503, "voice_unavailable", "Voice is not available on this server.", false);
@@ -195,11 +204,23 @@ function registerVoicePair(
     async (request, reply) => {
       const started = Date.now();
       try {
-        await admit(request, options.limits.transcribe);
+        const accountId = await admit(request, options.limits.transcribe);
         const { transcriber, transcriptionModel } = options.services();
         if (!transcriber) throw unavailable();
         const audio = parseTranscriptionRequest(request.body);
-        const result = await transcriber({ ...audio, signal: disconnectSignal(reply) });
+        const measuredSeconds = voiceAudioDurationSeconds(audio.bytes, audio.format);
+        if (options.usage && measuredSeconds === null)
+          throw new VoiceRequestError(
+            "voice_audio_invalid",
+            "This recording's duration cannot be measured. Please record it again."
+          );
+        const seconds = Math.ceil(measuredSeconds ?? 0);
+        const result = await runWithVoiceUsage(
+          options.usage,
+          accountId,
+          { seconds, characters: 0 },
+          () => transcriber({ ...audio, signal: disconnectSignal(reply) })
+        );
         trace(request, "info", {
           event: "voice.transcribed",
           audience,
@@ -226,12 +247,17 @@ function registerVoicePair(
   app.post(options.speakPath, { bodyLimit: 16_384 }, async (request, reply) => {
     const started = Date.now();
     try {
-      await admit(request, options.limits.speak);
+      const accountId = await admit(request, options.limits.speak);
       const { speaker, speechModel } = options.services();
       if (!speaker) throw unavailable();
       const speech = parseSpeechRequest(request.body);
       const { text } = speech;
-      const result = await speaker({ ...speech, signal: disconnectSignal(reply) });
+      const result = await runWithVoiceUsage(
+        options.usage,
+        accountId,
+        { seconds: 0, characters: text.length },
+        () => speaker({ ...speech, signal: disconnectSignal(reply) })
+      );
       trace(request, "info", {
         event: "voice.spoken",
         audience,

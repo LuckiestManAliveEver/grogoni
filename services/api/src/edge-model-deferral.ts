@@ -163,6 +163,7 @@ export class ModelCallLedger {
         kind: "transcribe",
         format: input.format,
         language: input.language,
+        accountId: input.accountId,
         digest: createHash("sha256").update(input.bytes).digest("hex")
       });
       const entry = this.recorded[this.cursor];

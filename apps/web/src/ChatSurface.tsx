@@ -1,44 +1,32 @@
 import { GuestTypingIndicator } from "./GuestTypingIndicator";
 import { DiscussionMembersButton } from "./DiscussionMembersButton";
-import { ChatRecycleBinPanel } from "./ChatRecycleBinPanel";
 import { RegenerateMenuItem, ReplyVersionRow, useReplyVersions } from "./features/reply-versions";
 import { useMobileChatNavigation } from "./hooks/useMobileChatNavigation";
 import { HomeSuggestionChips } from "./HomeSuggestionChips";
-
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
-
 import type { CountryCode } from "libphonenumber-js";
 import type { Scope } from "@grogoni/offline-runtime";
-
 import { permanentDaemonDisplayName, type ConversationMessageContent } from "@grogoni/shared-types";
-
 import { readStableDeviceId } from "./lib/api";
-
 import { detectCapabilitySettings } from "./capability-profile";
 import { recordReadiness } from "./performance";
-
 import { AuthenticationActionMessage } from "./AuthenticationActionMessage";
 import { RuntimeConfirmationButtons } from "./RuntimeConfirmationButtons";
 import { useOwnerCore } from "./hooks/OwnerCoreContext";
 import { useChatComposerState } from "./hooks/useChatComposerState";
 import { useCompactViewport } from "./hooks/useCompactViewport";
-import { ChatParticipantsPanel } from "./ChatParticipantsPanel";
-import { AssistantDetailsPanel } from "./AssistantDetailsPanel";
+import * as DeferredPanels from "./chat-deferred-panels";
 import { conversationTitle, isAssistantConversation } from "./conversation-title";
-
 import { ChatComposer } from "./ChatComposer";
 import { readCurrentOwnerRoute } from "./browser-navigation";
 import { ConversationAttachmentCard } from "./ConversationAttachmentCard";
 import { ConversationListPanel } from "./ConversationListPanel";
-
 import { SmsHandoffDialog } from "./grogoni-application-shared";
 import { renderGeneratedSurface } from "./generated-surface-registry";
-
 import {
   DaemonExecutionStatus,
   ConversationExecutionControls
 } from "./ConversationExecutionControls";
-
 import { viewLabel } from "./agent-command-engine";
 import {
   MessageDeliveryMeta,
@@ -46,28 +34,22 @@ import {
   useDeliveryAttempts
 } from "./MessageDeliveryMeta";
 import { conversationMessageText, isRedundantAgentErrorMessage } from "./chat-message-plumbing";
-
 import { ShopPresenceButtons } from "./ShopPresenceButtons";
 import { ShopSign } from "./ShopSign";
 import { KangaAvatar } from "./KangaAvatar";
 import { counterpartShopId } from "./kanga-identity";
-
-import { MarketplaceModeCard } from "./MarketplaceModeCard";
-import { StorefrontPreviewCard } from "./StorefrontPreviewCard";
 import { ShopHubEntryCard, ShopHubSkeleton } from "./ShopHubEntryCard";
 import { LazyModuleErrorBoundary } from "./LazyModuleErrorBoundary";
 import { loadLazyModuleWithRecovery, workspaceModuleKeys } from "./lazy-module-recovery";
 import { shopHubCopy } from "./shop-hub-copy";
 import type { ShopHubSurface } from "./shop-hub-surfaces";
 import { workspaceModuleClassName, workspacePanelTitle } from "./workspace-panel-title";
-import { MerchantWorkspaceDashboard } from "./MerchantWorkspaceDashboard";
-import { NetworkSyncNestedCard } from "./NetworkSyncNestedCard";
 import { StackedModule } from "./StackedModule";
 import type { ChatSurfaceProps } from "./chat-surface-contracts";
 import { useReadAloud } from "./hooks/useReadAloud";
+import { useConversationVoice } from "./hooks/useConversationVoice";
 import { ReadAloudButton } from "./ReadAloudButton";
 export type { ChatSurfaceProps } from "./chat-surface-contracts";
-
 const ShopHub = lazy(() =>
   loadLazyModuleWithRecovery(workspaceModuleKeys.shopHub, () => import("./ShopHub")).then(
     (module) => ({ default: module.ShopHub })
@@ -80,7 +62,6 @@ const CatalogueNestedCard = lazy(() =>
     () => import("./CatalogueNestedCard")
   ).then((module) => ({ default: module.CatalogueNestedCard }))
 );
-
 // Grogoni Home's "trace" affordance (hidden by default, toggled by the header's capability-trace
 // button): names the real capability that produced a generated card, instead of the mockup's
 // scripted stand-in text. Content types with no capability behind them (plain text, confirmation
@@ -97,7 +78,6 @@ const capabilityTraceLabels: Partial<Record<ConversationMessageContent["type"], 
   "import-management": "document_import.confirm",
   "logistics-management": "logistics.update_status"
 };
-
 function capabilityTraceLabel(content: ConversationMessageContent | undefined): string | null {
   if (content === undefined) return null;
   return capabilityTraceLabels[content.type] ?? null;
@@ -264,7 +244,7 @@ export function ChatSurface({
   const [forwardingMessageId, setForwardingMessageId] = useState<string | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const replyVersions = useReplyVersions(replyVersionDeps);
-  const readAloud = useReadAloud();
+  const readAloud = useReadAloud(undefined, messages, activeConversationId, isSending);
   const [editingMessageText, setEditingMessageText] = useState("");
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
   const [workspaceCardView, setWorkspaceCardView] = useState<
@@ -350,6 +330,26 @@ export function ChatSurface({
     setSmsHandoffRequest,
     smsHandoffRequest
   } = composer;
+  const conversationVoiceAvailable =
+    isAuthenticated &&
+    !isHumanConversation &&
+    selectedConversation !== undefined &&
+    activeConversationId !== null &&
+    replyToMessageId === null &&
+    pendingAttachments.length === 0 &&
+    liveDraft.trim() === "" &&
+    !composer.sendViaBluetooth &&
+    (composer.selectedProvider === null || composer.selectedProvider === "grogoni");
+  const conversationVoice = useConversationVoice({
+    conversationId: activeConversationId,
+    available: conversationVoiceAvailable,
+    busy: isSending || isBrowserGenerating,
+    messages,
+    send: (text) => onSend(text, "grogoni"),
+    stopOtherPlayback: () => {
+      if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
+    }
+  });
   const visibleConversations = showMessageThread
     ? conversations.filter((conversation) => {
         const query = inboxSearch.trim().toLowerCase();
@@ -751,7 +751,7 @@ export function ChatSurface({
                     <button type="button" onClick={() => onReply(message.id)}>
                       Reply
                     </button>
-                    {message.author === "grogoniclaw" ? (
+                    {message.author === "grogoniclaw" && !conversationVoice.enabled ? (
                       <ReadAloudButton
                         readAloud={readAloud}
                         messageId={message.id}
@@ -947,7 +947,7 @@ export function ChatSurface({
           onClose={onCloseMarketplace}
         >
           {workspaceCardView === "storefrontPreview" ? (
-            <StorefrontPreviewCard
+            <DeferredPanels.StorefrontPreviewCard
               businessName={businessName}
               products={products}
               grogoniId={grogoniId}
@@ -960,7 +960,7 @@ export function ChatSurface({
               onMessage={() => commitDraft(`Hello ${businessName}, `)}
             />
           ) : (
-            <MarketplaceModeCard
+            <DeferredPanels.MarketplaceModeCard
               businessName={businessName}
               hasBusiness={hasBusiness}
               isAuthenticated={isAuthenticated}
@@ -1022,7 +1022,7 @@ export function ChatSurface({
               </div>
             )
           ) : workspaceCardView === "businessDashboard" ? (
-            <MerchantWorkspaceDashboard
+            <DeferredPanels.MerchantWorkspaceDashboard
               businessName={businessName}
               invoices={invoices}
               products={products}
@@ -1034,7 +1034,7 @@ export function ChatSurface({
               onOpenCatalogue={() => setWorkspaceCardView("catalogue")}
             />
           ) : workspaceCardView === "networkSync" ? (
-            <NetworkSyncNestedCard
+            <DeferredPanels.NetworkSyncNestedCard
               onMessageContact={(nodeId, name) => {
                 onCreateConversation(`network-node:${nodeId}`, name);
                 onCloseWorkspace();
@@ -1053,7 +1053,7 @@ export function ChatSurface({
               onRefresh={onNetworkRefresh}
             />
           ) : workspaceCardView === "storefrontPreview" ? (
-            <StorefrontPreviewCard
+            <DeferredPanels.StorefrontPreviewCard
               businessName={businessName}
               products={products}
               grogoniId={grogoniId}
@@ -1104,28 +1104,30 @@ export function ChatSurface({
             </LazyModuleErrorBoundary>
           )}
         </StackedModule>
-        <ChatRecycleBinPanel
-          mode={mode}
-          isRecycleBinOpen={isRecycleBinOpen}
-          setIsRecycleBinOpen={setIsRecycleBinOpen}
-          recycleBin={recycleBin}
-          onRestoreConversation={onRestoreConversation}
-          onEmptyRecycleBin={onEmptyRecycleBin}
-        />
+        {isRecycleBinOpen ? (
+          <DeferredPanels.ChatRecycleBinPanel
+            mode={mode}
+            isRecycleBinOpen={isRecycleBinOpen}
+            setIsRecycleBinOpen={setIsRecycleBinOpen}
+            recycleBin={recycleBin}
+            onRestoreConversation={onRestoreConversation}
+            onEmptyRecycleBin={onEmptyRecycleBin}
+          />
+        ) : null}
         {activeModuleView === null &&
         !isHumanConversation &&
         visibleMessages.filter((message) => message.id !== "welcome").length === 0 ? (
           <HomeSuggestionChips onSelect={commitDraft} seller={mode === "seller" && hasBusiness} />
         ) : null}
         {assistantDetailsId !== null ? (
-          <AssistantDetailsPanel
+          <DeferredPanels.AssistantDetailsPanel
             key={assistantDetailsId}
             conversationId={assistantDetailsId}
             onClose={() => setAssistantDetailsId(null)}
           />
         ) : null}
         {participantsOpen ? (
-          <ChatParticipantsPanel
+          <DeferredPanels.ChatParticipantsPanel
             key={activeConversationId}
             conversationId={activeConversationId}
             contacts={networkDevicePhonebook}
@@ -1150,6 +1152,8 @@ export function ChatSurface({
           business={business}
           channelEndpoints={channelEndpoints}
           composer={composer}
+          conversationVoice={conversationVoice}
+          conversationVoiceAvailable={conversationVoiceAvailable}
           invoices={invoices}
           isAuthenticated={isAuthenticated}
           isBrowserGenerating={isBrowserGenerating}

@@ -23,6 +23,15 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   microphone and cancels any upload.
 - **Language.** Choose English or Kiswahili beside the microphone. The choice is remembered on
   the device and sent with transcription and speech requests; browser speech uses it too.
+- **Voice conversation.** In a signed-in agent conversation, choose **Start voice conversation**.
+  A pause after speech ends the recording, sends its transcript, speaks the agent's reply and
+  reopens the microphone. Speak or tap **Interrupt** during a reply to stop playback and start
+  the next turn. It is off by default and ends when the chat changes, the page is hidden, or the
+  person ends it. The recorder requests echo cancellation; headphones improve interruption
+  detection in noisy environments. This mode requires network transcription. Completed
+  sentences of a streaming reply are spoken while the agent is still writing. If no reply text
+  arrives within 120 s of sending (a failed or silent turn), the status shows "No reply arrived.
+  Listening again." and the microphone reopens instead of waiting forever.
 - **Listen.** Agent replies have a Listen button. Long replies are split at sentence ends
   (900 characters per request). The next part is fetched while the current one plays, so a
   long reply does not pause between parts. Stop ends playback. Only one reply plays at a time.
@@ -30,8 +39,9 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   part: iOS Safari only lets audio play after a network call if the element first played inside
   the tap. If the browser still refuses to play, the rest is read with `speechSynthesis`.
   Markdown, code, tables, HTML tags, link targets, URLs and entities are not read out;
-  `stock_level`, prices (`KES 1,250.50`) and domains stay whole. Listen appears only once a reply
-  has finished streaming. Browser speech, when used, speaks in 200-character parts (Chrome stops
+  `stock_level`, prices (`KES 1,250.50`) and domains stay whole. Listen can start during a
+  streaming reply; completed sentences play as they arrive and the final answer supplies only
+  the unspoken remainder. If the validated answer diverges, playback stops. Browser speech, when used, speaks in 200-character parts (Chrome stops
   reporting the end of longer utterances) with a watchdog, so a part that never reports back
   ends playback as failed instead of leaving Stop showing forever; it is primed inside the tap
   for iOS.
@@ -95,8 +105,9 @@ Play declarations: `docs/android/play-console-submission.md`.
 - `contentType` must be one of `audio/webm`, `audio/ogg`, `audio/opus`, `audio/mp4`,
   `audio/x-m4a`, `audio/aac`, `audio/mpeg`, `audio/wav`, `audio/x-wav` or `audio/wave`.
   Codec parameters are allowed.
-- The limits are 4 MiB of audio and 2 minutes where the recording's duration can be measured.
-  Voice-note processing requires a measurable duration; see the voice-note section above.
+- The limits are 4 MiB of audio and 2 minutes. Durable accounting requires a measurable duration;
+  an unmeasurable recording is refused before the provider call. Voice notes likewise require a
+  measurable duration; see the voice-note section above.
 - `language` is an optional ISO-639-1 code (`en`, `sw`). Without it, the model detects the
   language.
 
@@ -107,7 +118,11 @@ Both routes need a signed-in session and answer with `cache-control: no-store`. 
 may make 20 transcriptions and 40 speech calls per minute (`createVoiceRateLimiter` in
 `voice-routes.ts`, enforced in the handlers on Node and Edge alike). The count lives in the
 process: each Edge isolate keeps its own, so a busy account spread over isolates can exceed it.
-A durable daily quota per account is still open (voicecom P3.4). The routes add no per-IP limit
+The database-backed daily quota applies per account in UTC to voice typing, agent voice notes and
+read-aloud. It reserves measured seconds or characters in a short transaction before a provider
+call, then records a successful call or releases a failed call in a second short transaction.
+No connection is held during the provider call. Concurrent calls share the same quota. An abandoned
+reservation expires after ten minutes and is counted conservatively on the next call. The routes add no per-IP limit
 of their own, so a shop's shared Wi-Fi is not limited as one person; the API-wide per-IP limits
 (Node's global `@fastify/rate-limit`, Edge's `rate-limit.ts`) still apply. Errors:
 
@@ -115,8 +130,10 @@ of their own, so a shop's shared Wi-Fi is not limited as one person; the API-wid
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | 401    | `auth_required`                                                                                                                                | Not signed in. No provider call is made.                                                                           |
 | 429    | `voice_rate_limited`                                                                                                                           | Over the account's per-minute limit. No provider call is made.                                                     |
+| 429    | `voice_quota_exceeded`                                                                                                                         | Over the account's daily voice quota. No provider call is made.                                                    |
 | 400    | `voice_audio_invalid`, `voice_audio_unsupported`, `voice_audio_too_large`, `voice_audio_too_long`, `voice_text_invalid`, `voice_text_too_long` | Bad input. No provider call is made.                                                                               |
 | 503    | `voice_unavailable`                                                                                                                            | This host has no speech service. The web client falls back to browser speech.                                      |
+| 503    | `voice_usage_unavailable`                                                                                                                      | The usage store is unavailable; the request cannot be completed.                                                   |
 | 502    | `voice_provider_failed`                                                                                                                        | OpenRouter failed. The message is redacted, and `retryable` is set for 429, 5xx, connection failures and timeouts. |
 
 ## Configuration
@@ -130,10 +147,15 @@ Set these as Supabase Edge secrets or in the Node API environment:
 | `VOICE_SPEECH_MODEL`        | `elevenlabs/eleven-v4-turbo` | An OpenRouter model id that returns MP3, or `off`. Gemini TTS returns PCM only and does not fit.           |
 | `VOICE_SPEECH_VOICE`        | `sarah`                      | Must be a voice the speech model lists: `GET https://openrouter.ai/api/v1/audio/speech/models/<model id>`. |
 | `VOICE_SPEECH_VOICE_SW`     | same as default voice        | Optional provider voice for Kiswahili requests.                                                            |
+| `VOICE_DAILY_SECONDS`       | unlimited                    | Per-account transcription seconds per UTC day.                                                             |
+| `VOICE_DAILY_CHARACTERS`    | unlimited                    | Per-account speech characters per UTC day.                                                                 |
 | `VOICE_TIMEOUT_MS`          | `30000`                      | 1000 to 35000 (the web client waits 45 s; a connect retry can add 10 s).                                   |
 
 If any of these is invalid, the Node API stops at startup. The Edge API logs
 `voice_configuration_invalid` and answers `voice_unavailable`; chat keeps working.
+Apply migration `144_voice_usage.sql` before deploying the new API. A Node deployment without
+PostgreSQL cannot enable daily limits. Guest storefront calls retain their separate per-session
+minute limits and are not charged to an account's daily quota.
 
 ## Reliability, privacy and trust
 

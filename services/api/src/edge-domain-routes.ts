@@ -16,6 +16,12 @@ import {
 } from "./cp2/voice/voice-routes.js";
 import { hashCustomerCapability } from "./cp2/domains/messaging/shared.js";
 import { createVoiceServices, type VoiceServices } from "./cp2/voice/voice-speech.js";
+import {
+  createPostgresVoiceUsage,
+  meterVoiceTranscriber,
+  readVoiceDailyLimits
+} from "./cp2/voice/voice-usage.js";
+import type { VoiceUsage } from "./cp2/voice/voice-usage.js";
 import Fastify, {
   type FastifyError,
   type FastifyInstance,
@@ -139,8 +145,9 @@ export interface EdgeDomainDatabase {
     /** Supabase's own Postgres, holding the wake hint; null when SUPABASE_DB_URL is unset. */
     hint: DaemonQueryable | null;
     /** The signed-in user, or null. Must not hold any lock after it returns. */
-    findUser: (request: Request) => Promise<{ userId: string } | null>;
+    findUser: (request: Request) => Promise<{ userId: string; accountId?: string } | null>;
   };
+  voiceUsage?: VoiceUsage;
   /**
    * The guest intent classifier (services/api/src/guest-intent/README.md); absent means
    * /v1/guest/intent is not served and guests are routed by rules.
@@ -490,6 +497,11 @@ export async function createEdgeDomainRoutes(
 
   // A model call must not keep snapshot/account/business locks or a Neon connection open.
   // The session lookup commits first; receipt drafts are persisted by a separate short request.
+  let voiceUsage: VoiceUsage | undefined;
+  let voiceConfigurationValid = !(
+    !edgeDatabase.daemon &&
+    (process.env.VOICE_DAILY_SECONDS || process.env.VOICE_DAILY_CHARACTERS)
+  );
   const imageReader = edgeDatabase.daemon
     ? Fastify({ logger: false, bodyLimit: 14_000_000 })
     : null;
@@ -506,7 +518,15 @@ export async function createEdgeDomainRoutes(
     let voiceServices: VoiceServices = {};
     try {
       voiceServices = createVoiceServices(process.env);
+      const pool = edgeDatabase.daemon!.queue;
+      if (edgeDatabase.voiceUsage) voiceUsage = edgeDatabase.voiceUsage;
+      else if (typeof pool.connect === "function")
+        voiceUsage = createPostgresVoiceUsage(pool, readVoiceDailyLimits(process.env));
+      else if (process.env.VOICE_DAILY_SECONDS || process.env.VOICE_DAILY_CHARACTERS)
+        throw new Error("Daily voice quotas require a PostgreSQL usage store.");
     } catch (error) {
+      voiceConfigurationValid = false;
+      voiceServices = {};
       console.error(
         JSON.stringify({
           event: "voice_configuration_invalid",
@@ -521,9 +541,11 @@ export async function createEdgeDomainRoutes(
             headers: { cookie: request.headers.cookie ?? "" }
           })
         );
-        return user ? { accountId: user.userId } : null;
+        if (!user || (voiceUsage && !user.accountId)) return null;
+        return { accountId: user.accountId ?? user.userId };
       },
       services: () => voiceServices,
+      ...(voiceUsage ? { usage: voiceUsage } : {}),
       // Fastify logging is off here; one redacted JSON line per call, like the other Edge events.
       trace: (_request, level, line) =>
         (level === "warn" ? console.warn : console.log)(JSON.stringify(line))
@@ -570,13 +592,14 @@ export async function createEdgeDomainRoutes(
       ...rest,
       // Supply even when disabled so the messaging domain never constructs a direct provider call.
       voiceTranscriber: ledger.voiceTranscriber(async (input) => {
+        if (!voiceConfigurationValid) throw new Error("Voice transcription unavailable.");
         const transcriber = createVoiceServices({
           ...process.env,
           VOICE_SPEECH_MODEL: "off",
           VOICE_SPEECH_VOICE: "default"
         }).transcriber;
         if (!transcriber) throw new Error("Voice transcription unavailable.");
-        return transcriber(input);
+        return (voiceUsage ? meterVoiceTranscriber(transcriber, voiceUsage) : transcriber)(input);
       }),
       ...(modelRuntimeAdapterResolver === undefined
         ? {}

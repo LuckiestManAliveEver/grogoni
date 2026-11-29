@@ -38,14 +38,17 @@ Local tracking file (gitignored via `/voicecom.md`). Audited 2026-11-24 against 
 
 ## Phase 3: hands-free conversation
 
-- [ ] P3.1 Conversation mode: speak, auto send, agent reply auto spoken, mic reopens; barge-in stops playback.
-- [ ] P3.2 Streamed TTS: start speaking the first sentence while the agent is still streaming.
+- [x] P3.1 Conversation mode: speak, auto send, agent reply auto spoken, mic reopens; barge-in stops playback.
+- [x] P3.2 Streamed TTS: start speaking the first sentence while the agent is still streaming.
 - [x] P3.3 Language selection (en, sw) passed to STT and voice choice per language.
-- [ ] P3.4 Usage metering: seconds transcribed and characters spoken per account, daily quota, trace line per call.
+- [x] P3.4 Usage metering: seconds transcribed and characters spoken per account, daily quota, trace line per call.
 - [ ] P3.5 **BLOCKED**: Offline STT (on-device Whisper via the existing device model engine) when no network.
 
 ## Progress log
 
+- 2026-11-28: P3.1, P3.2 and P3.4 reviewed and closed. Review fixes: conversation mode no longer waits forever when an agent turn produces no reply (120 s, then "No reply arrived. Listening again." and the mic reopens; 2 new controller tests); `runWithVoiceUsage` no longer throws from `finally` (a provider error is no longer masked by a settlement failure; 2 new route tests); deferred chat panels name their recovery loader inline so the lazy-module gate covers them; two stale tests corrected (Edge quota case ran signed out; buy-intent source assertion). Gates: full vitest suite green, PostgreSQL voice-usage 4/4 against local Postgres, workspace typecheck, touched-file Prettier and ESLint, boundaries, API route coverage, Edge bundle 4,841,310 / 5,000,000 bytes, owner route 189.10 / 190 KiB gzipped. Not verified here: real microphone echo and barge-in on a physical device, and the live Swahili eval. P3.5 stays BLOCKED.
+- 2026-11-28: Remaining Phase 3 work: P3.1 hands-free conversation and barge-in, P3.2 streamed speech, and P3.4 durable quota and metering are implemented in the working tree but remain unchecked pending final review and release checks. Focused controller, hook, speech and PostgreSQL tests have passed; rerun the final affected suites after the latest changes. Verify real microphone, playback and echo behavior and review streaming and accounting failure paths. The boundary and web bundle checks now pass; owner-route JavaScript is 189.07 / 190 KiB gzipped. Run the final typecheck, lint, formatting, route and Edge bundle gates before committing and deploying.
+- 2026-11-28: P3.3 is committed locally at `310ccb93` but has not been pushed or deployed. Its live Swahili eval remains pending; the acceptance instructions below prohibit running `pnpm eval:voice`. P3.4's production migration has not been applied. Once the applicable checks are green, commit the remaining work, push and deploy Phase 3, apply the migration before deploying the API, and verify the deployed services. P3.5 remains blocked on the specified engine as documented below; no offline transcription is implemented.
 - 2026-11-25: Phase 2 implementation gates passed: 161 focused tests across voice routes, guest voice, agent and encrypted-message paths, duration parsing, Edge deferral, Android readiness and web playback; conversation API transcript check passed; Android `:app:testDebugUnitTest`, workspace typecheck, touched-file lint/format, boundary, route coverage and Edge bundle checks passed. Edge bundle: 4,836,263 / 5,000,000 bytes. No Play release.
 - 2026-11-25: Phase 2 deployed at `7e528033`; production web build identity matches, and connected deployment, API liveness, database, readiness and storefront checks passed.
 - 2026-11-25: P3.3 language choice, transcription language and optional Kiswahili voice implemented; 90 focused tests passed, including UI persistence, Swahili transcription and language-specific speech voice. The existing voice eval includes a Swahili phrase; live eval remains pending.

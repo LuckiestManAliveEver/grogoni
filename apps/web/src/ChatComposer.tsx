@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { runtimeHashtagCapabilities, runtimeHashtagQuery } from "@grogoni/tool-core";
-
 import { readCurrentOwnerRoute } from "./browser-navigation";
 import { chatAttachmentAccept } from "./grogoni-application-shared";
 import { chatModuleCommands } from "./chat-module-commands";
@@ -15,7 +14,6 @@ import {
   ComposerAttachmentWorkbench,
   ExternalMessagingAppPicker
 } from "./chat-composer-lazy-panels";
-
 import { DeferredChatChannelPicker as ChatChannelPicker } from "./chat-composer-lazy-panels";
 import { DeferredChatComposerActions as ChatComposerActions } from "./chat-composer-lazy-panels";
 
@@ -33,6 +31,8 @@ export function ChatComposer({
   activeAgentName,
   audienceLabel,
   agentControlsAvailable = true,
+  conversationVoice,
+  conversationVoiceAvailable = false,
   pendingAttachments,
   replyToMessageId,
   selectedConversationTitle,
@@ -270,7 +270,7 @@ export function ChatComposer({
               </button>
             ) : null}
             <VoiceLanguageSelect />
-            <VoiceInputButton voiceInput={voiceInput} />
+            {conversationVoice?.enabled ? null : <VoiceInputButton voiceInput={voiceInput} />}
             <button
               className="send-button"
               type="button"
@@ -289,7 +289,12 @@ export function ChatComposer({
             </button>
           </div>
         </div>
-        <VoiceNoteBar voiceNote={voiceNote} voiceInput={voiceInput} />
+        <VoiceNoteBar
+          voiceNote={voiceNote}
+          voiceInput={voiceInput}
+          conversationVoice={agentControlsAvailable ? conversationVoice : undefined}
+          conversationVoiceAvailable={conversationVoiceAvailable}
+        />
         {sendWhenOpen !== null ? (
           <small className="external-share-notice" role="status">
             Sends as soon as this chat opens.
@@ -318,7 +323,7 @@ export function ChatComposer({
           sendViaLabel={sendViaLabel}
           onClose={() => setMessageActionsOpen(false)}
           onAttachFiles={() => runMessageAction(() => fileInputRef.current?.click())}
-          {...voiceNote.actionProps(runMessageAction)}
+          {...(conversationVoice?.enabled ? {} : voiceNote.actionProps(runMessageAction))}
           {...(agentControlsAvailable
             ? { onOpenCommand: () => runMessageAction(() => updateLiveDraft("#")) }
             : {})}

@@ -4515,7 +4515,12 @@ export class MessagingDomain {
                   checkedRecords.set(record.id, record);
                   bytes = stored;
                 }
-                const transcript = await transcribeVoiceNote(attachment, transcriber, bytes);
+                const transcript = await transcribeVoiceNote(
+                  attachment,
+                  transcriber,
+                  bytes,
+                  session.account.id
+                );
                 if (!transcript) return voiceNoteEvidenceUnavailable;
                 transcribed.set(attachment.id, {
                   text: transcript.text,

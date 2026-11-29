@@ -35,7 +35,7 @@ describe("buy intent, marketplace, and guest browsing share one window", () => {
   });
 
   it("renders the buy-intent card (MarketplaceModeCard) inside the same ChatSurface every visitor gets", () => {
-    expect(chatSurface).toContain("<MarketplaceModeCard");
+    expect(chatSurface).toContain("<DeferredPanels.MarketplaceModeCard");
     expect(chatSurface).toContain("onSignUp={onSignUp}");
   });
 

@@ -3,6 +3,8 @@ import {
   bigint,
   boolean,
   check,
+  date,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -51,6 +53,52 @@ export const accounts = pgTable("accounts", {
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull()
 });
+
+export const voiceUsage = pgTable(
+  "voice_usage",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    usageDay: date("usage_day").notNull(),
+    seconds: integer("seconds").notNull().default(0),
+    characters: integer("characters").notNull().default(0),
+    reservedSeconds: integer("reserved_seconds").notNull().default(0),
+    reservedCharacters: integer("reserved_characters").notNull().default(0)
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.usageDay] }),
+    check("voice_usage_seconds_check", sql`${table.seconds} >= 0`),
+    check("voice_usage_characters_check", sql`${table.characters} >= 0`),
+    check("voice_usage_reserved_seconds_check", sql`${table.reservedSeconds} >= 0`),
+    check("voice_usage_reserved_characters_check", sql`${table.reservedCharacters} >= 0`)
+  ]
+);
+
+export const voiceUsageReservations = pgTable(
+  "voice_usage_reservations",
+  {
+    id: uuid("id").primaryKey(),
+    accountId: uuid("account_id").notNull(),
+    usageDay: date("usage_day").notNull(),
+    seconds: integer("seconds").notNull(),
+    characters: integer("characters").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull()
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.accountId, table.usageDay],
+      foreignColumns: [voiceUsage.accountId, voiceUsage.usageDay]
+    }).onDelete("cascade"),
+    check("voice_usage_reservations_seconds_check", sql`${table.seconds} >= 0`),
+    check("voice_usage_reservations_characters_check", sql`${table.characters} >= 0`),
+    index("voice_usage_reservations_expiry_idx").on(
+      table.accountId,
+      table.usageDay,
+      table.expiresAt
+    )
+  ]
+);
 
 export const users = pgTable(
   "users",

@@ -83,10 +83,10 @@ const buttons = () => [...container.querySelectorAll("button")];
 
 describe("Listen on agent replies", () => {
   // The harness renders under StrictMode: mount, cleanup and mount again must not break playback.
-  it("shows Listen only for finished replies with words, and Stop on the one playing", async () => {
-    expect(buttons().map((button) => button.textContent)).toEqual(["Listen", "Listen"]);
+  it("shows Listen for replies with words, including a streaming preview, and Stop on the one playing", async () => {
+    expect(buttons().map((button) => button.textContent)).toEqual(["Listen", "Listen", "Listen"]);
     await act(async () => buttons()[0]!.click());
-    expect(buttons().map((button) => button.textContent)).toEqual(["Stop", "Listen"]);
+    expect(buttons().map((button) => button.textContent)).toEqual(["Stop", "Listen", "Listen"]);
     expect(buttons()[0]!.getAttribute("aria-pressed")).toBe("true");
     expect(buttons()[0]!.getAttribute("aria-label")).toBe("Stop reading this reply aloud");
   });

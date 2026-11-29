@@ -65,9 +65,12 @@ if (process.argv.includes("--deploy")) {
       }
     ])
   });
-  // Forward only explicitly supplied messaging settings. An unset local value
+  // Forward only explicitly supplied optional settings. An unset local value
   // must not erase provider authorization already installed in the Edge runtime.
-  const messagingNames = [
+  const optionalNames = [
+    "VOICE_DAILY_SECONDS",
+    "VOICE_DAILY_CHARACTERS",
+    "VOICE_SPEECH_VOICE_SW",
     "BREVO_API_KEY",
     "GROGONI_EMAIL_FROM",
     "EXTERNAL_MESSAGING_SHOP_ID",
@@ -99,16 +102,16 @@ if (process.argv.includes("--deploy")) {
     "WEBHOOK_URL"
   ];
   for (const prefix of ["WHATSAPP", "MESSENGER", "INSTAGRAM", "X", "TWILIO"])
-    messagingNames.push(...credentialKeys.map((key) => `${prefix}_${key}`));
-  const messagingSecrets = messagingNames.flatMap((name) => {
+    optionalNames.push(...credentialKeys.map((key) => `${prefix}_${key}`));
+  const optionalSecrets = optionalNames.flatMap((name) => {
     const value = process.env[name]?.trim();
     return value ? [{ name, value }] : [];
   });
-  if (messagingSecrets.length)
+  if (optionalSecrets.length)
     await management("/secrets", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(messagingSecrets)
+      body: JSON.stringify(optionalSecrets)
     });
   if (uploadMethod === "cli") {
     // Default: the CLI bundles locally in Docker and uploads the result. See

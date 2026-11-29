@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { encryptDirectMessage } from "../apps/web/src/e2ee";
 import type { RuntimeModelProvider } from "../packages/shared-types/src";
 import { createCp2Store } from "../services/api/src/cp2/store";
+import { meterVoiceTranscriber } from "../services/api/src/cp2/voice/voice-usage";
 
 function wav(): Buffer {
   const bytes = Buffer.alloc(44 + 16000);
@@ -89,6 +90,24 @@ function fixture(
 }
 
 describe("voice note execution paths", () => {
+  it("accounts for an agent voice note and preserves delivery when its quota is exhausted", async () => {
+    const provider = vi.fn(async () => ({ text: "spoken words", model: "fixture" }));
+    const reservation = { id: "r", accountId: "unused", day: "2026-11-28" };
+    const usage = {
+      reserve: vi.fn(async () => reservation as typeof reservation | null),
+      finish: vi.fn(async () => {})
+    };
+    const f = fixture(vi.fn(meterVoiceTranscriber(provider, usage)));
+    await f.store.createAgentConversationMessage(f.input);
+    expect(usage.reserve).toHaveBeenCalledWith(f.owner.account.id, { seconds: 1, characters: 0 });
+    expect(usage.finish).toHaveBeenCalledWith(reservation, true);
+    usage.reserve.mockResolvedValue(null);
+    await f.store.createAgentConversationMessage({ ...f.input, clientMessageId: "quota-voice" });
+    expect(provider).toHaveBeenCalledOnce();
+    expect(f.requests.join("\n")).toContain(
+      "transcription of the sender's voice note is unavailable"
+    );
+  });
   it("carries attachment evidence through the queued worker", async () => {
     const f = fixture();
     let queued:

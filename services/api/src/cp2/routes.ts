@@ -5,6 +5,7 @@ import { registerOfflineRuntimeRoutes } from "./offline-runtime-routes.js";
 import { registerChatImageRoutes } from "./chat-image-routes.js";
 import { registerGuestVoiceRoutes, registerVoiceRoutes } from "./voice/voice-routes.js";
 import { createVoiceServices, type VoiceServices } from "./voice/voice-speech.js";
+import type { VoiceUsage } from "./voice/voice-usage.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { BusinessPermission } from "@grogoni/business-core";
 import type {
@@ -125,6 +126,7 @@ import { HttpComputerWorkerClient } from "../computer-runtime/client.js";
 import type { InventoryTaskController } from "./domains/agent-runtime/inventory-task-controller.js";
 
 export interface Cp2RouteOptions {
+  voiceUsage?: VoiceUsage;
   /** Speech-to-text and text-to-speech for agents (voice/voice-speech.ts); default from env. */
   voiceServices?: VoiceServices;
   /**
@@ -352,7 +354,11 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
   registerChatImageRoutes(app, store);
   // Read once at registration: invalid voice configuration stops the Node API at startup.
   const voiceServices = options.voiceServices ?? createVoiceServices(process.env);
-  registerVoiceRoutes(app, { store, services: () => voiceServices });
+  registerVoiceRoutes(app, {
+    store,
+    services: () => voiceServices,
+    ...(options.voiceUsage ? { usage: options.voiceUsage } : {})
+  });
   registerGuestVoiceRoutes(app, {
     verifyGuest: async (token) => store.findVoiceGuestCapability(token),
     services: () => voiceServices

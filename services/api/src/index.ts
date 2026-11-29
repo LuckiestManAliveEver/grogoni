@@ -3,6 +3,12 @@ import { type RuntimeModelProviderName } from "@grogoni/shared-types";
 import { createMetrics, type Metrics } from "@grogoni/observability";
 import { Pool } from "pg";
 import { buildApi } from "./app.js";
+import {
+  createPostgresVoiceUsage,
+  meterVoiceTranscriber,
+  readVoiceDailyLimits
+} from "./cp2/voice/voice-usage.js";
+import { createVoiceServices } from "./cp2/voice/voice-speech.js";
 import { createPostgresBusinessTaskStore } from "./cp2/domains/agent-runtime/business-task-store.js";
 import { createInventoryTaskController } from "./cp2/domains/agent-runtime/inventory-task-controller.js";
 import { readEnvironment, shouldInitializeOllama } from "./config.js";
@@ -312,6 +318,14 @@ if (shouldUsePostgresStore) {
     (error: unknown) => error
   );
 }
+const voiceUsage = fulfillmentPool
+  ? createPostgresVoiceUsage(fulfillmentPool, readVoiceDailyLimits(process.env))
+  : undefined;
+const voiceNoteProvider = voiceUsage ? createVoiceServices(process.env).transcriber : undefined;
+const meteredVoiceNoteProvider =
+  voiceUsage && voiceNoteProvider
+    ? meterVoiceTranscriber(voiceNoteProvider, voiceUsage)
+    : undefined;
 const cp2Store = await createCp2StoreOrExplainSchemaFailure();
 // Jane's Shop, the marketplace demo shop the Marketplace Agent runs (domains/system-shop). The
 // Node store holds the full snapshot, so "absent" here really means absent.
@@ -358,6 +372,8 @@ const inventoryTaskController =
         }
       );
 if (inventoryTaskController) cp2Store.setInventoryTaskController(inventoryTaskController);
+if (!fulfillmentPool && (process.env.VOICE_DAILY_SECONDS || process.env.VOICE_DAILY_CHARACTERS))
+  throw new Error("Daily voice quotas require a PostgreSQL usage store.");
 const apiOptions = {
   allowedCorsOrigins: config.allowedCorsOrigins,
   bodyLimit: Math.max(
@@ -370,6 +386,7 @@ const apiOptions = {
   ...(config.metricsAuthToken === "" ? {} : { metricsAuthToken: config.metricsAuthToken }),
   cp2: {
     store: cp2Store,
+    ...(voiceUsage === undefined ? {} : { voiceUsage }),
     queuedAgentTurns: shouldUsePostgresStore,
     ...(inventoryTaskController === undefined ? {} : { inventoryTaskController }),
     ...(fulfillmentPool === undefined
@@ -691,7 +708,8 @@ async function createCp2StoreOrExplainSchemaFailure() {
           () =>
             createPostgresCp2Store({
               databaseUrl: config.databaseUrl,
-              ...cp2StoreOptions
+              ...cp2StoreOptions,
+              ...(meteredVoiceNoteProvider ? { voiceTranscriber: meteredVoiceNoteProvider } : {})
             }),
           databaseStartupRetry
         )

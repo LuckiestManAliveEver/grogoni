@@ -3,6 +3,7 @@ import type { ChannelEndpointSummary } from "@grogoni/shared-types";
 import type { ChatAttachment, GrogoniMode } from "./app-shell";
 import type { ActiveBusiness, AgentSettings, InvoiceSummary } from "./grogoni-application-shared";
 import type { ChatComposerState } from "./hooks/useChatComposerState";
+import type { useConversationVoice } from "./hooks/useConversationVoice";
 export interface ChatComposerProps {
   agent: AgentSettings | null;
   business: ActiveBusiness | null;
@@ -20,6 +21,8 @@ export interface ChatComposerProps {
   activeAgentName: string;
   audienceLabel?: string | undefined;
   agentControlsAvailable?: boolean;
+  conversationVoice?: ReturnType<typeof useConversationVoice>;
+  conversationVoiceAvailable?: boolean;
   pendingAttachments: ChatAttachment[];
   replyToMessageId: string | null;
   selectedConversationTitle: string;

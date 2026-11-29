@@ -20,7 +20,8 @@ export interface VoiceNoteTranscript {
 export async function transcribeVoiceNote(
   attachment: ConversationAttachment,
   transcriber: VoiceTranscriber | undefined,
-  managedBytes?: Buffer
+  managedBytes?: Buffer,
+  accountId?: string
 ): Promise<VoiceNoteTranscript | undefined> {
   if (
     !transcriber ||
@@ -39,7 +40,7 @@ export async function transcribeVoiceNote(
     if (audio.bytes.length !== attachment.size) return undefined;
     const seconds = voiceAudioDurationSeconds(audio.bytes, audio.format);
     if (seconds === null || seconds > voiceDictationMaxSeconds) return undefined;
-    const result = await transcriber(audio);
+    const result = await transcriber({ ...audio, ...(accountId ? { accountId } : {}) });
     const text = result.text.trim().slice(0, voiceTranscriptMaxLength);
     return text ? { text, model: result.model } : undefined;
   } catch {

@@ -56,6 +56,8 @@ export type VoiceTranscriber = (input: {
   bytes: Buffer;
   format: VoiceAudioFormat;
   language?: string;
+  /** Internal account attribution for voice-note metering; never sent to the provider. */
+  accountId?: string;
   signal?: AbortSignal;
 }) => Promise<{ text: string; model: string }>;
 

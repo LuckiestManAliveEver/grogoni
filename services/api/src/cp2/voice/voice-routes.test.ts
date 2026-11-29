@@ -21,6 +21,7 @@ import {
   voiceSpeechMaxCharacters,
   type VoiceServices
 } from "./voice-speech.js";
+import type { VoiceUsage } from "./voice-usage.js";
 
 const key = "sk-or-server-secret";
 const webm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4]);
@@ -61,6 +62,7 @@ async function fixture(
     services?: VoiceServices;
     environment?: NodeJS.ProcessEnv;
     answer?: (url: string) => Response;
+    usage?: VoiceUsage;
   } = {}
 ) {
   const request = provider(options.answer ?? defaultAnswer);
@@ -72,7 +74,8 @@ async function fixture(
     store: {
       getSession: () => (options.signedIn === false ? null : { account: { id: "owner" } })
     } as unknown as Cp2Store,
-    services: () => services
+    services: () => services,
+    ...(options.usage ? { usage: options.usage } : {})
   });
   await app.ready();
   return { app, request };
@@ -81,6 +84,161 @@ async function fixture(
 const dictation = (bytes: Buffer = webm, contentType = "audio/webm;codecs=opus") => ({
   audioBase64: bytes.toString("base64"),
   contentType
+});
+
+describe("durable voice usage", () => {
+  it("reserves measured seconds and characters, then commits successful calls", async () => {
+    const reservation = { id: "r", accountId: "owner", day: "2026-11-25" };
+    const usage = { reserve: vi.fn(async () => reservation), finish: vi.fn(async () => {}) };
+    const { app } = await fixture({ usage });
+    try {
+      expect(
+        (
+          await app.inject({
+            method: "POST",
+            url: voiceTranscribePath,
+            payload: dictation(wav(2), "audio/wav")
+          })
+        ).statusCode
+      ).toBe(200);
+      expect(
+        (await app.inject({ method: "POST", url: voiceSpeakPath, payload: { text: "Hello" } }))
+          .statusCode
+      ).toBe(200);
+      expect(usage.reserve.mock.calls).toEqual([
+        ["owner", { seconds: 2, characters: 0 }],
+        ["owner", { seconds: 0, characters: 5 }]
+      ]);
+      expect(usage.finish).toHaveBeenCalledTimes(2);
+      expect(usage.finish).toHaveBeenCalledWith(reservation, true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("refuses an exhausted quota before calling the provider", async () => {
+    const usage: VoiceUsage = { reserve: vi.fn(async () => null), finish: vi.fn(async () => {}) };
+    const { app, request } = await fixture({ usage });
+    try {
+      const result = await app.inject({
+        method: "POST",
+        url: voiceSpeakPath,
+        payload: { text: "Hello" }
+      });
+      expect(result.statusCode).toBe(429);
+      expect(result.json().code).toBe("voice_quota_exceeded");
+      expect(request).not.toHaveBeenCalled();
+      expect(usage.finish).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("fails closed and redacts a usage-store failure", async () => {
+    const usage: VoiceUsage = {
+      reserve: vi.fn(async () => {
+        throw new Error("private database detail");
+      }),
+      finish: vi.fn(async () => {})
+    };
+    const { app, request } = await fixture({ usage });
+    try {
+      const result = await app.inject({
+        method: "POST",
+        url: voiceSpeakPath,
+        payload: { text: "Hello" }
+      });
+      expect(result.statusCode).toBe(503);
+      expect(result.json().code).toBe("voice_usage_unavailable");
+      expect(result.body).not.toContain("private database detail");
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("does not transcribe an unmeasurable recording when durable accounting is active", async () => {
+    const usage: VoiceUsage = { reserve: vi.fn(async () => null), finish: vi.fn(async () => {}) };
+    const { app, request } = await fixture({ usage });
+    try {
+      const result = await app.inject({
+        method: "POST",
+        url: voiceTranscribePath,
+        payload: dictation()
+      });
+      expect(result.statusCode).toBe(400);
+      expect(result.json().code).toBe("voice_audio_invalid");
+      expect(usage.reserve).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("reports the provider failure, not a settlement failure, when both fail", async () => {
+    const reservation = { id: "r", accountId: "owner", day: "2026-11-25" };
+    const usage: VoiceUsage = {
+      reserve: vi.fn(async () => reservation),
+      finish: vi.fn(async () => {
+        throw new Error("settlement down");
+      })
+    };
+    const { app } = await fixture({ usage, answer: () => new Response("failed", { status: 503 }) });
+    try {
+      const result = await app.inject({
+        method: "POST",
+        url: voiceSpeakPath,
+        payload: { text: "Hello" }
+      });
+      expect(result.statusCode).toBe(502);
+      expect(result.json().code).not.toBe("voice_usage_unavailable");
+      expect(usage.finish).toHaveBeenCalledWith(reservation, false);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("fails closed with 503 when a successful call cannot be settled", async () => {
+    const reservation = { id: "r", accountId: "owner", day: "2026-11-25" };
+    const usage: VoiceUsage = {
+      reserve: vi.fn(async () => reservation),
+      finish: vi.fn(async () => {
+        throw new Error("private settlement detail");
+      })
+    };
+    const { app } = await fixture({ usage });
+    try {
+      const result = await app.inject({
+        method: "POST",
+        url: voiceSpeakPath,
+        payload: { text: "Hello" }
+      });
+      expect(result.statusCode).toBe(503);
+      expect(result.json().code).toBe("voice_usage_unavailable");
+      expect(result.body).not.toContain("private settlement detail");
+      expect(usage.finish).toHaveBeenCalledWith(reservation, true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("releases the reservation when the provider fails", async () => {
+    const reservation = { id: "r", accountId: "owner", day: "2026-11-25" };
+    const usage: VoiceUsage = {
+      reserve: vi.fn(async () => reservation),
+      finish: vi.fn(async () => {})
+    };
+    const { app } = await fixture({ usage, answer: () => new Response("failed", { status: 503 }) });
+    try {
+      expect(
+        (await app.inject({ method: "POST", url: voiceSpeakPath, payload: { text: "Hello" } }))
+          .statusCode
+      ).toBe(502);
+      expect(usage.finish).toHaveBeenCalledWith(reservation, false);
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 describe("voice transcription route", () => {

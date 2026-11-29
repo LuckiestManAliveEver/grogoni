@@ -1,5 +1,7 @@
 import { useVoiceNoteRecorder } from "./hooks/useVoiceNoteRecorder";
 import { formatRecordingTime } from "./messaging/voice-note";
+import { ConversationVoiceControls } from "./ConversationVoiceControls";
+import type { useConversationVoice } from "./hooks/useConversationVoice";
 
 /**
  * The composer's voice-note recorder. A recording becomes a pending attachment through
@@ -19,20 +21,37 @@ export function useComposerVoiceNote(onAddAttachmentFiles?: (files: File[]) => v
 /** The composer's recording bar (timer, Cancel, Stop and attach) and why a recording failed. */
 export function VoiceNoteBar({
   voiceNote,
-  voiceInput
+  voiceInput,
+  conversationVoice,
+  conversationVoiceAvailable = false
 }: {
   voiceNote: ReturnType<typeof useVoiceNoteRecorder>;
   /** Dictation (useVoiceInput): its listening state or error shows here too. */
   voiceInput?: {
     listening: boolean;
+    starting?: boolean;
     transcribing?: boolean;
     error: string | null;
     canRetry?: boolean;
     retry?: () => void;
   };
+  conversationVoice?: ReturnType<typeof useConversationVoice> | undefined;
+  conversationVoiceAvailable?: boolean;
 }) {
   return (
     <>
+      {conversationVoice ? (
+        <ConversationVoiceControls
+          voice={conversationVoice}
+          available={
+            conversationVoiceAvailable &&
+            !voiceInput?.starting &&
+            !voiceInput?.listening &&
+            !voiceInput?.transcribing &&
+            voiceNote.state === "idle"
+          }
+        />
+      ) : null}
       {voiceInput?.listening || voiceInput?.transcribing || voiceInput?.error ? (
         <small role="status">
           {voiceInput.error ??
@@ -89,7 +108,7 @@ export function VoiceNoteBar({
 export function VoiceInputButton({
   voiceInput
 }: {
-  voiceInput: { listening: boolean; transcribing: boolean; toggle: () => void };
+  voiceInput: { listening: boolean; starting?: boolean; transcribing: boolean; toggle: () => void };
 }) {
   return (
     <button
@@ -97,8 +116,8 @@ export function VoiceInputButton({
       type="button"
       aria-label={voiceInput.listening ? "Stop voice input" : "Record voice"}
       aria-pressed={voiceInput.listening}
-      aria-busy={voiceInput.transcribing}
-      disabled={voiceInput.transcribing}
+      aria-busy={voiceInput.starting || voiceInput.transcribing}
+      disabled={voiceInput.starting || voiceInput.transcribing}
       onClick={voiceInput.toggle}
     >
       <span className="mic-icon" aria-hidden="true" />

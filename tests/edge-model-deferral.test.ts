@@ -143,6 +143,23 @@ describe("Edge model call deferral", () => {
     expect(transcribe).toHaveBeenCalledTimes(2);
   });
 
+  it("does not replay a voice transcription under a different account", async () => {
+    const transcribe = vi.fn(async () => ({ text: "words", model: "fixture" }));
+    const ledger = new ModelCallLedger(() => undefined);
+    const audio = { bytes: Buffer.from("note"), format: "webm" as const };
+    ledger.beginAttempt();
+    await expect(
+      ledger.voiceTranscriber(transcribe)({ ...audio, accountId: "first" })
+    ).rejects.toBeInstanceOf(ModelCallDeferredError);
+    await ledger.callLive();
+    ledger.beginAttempt();
+    await expect(
+      ledger.voiceTranscriber(transcribe)({ ...audio, accountId: "second" })
+    ).rejects.toBeInstanceOf(ModelCallDeferredError);
+    await ledger.callLive();
+    expect(transcribe).toHaveBeenCalledTimes(2);
+  });
+
   it("drops a recording whose input changed between attempts and asks again", async () => {
     const generate = vi.fn(async (input: { prompt: { message: string } }) =>
       answer(`re: ${input.prompt.message}`)

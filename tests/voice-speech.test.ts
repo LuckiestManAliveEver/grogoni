@@ -3,6 +3,7 @@ import { ApiRequestError } from "../apps/web/src/lib/api";
 import {
   blobToBase64,
   browserSpeechEnvironment,
+  createSpeechSession,
   DictationError,
   resetServerVoiceAvailability,
   serverTranscriptionAvailable,
@@ -288,6 +289,23 @@ describe("speakReply", () => {
     expect(events.indexOf("revoke:blob:2")).toBeLessThan(events.indexOf("play:blob:3"));
     players[0]!.end();
     await expect(playback.done).resolves.toBe("finished");
+    expect(players).toHaveLength(1);
+    expect(revoked(events)).toEqual(["revoke:blob:1", "revoke:blob:2", "revoke:blob:3"]);
+  });
+
+  it("unlocks one player in the gesture and reuses it for streamed sentences", async () => {
+    const { environment, events, players } = fakeEnvironment();
+    const session = createSpeechSession(environment);
+    expect(events).toEqual(["play:blob:1"]);
+    const first = session.speak("First sentence.");
+    await flush();
+    players[0]!.end();
+    await first.done;
+    const second = session.speak("Second sentence.");
+    await flush();
+    players[0]!.end();
+    await second.done;
+    session.close();
     expect(players).toHaveLength(1);
     expect(revoked(events)).toEqual(["revoke:blob:1", "revoke:blob:2", "revoke:blob:3"]);
   });

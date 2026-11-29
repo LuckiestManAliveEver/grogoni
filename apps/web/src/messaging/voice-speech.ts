@@ -315,7 +315,11 @@ export function silentWav(): Blob {
  * browser's speech synthesis from the chunk where server speech stopped or playback was refused.
  * When it ends, for any reason, the pending fetch is aborted and every blob URL is revoked.
  */
-export function speakReply(environment: SpeechEnvironment, text: string): SpeechPlayback {
+export function speakReply(
+  environment: SpeechEnvironment,
+  text: string,
+  prepared?: { audio: AudioLike | null }
+): SpeechPlayback {
   const chunks = splitForSpeech(speakableText(text));
   const controller = new AbortController();
   let stopped = false;
@@ -327,9 +331,9 @@ export function speakReply(environment: SpeechEnvironment, text: string): Speech
     return url;
   };
   const release = () => urls.splice(0).forEach((url) => environment.revokeObjectUrl(url));
-  let audio: AudioLike | null = null;
-  if (chunks.length > 0) environment.synthesis?.prime();
-  if (chunks.length > 0 && serverVoice.speak) {
+  let audio: AudioLike | null = serverVoice.speak ? (prepared?.audio ?? null) : null;
+  if (prepared === undefined && chunks.length > 0) environment.synthesis?.prime();
+  if (prepared === undefined && chunks.length > 0 && serverVoice.speak) {
     audio = environment.createAudio();
     audio.src = keep(environment.createObjectUrl(silentWav()));
     audio.play().catch(() => {});
@@ -440,6 +444,27 @@ export function speakReply(environment: SpeechEnvironment, text: string): Speech
       player?.pause();
       player?.onended?.();
       environment.synthesis?.cancel();
+    }
+  };
+}
+
+/** One gesture-unlocked player shared by all sentences of a streamed reply. */
+export function createSpeechSession(environment: SpeechEnvironment) {
+  environment.synthesis?.prime();
+  const audio = serverVoice.speak ? environment.createAudio() : null;
+  const silentUrl = audio ? environment.createObjectUrl(silentWav()) : null;
+  if (audio && silentUrl) {
+    audio.src = silentUrl;
+    audio.play().catch(() => {});
+  }
+  let closed = false;
+  return {
+    speak: (text: string) => speakReply(environment, text, { audio }),
+    close: () => {
+      if (closed) return;
+      closed = true;
+      audio?.pause();
+      if (silentUrl) environment.revokeObjectUrl(silentUrl);
     }
   };
 }
