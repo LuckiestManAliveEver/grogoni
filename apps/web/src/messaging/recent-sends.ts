@@ -74,6 +74,27 @@ export function noteBubbleAccepted(
 }
 
 /**
+ * The server accepted `bubble` (its id is the client message id) as `serverId`: noted, then shown
+ * under the server id with its client id kept, so a read with either copy matches it and a voice
+ * call still knows it by the id that was sent.
+ */
+export function showBubbleAccepted(
+  setChatMessages: (update: (messages: ChatMessage[]) => ChatMessage[]) => void,
+  conversationId: string | null | undefined,
+  bubble: ChatMessage,
+  serverId: string
+): void {
+  noteBubbleAccepted(conversationId, bubble, serverId);
+  setChatMessages((messages) =>
+    messages.map((item) =>
+      item.id === bubble.id
+        ? { ...item, id: serverId, clientMessageId: bubble.id, status: "sent" }
+        : item
+    )
+  );
+}
+
+/**
  * Sends the server's answer does not contain yet, marked as this device's own copy so the thread
  * keeps them; the ones it does contain (by id or clientMessageId) are forgotten. `onScreen` is the
  * thread as shown now: a pending send is returned only while it is there, as it is there.

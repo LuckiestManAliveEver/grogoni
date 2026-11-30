@@ -13,11 +13,11 @@ import {
 /** Records of ended calls not yet accepted by the server, on this device. */
 export const pendingVoiceCallsKey = "grogoni.voice-calls.pending.v1";
 const browserQueue = {
-  read: () => globalThis.localStorage?.getItem(pendingVoiceCallsKey) ?? null,
+  read: () => localStorage.getItem(pendingVoiceCallsKey),
   write: (value: string | null) =>
     value === null
-      ? globalThis.localStorage?.removeItem(pendingVoiceCallsKey)
-      : globalThis.localStorage?.setItem(pendingVoiceCallsKey, value)
+      ? localStorage.removeItem(pendingVoiceCallsKey)
+      : localStorage.setItem(pendingVoiceCallsKey, value)
 };
 
 const startFailed = "Could not start the call.";
@@ -202,9 +202,9 @@ export function useConversationVoice(input: {
         .catch(() => {});
     };
     flush();
-    globalThis.addEventListener?.("online", flush);
+    addEventListener("online", flush);
     return () => {
-      globalThis.removeEventListener?.("online", flush);
+      removeEventListener("online", flush);
       // Closed, not cleared: a call ending as the chat closes still saves, but sets no timer.
       records.current?.close();
     };

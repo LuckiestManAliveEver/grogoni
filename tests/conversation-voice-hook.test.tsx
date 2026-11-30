@@ -735,4 +735,23 @@ describe("conversation voice hook", () => {
     expect(t.saveCall.mock.calls[0]![1]).toMatchObject({ messageIds: ["buyer-1"] });
     await act(async () => t.root.unmount());
   });
+
+  it("speaks the notice when a saved message could not be answered, then listens again at once", async () => {
+    const t = setup(async () => "Price of oil");
+    await act(async () => t.root.render(<t.Harness conversationId="chat-a" />));
+    await act(async () => t.voice().toggle());
+    await t.say();
+    expect(t.voice().state).toBe("waiting");
+    const notice = {
+      ...agent("agent-turn-failed-server-1", "Saved, but I could not answer. Ask again."),
+      status: "failed" as const,
+      deviceOnlyIn: "chat-a",
+      deviceOnlyAfter: "server-1"
+    };
+    await act(async () => t.root.render(<t.Harness conversationId="chat-a" messages={[notice]} />));
+    await act(flushAll);
+    expect(fakes.speak).toHaveBeenCalledWith("Saved, but I could not answer. Ask again.");
+    expect(t.voice().state).toBe("listening");
+    await act(async () => t.root.unmount());
+  });
 });

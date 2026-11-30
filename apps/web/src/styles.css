@@ -9529,10 +9529,22 @@ body {
   opacity: 0.45;
 }
 
+/* The agent chat's title row: pinned at the top of the thread while it scrolls. */
 .voice-call-title {
+  align-items: center;
+  background: var(--grogoni-paper, #12151c);
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--grogoni-line, #323a48);
+  /* Covers the list's top padding (14-18px by width), so nothing shows above the pinned row. */
+  box-shadow: 0 -24px 0 0 var(--grogoni-paper, #12151c);
   color: var(--grogoni-ink-soft, #c7cbd4);
   font-size: 13px;
-  padding: 2px 4px;
+  justify-content: space-between;
+  padding: 8px 4px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .voice-call-panel {

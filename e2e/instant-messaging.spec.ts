@@ -450,9 +450,20 @@ test("messages typed offline wait, then send in typed order on reconnect and sur
   // The phone's copy shows first and the server's answer replaces it (#86): wait for both.
   await expect(list).toContainText("Offline first");
   await expect(list).toContainText("Offline second");
-  const shown = await list.innerText();
-  expect(shown.split("Offline first").length - 1).toBe(1);
-  expect(shown.split("Offline second").length - 1).toBe(1);
+  // The phone's copy is replaced by the server's: wait until each shows, and never twice.
+  let mostShown = 0;
+  await expect
+    .poll(async () => {
+      const shown = await list.innerText();
+      const counts = [
+        shown.split("Offline first").length - 1,
+        shown.split("Offline second").length - 1
+      ];
+      mostShown = Math.max(mostShown, ...counts);
+      return counts;
+    })
+    .toEqual([1, 1]);
+  expect(mostShown, "a message showed twice during the swap").toBe(1);
 });
 
 test("a send accepted while an older thread read is in flight stays, once, at the end", async ({
@@ -499,6 +510,14 @@ test("New Message opens the picker and starts a Grogoni chat with a typed Kenyan
   await picker.getByRole("button", { name: "Open Grogoni chat" }).click();
   await expect.poll(() => fixture.created.length).toBe(1);
   expect(fixture.created[0]).toMatchObject({ recipient: "+254712345678" });
+  // A chat with a person has its own header and no voice call to the agent.
+  await page
+    .getByRole("button", { name: /\+254712345678/u })
+    .first()
+    .click();
+  await expect(page.locator(".messenger-thread-header")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".voice-call-title")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /voice call with/u })).toHaveCount(0);
 });
 
 test("a message that arrives while the thread is open appears without a reload", async ({
@@ -552,7 +571,8 @@ test.describe("voice call", () => {
         on
       );
 
-    const titleRow = page.locator(".message.grogoniclaw .message-author").last();
+    // The chat's title row: the agent's name and the call icon, pinned at the top.
+    const titleRow = page.locator(".voice-call-title");
     const call = titleRow.getByRole("button", { name: /^Start voice call with / });
     await expect(call).toBeVisible({ timeout: 20_000 });
     // Beside the name, not in the composer, and not repeated on older agent messages.
@@ -565,13 +585,16 @@ test.describe("voice call", () => {
     await expect(panel.getByRole("status")).toHaveText("Listening", { timeout: 15_000 });
     await page.screenshot({ path: "/tmp/voicecall/critique/e2e-call-listening.png" });
 
-    await speak(true);
-    await page.waitForTimeout(500);
-    await speak(false);
-    // The words go into the chat as an ordinary text message, and the agent answers it.
-    await expect(page.locator(".message-list")).toContainText("Add two crates of soda", {
-      timeout: 15_000
-    });
+    // Speak, then pause. The detector starts listening a moment after "Listening" shows (its audio
+    // context resumes asynchronously), so the utterance is repeated until it is heard.
+    await expect(async () => {
+      await speak(true);
+      await page.waitForTimeout(600);
+      await speak(false);
+      await expect(page.locator(".message-list")).toContainText("Add two crates of soda", {
+        timeout: 4_000
+      });
+    }).toPass({ timeout: 30_000 });
     await expect(panel).toContainText("You said: “Add two crates of soda”");
     await expect(page.locator(".message-list")).toContainText("Reply to Add two crates of soda", {
       timeout: 20_000
@@ -615,5 +638,32 @@ test.describe("voice call", () => {
     await expect(title.getByRole("button", { name: /^Start voice call with / })).toBeEnabled();
     await expect(page.getByRole("button", { name: /^Start voice call with / })).toHaveCount(1);
     await page.screenshot({ path: "/tmp/voicecall/critique/e2e-empty-chat-title.png" });
+  });
+
+  test("the title row with the call icon stays in view however far a long chat is scrolled", async ({
+    page
+  }) => {
+    test.setTimeout(60_000);
+    const fixture = await mountFixture(page);
+    for (let index = 1; index <= 40; index += 1)
+      fixture.receive("instant-chat", `Older answer number ${index}. `.repeat(4));
+    await fixture.open();
+    const list = page.locator(".message-list");
+    await expect(list).toContainText("Older answer number 40", { timeout: 20_000 });
+    const call = page.locator(".voice-call-title").getByRole("button", {
+      name: /^Start voice call with /
+    });
+    for (const position of ["top", "middle", "bottom"] as const) {
+      await list.evaluate((element, where) => {
+        element.scrollTop =
+          where === "top"
+            ? 0
+            : where === "middle"
+              ? element.scrollHeight / 2
+              : element.scrollHeight;
+      }, position);
+      await expect(call).toBeInViewport();
+    }
+    await page.screenshot({ path: "/tmp/voicecall/critique/e2e-long-chat-title.png" });
   });
 });

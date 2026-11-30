@@ -23,10 +23,10 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   microphone and cancels any upload.
 - **Language.** Choose English or Kiswahili beside the microphone. The choice is remembered on
   the device and sent with transcription and speech requests; browser speech uses it too.
-- **Voice call.** In a signed-in agent conversation (not a help topic), tap the call icon beside
-  the agent's name on its newest message. Agent chats have no thread header, so that title row is
-  where the name is; in a chat the agent has not spoken in yet, a title row with the agent's name
-  and the icon heads the thread. During a call the icon turns red and ends the call; a double tap
+- **Voice call.** In a signed-in agent conversation (not a help topic), tap the call icon in the
+  chat's title row, beside the agent's name. Agent chats have no thread header, so this slim row
+  (the agent's name and the icon) is pinned at the top of the thread: the call is one tap away
+  however far the chat is scrolled. During a call the icon turns red and ends the call; a double tap
   counts once. When a call cannot start (text, an attachment or a reply is pending in the composer)
   the icon is disabled and says why.
   The chat turns into the call: the composer is replaced by the call panel (the agent's name, the

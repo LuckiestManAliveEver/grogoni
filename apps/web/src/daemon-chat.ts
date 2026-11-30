@@ -1,5 +1,5 @@
 import type { PublicDaemonTask } from "@grogoni/shared-types";
-import { apiCloudFetch } from "./lib/api";
+import { ApiRequestError, apiCloudFetch } from "./lib/api";
 import type { ChatMessage } from "./app-shell";
 
 export const daemonChatUpdatedEvent = "grogoni:daemon-chat-updated";
@@ -81,24 +81,32 @@ export async function submitChatDaemonTask(input: {
   const key = storageKey(input.accountId);
   const existing = readChatDaemonTasks(input.accountId);
   localStorage.setItem(key, JSON.stringify(existing));
-  const { task } = await apiCloudFetch<{ task: PublicDaemonTask }>("/v1/daemon/tasks", {
-    method: "POST",
-    body: {
-      key: `chat:${input.clientMessageId}`,
-      message,
-      ...(input.conversationId
-        ? {
-            conversation: {
-              id: input.conversationId,
-              clientMessageId: input.clientMessageId,
-              scope: input.scope,
-              kind: input.reminder ? "reminder" : "reply",
-              ...(input.reminder ? { reminderText: input.reminder.message } : {})
+  // The key makes a repeat the same task, so a dropped connection or a server error is retried
+  // once (after 1.5 s) instead of failing a turn whose message is already saved.
+  const submit = () =>
+    apiCloudFetch<{ task: PublicDaemonTask }>("/v1/daemon/tasks", {
+      method: "POST",
+      body: {
+        key: `chat:${input.clientMessageId}`,
+        message,
+        ...(input.conversationId
+          ? {
+              conversation: {
+                id: input.conversationId,
+                clientMessageId: input.clientMessageId,
+                scope: input.scope,
+                kind: input.reminder ? "reminder" : "reply",
+                ...(input.reminder ? { reminderText: input.reminder.message } : {})
+              }
             }
-          }
-        : {}),
-      ...(input.reminder ? { runAt: input.reminder.runAt } : {})
-    }
+          : {}),
+        ...(input.reminder ? { runAt: input.reminder.runAt } : {})
+      }
+    });
+  const { task } = await submit().catch(async (error: unknown) => {
+    if (error instanceof ApiRequestError && error.status < 500) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    return submit();
   });
   localStorage.setItem(
     key,

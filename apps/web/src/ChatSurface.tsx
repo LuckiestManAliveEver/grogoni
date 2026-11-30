@@ -49,7 +49,7 @@ import { useReadAloud } from "./hooks/useReadAloud";
 import { useConversationVoice } from "./hooks/useConversationVoice";
 import { ReadAloudButton } from "./ReadAloudButton";
 import { AgentTitleRow } from "./AgentTitleRow";
-import { VoiceCallSlot, voiceCallPlacement } from "./ChatVoiceCall";
+import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 export type { ChatSurfaceProps } from "./chat-surface-contracts";
 const ShopHub = lazy(() =>
   loadLazyModuleWithRecovery(workspaceModuleKeys.shopHub, () => import("./ShopHub")).then(
@@ -336,8 +336,7 @@ export function ChatSurface({
     !isHumanConversation &&
     !!selectedConversation &&
     !selectedConversation.helpTopic;
-  // A running call needs only the chat; starting one also needs an empty composer. (A failed send
-  // puts its words back in the composer: that must not hang up the call.)
+  // A running call needs only the chat (a failed send refills the composer); starting needs it empty.
   const conversationVoiceAvailable =
     voiceCallOffered &&
     activeConversationId !== null &&
@@ -480,15 +479,6 @@ export function ChatSurface({
   const homeMessages = windowedMessages.filter(
     (message) => (!isHomeConversation && !isHumanConversation) || message.id !== "welcome"
   );
-  const voiceCall = voiceCallPlacement(voiceCallOffered ? homeMessages : null, {
-    voice: conversationVoice,
-    available:
-      conversationVoiceAvailable &&
-      replyToMessageId === null &&
-      pendingAttachments.length === 0 &&
-      liveDraft.trim() === "",
-    agentName: threadAgentName
-  });
 
   return (
     <div
@@ -626,7 +616,18 @@ export function ChatSurface({
           aria-live="polite"
           ref={messageListRef}
         >
-          {voiceCall.title}
+          {voiceCallOffered ? (
+            <VoiceCallTitle
+              voice={conversationVoice}
+              available={
+                conversationVoiceAvailable &&
+                replyToMessageId === null &&
+                pendingAttachments.length === 0 &&
+                liveDraft.trim() === ""
+              }
+              agentName={threadAgentName}
+            />
+          ) : null}
           {isHomeEmpty ? (
             <div className="home-welcome" data-testid="home-welcome">
               <h1>Karibu. What do you need?</h1>
@@ -687,7 +688,6 @@ export function ChatSurface({
                         hasBusiness={hasBusiness}
                         onOpenAssistant={() => setAssistantDetailsId(activeConversationId)}
                         onOpenAgentProfile={onOpenAgentProfile}
-                        callButton={voiceCall.beside(message.id)}
                         presence={mode === "seller" && hasBusiness ? shopPresenceStatus : null}
                         onPresenceChange={onStatusChange}
                       />

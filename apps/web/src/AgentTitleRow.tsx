@@ -1,11 +1,11 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps } from "react";
 import { ShopPresenceButtons } from "./ShopPresenceButtons";
 
 type Presence = ComponentProps<typeof ShopPresenceButtons>;
 
 /**
  * The title row of an agent message: the agent's name (it opens the assistant's details or the
- * shop agent's profile), then the voice-call icon on the newest message, then shop presence.
+ * shop agent's profile), then shop presence.
  */
 export function AgentTitleRow({
   assistantName,
@@ -13,7 +13,6 @@ export function AgentTitleRow({
   hasBusiness,
   onOpenAssistant,
   onOpenAgentProfile,
-  callButton,
   presence,
   onPresenceChange
 }: {
@@ -23,7 +22,6 @@ export function AgentTitleRow({
   hasBusiness: boolean;
   onOpenAssistant: () => void;
   onOpenAgentProfile: () => void;
-  callButton: ReactNode;
   /** The shop's presence, shown to its seller; null hides the buttons. */
   presence: Presence["activeStatus"] | null;
   onPresenceChange: Presence["onStatusChange"];
@@ -51,7 +49,6 @@ export function AgentTitleRow({
           {agentName}
         </button>
       )}
-      {callButton}
       {presence !== null ? (
         <ShopPresenceButtons activeStatus={presence} onStatusChange={onPresenceChange} />
       ) : null}

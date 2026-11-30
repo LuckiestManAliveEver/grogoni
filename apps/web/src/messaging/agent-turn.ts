@@ -133,7 +133,13 @@ export function showFailedAgentReply(
   setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>,
   conversationId: string,
   messageId: string,
-  text: string
+  text: string,
+  /**
+   * The turn is retried from the outbox (the Edge path), which clears this notice. False: nothing
+   * retries it (a buyer message saved but unanswered; resending would duplicate it), so it is not
+   * marked as waiting and stays right under its message on every read (a voice call speaks it).
+   */
+  retrying = true
 ): void {
   setChatMessages((messages) => {
     const notice: ChatMessage = {
@@ -141,7 +147,7 @@ export function showFailedAgentReply(
       author: "grogoniclaw",
       body: text,
       status: "failed",
-      outboxState: "retrying",
+      ...(retrying ? { outboxState: "retrying" as const } : {}),
       createdAt: new Date().toISOString(),
       deviceOnlyIn: conversationId,
       deviceOnlyAfter: messageId

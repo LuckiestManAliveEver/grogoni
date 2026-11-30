@@ -113,7 +113,7 @@ import {
   hydrateMessagingOutbox,
   flushMessagingOutbox
 } from "../messaging/outbox";
-import { noteBubbleAccepted, notePendingSend } from "../messaging/recent-sends";
+import { noteBubbleAccepted, notePendingSend, showBubbleAccepted } from "../messaging/recent-sends";
 import type { SendOptions } from "../chat-surface-contracts";
 import { localAgentReply } from "../messaging/local-agent-reply";
 import { unsentSendStatus } from "../messaging/unsent-send-status";
@@ -706,28 +706,27 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       // one sendChatDraft noted as pending, so a thread read racing this send keeps the bubble.
       const clientMessageId = optimistic?.id ?? createClientMessageId("message");
       const createdAt = new Date().toISOString();
+      const bubble: ChatMessage = {
+        id: clientMessageId,
+        author: "merchant",
+        body: message,
+        ...(attachments.length ? { attachments } : {}),
+        createdAt,
+        status: "pending"
+      };
       setChatMessages((messages) =>
-        messages.some((item) => item.id === clientMessageId)
-          ? messages
-          : [
-              ...messages,
-              {
-                id: clientMessageId,
-                author: "merchant",
-                body: message,
-                ...(attachments.length ? { attachments } : {}),
-                createdAt,
-                status: "pending"
-              }
-            ]
+        messages.some((item) => item.id === clientMessageId) ? messages : [...messages, bubble]
       );
       setChatDraft("");
       setPendingAttachments([]);
       setReplyToMessageId(null);
       const reply = localAgentReply(activeConversationId, setChatMessages);
+      // Once the server has the message, a later failure (the daemon task, a reply) must not put
+      // its words back to be sent again: that would duplicate it.
+      let accepted: { id?: unknown } | null = null;
       try {
         if (activeConversationId)
-          await postJson("/v1/messages", {
+          accepted = await postJson<{ id?: unknown }>("/v1/messages", {
             conversationId: activeConversationId,
             clientMessageId,
             content: {
@@ -740,6 +739,8 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             replyToMessageId,
             clientTimestamp: createdAt
           });
+        if (typeof accepted?.id === "string")
+          showBubbleAccepted(setChatMessages, activeConversationId, bubble, accepted.id);
         onAccepted?.();
         setChatMessages((messages) =>
           messages.map((item) => (item.id === clientMessageId ? { ...item, status: "sent" } : item))
@@ -827,9 +828,18 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
           messages.map((item) => (item.id === clientMessageId ? { ...item, status: "sent" } : item))
         );
       } catch (error) {
-        setChatMessages((messages) => messages.filter((item) => item.id !== clientMessageId));
-        setChatDraft(message);
-        setPendingAttachments(attachments);
+        if (accepted === null) {
+          setChatMessages((messages) => messages.filter((item) => item.id !== clientMessageId));
+          setChatDraft(message);
+          setPendingAttachments(attachments);
+        } else if (activeConversationId && typeof accepted.id === "string")
+          showFailedAgentReply(
+            setChatMessages,
+            activeConversationId,
+            accepted.id,
+            "Saved, but I could not answer. Ask again.",
+            false
+          );
         setStatusMessage(getErrorMessage(error));
       }
       return;
@@ -1362,20 +1372,14 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
                         ).then((accepted) => {
                           // Saved from here: later failures must not mark it unsent or resend it.
                           persistedReceived = true;
-                          noteBubbleAccepted(
+                          showBubbleAccepted(
+                            setChatMessages,
                             `${payload.conversationId}`,
                             merchantMessage,
                             accepted.id
                           );
                           onAccepted?.();
                           removeMessagingOutboxEntry(activeSession.account.id, clientMessageId);
-                          setChatMessages((messages) =>
-                            messages.map((item) =>
-                              item.id === clientMessageId
-                                ? { ...item, id: accepted.id, status: "sent" }
-                                : item
-                            )
-                          );
                           performance.mark(`message.send.${clientMessageId}.ack`);
                           if (
                             performance.getEntriesByName(`message.send.${clientMessageId}.start`)

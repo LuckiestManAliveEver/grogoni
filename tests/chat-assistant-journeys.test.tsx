@@ -29,6 +29,9 @@ describe("buyer and seller assistant journeys", () => {
   let historyRefresh: () => Promise<void>;
   let requests: Array<{ path: string; method: string; body: Record<string, unknown> }>;
   let holdMessages: Promise<void> | null = null;
+  /** How many daemon task submissions fail with 503 before one succeeds. */
+  let daemonFailures = 0;
+  let daemonFailureStatus = 503;
   const search = vi.fn(async () => undefined);
   const session = {
     account: { id: "review-account" },
@@ -59,6 +62,8 @@ describe("buyer and seller assistant journeys", () => {
     localStorage.clear();
     historyRefresh = async () => undefined;
     holdMessages = null;
+    daemonFailures = 0;
+    daemonFailureStatus = 503;
     completed = false;
     attachments = [];
     requests = [];
@@ -75,6 +80,13 @@ describe("buyer and seller assistant journeys", () => {
         if (!(path === "/v1/daemon/tasks" && method === "GET"))
           requests.push({ path, method, body });
         let response: unknown;
+        if (path === "/v1/daemon/tasks" && method === "POST" && daemonFailures > 0) {
+          daemonFailures -= 1;
+          return new Response(JSON.stringify({ code: "daemon_down", message: "Daemon down." }), {
+            status: daemonFailureStatus,
+            headers: { "content-type": "application/json" }
+          });
+        }
         if (path === "/v1/daemon/tasks" && method === "POST")
           response = { task: { ...task(), runAt: body.runAt ?? task().runAt } };
         else if (path === "/v1/daemon/tasks" && method === "GET") response = { tasks: [] };
@@ -537,5 +549,134 @@ describe("buyer and seller assistant journeys", () => {
     expect(bubbles[0]!.id).toBe(sending!.body.clientMessageId);
     release();
     for (let index = 0; index < 5; index += 1) await act(async () => Promise.resolve());
+  });
+
+  describe("a buyer send the server accepted", () => {
+    const chat = {
+      conversation: { id: "buyer-chat", kind: "personal", activeShopId: null },
+      participants: [],
+      messages: []
+    } as unknown as ConversationView;
+    const settle = async () => {
+      for (let index = 0; index < 10; index += 1) await act(async () => Promise.resolve());
+    };
+    async function followUp(text: string) {
+      await mount("marketplace", null, chat);
+      await act(async () => send("Hello"));
+      await settle();
+      requests = [];
+      await act(async () => send(text));
+      await settle();
+    }
+
+    it("is shown under its server id with its client id kept, so a read of either copy shows it once", async () => {
+      await followUp("A basket costs 450 shillings. What do 3 baskets cost?");
+      const posted = requests.find((request) => request.path === "/v1/messages");
+      const bubble = messages.find((message) => message.body.startsWith("A basket"));
+      expect(bubble).toMatchObject({
+        id: "persisted",
+        clientMessageId: posted!.body.clientMessageId,
+        status: "sent"
+      });
+      const serverCopy = { ...bubble!, deviceOnlyIn: undefined };
+      for (const server of [[], [serverCopy]]) {
+        const read = applyThreadRead({
+          conversationId: "buyer-chat",
+          serverMessages: server,
+          known: [],
+          waiting: []
+        });
+        expect(
+          read(read(messages)).filter((message) => message.body.startsWith("A basket"))
+        ).toHaveLength(1);
+      }
+    });
+
+    it("retries the assistant task through a brief outage, with no second message", async () => {
+      await mount("marketplace", null, chat);
+      await act(async () => send("Hello"));
+      await settle();
+      requests = [];
+      daemonFailures = 1;
+      await act(async () => send("A basket costs 450 shillings. What do 3 baskets cost?"));
+      for (let step = 0; step < 4; step += 1) {
+        await act(async () => vi.advanceTimersByTimeAsync(2_000));
+        await settle();
+      }
+      const sent = requests.find((request) => request.path === "/v1/messages");
+      const tasks = requests.filter(
+        (request) =>
+          request.path === "/v1/daemon/tasks" &&
+          request.body.key === `chat:${String(sent?.body.clientMessageId)}`
+      );
+      expect(tasks).toHaveLength(2);
+      expect(new Set(tasks.map((request) => request.body.key)).size).toBe(1);
+      expect(requests.filter((request) => request.path === "/v1/messages")).toHaveLength(1);
+      expect(messages.some((message) => message.id.startsWith("agent-turn-failed-"))).toBe(false);
+    });
+
+    it("does not repeat a task the server refused for good", async () => {
+      await mount("marketplace", null, chat);
+      await act(async () => send("Hello"));
+      await settle();
+      requests = [];
+      daemonFailures = Number.POSITIVE_INFINITY;
+      daemonFailureStatus = 400;
+      await act(async () => send("A basket costs 450 shillings. What do 3 baskets cost?"));
+      for (let step = 0; step < 4; step += 1) {
+        await act(async () => vi.advanceTimersByTimeAsync(2_000));
+        await settle();
+      }
+      expect(requests.filter((request) => request.path === "/v1/daemon/tasks")).toHaveLength(1);
+      expect(messages.some((message) => message.id === "agent-turn-failed-persisted")).toBe(true);
+    });
+
+    it("stays sent when the assistant cannot be reached, says so under it, and is not resent", async () => {
+      await mount("marketplace", null, chat);
+      await act(async () => send("Hello"));
+      await settle();
+      requests = [];
+      daemonFailures = Number.POSITIVE_INFINITY;
+      await act(async () => send("A basket costs 450 shillings. What do 3 baskets cost?"));
+      for (let step = 0; step < 4; step += 1) {
+        await act(async () => vi.advanceTimersByTimeAsync(2_000));
+        await settle();
+      }
+      const bubbles = messages.filter((message) => message.body.startsWith("A basket"));
+      expect(bubbles).toHaveLength(1);
+      expect(bubbles[0]).toMatchObject({ id: "persisted", status: "sent" });
+      expect(draft).toBe("");
+      expect(requests.filter((request) => request.path === "/v1/messages")).toHaveLength(1);
+      // An agent notice under the saved message (a voice call speaks it and listens again).
+      const notice = messages.find((message) => message.id === "agent-turn-failed-persisted");
+      expect(notice).toMatchObject({ author: "grogoniclaw" });
+      expect(notice?.body).toBe("Saved, but I could not answer. Ask again.");
+      expect(messages.indexOf(notice!)).toBe(messages.indexOf(bubbles[0]!) + 1);
+      // Nothing retries it, so it is not marked as waiting, and later reads keep it in place
+      // (a waiting copy would be moved to the end of the thread on every read).
+      expect(notice?.outboxState).toBeUndefined();
+      const later = [
+        {
+          id: "persisted",
+          author: "merchant",
+          body: bubbles[0]!.body,
+          createdAt: "2026-10-16T20:00:01Z"
+        },
+        { id: "s3", author: "merchant", body: "Q again", createdAt: "2026-10-16T20:00:09Z" },
+        { id: "a3", author: "grogoniclaw", body: "Answer", createdAt: "2026-10-16T20:00:10Z" }
+      ] as ChatMessage[];
+      let thread = messages;
+      for (let read = 0; read < 3; read += 1)
+        thread = applyThreadRead({
+          conversationId: "buyer-chat",
+          serverMessages: later,
+          known: [],
+          waiting: []
+        })(thread);
+      const order = thread
+        .map((message) => message.id)
+        .filter((id) => ["persisted", "agent-turn-failed-persisted", "s3", "a3"].includes(id));
+      expect(order).toEqual(["persisted", "agent-turn-failed-persisted", "s3", "a3"]);
+    });
   });
 });

@@ -7,11 +7,7 @@ import type { ChatMessage } from "../apps/web/src/app-shell";
 import { mapConversationMessage } from "../apps/web/src/chat-message-plumbing";
 import { inferenceHistory } from "../apps/web/src/chat-device-only-messages";
 import { localRuntimeMessages } from "../apps/web/src/runtime-handoff";
-import {
-  VoiceCallButton,
-  newestAgentMessageId,
-  voiceCallPlacement
-} from "../apps/web/src/ChatVoiceCall";
+import { VoiceCallButton, VoiceCallTitle } from "../apps/web/src/ChatVoiceCall";
 import { VoiceCallPanel } from "../apps/web/src/VoiceCallPanel";
 import { AgentTitleRow } from "../apps/web/src/AgentTitleRow";
 import type { useConversationVoice } from "../apps/web/src/hooks/useConversationVoice";
@@ -172,7 +168,7 @@ describe("a call's record in the thread", () => {
 });
 
 describe("the agent's title row", () => {
-  const row = (presence: "online" | null, callButton: React.ReactNode = null) =>
+  const row = (presence: "online" | null) =>
     render(
       <AgentTitleRow
         assistantName={null}
@@ -180,17 +176,15 @@ describe("the agent's title row", () => {
         hasBusiness
         onOpenAssistant={() => {}}
         onOpenAgentProfile={() => {}}
-        callButton={callButton}
         presence={presence}
         onPresenceChange={() => {}}
       />
     );
 
-  it("puts the call icon right after the agent's name", () => {
-    const view = row(null, <button type="button">call</button>);
+  it("names the agent and, being per message, carries no call icon (the pinned title row does)", () => {
+    const view = row(null);
     expect([...view.querySelectorAll("button")].map((button) => button.textContent)).toEqual([
-      "Shopkeeper",
-      "call"
+      "Shopkeeper"
     ]);
   });
 
@@ -202,52 +196,17 @@ describe("the agent's title row", () => {
   });
 });
 
-describe("where the call icon goes", () => {
-  const agent = (id: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
-    id,
-    author: "grogoniclaw",
-    body: id,
-    ...extra
-  });
-
-  it("is the newest agent message, never a preview, a deleted reply or a server note", () => {
-    expect(
-      newestAgentMessageId([
-        agent("old"),
-        agent("newest"),
-        { id: "mine", author: "merchant", body: "hi" },
-        agent("agent-preview-live"),
-        agent("gone", { deletedAt: "2026-11-29T00:00:00Z" }),
-        { id: "note", author: "merchant", body: "Voice call", system: true }
-      ])
-    ).toBe("newest");
-    expect(newestAgentMessageId([{ id: "mine", author: "merchant", body: "hi" }])).toBeNull();
-  });
-
-  const button = { voice: voice(), available: true, agentName: "Shopkeeper" };
-
-  it("sits beside one message only, and heads the thread when the agent has not spoken", () => {
-    const spoken = voiceCallPlacement([agent("a"), agent("b")], button);
-    expect(spoken.beside("a")).toBeNull();
-    expect(spoken.beside("b")).not.toBeNull();
-    expect(spoken.title).toBeNull();
-    const silent = voiceCallPlacement([], button);
-    const view = render(<>{silent.title}</>);
-    expect(view.textContent).toBe("Shopkeeper");
-    expect(view.querySelector("button")!.getAttribute("aria-label")).toBe(
-      "Start voice call with Shopkeeper"
+describe("the agent chat's title row", () => {
+  it("shows the agent's name and the call icon, and explains why a call cannot start", () => {
+    const view = render(
+      <VoiceCallTitle voice={voice()} available={false} agentName="Shopkeeper" />
     );
-  });
-
-  it("is nowhere where calls are not offered (people chats, help topics, signed out)", () => {
-    const none = voiceCallPlacement(null, button);
-    expect(none.title).toBeNull();
-    expect(none.beside("anything")).toBeNull();
-  });
-
-  it("explains why it cannot start", () => {
-    const view = render(<VoiceCallButton voice={voice()} available={false} agentName="Juma" />);
-    expect(view.querySelector("button")!.title).toBe("Clear your message to call");
+    const row = view.querySelector(".voice-call-title")!;
+    expect(row.textContent).toBe("Shopkeeper");
+    const button = row.querySelector("button")!;
+    expect(button.getAttribute("aria-label")).toBe("Start voice call with Shopkeeper");
+    expect(button.disabled).toBe(true);
+    expect(button.title).toBe("Clear your message to call");
   });
 });
 

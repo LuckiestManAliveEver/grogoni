@@ -265,6 +265,13 @@ describe("chat with an agent reply that runs after the message was accepted", ()
         )
       )
     ).toBe(true);
+    // Accepted, the bubble shows under its server id and keeps the client id it was sent with, so
+    // a read of either copy matches it (and a voice call still knows it by that id).
+    const whilePending = result.seen.find((messages) =>
+      messages.some((item) => item.id === "agent-turn-pending-server-message-1")
+    );
+    const accepted = whilePending?.find((item) => item.id === "server-message-1");
+    expect(accepted?.clientMessageId).toEqual(expect.stringMatching(/^message-/u));
     const final = result.current();
     expect(final.map((item) => item.id)).toEqual(["server-message-1", "agent-reply-1"]);
     expect(final[1]).toMatchObject({ author: "grogoniclaw", body: "Sales are up this week." });
