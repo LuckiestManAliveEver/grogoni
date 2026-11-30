@@ -6,6 +6,7 @@ import type { MarketplaceModeCard as Marketplace } from "./MarketplaceModeCard";
 import type { MerchantWorkspaceDashboard as Dashboard } from "./MerchantWorkspaceDashboard";
 import type { NetworkSyncNestedCard as Network } from "./NetworkSyncNestedCard";
 import type { StorefrontPreviewCard as Storefront } from "./StorefrontPreviewCard";
+import type { VoiceCallEnded as CallEnded, VoiceCallPanel as VoiceCall } from "./VoiceCallPanel";
 import { LazyModuleErrorBoundary } from "./LazyModuleErrorBoundary";
 import { loadLazyModuleWithRecovery } from "./lazy-module-recovery";
 
@@ -93,6 +94,24 @@ export const StorefrontPreviewCard = deferred<ComponentProps<typeof Storefront>>
       import("./StorefrontPreviewCard").then((module) => ({
         default: module.StorefrontPreviewCard
       }))
+    )
+  )
+);
+export const VoiceCallPanel = deferred<ComponentProps<typeof VoiceCall>>(
+  "voice-call",
+  "voice call",
+  lazy(() =>
+    loadLazyModuleWithRecovery("voice-call", () =>
+      import("./VoiceCallPanel").then((module) => ({ default: module.VoiceCallPanel }))
+    )
+  )
+);
+export const VoiceCallEnded = deferred<ComponentProps<typeof CallEnded>>(
+  "voice-call-ended",
+  "call notice",
+  lazy(() =>
+    loadLazyModuleWithRecovery("voice-call-ended", () =>
+      import("./VoiceCallPanel").then((module) => ({ default: module.VoiceCallEnded }))
     )
   )
 );

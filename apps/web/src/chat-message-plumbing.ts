@@ -104,6 +104,11 @@ export function mapConversationMessage(
     id: message.id,
     // Lets a refresh recognize a message this device queued and the server has since received.
     ...(message.clientMessageId ? { clientMessageId: message.clientMessageId } : {}),
+    // A server text note (a call's record, a member added). A server message with a card (a
+    // status broadcast, a checkout) keeps rendering as its card.
+    ...(message.author === "system" && message.content.type === "text"
+      ? { system: true as const }
+      : {}),
     author:
       message.authorId === session.user.id
         ? "merchant"

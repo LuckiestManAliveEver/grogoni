@@ -210,6 +210,15 @@ import {
 import type { Cp2Snapshot, SessionRecord } from "../../store.js";
 import type { ConversationAttachmentBlobStore } from "../../conversation-attachment-blob-store.js";
 import {
+  isVoiceCallRecord,
+  voiceCallMaximumAgeMs,
+  voiceCallMaximumMs,
+  voiceCallRecordIdentity,
+  voiceCallRecordKey,
+  voiceCallRecordText,
+  voiceCallRecordWindow
+} from "./voice-call-record.js";
+import {
   connectedMailboxView,
   hashCustomerCapability,
   isBase64Url,
@@ -4741,7 +4750,10 @@ export class MessagingDomain {
         ? messages.slice(0, current)
         : messages.filter((message) => Date.parse(message.createdAt) < submittedAt.getTime());
     return previous
-      .filter((message) => !message.deletedAt && message.content.type === "text")
+      .filter(
+        (message) =>
+          !message.deletedAt && message.content.type === "text" && !isVoiceCallRecord(message)
+      )
       .slice(-24)
       .flatMap((message): RuntimeModelConversationMessage[] =>
         message.content.type === "text"
@@ -4772,6 +4784,7 @@ export class MessagingDomain {
           message.id !== excludeMessageId &&
           !(Date.parse(message.createdAt) > before) &&
           message.deletedAt === null &&
+          !isVoiceCallRecord(message) &&
           (message.content.type === "text" || message.content.type === "confirmation")
       )
       .slice(-12)
@@ -5642,6 +5655,10 @@ export class MessagingDomain {
     const editedAt = new Date(
       Math.max(now.getTime(), Number.isFinite(previousEditMs) ? previousEditMs + 1 : 0)
     ).toISOString();
+    // A server-authored message (a call's record, a member added, a status card) carries the
+    // caller's id as its author but is not theirs to rewrite.
+    if ((input.content !== undefined || input.text !== undefined) && current.author === "system")
+      throw new Cp2Error(403, "message_edit_forbidden", "This message cannot be edited.");
     if (input.content !== undefined) {
       if (current.authorId !== session.user.id || current.deletedAt) {
         throw new Cp2Error(
@@ -5733,6 +5750,146 @@ export class MessagingDomain {
       now
     );
     return this.typingForConversation(input.conversationId, now, session.user.id);
+  }
+
+  /**
+   * Closes a hands-free voice call in an agent chat with a server-authored record. The call's
+   * words are already in the thread as ordinary text messages (each utterance was sent as one, and
+   * each reply is the agent's text), so the record is only the marker: when, how long, how many
+   * spoken messages. Idempotent per caller and call id, so a retried request adds one record.
+   */
+  recordVoiceCall(input: {
+    sessionId: string | null;
+    conversationId: string;
+    callId: string;
+    startedAt: string;
+    endedAt: string;
+    /** The clientMessageIds of the messages the call sent, one per utterance. */
+    messageIds: string[];
+    /** Record what has arrived even if some messages never will (the client's last resort). */
+    allowPartial?: boolean;
+    now?: Date;
+  }): ConversationMessageSummary {
+    const now = input.now ?? new Date();
+    const session = this.deps.requirePinVerifiedSession(input.sessionId, now);
+    const conversation = this.requireAccountConversation(input.conversationId, session.account.id);
+    if (this.conversationType(conversation) !== "DAEMON" || conversation.helpTopic) {
+      throw new Cp2Error(
+        400,
+        "voice_call_unavailable",
+        "Voice calls are available in agent chats only."
+      );
+    }
+    // The device's clock only measures the call's length; when it happened comes from the
+    // server's own timestamps on the call's messages, so a skewed device clock changes nothing.
+    const durationMs = Date.parse(input.endedAt) - Date.parse(input.startedAt);
+    const requested = new Set(input.messageIds);
+    if (
+      !/^[A-Za-z0-9_-]{8,80}$/u.test(input.callId) ||
+      !Number.isFinite(durationMs) ||
+      durationMs < 0 ||
+      durationMs > voiceCallMaximumMs ||
+      requested.size === 0 ||
+      requested.size > 1_000
+    ) {
+      throw new Cp2Error(400, "voice_call_invalid", "The voice call record is invalid.");
+    }
+    const identity = voiceCallRecordIdentity(session.user.id, input.callId);
+    const thread = this.messagesForConversation(conversation.id);
+    const existing = thread.find((message) => message.idempotencyKey?.startsWith(identity));
+    if (existing) return existing;
+    // Only the caller's own text messages that the call named count. Missing ones are still in
+    // the device's outbox (a call ended offline): the client keeps the record and retries.
+    const spoken = thread.filter(
+      (message) =>
+        message.author === "user" &&
+        message.authorId === session.user.id &&
+        !message.deletedAt &&
+        message.content.type === "text" &&
+        requested.has(message.clientMessageId)
+    );
+    if (spoken.length === 0 && input.allowPartial) {
+      // The client has stopped waiting and none ever arrived: there is nothing to record.
+      throw new Cp2Error(
+        400,
+        "voice_call_messages_missing",
+        "None of the call's messages arrived."
+      );
+    }
+    if (spoken.length === 0 || (spoken.length < requested.size && !input.allowPartial)) {
+      throw new Cp2Error(
+        409,
+        "voice_call_messages_pending",
+        "The call's messages have not all arrived yet.",
+        true
+      );
+    }
+    const times = spoken.map((message) => Date.parse(message.createdAt));
+    const window = { started: Math.min(...times), ended: Math.max(...times) };
+    if (window.ended < now.getTime() - voiceCallMaximumAgeMs) {
+      throw new Cp2Error(400, "voice_call_invalid", "The voice call is too old to record.");
+    }
+    // A message belongs to one call: a record whose messages fall in (or on the edge of) another
+    // record's stretch of time is refused, so no message can be counted twice.
+    const overlapping = thread.some((message) => {
+      if (!isVoiceCallRecord(message) || message.authorId !== session.user.id) return false;
+      const other = voiceCallRecordWindow(message.idempotencyKey);
+      return other !== null && other.started <= window.ended && window.started <= other.ended;
+    });
+    if (overlapping) {
+      throw new Cp2Error(409, "voice_call_overlap", "A voice call is already recorded then.");
+    }
+    const id = randomUUID();
+    const message: ConversationMessageSummary = {
+      id,
+      conversationId: conversation.id,
+      clientMessageId: id,
+      idempotencyKey: voiceCallRecordKey(session.user.id, input.callId, window),
+      author: "system",
+      authorId: session.user.id,
+      content: { type: "text", text: voiceCallRecordText(durationMs, spoken.length) },
+      status: "delivered",
+      selectedChannel: "grogoni",
+      actualChannel: "grogoni",
+      sentAt: now.toISOString(),
+      deliveredAt: now.toISOString(),
+      readAt: now.toISOString(),
+      clientTimestamp: input.endedAt,
+      createdAt: now.toISOString(),
+      deletedAt: null
+    };
+    this.conversationMessages.set(message.id, message);
+    const updated = { ...conversation, updatedAt: now.toISOString() };
+    this.conversations.set(conversation.id, updated);
+    this.recordConversationSyncForParticipants(
+      conversation.id,
+      "conversations",
+      conversation.id,
+      updated,
+      now
+    );
+    this.recordConversationSyncForParticipants(
+      conversation.id,
+      "conversation_messages",
+      message.id,
+      message,
+      now
+    );
+    // The trace: one audit event per call, with its length and size and never its words.
+    this.deps.recordAuditEvent({
+      type: "conversation.voice_call_recorded",
+      aggregateType: "conversation",
+      aggregateId: conversation.id,
+      actorId: session.user.id,
+      occurredAt: now.toISOString(),
+      payload: {
+        messageId: message.id,
+        durationSeconds: Math.round(durationMs / 1000),
+        spokenMessages: spoken.length,
+        requestedMessages: requested.size
+      }
+    });
+    return message;
   }
 
   createPublicStorefrontSession(input: {

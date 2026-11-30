@@ -31,8 +31,6 @@ export function ChatComposer({
   activeAgentName,
   audienceLabel,
   agentControlsAvailable = true,
-  conversationVoice,
-  conversationVoiceAvailable = false,
   pendingAttachments,
   replyToMessageId,
   selectedConversationTitle,
@@ -270,7 +268,7 @@ export function ChatComposer({
               </button>
             ) : null}
             <VoiceLanguageSelect />
-            {conversationVoice?.enabled ? null : <VoiceInputButton voiceInput={voiceInput} />}
+            <VoiceInputButton voiceInput={voiceInput} />
             <button
               className="send-button"
               type="button"
@@ -289,12 +287,7 @@ export function ChatComposer({
             </button>
           </div>
         </div>
-        <VoiceNoteBar
-          voiceNote={voiceNote}
-          voiceInput={voiceInput}
-          conversationVoice={agentControlsAvailable ? conversationVoice : undefined}
-          conversationVoiceAvailable={conversationVoiceAvailable}
-        />
+        <VoiceNoteBar voiceNote={voiceNote} voiceInput={voiceInput} />
         {sendWhenOpen !== null ? (
           <small className="external-share-notice" role="status">
             Sends as soon as this chat opens.
@@ -323,7 +316,7 @@ export function ChatComposer({
           sendViaLabel={sendViaLabel}
           onClose={() => setMessageActionsOpen(false)}
           onAttachFiles={() => runMessageAction(() => fileInputRef.current?.click())}
-          {...(conversationVoice?.enabled ? {} : voiceNote.actionProps(runMessageAction))}
+          {...voiceNote.actionProps(runMessageAction)}
           {...(agentControlsAvailable
             ? { onOpenCommand: () => runMessageAction(() => updateLiveDraft("#")) }
             : {})}

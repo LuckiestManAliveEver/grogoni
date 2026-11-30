@@ -92,6 +92,14 @@ interface CreateMessageBody {
   };
 }
 
+interface VoiceCallBody {
+  callId?: unknown;
+  startedAt?: unknown;
+  endedAt?: unknown;
+  messageIds?: unknown;
+  allowPartial?: unknown;
+}
+
 interface MessageHandoffBody {
   businessId?: string | null;
   conversationId?: string | null;
@@ -1652,6 +1660,30 @@ export function registerMessagingRoutes(
             typing: parseBoolean(request.body.typing, "typing")
           })
         };
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/v1/conversations/:conversationId/voice-calls",
+    async (request: FastifyRequest<{ Params: ConversationParams; Body: VoiceCallBody }>, reply) => {
+      try {
+        const body = parseRequestBody(request.body);
+        const message = store.recordVoiceCall({
+          sessionId: readSessionCookie(request.headers.cookie),
+          conversationId: parseString(request.params.conversationId, "conversationId"),
+          callId: parseString(body.callId, "callId"),
+          startedAt: parseIsoTimestamp(body.startedAt, "startedAt"),
+          endedAt: parseIsoTimestamp(body.endedAt, "endedAt"),
+          messageIds: parseStringArray(body.messageIds, "messageIds", 1_000),
+          ...(body.allowPartial === undefined
+            ? {}
+            : { allowPartial: parseBoolean(body.allowPartial, "allowPartial") })
+        });
+        reply.header("cache-control", "no-store");
+        return { message };
       } catch (error) {
         return sendCp2Error(reply, error);
       }

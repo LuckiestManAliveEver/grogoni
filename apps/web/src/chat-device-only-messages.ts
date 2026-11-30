@@ -280,6 +280,8 @@ export function inferenceHistory(
     .filter(
       (message) =>
         (message.author === "merchant" || message.author === "grogoniclaw") &&
+        // A server note (a voice call's record) is not something the person said.
+        !message.system &&
         (message.deviceOnlyIn === undefined ||
           (message.keptSend === true &&
             message.status !== "failed" &&

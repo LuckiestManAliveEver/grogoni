@@ -128,7 +128,7 @@ export async function runtimeHandoffController(): Promise<RuntimeHandoffControll
 
 export function localRuntimeMessages(messages: ChatMessage[]): LocalRuntimeMessage[] {
   return messages
-    .filter((message) => message.author !== "contact")
+    .filter((message) => message.author !== "contact" && !message.system)
     .map((message) => ({
       id: message.id,
       role: message.author === "merchant" ? "user" : "assistant",

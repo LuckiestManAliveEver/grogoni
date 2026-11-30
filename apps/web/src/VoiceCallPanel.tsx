@@ -1,0 +1,92 @@
+import { useEffect, useState, type ReactNode } from "react";
+import type { useConversationVoice } from "./hooks/useConversationVoice";
+import { formatRecordingTime } from "./messaging/voice-note";
+
+const callStatus = {
+  off: "Call ended",
+  opening: "Connecting…",
+  listening: "Listening",
+  transcribing: "Got it…",
+  queued: "Waiting for the previous reply…",
+  waiting: "Working on it…",
+  speaking: "Speaking",
+  failed: "Call ended"
+} as const;
+
+/**
+ * The chat during a voice call. The thread above stays as the live text transcript (and shows any
+ * card the agent needs confirmed); this panel takes the composer's place until the call ends.
+ */
+export function VoiceCallPanel({
+  voice,
+  agentName
+}: {
+  voice: ReturnType<typeof useConversationVoice>;
+  agentName: string;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!voice.startedAt) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [voice.startedAt]);
+  const elapsed = voice.startedAt ? now - voice.startedAt.getTime() : 0;
+  return (
+    <section
+      className={`voice-call-panel voice-call-${voice.state}`}
+      aria-label={`Voice call with ${agentName}`}
+    >
+      <div className="voice-call-orb" aria-hidden="true">
+        <span>{agentName.trim().slice(0, 1).toUpperCase() || "A"}</span>
+      </div>
+      <strong className="voice-call-name">{agentName}</strong>
+      <p className="voice-call-status">
+        <span role="status">{voice.error ?? callStatus[voice.state]}</span>
+        {voice.startedAt ? (
+          <>
+            {" · "}
+            <span role="timer" aria-live="off" aria-label="Call length">
+              {formatRecordingTime(elapsed)}
+            </span>
+          </>
+        ) : null}
+      </p>
+      {voice.heard ? <p className="voice-call-heard">You said: “{voice.heard}”</p> : null}
+      <div className="voice-call-actions">
+        {voice.state === "speaking" ? (
+          <button type="button" className="secondary" onClick={voice.bargeIn}>
+            Interrupt
+          </button>
+        ) : null}
+        <button type="button" className="voice-call-end" onClick={() => void voice.toggle()}>
+          <span className="call-icon" aria-hidden="true" />
+          End call
+        </button>
+      </div>
+      <small className="voice-call-note">
+        What you say is sent as text and stays in this chat after the call.
+      </small>
+    </section>
+  );
+}
+
+/** After a call ended with a reason: the reason, until dismissed, above the composer. */
+export function VoiceCallEnded({
+  voice,
+  children
+}: {
+  voice: Pick<ReturnType<typeof useConversationVoice>, "error" | "dismissError">;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <p className="voice-call-ended" role="status">
+        {voice.error}{" "}
+        <button type="button" className="secondary" onClick={voice.dismissError}>
+          Dismiss
+        </button>
+      </p>
+      {children}
+    </>
+  );
+}

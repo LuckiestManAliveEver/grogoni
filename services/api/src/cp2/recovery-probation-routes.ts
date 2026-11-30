@@ -223,6 +223,7 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /v1/conversations/:conversationId/messages/:messageId/regenerate",
   "POST /v1/conversations/:conversationId/restore",
   "POST /v1/conversations/:conversationId/typing",
+  "POST /v1/conversations/:conversationId/voice-calls",
   "POST /v1/conversations/recycle-bin/empty",
   "POST /v1/devices/native-sms/commands/:commandId/acknowledge",
   "POST /v1/devices/native-sms/commands/:commandId/result",

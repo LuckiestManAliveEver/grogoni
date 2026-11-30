@@ -1,7 +1,5 @@
 import { useVoiceNoteRecorder } from "./hooks/useVoiceNoteRecorder";
 import { formatRecordingTime } from "./messaging/voice-note";
-import { ConversationVoiceControls } from "./ConversationVoiceControls";
-import type { useConversationVoice } from "./hooks/useConversationVoice";
 
 /**
  * The composer's voice-note recorder. A recording becomes a pending attachment through
@@ -21,9 +19,7 @@ export function useComposerVoiceNote(onAddAttachmentFiles?: (files: File[]) => v
 /** The composer's recording bar (timer, Cancel, Stop and attach) and why a recording failed. */
 export function VoiceNoteBar({
   voiceNote,
-  voiceInput,
-  conversationVoice,
-  conversationVoiceAvailable = false
+  voiceInput
 }: {
   voiceNote: ReturnType<typeof useVoiceNoteRecorder>;
   /** Dictation (useVoiceInput): its listening state or error shows here too. */
@@ -35,23 +31,9 @@ export function VoiceNoteBar({
     canRetry?: boolean;
     retry?: () => void;
   };
-  conversationVoice?: ReturnType<typeof useConversationVoice> | undefined;
-  conversationVoiceAvailable?: boolean;
 }) {
   return (
     <>
-      {conversationVoice ? (
-        <ConversationVoiceControls
-          voice={conversationVoice}
-          available={
-            conversationVoiceAvailable &&
-            !voiceInput?.starting &&
-            !voiceInput?.listening &&
-            !voiceInput?.transcribing &&
-            voiceNote.state === "idle"
-          }
-        />
-      ) : null}
       {voiceInput?.listening || voiceInput?.transcribing || voiceInput?.error ? (
         <small role="status">
           {voiceInput.error ??

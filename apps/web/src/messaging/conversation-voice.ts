@@ -1,3 +1,11 @@
+import type { ChatMessage } from "../app-shell";
+import type * as Self from "./conversation-voice";
+import { agentPreviewIdPrefix } from "../inference/agent-turn-preview";
+import { ApiRequestError } from "../lib/api";
+import { watchVoiceActivity } from "./voice-activity";
+import { readVoiceLanguage } from "./voice-language";
+import { startConversationRecording } from "./voice-note";
+import { DictationError, postVoice, transcribeRecording } from "./voice-speech";
 import { StreamedSpeech } from "./streamed-speech";
 import type { VoiceNoteRecording } from "./voice-note";
 import type { SpeechPlayback } from "./voice-speech";
@@ -20,7 +28,13 @@ export interface ConversationVoiceDependencies {
   replyTimeoutMs?: number;
 }
 
+/** A transcription failure that retrying cannot fix (voice off, offline, quota): ends the call. */
+export class ConversationVoiceStop extends Error {}
+
 export const conversationReplyTimeoutNotice = "No reply arrived. Listening again.";
+export const conversationRetryNotice = "Didn't catch that. Listening again.";
+/** A call outlives a dropped upload; this many failed transcriptions in a row end it. */
+export const conversationTranscriptionAttempts = 3;
 
 /** One explicitly enabled hands-free session. It owns all recording and playback resources. */
 export class ConversationVoice {
@@ -36,12 +50,14 @@ export class ConversationVoice {
   private reply: StreamedSpeech | null = null;
   private pendingText: string | null = null;
   private replyTimer: ReturnType<typeof setTimeout> | null = null;
+  private failedTranscriptions = 0;
 
   constructor(private readonly deps: ConversationVoiceDependencies) {}
 
   start(): void {
     if (this.state !== "off") return;
     this.generation += 1;
+    this.failedTranscriptions = 0;
     void this.openCapture(false);
   }
 
@@ -81,14 +97,37 @@ export class ConversationVoice {
     }
   }
 
+  /**
+   * The last utterance never left the device (its send failed): stop waiting for a reply that
+   * will not come and listen again, saying why.
+   */
+  sendFailed(notice: string): void {
+    if (this.state !== "waiting" || this.reply) return;
+    this.clearReplyTimer();
+    this.deps.changed(this.state, notice);
+    void this.openCapture(false);
+  }
+
   preview(text: string): void {
-    if (this.state !== "waiting" && this.state !== "speaking") return;
+    if (!this.canSpeak()) return;
     this.ensureReply().preview(text);
   }
 
+  /** A finished agent message. A turn may finish with several; each is spoken in order. */
   final(text: string): void {
-    if (this.state !== "waiting" && this.state !== "speaking") return;
-    this.ensureReply().final(text);
+    if (!this.canSpeak()) return;
+    const reply = this.ensureReply();
+    if (reply.finalized) reply.more(text);
+    else reply.final(text);
+  }
+
+  /**
+   * Replies are spoken while waiting or speaking, and also when one arrives late (after the
+   * no-reply notice) while the microphone listens, as long as the person has not started talking.
+   */
+  private canSpeak(): boolean {
+    if (this.state === "waiting" || this.state === "speaking") return true;
+    return this.state === "listening" && !this.heardSpeech;
   }
 
   /** A failed or silent agent turn must not leave the session waiting with the microphone shut. */
@@ -200,12 +239,21 @@ export class ConversationVoice {
       const text = (await this.deps.transcribe(file, controller.signal)).trim();
       if (session !== this.generation) return;
       this.upload = null;
+      this.failedTranscriptions = 0;
       if (!text) return void this.openCapture(false);
       this.pendingText = text;
       this.setState("queued");
       this.readyToSend();
-    } catch {
-      if (session === this.generation) this.fail("Could not transcribe your speech.");
+    } catch (error) {
+      if (session !== this.generation) return;
+      this.upload = null;
+      if (error instanceof ConversationVoiceStop) return this.fail(error.message);
+      // One dropped upload or provider hiccup must not hang up the call.
+      this.failedTranscriptions += 1;
+      if (this.failedTranscriptions >= conversationTranscriptionAttempts)
+        return this.fail("Could not transcribe your speech.");
+      this.deps.changed(this.state, conversationRetryNotice);
+      void this.openCapture(false);
     }
   }
 
@@ -229,4 +277,416 @@ export class ConversationVoice {
     this.state = state;
     this.deps.changed(state, error);
   }
+}
+
+/** One finished call, as POST /v1/conversations/:id/voice-calls takes it. */
+export interface VoiceCallRecord {
+  callId: string;
+  conversationId: string;
+  /** Only this account sends it: a queue on a shared device never mixes people's calls. */
+  accountId: string;
+  startedAt: string;
+  endedAt: string;
+  /** The clientMessageIds of the call's messages; the server counts the ones it received. */
+  messageIds: string[];
+}
+
+/** Where unsent records wait on this device (the hook owns the storage key). */
+export interface VoiceCallQueue {
+  read(): string | null;
+  write(value: string | null): void;
+}
+
+type Post = (path: string, body: Record<string, unknown>) => Promise<unknown>;
+
+const queueLimit = 20;
+const partialAfterMs = 24 * 60 * 60 * 1000;
+const queueMaximumAgeMs = 7 * 24 * 60 * 60 * 1000;
+
+function readQueue(queue: VoiceCallQueue, now: number): VoiceCallRecord[] {
+  try {
+    const parsed: unknown = JSON.parse(queue.read() ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is VoiceCallRecord =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as VoiceCallRecord).callId === "string" &&
+        typeof (item as VoiceCallRecord).conversationId === "string" &&
+        typeof (item as VoiceCallRecord).accountId === "string" &&
+        Array.isArray((item as VoiceCallRecord).messageIds) &&
+        now - Date.parse((item as VoiceCallRecord).endedAt) < queueMaximumAgeMs
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeQueue(queue: VoiceCallQueue, records: VoiceCallRecord[]): void {
+  try {
+    queue.write(records.length ? JSON.stringify(records.slice(-queueLimit)) : null);
+  } catch {
+    // Storage full or blocked: the record is only lost if this device also cannot send it now.
+  }
+}
+
+/**
+ * A refusal that will never change (an invalid record, someone else's chat): stop sending it.
+ * Signed out (401), PIN needed (403), timeouts, "messages still arriving" (409) and rate limits
+ * pass with time.
+ */
+function isFinalRefusal(error: unknown): boolean {
+  if (!(error instanceof ApiRequestError)) return false;
+  if ([401, 403, 408, 429].includes(error.status)) return false;
+  if (error.code === "voice_call_messages_pending") return false;
+  return error.status >= 400 && error.status < 500;
+}
+
+/**
+ * Sends every waiting record, oldest first. A sent or finally refused record leaves the queue; one
+ * that could not be sent yet (offline, server error, its spoken messages still in the outbox)
+ * stays for the next attempt: the next call's end, the next app start, or coming back online.
+ * The call id makes a repeat add one record, never two.
+ */
+export async function flushVoiceCalls(
+  post: Post,
+  queue: VoiceCallQueue,
+  accountId: string
+): Promise<number> {
+  for (const record of readQueue(queue, Date.now())) {
+    if (record.accountId !== accountId) continue;
+    const { callId, startedAt, endedAt, messageIds } = record;
+    const body = { callId, startedAt, endedAt, messageIds };
+    // After a day, a message that never arrived is not coming: record the ones that did.
+    const allowPartial = Date.now() - Date.parse(record.endedAt) > partialAfterMs;
+    try {
+      await post(`/v1/conversations/${encodeURIComponent(record.conversationId)}/voice-calls`, {
+        ...body,
+        ...(allowPartial ? { allowPartial: true } : {})
+      });
+    } catch (error) {
+      if (!isFinalRefusal(error)) continue;
+    }
+    writeQueue(
+      queue,
+      readQueue(queue, Date.now()).filter((item) => item.callId !== record.callId)
+    );
+  }
+  return readQueue(queue, Date.now()).filter((item) => item.accountId === accountId).length;
+}
+
+/** Keeps the call's record on the device first, then sends what is waiting. */
+export async function saveVoiceCall(
+  post: Post,
+  record: VoiceCallRecord,
+  queue: VoiceCallQueue
+): Promise<number> {
+  const waiting = readQueue(queue, Date.now()).filter((item) => item.callId !== record.callId);
+  writeQueue(queue, [...waiting, record]);
+  return flushVoiceCalls(post, queue, record.accountId);
+}
+
+// What a call does with the chat's messages. These run only during a call, so they live here,
+// loaded with the call, rather than in the hook every chat loads.
+
+export interface Utterance {
+  text: string;
+  /** The thread's message keys before it was sent, so an older identical message is not it. */
+  before: Set<string>;
+  /** Its message's key once it appears in the thread (follows the copy that replaces it). */
+  key: string | null;
+  /** The key it first appeared under: the clientMessageId its send used, which the server keeps. */
+  clientId: string | null;
+  fate: UtteranceFate;
+}
+
+/**
+ * "pending": not in the thread yet, or in flight. "server": the server has it. "outbox": queued
+ * on this device to be sent. "local": kept on this device by design (a buyer's marketplace
+ * search), never sent. "failed": it will not reach the server (send failed, removed, refused).
+ */
+export type UtteranceFate = "pending" | "server" | "outbox" | "local" | "failed";
+
+/** A message's identity across its local and server copies (the server keeps the client id). */
+export const keyOf = (message: ChatMessage) => message.clientMessageId ?? message.id;
+
+export function utteranceFate(
+  message: ChatMessage | undefined,
+  previous: UtteranceFate
+): UtteranceFate {
+  if (previous === "server") return previous;
+  // A device-only turn the app then sends (a buyer's first message) becomes the server's copy.
+  if (message?.clientMessageId !== undefined && message.clientMessageId !== message.id)
+    return "server";
+  if (previous === "local") return previous;
+  if (!message) return previous === "pending" ? "failed" : previous;
+  if (message.outboxState === "rejected") return "failed";
+  if (message.outboxState !== undefined || message.keptSend) return "outbox";
+  if (message.deviceOnlyIn !== undefined) return "local";
+  if (message.status === "failed") return "failed";
+  return "pending";
+}
+
+/** Utterances a call's record can name: those the server has or will receive. */
+export const recordable = (utterance: Utterance) =>
+  utterance.clientId !== null &&
+  (utterance.fate === "server" || utterance.fate === "outbox" || utterance.fate === "pending");
+
+export const sendFailedNotice = "Couldn't send that. It is in the message box. Listening again.";
+
+/**
+ * Stand-ins that are not the agent's words: the Edge turn's "Working on a reply…" and the
+ * on-device stream's empty "…" before its first token.
+ */
+export function isPlaceholder(message: ChatMessage): boolean {
+  return message.id.startsWith("agent-turn-pending-") || message.body.trim() === "…";
+}
+
+/**
+ * Follows each utterance to its message: by key, or (when a copy replaces it without the
+ * client's id) by its words, new since it was sent and not another utterance's. Calls onFailed
+ * once for each that will not reach the server.
+ */
+export function trackUtterances(
+  utterances: Utterance[],
+  messages: ChatMessage[],
+  onFailed: () => void
+): void {
+  const shownFor = (utterance: Utterance) =>
+    messages.find(
+      (message) =>
+        message.author === "merchant" &&
+        !message.system &&
+        message.body === utterance.text &&
+        !utterance.before.has(keyOf(message)) &&
+        !utterances.some((other) => other !== utterance && other.key === keyOf(message))
+    );
+  for (const utterance of utterances) {
+    if (utterance.key === null) {
+      const shown = shownFor(utterance);
+      if (!shown) continue;
+      utterance.key = keyOf(shown);
+      utterance.clientId = utterance.key;
+    }
+    let message = messages.find((item) => keyOf(item) === utterance.key);
+    if (!message) {
+      message = shownFor(utterance);
+      if (message) utterance.key = keyOf(message);
+    }
+    const fate = utteranceFate(message, utterance.fate);
+    if (fate === "failed" && utterance.fate !== "failed") onFailed();
+    utterance.fate = fate;
+  }
+}
+
+/**
+ * Hands the agent's new messages to speech, each once (by key, so a local copy replaced by the
+ * server's is not spoken again). Stand-ins are skipped; one still being written is previewed.
+ */
+export function routeReplies(
+  messages: ChatMessage[],
+  turn: {
+    seen: Set<string>;
+    spoken: Set<string>;
+    busy: boolean;
+    voice: Pick<ConversationVoice, "preview" | "final">;
+  }
+): void {
+  for (const message of messages) {
+    if (
+      message.author !== "grogoniclaw" ||
+      turn.seen.has(keyOf(message)) ||
+      turn.spoken.has(keyOf(message)) ||
+      isPlaceholder(message)
+    )
+      continue;
+    if (
+      message.id.startsWith(agentPreviewIdPrefix) ||
+      (message.id.startsWith("inference-agent-") && turn.busy)
+    ) {
+      turn.voice.preview(message.body);
+      return;
+    }
+    turn.spoken.add(keyOf(message));
+    turn.voice.final(message.body);
+  }
+}
+
+/** Transcribes for a call; a failure retrying cannot fix (voice off, offline, quota) ends it. */
+export async function transcribeForCall(file: File, signal: AbortSignal): Promise<string> {
+  try {
+    return await transcribeRecording(postVoice, file, {
+      signal,
+      language: readVoiceLanguage(),
+      online: globalThis.navigator?.onLine !== false
+    });
+  } catch (caught) {
+    if (
+      caught instanceof DictationError &&
+      (caught.reason === "unavailable" || caught.reason === "offline" || caught.reason === "quota")
+    )
+      throw new ConversationVoiceStop(
+        caught.reason === "unavailable"
+          ? "Voice calls are not available on this server."
+          : caught.message
+      );
+    throw caught;
+  }
+}
+
+/** Retries for a record the server could not take yet (its messages still arriving). */
+const retryDelaysMs = [10_000, 60_000];
+
+/**
+ * Sends call records for the signed-in account and retries a record the server cannot take yet
+ * after 10 s and 60 s; after that, the next app start or reconnect sends it. Once closed (the chat
+ * closed or the account changed) it schedules nothing: a timer must never send under whoever is
+ * signed in later.
+ */
+export class CallRecords {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private attempt = 0;
+  private closed = false;
+
+  constructor(
+    private readonly post: Post,
+    private readonly queue: VoiceCallQueue,
+    private readonly accountId: () => string | null
+  ) {}
+
+  async flush(): Promise<void> {
+    const accountId = this.accountId();
+    if (this.closed || accountId === null) return;
+    this.settle(await flushVoiceCalls(this.post, this.queue, accountId));
+  }
+
+  async save(record: VoiceCallRecord): Promise<void> {
+    this.attempt = 0;
+    this.settle(await saveVoiceCall(this.post, record, this.queue));
+  }
+
+  close(): void {
+    this.closed = true;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  private settle(remaining: number): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    const delay = retryDelaysMs[this.attempt];
+    if (this.closed || remaining === 0 || delay === undefined) return;
+    this.attempt += 1;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.flush();
+    }, delay);
+  }
+}
+
+export const newCallId = () =>
+  globalThis.crypto?.randomUUID?.() ??
+  `call-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** A call wired to this browser's microphone, voice-activity detection and transcription. */
+export function createCallVoice(
+  deps: Pick<ConversationVoiceDependencies, "send" | "speech" | "changed">
+): ConversationVoice {
+  return new ConversationVoice({
+    ...deps,
+    record: () => startConversationRecording(),
+    watch: (recording, onActivity, onFailure) => {
+      if (!recording.stream) throw new Error("Microphone stream unavailable.");
+      return watchVoiceActivity(recording.stream, onActivity, onFailure);
+    },
+    transcribe: transcribeForCall
+  });
+}
+
+/** A sent utterance, before its message appears in the thread. */
+export const newUtterance = (text: string, before: Set<string>): Utterance => ({
+  text,
+  before,
+  key: null,
+  clientId: null,
+  fate: "pending"
+});
+
+/** The call in progress: what its record will say when it ends. */
+export interface ActiveCall {
+  callId: string;
+  conversationId: string;
+  accountId: string;
+  startedAt: Date;
+  spokenMessages: number;
+  /** Each utterance sent, and what became of its message (see utteranceFate). */
+  utterances: Utterance[];
+  module: typeof Self;
+}
+
+/** What the hook lends a call it starts. */
+export interface CallHost {
+  conversationId: string;
+  accountId: string;
+  call: { current: ActiveCall | null };
+  controller: { current: ConversationVoice | null };
+  seen: { current: Set<string> };
+  spoken: { current: Set<string> };
+  chat: () => {
+    messages: ChatMessage[];
+    available: boolean;
+    busy: boolean;
+    send(text: string): void;
+  };
+  speech: ConversationVoiceDependencies["speech"];
+  started(at: Date): void;
+  heard(text: string): void;
+  changed(state: ConversationVoiceState, notice?: string): void;
+  closeCall(): void;
+}
+
+/**
+ * Starts a call. Each utterance is sent as an ordinary text message (the agent acts on it as on
+ * a typed one), remembered for the call's record, and what was already in the thread is never
+ * read out. A failure ends the call's bookkeeping once.
+ */
+export function beginCall(host: CallHost, module: typeof Self): void {
+  const activeCall: ActiveCall = {
+    callId: newCallId(),
+    conversationId: host.conversationId,
+    accountId: host.accountId,
+    startedAt: new Date(),
+    spokenMessages: 0,
+    utterances: [],
+    module
+  };
+  host.call.current = activeCall;
+  host.seen.current = new Set(host.chat().messages.map(keyOf));
+  host.spoken.current = new Set();
+  host.started(activeCall.startedAt);
+  const instance = createCallVoice({
+    send: (text) => {
+      const chat = host.chat();
+      if (!chat.available || chat.busy) return false;
+      host.seen.current = new Set(chat.messages.map(keyOf));
+      host.spoken.current = new Set();
+      chat.send(text);
+      if (host.call.current === activeCall) {
+        activeCall.spokenMessages += 1;
+        activeCall.utterances.push(newUtterance(text, host.seen.current));
+      }
+      host.heard(text);
+      return true;
+    },
+    speech: host.speech,
+    changed: (next, reason) => {
+      host.changed(next, reason);
+      if (next === "failed" && host.controller.current === instance) {
+        host.controller.current = null;
+        if (host.call.current === activeCall) host.closeCall();
+      }
+    }
+  });
+  host.controller.current = instance;
+  instance.start();
 }

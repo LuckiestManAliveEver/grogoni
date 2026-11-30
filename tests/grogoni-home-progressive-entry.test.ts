@@ -317,10 +317,11 @@ describe("Grogoni Home: shop presence stays out of the customer conversation", (
     // business-less guest sees first, and even inside another shop's conversation for a visitor
     // who happens to run their own business. Gated so it only ever appears in the seller's own
     // workspace chat.
-    expect(chatSurface).toContain('mode === "seller" && hasBusiness ? (');
-    const gateIndex = chatSurface.indexOf('mode === "seller" && hasBusiness ? (');
-    const presenceIndex = chatSurface.indexOf("<ShopPresenceButtons", gateIndex);
-    expect(presenceIndex).toBeGreaterThan(gateIndex);
-    expect(presenceIndex).toBeLessThan(gateIndex + 120);
+    // The title row (AgentTitleRow) renders the buttons only for a non-null presence; that
+    // behaviour is pinned by tests/voice-call-ui.test.tsx. ChatSurface passes one only here.
+    expect(chatSurface).toContain(
+      'presence={mode === "seller" && hasBusiness ? shopPresenceStatus : null}'
+    );
+    expect(chatSurface).not.toContain("<ShopPresenceButtons");
   });
 });

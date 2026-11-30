@@ -42,6 +42,17 @@ export class StreamedSpeech {
     this.completeIfDrained();
   }
 
+  /** The final reply has been given; later text of the same turn goes through more(). */
+  get finalized(): boolean {
+    return this.finished;
+  }
+
+  /** Another message of the same turn (a card's text, then the answer), spoken after the first. */
+  more(text: string): void {
+    if (this.stopped || !this.finished) return;
+    this.enqueue(text);
+  }
+
   stop(): void {
     this.stopped = true;
     this.queue = [];

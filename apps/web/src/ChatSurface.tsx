@@ -34,7 +34,6 @@ import {
   useDeliveryAttempts
 } from "./MessageDeliveryMeta";
 import { conversationMessageText, isRedundantAgentErrorMessage } from "./chat-message-plumbing";
-import { ShopPresenceButtons } from "./ShopPresenceButtons";
 import { ShopSign } from "./ShopSign";
 import { KangaAvatar } from "./KangaAvatar";
 import { counterpartShopId } from "./kanga-identity";
@@ -49,6 +48,8 @@ import type { ChatSurfaceProps } from "./chat-surface-contracts";
 import { useReadAloud } from "./hooks/useReadAloud";
 import { useConversationVoice } from "./hooks/useConversationVoice";
 import { ReadAloudButton } from "./ReadAloudButton";
+import { AgentTitleRow } from "./AgentTitleRow";
+import { VoiceCallSlot, voiceCallPlacement } from "./ChatVoiceCall";
 export type { ChatSurfaceProps } from "./chat-surface-contracts";
 const ShopHub = lazy(() =>
   loadLazyModuleWithRecovery(workspaceModuleKeys.shopHub, () => import("./ShopHub")).then(
@@ -330,18 +331,21 @@ export function ChatSurface({
     setSmsHandoffRequest,
     smsHandoffRequest
   } = composer;
-  const conversationVoiceAvailable =
+  const voiceCallOffered =
     isAuthenticated &&
     !isHumanConversation &&
-    selectedConversation !== undefined &&
+    !!selectedConversation &&
+    !selectedConversation.helpTopic;
+  // A running call needs only the chat; starting one also needs an empty composer. (A failed send
+  // puts its words back in the composer: that must not hang up the call.)
+  const conversationVoiceAvailable =
+    voiceCallOffered &&
     activeConversationId !== null &&
-    replyToMessageId === null &&
-    pendingAttachments.length === 0 &&
-    liveDraft.trim() === "" &&
     !composer.sendViaBluetooth &&
     (composer.selectedProvider === null || composer.selectedProvider === "grogoni");
   const conversationVoice = useConversationVoice({
     conversationId: activeConversationId,
+    accountId: session?.account.id ?? null,
     available: conversationVoiceAvailable,
     busy: isSending || isBrowserGenerating,
     messages,
@@ -476,6 +480,15 @@ export function ChatSurface({
   const homeMessages = windowedMessages.filter(
     (message) => (!isHomeConversation && !isHumanConversation) || message.id !== "welcome"
   );
+  const voiceCall = voiceCallPlacement(voiceCallOffered ? homeMessages : null, {
+    voice: conversationVoice,
+    available:
+      conversationVoiceAvailable &&
+      replyToMessageId === null &&
+      pendingAttachments.length === 0 &&
+      liveDraft.trim() === "",
+    agentName: threadAgentName
+  });
 
   return (
     <div
@@ -613,6 +626,7 @@ export function ChatSurface({
           aria-live="polite"
           ref={messageListRef}
         >
+          {voiceCall.title}
           {isHomeEmpty ? (
             <div className="home-welcome" data-testid="home-welcome">
               <h1>Karibu. What do you need?</h1>
@@ -649,284 +663,274 @@ export function ChatSurface({
               Load {Math.min(hiddenMessageCount, defaultMessageWindow)} older messages
             </button>
           ) : null}
-          {homeMessages.map((message) => (
-            <Fragment key={message.id}>
-              <article
-                className={`message ${message.author}`}
-                data-testid={message.id === "welcome" ? "welcome-message" : undefined}
-              >
-                <span className="message-author">
-                  {message.author === "merchant" ? (
-                    "You"
-                  ) : message.author === "contact" ? (
-                    (message.authorLabel ?? "Contact")
-                  ) : (
-                    <>
-                      {isAssistantSelected ? (
-                        // My Assistant is the account's own agent, not the shop's profile. Agent
-                        // chats have no thread header, so its name is where the details open.
-                        <button
-                          className="message-author-link"
-                          type="button"
-                          aria-label="Open My Assistant details"
-                          onClick={() => setAssistantDetailsId(activeConversationId)}
-                        >
-                          {permanentDaemonDisplayName}
-                        </button>
-                      ) : (
-                        <button
-                          className="message-author-link"
-                          type="button"
-                          onClick={onOpenAgentProfile}
-                          disabled={!hasBusiness}
-                          aria-label={hasBusiness ? `Open ${agent.name} profile` : undefined}
-                        >
-                          {agent.name}
-                        </button>
-                      )}
-                      {mode === "seller" && hasBusiness ? (
-                        <ShopPresenceButtons
-                          activeStatus={shopPresenceStatus}
-                          onStatusChange={onStatusChange}
+          {homeMessages.map((message) =>
+            message.system ? (
+              // Server-authored notes (a voice call's record, a member added) belong to no one.
+              <p className="message-system" role="note" key={message.id}>
+                {message.body}
+              </p>
+            ) : (
+              <Fragment key={message.id}>
+                <article
+                  className={`message ${message.author}`}
+                  data-testid={message.id === "welcome" ? "welcome-message" : undefined}
+                >
+                  <span className="message-author">
+                    {message.author === "merchant" ? (
+                      "You"
+                    ) : message.author === "contact" ? (
+                      (message.authorLabel ?? "Contact")
+                    ) : (
+                      <AgentTitleRow
+                        assistantName={isAssistantSelected ? permanentDaemonDisplayName : null}
+                        agentName={agent.name}
+                        hasBusiness={hasBusiness}
+                        onOpenAssistant={() => setAssistantDetailsId(activeConversationId)}
+                        onOpenAgentProfile={onOpenAgentProfile}
+                        callButton={voiceCall.beside(message.id)}
+                        presence={mode === "seller" && hasBusiness ? shopPresenceStatus : null}
+                        onPresenceChange={onStatusChange}
+                      />
+                    )}
+                  </span>
+                  {message.replyToMessageId ? (
+                    <small className="message-context">Reply</small>
+                  ) : null}
+                  {message.forwardedFromMessageId ? (
+                    <small className="message-context">Forwarded</small>
+                  ) : null}
+                  <p className={message.deletedAt ? "deleted-message" : undefined}>
+                    {message.author === "grogoniclaw" ? (
+                      <AuthenticationActionMessage message={message.body} />
+                    ) : (
+                      message.body
+                    )}
+                  </p>
+                  {message.execution ? (
+                    <DaemonExecutionStatus
+                      execution={message.execution}
+                      label={isAssistantSelected ? permanentDaemonDisplayName : "Background task"}
+                    />
+                  ) : null}
+                  {message.author === "grogoniclaw" &&
+                  capabilityTraceLabel(message.content) !== null ? (
+                    <span className="capability-trace" aria-hidden="true">
+                      {capabilityTraceLabel(message.content)}
+                    </span>
+                  ) : null}
+                  {message.content?.type === "owner-controls" &&
+                  message.content.shopId === businessId ? (
+                    <ShopHubEntryCard onOpen={onOpenWorkspace} />
+                  ) : null}
+                  {renderGeneratedSurface(message.content, {
+                    businessId,
+                    onStatusBroadcastPosted
+                  })}
+                  {message.attachments !== undefined && message.attachments.length > 0 ? (
+                    <div className="message-attachments" aria-label="Message attachments">
+                      {message.attachments.map((attachment) => (
+                        <ConversationAttachmentCard attachment={attachment} key={attachment.id} />
+                      ))}
+                    </div>
+                  ) : null}
+                  <MessageDeliveryMeta
+                    message={message}
+                    attempts={deliveryAttempts}
+                    onRetry={() => onRetryMessages(message.clientMessageId ?? message.id)}
+                  />
+                  {message.reactions?.length ? (
+                    <div className="message-reactions" aria-label="Reactions">
+                      {message.reactions.map((reaction) => (
+                        <span key={`${reaction.actorId}-${reaction.emoji}`}>{reaction.emoji}</span>
+                      ))}
+                    </div>
+                  ) : null}
+                  <ReplyVersionRow message={message} thread={messages} controls={replyVersions} />
+                  {!message.deletedAt &&
+                  !conversationVoice.enabled &&
+                  message.deviceOnlyIn === undefined &&
+                  !message.id.startsWith("welcome") ? (
+                    <div className="message-actions">
+                      <button type="button" onClick={() => onReply(message.id)}>
+                        Reply
+                      </button>
+                      {message.author === "grogoniclaw" && !conversationVoice.enabled ? (
+                        <ReadAloudButton
+                          readAloud={readAloud}
+                          messageId={message.id}
+                          text={message.body}
                         />
                       ) : null}
-                    </>
-                  )}
-                </span>
-                {message.replyToMessageId ? <small className="message-context">Reply</small> : null}
-                {message.forwardedFromMessageId ? (
-                  <small className="message-context">Forwarded</small>
-                ) : null}
-                <p className={message.deletedAt ? "deleted-message" : undefined}>
-                  {message.author === "grogoniclaw" ? (
-                    <AuthenticationActionMessage message={message.body} />
-                  ) : (
-                    message.body
-                  )}
-                </p>
-                {message.execution ? (
-                  <DaemonExecutionStatus
-                    execution={message.execution}
-                    label={isAssistantSelected ? permanentDaemonDisplayName : "Background task"}
-                  />
-                ) : null}
-                {message.author === "grogoniclaw" &&
-                capabilityTraceLabel(message.content) !== null ? (
-                  <span className="capability-trace" aria-hidden="true">
-                    {capabilityTraceLabel(message.content)}
-                  </span>
-                ) : null}
-                {message.content?.type === "owner-controls" &&
-                message.content.shopId === businessId ? (
-                  <ShopHubEntryCard onOpen={onOpenWorkspace} />
-                ) : null}
-                {renderGeneratedSurface(message.content, {
-                  businessId,
-                  onStatusBroadcastPosted
-                })}
-                {message.attachments !== undefined && message.attachments.length > 0 ? (
-                  <div className="message-attachments" aria-label="Message attachments">
-                    {message.attachments.map((attachment) => (
-                      <ConversationAttachmentCard attachment={attachment} key={attachment.id} />
-                    ))}
-                  </div>
-                ) : null}
-                <MessageDeliveryMeta
-                  message={message}
-                  attempts={deliveryAttempts}
-                  onRetry={() => onRetryMessages(message.clientMessageId ?? message.id)}
-                />
-                {message.reactions?.length ? (
-                  <div className="message-reactions" aria-label="Reactions">
-                    {message.reactions.map((reaction) => (
-                      <span key={`${reaction.actorId}-${reaction.emoji}`}>{reaction.emoji}</span>
-                    ))}
-                  </div>
-                ) : null}
-                <ReplyVersionRow message={message} thread={messages} controls={replyVersions} />
-                {!message.deletedAt &&
-                message.deviceOnlyIn === undefined &&
-                !message.id.startsWith("welcome") ? (
-                  <div className="message-actions">
-                    <button type="button" onClick={() => onReply(message.id)}>
-                      Reply
-                    </button>
-                    {message.author === "grogoniclaw" && !conversationVoice.enabled ? (
-                      <ReadAloudButton
-                        readAloud={readAloud}
-                        messageId={message.id}
-                        text={message.body}
-                      />
-                    ) : null}
-                    <button
-                      type="button"
-                      aria-expanded={activeMessageMenuId === message.id}
-                      aria-haspopup="menu"
-                      onClick={() =>
-                        setActiveMessageMenuId(
-                          activeMessageMenuId === message.id ? null : message.id
-                        )
-                      }
-                    >
-                      More
-                    </button>
-                    {activeMessageMenuId === message.id ? (
-                      <div className="message-action-menu" role="menu">
-                        {message.author === "grogoniclaw" ? (
-                          <>
+                      <button
+                        type="button"
+                        aria-expanded={activeMessageMenuId === message.id}
+                        aria-haspopup="menu"
+                        onClick={() =>
+                          setActiveMessageMenuId(
+                            activeMessageMenuId === message.id ? null : message.id
+                          )
+                        }
+                      >
+                        More
+                      </button>
+                      {activeMessageMenuId === message.id ? (
+                        <div className="message-action-menu" role="menu">
+                          {message.author === "grogoniclaw" ? (
+                            <>
+                              <button
+                                type="button"
+                                aria-label="Mark agent response correct"
+                                onClick={() => {
+                                  setActiveMessageMenuId(null);
+                                  onAgentFeedback(message.id, true);
+                                }}
+                              >
+                                Correct
+                              </button>
+                              <button
+                                type="button"
+                                aria-label="Flag agent response as incorrect"
+                                onClick={() => {
+                                  setActiveMessageMenuId(null);
+                                  onAgentFeedback(message.id, false);
+                                }}
+                              >
+                                Incorrect
+                              </button>
+                            </>
+                          ) : null}
+                          <RegenerateMenuItem
+                            controls={replyVersions}
+                            message={message}
+                            thread={messages}
+                            onChosen={() => setActiveMessageMenuId(null)}
+                          />
+                          {["👍", "❤️", "😂", "😮", "🙏"].map((emoji) => (
                             <button
+                              key={emoji}
                               type="button"
-                              aria-label="Mark agent response correct"
+                              aria-label={`React ${emoji}`}
                               onClick={() => {
                                 setActiveMessageMenuId(null);
-                                onAgentFeedback(message.id, true);
+                                onReactMessage(message.id, emoji);
                               }}
                             >
-                              Correct
+                              {emoji}
                             </button>
+                          ))}
+                          {message.author === "merchant" ? (
                             <button
                               type="button"
-                              aria-label="Flag agent response as incorrect"
                               onClick={() => {
+                                setEditingMessageId(message.id);
+                                setEditingMessageText(message.body);
                                 setActiveMessageMenuId(null);
-                                onAgentFeedback(message.id, false);
                               }}
                             >
-                              Incorrect
+                              Edit
                             </button>
-                          </>
-                        ) : null}
-                        <RegenerateMenuItem
-                          controls={replyVersions}
-                          message={message}
-                          thread={messages}
-                          onChosen={() => setActiveMessageMenuId(null)}
-                        />
-                        {["👍", "❤️", "😂", "😮", "🙏"].map((emoji) => (
-                          <button
-                            key={emoji}
-                            type="button"
-                            aria-label={`React ${emoji}`}
-                            onClick={() => {
-                              setActiveMessageMenuId(null);
-                              onReactMessage(message.id, emoji);
-                            }}
-                          >
-                            {emoji}
+                          ) : null}
+                          {message.author === "merchant" ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeletingMessageId(message.id);
+                                setActiveMessageMenuId(null);
+                              }}
+                            >
+                              Delete
+                            </button>
+                          ) : null}
+                          <button type="button" onClick={() => setForwardingMessageId(message.id)}>
+                            Forward
                           </button>
-                        ))}
-                        {message.author === "merchant" ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingMessageId(message.id);
-                              setEditingMessageText(message.body);
-                              setActiveMessageMenuId(null);
-                            }}
-                          >
-                            Edit
-                          </button>
-                        ) : null}
-                        {message.author === "merchant" ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeletingMessageId(message.id);
-                              setActiveMessageMenuId(null);
-                            }}
-                          >
-                            Delete
-                          </button>
-                        ) : null}
-                        <button type="button" onClick={() => setForwardingMessageId(message.id)}>
-                          Forward
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-                {editingMessageId === message.id ? (
-                  <form
-                    className="message-inline-action"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const text = editingMessageText.trim();
-                      if (text.length === 0) return;
-                      onEditMessage(message.id, text);
-                      setEditingMessageId(null);
-                    }}
-                  >
-                    <label>
-                      Edit message
-                      <input
-                        autoFocus
-                        value={editingMessageText}
-                        onChange={(event) => setEditingMessageText(event.target.value)}
-                      />
-                    </label>
-                    <button type="submit" disabled={editingMessageText.trim().length === 0}>
-                      Save edit
-                    </button>
-                    <button type="button" onClick={() => setEditingMessageId(null)}>
-                      Cancel
-                    </button>
-                  </form>
-                ) : null}
-                {deletingMessageId === message.id ? (
-                  <div
-                    className="message-inline-action"
-                    role="alertdialog"
-                    aria-label="Delete message?"
-                  >
-                    <span>Delete this message?</span>
-                    <button
-                      className="danger"
-                      type="button"
-                      onClick={() => {
-                        onDeleteMessage(message.id);
-                        setDeletingMessageId(null);
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {editingMessageId === message.id ? (
+                    <form
+                      className="message-inline-action"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const text = editingMessageText.trim();
+                        if (text.length === 0) return;
+                        onEditMessage(message.id, text);
+                        setEditingMessageId(null);
                       }}
                     >
-                      Delete message
-                    </button>
-                    <button type="button" onClick={() => setDeletingMessageId(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                ) : null}
-                {forwardingMessageId === message.id ? (
-                  <div className="forward-picker">
-                    <span>Forward to:</span>
-                    {conversations
-                      .filter((conversation) => conversation.id !== activeConversationId)
-                      .map((conversation) => (
-                        <button
-                          type="button"
-                          key={conversation.id}
-                          onClick={() => {
-                            onForwardMessage(message.id, conversation.id);
-                            setForwardingMessageId(null);
-                          }}
-                        >
-                          {conversationTitle(conversation) ?? "Grogoni agent"}
-                        </button>
-                      ))}
-                    <button type="button" onClick={() => setForwardingMessageId(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                ) : null}
-                {message.confirmationToken !== undefined ? (
-                  <RuntimeConfirmationButtons
-                    token={message.confirmationToken}
-                    pending={isConfirming}
-                    onConfirm={onConfirm}
-                    onReject={onReject}
-                  />
-                ) : null}
-              </article>
-            </Fragment>
-          ))}
+                      <label>
+                        Edit message
+                        <input
+                          autoFocus
+                          value={editingMessageText}
+                          onChange={(event) => setEditingMessageText(event.target.value)}
+                        />
+                      </label>
+                      <button type="submit" disabled={editingMessageText.trim().length === 0}>
+                        Save edit
+                      </button>
+                      <button type="button" onClick={() => setEditingMessageId(null)}>
+                        Cancel
+                      </button>
+                    </form>
+                  ) : null}
+                  {deletingMessageId === message.id ? (
+                    <div
+                      className="message-inline-action"
+                      role="alertdialog"
+                      aria-label="Delete message?"
+                    >
+                      <span>Delete this message?</span>
+                      <button
+                        className="danger"
+                        type="button"
+                        onClick={() => {
+                          onDeleteMessage(message.id);
+                          setDeletingMessageId(null);
+                        }}
+                      >
+                        Delete message
+                      </button>
+                      <button type="button" onClick={() => setDeletingMessageId(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  ) : null}
+                  {forwardingMessageId === message.id ? (
+                    <div className="forward-picker">
+                      <span>Forward to:</span>
+                      {conversations
+                        .filter((conversation) => conversation.id !== activeConversationId)
+                        .map((conversation) => (
+                          <button
+                            type="button"
+                            key={conversation.id}
+                            onClick={() => {
+                              onForwardMessage(message.id, conversation.id);
+                              setForwardingMessageId(null);
+                            }}
+                          >
+                            {conversationTitle(conversation) ?? "Grogoni agent"}
+                          </button>
+                        ))}
+                      <button type="button" onClick={() => setForwardingMessageId(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  ) : null}
+                  {message.confirmationToken !== undefined ? (
+                    <RuntimeConfirmationButtons
+                      token={message.confirmationToken}
+                      pending={isConfirming}
+                      onConfirm={onConfirm}
+                      onReject={onReject}
+                    />
+                  ) : null}
+                </article>
+              </Fragment>
+            )
+          )}
           <GuestTypingIndicator thread={activeConversationId} name={threadAgentName} />
         </div>
         <StackedModule
@@ -1135,48 +1139,48 @@ export function ChatSurface({
             onUpdated={onParticipantsUpdated ?? onSelectConversation}
           />
         ) : null}
-        <ChatComposer
-          onAddParticipants={() =>
-            isAuthenticated ? setParticipantsOpen(true) : onRequireSignIn()
-          }
-          agentControlsAvailable={!isHumanConversation}
-          audienceLabel={
-            isHumanConversation
-              ? selectedConversation?.conversationType === "BUSINESS"
-                ? "Business conversation · messages go to people"
-                : "Discussion · messages go to participants"
-              : undefined
-          }
-          activeAgentName={agent.name}
-          agent={agentSettings}
-          business={business}
-          channelEndpoints={channelEndpoints}
-          composer={composer}
-          conversationVoice={conversationVoice}
-          conversationVoiceAvailable={conversationVoiceAvailable}
-          invoices={invoices}
-          isAuthenticated={isAuthenticated}
-          isBrowserGenerating={isBrowserGenerating}
-          isSending={isSending}
-          isOpening={
-            activeConversationId === null && readCurrentOwnerRoute()?.conversationId != null
-          }
-          activeConversationId={activeConversationId}
-          mode={mode}
-          pendingAttachments={pendingAttachments}
-          replyToMessageId={replyToMessageId}
-          selectedConversationTitle={selectedTitle ?? ""}
-          selectedEmailCustomerId={selectedEmailCustomerId}
-          onAgentChange={setAgentSettings}
-          onAttachmentChange={onAttachmentChange}
-          onAddAttachmentFiles={onAddAttachmentFiles}
-          onCancelGeneration={onCancelGeneration}
-          onCancelReply={onCancelReply}
-          onOpenAgentProfile={onOpenAgentProfile}
-          onRemoveAttachment={onRemoveAttachment}
-          onRequireSignIn={onRequireSignIn}
-          onSellerPhotoCapture={onSellerPhotoCapture}
-        />
+        <VoiceCallSlot voice={conversationVoice} agentName={threadAgentName}>
+          <ChatComposer
+            onAddParticipants={() =>
+              isAuthenticated ? setParticipantsOpen(true) : onRequireSignIn()
+            }
+            agentControlsAvailable={!isHumanConversation}
+            audienceLabel={
+              isHumanConversation
+                ? selectedConversation?.conversationType === "BUSINESS"
+                  ? "Business conversation · messages go to people"
+                  : "Discussion · messages go to participants"
+                : undefined
+            }
+            activeAgentName={agent.name}
+            agent={agentSettings}
+            business={business}
+            channelEndpoints={channelEndpoints}
+            composer={composer}
+            invoices={invoices}
+            isAuthenticated={isAuthenticated}
+            isBrowserGenerating={isBrowserGenerating}
+            isSending={isSending}
+            isOpening={
+              activeConversationId === null && readCurrentOwnerRoute()?.conversationId != null
+            }
+            activeConversationId={activeConversationId}
+            mode={mode}
+            pendingAttachments={pendingAttachments}
+            replyToMessageId={replyToMessageId}
+            selectedConversationTitle={selectedTitle ?? ""}
+            selectedEmailCustomerId={selectedEmailCustomerId}
+            onAgentChange={setAgentSettings}
+            onAttachmentChange={onAttachmentChange}
+            onAddAttachmentFiles={onAddAttachmentFiles}
+            onCancelGeneration={onCancelGeneration}
+            onCancelReply={onCancelReply}
+            onOpenAgentProfile={onOpenAgentProfile}
+            onRemoveAttachment={onRemoveAttachment}
+            onRequireSignIn={onRequireSignIn}
+            onSellerPhotoCapture={onSellerPhotoCapture}
+          />
+        </VoiceCallSlot>
         {smsHandoffRequest !== null ? (
           <Suspense fallback={null}>
             <SmsHandoffDialog

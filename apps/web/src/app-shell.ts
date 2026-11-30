@@ -45,6 +45,8 @@ export interface ChatMessage {
   execution?: ConversationExecutionSummary;
   id: string;
   author: "merchant" | "grogoniclaw" | "contact";
+  /** A server-authored text note (a voice call's record, a member added); never a card. */
+  system?: true;
   authorLabel?: string;
   body: string;
   /**

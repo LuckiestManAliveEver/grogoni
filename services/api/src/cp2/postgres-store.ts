@@ -452,6 +452,7 @@ const mutatingMethodNames = new Set([
   "syncSocialNetwork",
   "syncShopSystemCatalogue",
   "setConversationTyping",
+  "recordVoiceCall",
   "updateBetaAccess",
   "updateGrogoniSessionContext",
   "updateBetaFeatureFlag",

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildShopCapabilities } from "../services/api/src/cp2/domains/shop-hub/capabilities";
+import { voiceCallRecordText } from "../services/api/src/cp2/domains/messaging/voice-call-record";
 
 // Controlled transport gates. These numbers describe the browser under injected latency and
 // failures, never production API or carrier latency. The API is a fixture served on 127.0.0.1:4000.
@@ -41,6 +42,25 @@ const conversationFixture = (id: string, title: string) => ({
   participant: { id: `${id}-participant`, role: "account", accountId: "instant-account" }
 });
 
+/** 0.1 s of silence, 8 kHz mono 8-bit: what the fixture's text-to-speech "says". */
+const silentWavBase64 = (() => {
+  const samples = 800;
+  const wav = Buffer.alloc(44 + samples, 128);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + samples, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(samples, 40);
+  return wav.toString("base64");
+})();
+
 async function mountFixture(page: Page, options: FixtureOptions = {}) {
   page.on("pageerror", (error) => console.error(error.message));
   await page.setViewportSize({ width: 360, height: 800 });
@@ -53,6 +73,8 @@ async function mountFixture(page: Page, options: FixtureOptions = {}) {
   );
   const submitted: string[] = [];
   const created: unknown[] = [];
+  const voiceCalls: Array<Record<string, unknown>> = [];
+  const spokenTexts: string[] = [];
   const turns = new Map<string, { conversationId: string; readyAt: number; reply: string }>();
   let failuresLeft = options.failFirstPosts ?? 0;
   // page.route still intercepts while the context is offline, so the fixture refuses requests
@@ -231,6 +253,39 @@ async function mountFixture(page: Page, options: FixtureOptions = {}) {
           now: new Date("2026-11-18")
         })
       );
+    if (path === "/v1/voice/transcribe") return json({ text: "Add two crates of soda" });
+    if (path === "/v1/voice/speak") {
+      spokenTexts.push(String((request.postDataJSON() as { text?: unknown }).text));
+      return json({ audioBase64: silentWavBase64, contentType: "audio/wav" });
+    }
+    const voiceCall = /^\/v1\/conversations\/([^/]+)\/voice-calls$/u.exec(path);
+    if (voiceCall && request.method() === "POST") {
+      const body = request.postDataJSON() as Record<string, unknown>;
+      voiceCalls.push({ conversationId: voiceCall[1], ...body });
+      const list = messages.get(voiceCall[1]!)!;
+      const note = {
+        id: `call-${String(body.callId)}`,
+        conversationId: voiceCall[1],
+        clientMessageId: `call-${String(body.callId)}`,
+        author: "system",
+        authorId: "instant-user",
+        content: {
+          type: "text",
+          text: voiceCallRecordText(
+            Date.parse(String(body.endedAt)) - Date.parse(String(body.startedAt)),
+            (body.messageIds as unknown[]).length
+          )
+        },
+        status: "delivered",
+        createdAt: new Date().toISOString(),
+        deletedAt: null,
+        replyToMessageId: null,
+        reactions: []
+      };
+      if (!list.some((item) => item.id === note.id))
+        list.push({ ...note, serverSequence: nextSequence() });
+      return json({ message: note });
+    }
     if (path === "/roles/check") return json({ allowed: true });
     if (path === "/v1/e2ee/devices")
       return json({ id: "instant-device", accountId: "instant-account" });
@@ -278,6 +333,8 @@ async function mountFixture(page: Page, options: FixtureOptions = {}) {
     messages,
     submitted,
     created,
+    voiceCalls,
+    spokenTexts,
     runtimeSessions,
     open,
     setOffline,
@@ -457,5 +514,106 @@ test("a message that arrives while the thread is open appears without a reload",
   fixture.receive("instant-chat", "Arrived while you were looking");
   await expect(page.locator(".message-list")).toContainText("Arrived while you were looking", {
     timeout: 12_000
+  });
+});
+
+test.describe("voice call", () => {
+  // The microphone starts inside the click, so the page may run audio without autoplay flags.
+  test.use({ permissions: ["microphone"] });
+
+  test("the call icon beside the agent's name turns the chat into a voice call, saved as text", async ({
+    page
+  }) => {
+    test.setTimeout(90_000);
+    // A scripted microphone: a tone the page switches on and off, heard by the real detector.
+    await page.addInitScript(() => {
+      const voice = { gain: null as GainNode | null };
+      Object.assign(window, {
+        __speak: (on: boolean) => voice.gain?.gain.setValueAtTime(on ? 0.4 : 0, 0)
+      });
+      navigator.mediaDevices.getUserMedia = async () => {
+        const context = new AudioContext();
+        await context.resume();
+        const tone = context.createOscillator();
+        voice.gain = context.createGain();
+        voice.gain.gain.value = 0;
+        const out = context.createMediaStreamDestination();
+        tone.connect(voice.gain).connect(out);
+        tone.start();
+        return out.stream;
+      };
+    });
+    const fixture = await mountFixture(page, { replyAfterMs: 200 });
+    fixture.receive("instant-chat", "Karibu. How can I help?");
+    const composer = await fixture.open();
+    const speak = (on: boolean) =>
+      page.evaluate(
+        (value) => (window as unknown as { __speak(on: boolean): void }).__speak(value),
+        on
+      );
+
+    const titleRow = page.locator(".message.grogoniclaw .message-author").last();
+    const call = titleRow.getByRole("button", { name: /^Start voice call with / });
+    await expect(call).toBeVisible({ timeout: 20_000 });
+    // Beside the name, not in the composer, and not repeated on older agent messages.
+    await expect(page.getByRole("button", { name: /^Start voice call with / })).toHaveCount(1);
+    await call.click();
+
+    const panel = page.getByRole("region", { name: /^Voice call with / });
+    await expect(panel).toBeVisible();
+    await expect(composer).toHaveCount(0);
+    await expect(panel.getByRole("status")).toHaveText("Listening", { timeout: 15_000 });
+    await page.screenshot({ path: "/tmp/voicecall/critique/e2e-call-listening.png" });
+
+    await speak(true);
+    await page.waitForTimeout(500);
+    await speak(false);
+    // The words go into the chat as an ordinary text message, and the agent answers it.
+    await expect(page.locator(".message-list")).toContainText("Add two crates of soda", {
+      timeout: 15_000
+    });
+    await expect(panel).toContainText("You said: “Add two crates of soda”");
+    await expect(page.locator(".message-list")).toContainText("Reply to Add two crates of soda", {
+      timeout: 20_000
+    });
+    // The call keeps going: after the reply is spoken, it listens again.
+    await expect(panel.getByRole("status")).toHaveText("Listening", { timeout: 20_000 });
+    await page.screenshot({ path: "/tmp/voicecall/critique/e2e-call-after-reply.png" });
+
+    await panel.getByRole("button", { name: "End call" }).click();
+    await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+    await expect.poll(() => fixture.voiceCalls.length).toBe(1);
+    // The record names the message the call sent, by the id the server stored it under.
+    expect(fixture.voiceCalls[0]).toMatchObject({ conversationId: "instant-chat" });
+    const callMessageIds = fixture.voiceCalls[0]!.messageIds as string[];
+    expect(callMessageIds).toHaveLength(1);
+    expect(fixture.submitted).toContain(callMessageIds[0]);
+    // What was spoken: the agent's real reply, never the "Working on a reply…" stand-in.
+    expect(
+      fixture.spokenTexts.join(" ").split("Reply to Add two crates of soda").length - 1,
+      "the reply is spoken exactly once"
+    ).toBe(1);
+    expect(fixture.spokenTexts.join(" ")).not.toContain("Working on a reply");
+    expect(Date.parse(String(fixture.voiceCalls[0]!.endedAt))).toBeGreaterThanOrEqual(
+      Date.parse(String(fixture.voiceCalls[0]!.startedAt))
+    );
+    await expect(page.locator(".message-system")).toHaveText(
+      /^Voice call · \d+ s · 1 spoken message$/u,
+      { timeout: 20_000 }
+    );
+    await page.screenshot({ path: "/tmp/voicecall/critique/e2e-call-ended.png" });
+  });
+
+  test("a chat the agent has not spoken in yet has a title row with the agent's name and the call icon", async ({
+    page
+  }) => {
+    test.setTimeout(60_000);
+    const fixture = await mountFixture(page);
+    await fixture.open();
+    const title = page.locator(".voice-call-title");
+    await expect(title).toBeVisible({ timeout: 20_000 });
+    await expect(title.getByRole("button", { name: /^Start voice call with / })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Start voice call with / })).toHaveCount(1);
+    await page.screenshot({ path: "/tmp/voicecall/critique/e2e-empty-chat-title.png" });
   });
 });

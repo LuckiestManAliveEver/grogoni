@@ -8297,6 +8297,12 @@ export class Cp2Store {
   ): ReturnType<MessagingDomain["setConversationTyping"]> {
     return this.messagingDomain.setConversationTyping(...args);
   }
+
+  recordVoiceCall(
+    ...args: Parameters<MessagingDomain["recordVoiceCall"]>
+  ): ReturnType<MessagingDomain["recordVoiceCall"]> {
+    return this.messagingDomain.recordVoiceCall(...args);
+  }
   /** The caller's role in this business, for role-filtered read models like the Shop Hub. */
   getViewerRole(input: { sessionId: string | null; businessId: string; now?: Date }): BusinessRole {
     const actor = this.requireAuthorizedActor(

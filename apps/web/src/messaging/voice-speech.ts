@@ -178,7 +178,7 @@ export function serverTranscriptionAvailable(): boolean {
 
 export class DictationError extends Error {
   constructor(
-    readonly reason: "unavailable" | "offline" | "too_long" | "failed" | "empty",
+    readonly reason: "unavailable" | "offline" | "too_long" | "quota" | "failed" | "empty",
     message: string
   ) {
     super(message);
@@ -215,6 +215,11 @@ export async function transcribeRecording(
     }
     if (error instanceof ApiRequestError && error.code === "voice_audio_too_long")
       throw new DictationError("too_long", error.message);
+    if (error instanceof ApiRequestError && error.code === "voice_quota_exceeded")
+      throw new DictationError(
+        "quota",
+        "You have used today's voice allowance. Type your message, or try again tomorrow."
+      );
     throw new DictationError(
       "failed",
       "Your recording could not be turned into text. Please try again."

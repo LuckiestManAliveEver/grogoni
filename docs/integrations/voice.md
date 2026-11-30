@@ -23,15 +23,54 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   microphone and cancels any upload.
 - **Language.** Choose English or Kiswahili beside the microphone. The choice is remembered on
   the device and sent with transcription and speech requests; browser speech uses it too.
-- **Voice conversation.** In a signed-in agent conversation, choose **Start voice conversation**.
-  A pause after speech ends the recording, sends its transcript, speaks the agent's reply and
-  reopens the microphone. Speak or tap **Interrupt** during a reply to stop playback and start
-  the next turn. It is off by default and ends when the chat changes, the page is hidden, or the
-  person ends it. The recorder requests echo cancellation; headphones improve interruption
-  detection in noisy environments. This mode requires network transcription. Completed
-  sentences of a streaming reply are spoken while the agent is still writing. If no reply text
-  arrives within 120 s of sending (a failed or silent turn), the status shows "No reply arrived.
-  Listening again." and the microphone reopens instead of waiting forever.
+- **Voice call.** In a signed-in agent conversation (not a help topic), tap the call icon beside
+  the agent's name on its newest message. Agent chats have no thread header, so that title row is
+  where the name is; in a chat the agent has not spoken in yet, a title row with the agent's name
+  and the icon heads the thread. During a call the icon turns red and ends the call; a double tap
+  counts once. When a call cannot start (text, an attachment or a reply is pending in the composer)
+  the icon is disabled and says why.
+  The chat turns into the call: the composer is replaced by the call panel (the agent's name, the
+  call state, a timer, what was last heard, **Interrupt** while the agent speaks, and **End
+  call**), and the thread above stays as the live text transcript. A pause after speech ends the
+  recording and sends its transcript as an ordinary text message, so the agent acts on it exactly
+  as on a typed message: the same tools, the same permission checks, and any confirmation card
+  appears in the thread to tap. The reply is spoken and the microphone reopens, until the person
+  hangs up. When one turn ends with several agent messages (a card, then the answer), each is
+  spoken in order. Stand-ins are never spoken: the server turn's "Working on a reply…" and the
+  on-device model's "…" before its first words; an on-device reply is spoken sentence by sentence
+  as it is written. A reply that arrives late (after the no-reply notice) is still spoken, unless
+  the person has already started talking. Messages already in the chat when the call starts are
+  not read out. Each reply is spoken once, even when its local copy is later replaced by the
+  server's (they share a client message id).
+  - If sending an utterance fails, its words go back to the message box (for after the call), the
+    status says "Couldn't send that. It is in the message box. Listening again." and the call
+    continues. A message box with text in it stops a call from starting, never one in progress. Speak or tap **Interrupt** during a reply to stop playback and start the next
+    turn.
+    Completed sentences of a streaming reply are spoken while the agent is still writing.
+  - The call is persistent: a transcription that fails shows "Didn't catch that. Listening
+    again." and listens again; three failures in a row end the call. A failure retrying cannot
+    fix (voice off on the server, offline, today's quota spent) ends it at once with the reason.
+    If no reply text arrives within 120 s of sending (a failed or silent turn), the status shows
+    "No reply arrived. Listening again." and the microphone reopens.
+  - The call ends when the person hangs up, the chat changes, the page is hidden (browsers stop
+    background microphones), or calls stop being possible in the chat (for example, the session
+    ends). It is never on by default.
+  - **Stored as text.** Everything said is already in the thread as text messages (the person's
+    words as their messages, the agent's replies as its messages), stored on the server like any
+    typed message and on every device. When a call in which something was said ends, for any
+    reason, the app also saves the call's record: a centered note such as "Voice call · 2 min 14 s
+    · 3 spoken messages" (`POST /v1/conversations/:conversationId/voice-calls`, below). A call in
+    which nothing was said leaves no record. The record names only messages that reached the
+    server or wait in the outbox to be sent; a failed send is left out, and turns this device keeps
+    to itself by design (a buyer's marketplace search, which is never sent) stay in the chat on
+    this device and leave no server record. The record is written to this device first
+    (`grogoni.voice-calls.pending.v1`, each record tagged with its account) and sent from there,
+    so a call that ended offline or as the tab closed is recorded once that account is signed in
+    and online again (up to a week later). A record the server cannot take yet is tried again
+    after 10 s and 60 s, then on the next app start or reconnect; one it refuses for good is
+    dropped. Another account signed in on the same device never sends it.
+  - The recorder requests echo cancellation; headphones improve interruption detection in noisy
+    environments. Calls need network transcription.
 - **Listen.** Agent replies have a Listen button. Long replies are split at sentence ends
   (900 characters per request). The next part is fetched while the current one plays, so a
   long reply does not pause between parts. Stop ends playback. Only one reply plays at a time.
@@ -135,6 +174,43 @@ of their own, so a shop's shared Wi-Fi is not limited as one person; the API-wid
 | 503    | `voice_unavailable`                                                                                                                            | This host has no speech service. The web client falls back to browser speech.                                      |
 | 503    | `voice_usage_unavailable`                                                                                                                      | The usage store is unavailable; the request cannot be completed.                                                   |
 | 502    | `voice_provider_failed`                                                                                                                        | OpenRouter failed. The message is redacted, and `retryable` is set for 429, 5xx, connection failures and timeouts. |
+
+### Voice call records
+
+`POST /v1/conversations/:conversationId/voice-calls` with
+`{ callId, startedAt, endedAt, messageIds, allowPartial? }` returns `{ message }`: a
+system-authored text message in the conversation ("Voice call · 2 min 14 s · 3 spoken messages"),
+synced to every participant device. It answers with `cache-control: no-store`.
+
+- Signed-in, PIN-verified session; the caller must be in the conversation (404 otherwise). Agent
+  chats only (`DAEMON`, not a help topic); a people chat or help topic answers 400
+  `voice_call_unavailable`. The web app offers calls in the same chats only.
+- `messageIds` (1 to 1000 strings) are the `clientMessageId`s of the messages the call sent, one per
+  utterance. The server counts the caller's own text messages in this chat with those ids, and
+  nothing else: what the client claims about how much was said is never trusted.
+- If none of them, or only some, have arrived (still in the device's outbox after a call that
+  ended offline), it answers 409 `voice_call_messages_pending`, retryable. With
+  `allowPartial: true` it records the ones that arrived (400 `voice_call_messages_missing`, final,
+  when none did); the app sends that only for a record more than a day old.
+- The device clock only measures the call's length (`endedAt - startedAt`, 0 to 4 hours). When
+  the call happened is taken from the server's own timestamps on the counted messages, so a skewed
+  device clock cannot lose or misplace a record. A record is accepted up to 7 days after the
+  call's last message.
+- A message belongs to one call. A record whose messages' time window touches or overlaps one of
+  the caller's records in the chat answers 409 `voice_call_overlap`, so one message can never mint
+  more than one record. The window is stored in the record's idempotency key
+  (`voice-call:<userId>:<callId>@<startMs>-<endMs>`), so the rule holds across restarts and API
+  instances. A retry with the same call id returns the first record, whatever it reports.
+- `callId` is 8 to 80 characters of `A-Z a-z 0-9 _ -`. Anything malformed answers 400
+  (`voice_call_invalid`, `startedAt_invalid`, `endedAt_invalid`, `messageIds_invalid`,
+  `messageIds[n]_required`, `allowPartial_invalid`).
+- A record is metadata, never speech: it is left out of the model history of daemon turns, agent
+  turns, on-device inference and runtime handoff. Like every server-authored message, it cannot be
+  edited (`PATCH` with `text` or `content` answers 403 `message_edit_forbidden`); its author may
+  delete it.
+- Trace: one `conversation.voice_call_recorded` audit event per call, with `durationSeconds`,
+  `spokenMessages` and `requestedMessages` and never the words. Allowed during trusted-device
+  recovery probation (it only marks the caller's own chat).
 
 ## Configuration
 

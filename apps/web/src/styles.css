@@ -9477,3 +9477,201 @@ body {
     width: 100%;
   }
 }
+
+/* Voice call: the icon beside the agent's name, the call panel, and server notes. */
+.call-icon {
+  background: currentColor;
+  display: inline-block;
+  height: 16px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  width: 16px;
+}
+
+.voice-call-button.icon-button {
+  background: transparent;
+  border-color: var(--grogoni-line-strong, #454e60);
+  border-radius: 999px;
+  color: #4fb38c;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0;
+  position: relative;
+}
+
+/* The icon stays small; the tap area is 44px. */
+.voice-call-button.icon-button::after {
+  content: "";
+  inset: -8px;
+  position: absolute;
+}
+
+@media (hover: hover) {
+  .voice-call-button.icon-button:hover:not(:disabled):not([aria-pressed="true"]) {
+    background: #4fb38c;
+    border-color: #4fb38c;
+    color: #0d1a14;
+  }
+}
+
+.voice-call-button.icon-button:focus-visible {
+  outline: 2px solid #4fb38c;
+  outline-offset: 2px;
+}
+
+.voice-call-button.icon-button[aria-pressed="true"] {
+  background: var(--grogoni-sell, #c2543f);
+  border-color: var(--grogoni-sell, #c2543f);
+  color: #fff;
+}
+
+.voice-call-button.icon-button:disabled {
+  opacity: 0.45;
+}
+
+.voice-call-title {
+  color: var(--grogoni-ink-soft, #c7cbd4);
+  font-size: 13px;
+  padding: 2px 4px;
+}
+
+.voice-call-panel {
+  align-items: center;
+  background: var(--grogoni-paper-dim, #1b202b);
+  border: 1px solid var(--grogoni-line, #323a48);
+  border-radius: 20px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  margin: 0 0 8px;
+  padding: 20px 16px 14px;
+  text-align: center;
+}
+
+.voice-call-orb {
+  align-items: center;
+  background: radial-gradient(circle at 35% 30%, #5cc79c, #2f6b56 70%);
+  border-radius: 999px;
+  box-shadow: 0 0 0 0 rgb(79 179 140 / 45%);
+  color: #f4f2ee;
+  display: flex;
+  font-size: 30px;
+  font-weight: 800;
+  height: 76px;
+  justify-content: center;
+  transition: box-shadow 200ms ease;
+  width: 76px;
+}
+
+.voice-call-listening .voice-call-orb {
+  animation: voice-call-listen 1.6s ease-out infinite;
+}
+
+.voice-call-speaking .voice-call-orb {
+  animation: voice-call-speak 0.9s ease-in-out infinite alternate;
+  background: radial-gradient(circle at 35% 30%, #f0bd6b, #b9771f 70%);
+}
+
+.voice-call-transcribing .voice-call-orb,
+.voice-call-waiting .voice-call-orb,
+.voice-call-queued .voice-call-orb,
+.voice-call-opening .voice-call-orb {
+  opacity: 0.75;
+}
+
+@keyframes voice-call-listen {
+  from {
+    box-shadow: 0 0 0 0 rgb(79 179 140 / 45%);
+  }
+  to {
+    box-shadow: 0 0 0 18px rgb(79 179 140 / 0%);
+  }
+}
+
+@keyframes voice-call-speak {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.07);
+  }
+}
+
+.voice-call-name {
+  color: var(--grogoni-ink, #f4f2ee);
+  font-size: 18px;
+}
+
+.voice-call-status,
+.voice-call-heard,
+.voice-call-note {
+  color: var(--grogoni-ink-soft, #c7cbd4);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.voice-call-status [role="timer"] {
+  font-family: var(--grogoni-mono-font, monospace);
+}
+
+.voice-call-heard {
+  color: var(--grogoni-ink-faint, #8b93a3);
+  font-style: italic;
+  max-width: 34rem;
+}
+
+.voice-call-note {
+  color: var(--grogoni-ink-faint, #8b93a3);
+  font-size: 12px;
+}
+
+.voice-call-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.voice-call-end {
+  align-items: center;
+  background: var(--grogoni-sell, #c2543f);
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  display: inline-flex;
+  font-weight: 800;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+}
+
+.voice-call-end .call-icon {
+  transform: rotate(135deg);
+}
+
+.voice-call-ended {
+  color: var(--grogoni-ink-soft, #c7cbd4);
+  font-size: 13px;
+  margin: 0 0 6px;
+}
+
+.message-system {
+  background: var(--grogoni-paper-dim, #1b202b);
+  border: 1px solid var(--grogoni-line, #323a48);
+  border-radius: 999px;
+  color: var(--grogoni-ink-soft, #c7cbd4);
+  font-size: 12px;
+  justify-self: center;
+  margin: 4px 0;
+  max-width: 90%;
+  padding: 4px 12px;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-call-listening .voice-call-orb,
+  .voice-call-speaking .voice-call-orb {
+    animation: none;
+  }
+}
