@@ -2,6 +2,7 @@ import { isSnapshotRequest, queueCloudRequest } from "./cloud-request-queue";
 import { isExplicitOfflineMode, routeOfflineRequest } from "../offline-runtime";
 import { getResponseErrorMessage } from "../user-facing-error";
 import { recordApiRequest } from "../performance";
+import { isInstalledAppDisplay } from "./installed-app";
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -396,10 +397,7 @@ function deviceSessionHeaders(): Record<string, string> {
     "x-grogoni-device-id": readStableDeviceId(),
     "x-grogoni-device-name": `${platform} device`,
     "x-grogoni-platform": platform,
-    "x-grogoni-client":
-      typeof window !== "undefined" && window.matchMedia?.("(display-mode: standalone)").matches
-        ? "pwa"
-        : "web"
+    "x-grogoni-client": isInstalledAppDisplay() ? "pwa" : "web"
   };
 }
 

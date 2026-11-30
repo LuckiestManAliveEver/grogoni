@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { type BeforeInstallPromptEvent } from "./grogoni-application-shared";
+import { isInstalledAppDisplay } from "./lib/installed-app";
 
 const INSTALL_PROMPT_DISMISSED_KEY = "grogoni-install-prompt-dismissed";
 
@@ -77,12 +78,7 @@ export function useInstallPrompt() {
 }
 
 export function isStandaloneWebApp(): boolean {
-  const navigatorWithStandalone = window.navigator as Navigator & { standalone?: boolean };
-
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    navigatorWithStandalone.standalone === true
-  );
+  return isInstalledAppDisplay();
 }
 
 export async function copyTextToClipboard(value: string): Promise<void> {

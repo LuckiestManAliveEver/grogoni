@@ -1,4 +1,5 @@
 import type { DeviceInferenceRuntime } from "@grogoni/shared-types";
+import { isInstalledAppDisplay } from "./lib/installed-app";
 
 /**
  * Lightweight on-device model facts that the chat and model switcher need synchronously. Kept
@@ -16,11 +17,7 @@ export function isDeviceInferenceSupported(): boolean {
 
 /** "installed-app" when Grogoni runs as an installed app (standalone display), else "browser-local". */
 export function currentDeviceRuntime(): DeviceInferenceRuntime {
-  const standalone =
-    typeof window !== "undefined" &&
-    (window.matchMedia?.("(display-mode: standalone)").matches === true ||
-      (window.navigator as Navigator & { standalone?: boolean }).standalone === true);
-  return standalone ? "installed-app" : "browser-local";
+  return isInstalledAppDisplay() ? "installed-app" : "browser-local";
 }
 
 export function listInstalledDeviceModels(): string[] {

@@ -66,8 +66,8 @@ Postgres; the browser cache holds the weights.
 **Anonymous callers are refused.** Storefront visitors and MCP tokens without an account are
 refused with `LOCAL_EXECUTION_REQUIRED`. A buyer's device never runs a shop's model.
 
-**What `installed-app` means.** The device runs Grogoni as an installed app (standalone display
-mode), or is a native client implementing the same claim/complete HTTP protocol. A
+**What `installed-app` means.** The device runs Grogoni as an installed app (fullscreen or
+standalone display mode, or an iOS home-screen app; `apps/web/src/lib/installed-app.ts`), or is a native client implementing the same claim/complete HTTP protocol. A
 `browser-local` model runs on either kind of device; an `installed-app` model runs only on
 installed-app devices.
 

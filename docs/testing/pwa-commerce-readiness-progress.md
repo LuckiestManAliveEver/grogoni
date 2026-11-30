@@ -90,7 +90,8 @@ installation and rejection of private/no-store shells, alongside the existing li
 ## Section 5 — manifest audit
 
 Audited stable application identity, browser entry-point linkage, installation scope, shortcuts,
-standalone display, and icon availability. Automated checks now inspect PNG signatures and real
+display mode (fullscreen since 2026-11-30, falling back to standalone; see
+docs/frontend/frontend.md), and icon availability. Automated checks now inspect PNG signatures and real
 image dimensions against the manifest rather than trusting filenames. The description reflects
 the browser-first messaging and commerce application. Four installability tests pass.
 The installability test no longer depends on the presence of an uncommitted update-notice component;

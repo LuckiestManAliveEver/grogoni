@@ -1351,3 +1351,21 @@ unsupported path; auto-publish AI-extracted listings without seller
 confirmation; move business authorization to the client; remove a
 permanent view before its generated-surface replacement exists and is
 tested.
+
+## Installed app display (headless)
+
+The installed PWA runs headless: `apps/web/public/manifest.webmanifest` sets `"display":
+"fullscreen"` with `"display_override": ["fullscreen", "standalone"]`, so the app has no browser UI
+and no status bar, and falls back to standalone (no browser UI, status bar shown) where a browser
+does not support fullscreen. iOS home-screen apps always run standalone. The viewport uses
+`viewport-fit=cover` and the top bar pads by `env(safe-area-inset-top)`, so nothing sits under a
+notch or camera cut-out.
+
+Code that needs to know whether it runs as the installed app calls `isInstalledAppDisplay()`
+(`apps/web/src/lib/installed-app.ts`), never a single `(display-mode: ...)` query: it accepts
+fullscreen, standalone and iOS `navigator.standalone`. It drives the install page, the
+`installed-app` device runtime and the `x-grogoni-client: pwa` request header. Known edge: Chromium
+also reports `fullscreen` for an ordinary browser tab made fullscreen with F11, which therefore
+counts as the app (it has no browser UI either). Existing installs pick up the new display mode
+when the browser next refreshes the manifest (Chrome on Android checks on launch at most once a
+day); reinstalling applies it at once.

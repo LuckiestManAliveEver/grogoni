@@ -7,6 +7,7 @@ import {
   readAndroidInstallDismissed,
   type AndroidReleaseStatus
 } from "./android-release";
+import { isInstalledAppDisplay } from "./lib/installed-app";
 
 const installHelp = [
   "Open Grogoni in Chrome, Edge, or another supported Android browser.",
@@ -43,10 +44,7 @@ export default function InstallPage() {
       setInstalled(true);
     };
 
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true;
-    if (standalone) {
+    if (isInstalledAppDisplay()) {
       setInstalled(true);
     }
 
