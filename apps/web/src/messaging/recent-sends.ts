@@ -105,10 +105,12 @@ export function acceptedSendsMissingFrom(
       // than forgotten, so a stale view of the screen cannot lose a send still in progress.
       const shown = onScreen.find((item) => item.id === id);
       if (shown === undefined) continue;
+      // keptSend: a send in flight, on its way to the server (not a device-only exchange).
       missing.push({
         ...shown,
         deviceOnlyIn: conversationId,
-        deviceOnlyAfter: shown.deviceOnlyAfter ?? ""
+        deviceOnlyAfter: shown.deviceOnlyAfter ?? "",
+        keptSend: true
       });
       continue;
     }

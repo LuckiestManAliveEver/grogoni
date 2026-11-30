@@ -114,6 +114,8 @@ import {
   flushMessagingOutbox
 } from "../messaging/outbox";
 import { noteBubbleAccepted, notePendingSend } from "../messaging/recent-sends";
+import type { SendOptions } from "../chat-surface-contracts";
+import { localAgentReply } from "../messaging/local-agent-reply";
 import { unsentSendStatus } from "../messaging/unsent-send-status";
 import { loadSendTarget } from "../messaging/send-target";
 import {
@@ -291,7 +293,8 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     draftOverride?: string,
     preferredProvider?: ChannelProvider,
     emailSubject?: string,
-    emailInvoiceId?: string
+    emailInvoiceId?: string,
+    options?: SendOptions
   ): Promise<void> {
     const text = (draftOverride ?? chatDraftRef.current).trim();
     const body = text || createAttachmentOnlyMessage(pendingAttachments);
@@ -334,7 +337,8 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
           emailSubject,
           emailInvoiceId,
           optimistic,
-          release
+          release,
+          options
         )
       )
       .catch((error: unknown) => {
@@ -359,7 +363,8 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     emailSubject?: string,
     emailInvoiceId?: string,
     optimistic?: ChatMessage,
-    onAccepted?: () => void
+    onAccepted?: () => void,
+    options?: SendOptions
   ) {
     const setRuntimeSessionId: Dispatch<SetStateAction<string | null>> = (value) => {
       if (currentConversationRef.current === activeConversationId)
@@ -599,11 +604,14 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     // Explicit capabilities must reach the authorized runtime, including from buyer mode.
     const explicitCapability = message.startsWith("#");
     const shopScope = { accountId: activeSession.account.id, threadId: activeConversationId };
+    // A call turn never enters (or continues) shop registration; see SendOptions.
+    if (options?.voiceCall) rememberShopStep(shopScope, null);
     const shopRegistration = pendingShopStep(shopScope);
     // A reminder changes the subject: a later "ok" answers it, not "create this shop?".
     if (shopRegistration === null || reminder !== null) rememberShopStep(shopScope, null);
     if (
       business === null &&
+      !options?.voiceCall &&
       !explicitCapability &&
       !hasHumanRecipient &&
       attachments.length === 0 &&
@@ -650,6 +658,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       // quote and check out server-side); the guest classifier answers only inside a thread.
       activeConversationId !== null &&
       marketplaceSearch &&
+      !options?.voiceCall &&
       !explicitCapability &&
       reminder === null &&
       !tracking &&
@@ -693,43 +702,29 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         tracking ||
         (buyerAssistant && (business === null || helpCommand === undefined)))
     ) {
-      const clientMessageId = createClientMessageId("message");
+      // The bubble already shown keeps its id: it is the clientMessageId the server stores, and the
+      // one sendChatDraft noted as pending, so a thread read racing this send keeps the bubble.
+      const clientMessageId = optimistic?.id ?? createClientMessageId("message");
       const createdAt = new Date().toISOString();
-      setChatMessages((messages) => [
-        ...messages,
-        {
-          id: clientMessageId,
-          author: "merchant",
-          body: message,
-          ...(attachments.length ? { attachments } : {}),
-          createdAt,
-          status: "pending"
-        }
-      ]);
+      setChatMessages((messages) =>
+        messages.some((item) => item.id === clientMessageId)
+          ? messages
+          : [
+              ...messages,
+              {
+                id: clientMessageId,
+                author: "merchant",
+                body: message,
+                ...(attachments.length ? { attachments } : {}),
+                createdAt,
+                status: "pending"
+              }
+            ]
+      );
       setChatDraft("");
       setPendingAttachments([]);
       setReplyToMessageId(null);
-      const reply = async (body: string) => {
-        const id = createClientMessageId("agent");
-        if (activeConversationId)
-          await postJson("/v1/messages", {
-            conversationId: activeConversationId,
-            clientMessageId: id,
-            author: "agent",
-            content: { type: "text", text: body },
-            clientTimestamp: new Date().toISOString()
-          });
-        setChatMessages((messages) => [
-          ...messages,
-          {
-            id,
-            author: "grogoniclaw",
-            body,
-            createdAt: new Date().toISOString(),
-            status: "delivered"
-          }
-        ]);
-      };
+      const reply = localAgentReply(activeConversationId, setChatMessages);
       try {
         if (activeConversationId)
           await postJson("/v1/messages", {
@@ -841,7 +836,8 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     }
 
     // Someone with a shop asking to buy: the buy phrase is searched (a guest is handled above).
-    const buyQuery = marketplaceSearch ? parseMarketplaceBuyIntent(message) : null;
+    const buyQuery =
+      marketplaceSearch && !options?.voiceCall ? parseMarketplaceBuyIntent(message) : null;
     if (marketplaceSearch && buyQuery !== null) {
       const searched = describeMarketplaceSearch(buyQuery, await marketplaceSearch(buyQuery));
       const createdAt = new Date().toISOString();

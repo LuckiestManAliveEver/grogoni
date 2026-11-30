@@ -247,7 +247,7 @@ describe("where the call icon goes", () => {
 
   it("explains why it cannot start", () => {
     const view = render(<VoiceCallButton voice={voice()} available={false} agentName="Juma" />);
-    expect(view.querySelector("button")!.title).toBe("Clear your message to start a call");
+    expect(view.querySelector("button")!.title).toBe("Clear your message to call");
   });
 });
 

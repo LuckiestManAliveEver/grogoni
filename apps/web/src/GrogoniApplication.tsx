@@ -2036,9 +2036,9 @@ export function OwnerApp() {
                 marketplaceShortcutOpen={isMarketplaceShortcutOpen}
                 onOpenMarketplace={() => setIsMarketplaceShortcutOpen(true)}
                 onCloseMarketplace={() => setIsMarketplaceShortcutOpen(false)}
-                onSend={(draft, provider, subject, invoiceId) =>
+                onSend={(draft, provider, subject, invoiceId, options) =>
                   void runAction("chat-send", () =>
-                    sendChatDraft(draft, provider, subject, invoiceId)
+                    sendChatDraft(draft, provider, subject, invoiceId, options)
                   )
                 }
                 channelEndpoints={activeConversation?.channels ?? []}

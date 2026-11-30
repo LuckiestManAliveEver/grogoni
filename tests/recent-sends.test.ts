@@ -148,3 +148,15 @@ describe("accepted sends survive a thread read that started before them", () => 
     expect(apply(apply([greeting, typed])).map((m) => m.id)).toEqual(["welcome", "client-1"]);
   });
 });
+
+describe("a send still in flight when a read lands", () => {
+  it("is kept as a send on its way to the server, not as a device-only exchange", () => {
+    const bubble = { id: "message-a", author: "merchant", body: "Two crates", status: "pending" };
+    notePendingSend("c1", bubble as never, 1_000);
+    const kept = acceptedSendsMissingFrom("c1", [], 2_000, [bubble as never]);
+    // keptSend tells a voice call (and model history) this message is reaching the server.
+    expect(kept).toEqual([
+      expect.objectContaining({ id: "message-a", deviceOnlyIn: "c1", keptSend: true })
+    ]);
+  });
+});

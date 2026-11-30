@@ -61,9 +61,11 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     reason, the app also saves the call's record: a centered note such as "Voice call · 2 min 14 s
     · 3 spoken messages" (`POST /v1/conversations/:conversationId/voice-calls`, below). A call in
     which nothing was said leaves no record. The record names only messages that reached the
-    server or wait in the outbox to be sent; a failed send is left out, and turns this device keeps
-    to itself by design (a buyer's marketplace search, which is never sent) stay in the chat on
-    this device and leave no server record. The record is written to this device first
+    server or wait in the outbox to be sent; a failed send is left out. During a call every
+    utterance goes to the server agent, including the turns this device otherwise answers by
+    itself when typed (a buy phrase, a buyer's first question, chat shop registration): the agent
+    searches the marketplace server-side, and a shop is never created from a transcription. The
+    record is written to this device first
     (`grogoni.voice-calls.pending.v1`, each record tagged with its account) and sent from there,
     so a call that ended offline or as the tab closed is recorded once that account is signed in
     and online again (up to a week later). A record the server cannot take yet is tried again

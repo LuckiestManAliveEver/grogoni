@@ -23,12 +23,10 @@ export function VoiceCallButton({
     <button
       type="button"
       className="icon-button voice-call-button"
-      aria-label={
-        voice.enabled ? `End voice call with ${agentName}` : `Start voice call with ${agentName}`
-      }
+      aria-label={`${voice.enabled ? "End" : "Start"} voice call with ${agentName}`}
       aria-pressed={voice.enabled}
       disabled={!available && !voice.enabled}
-      title={!available && !voice.enabled ? "Clear your message to start a call" : undefined}
+      title={!available && !voice.enabled ? "Clear your message to call" : undefined}
       onClick={() => void voice.toggle()}
     >
       <span className="call-icon" aria-hidden="true" />
@@ -40,7 +38,7 @@ export function VoiceCallButton({
  * Agent chats have no thread header: the agent's name heads each of its messages, and the call
  * icon sits beside the newest one (never a streaming preview, which is replaced as it ends;
  * server notes are never agent-authored).
- * Null when the agent has not spoken in this chat yet: VoiceCallTitle then heads the thread.
+ * Null when the agent has not spoken in this chat yet: a title row then heads the thread.
  */
 export function newestAgentMessageId(messages: ChatMessage[]): string | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -56,25 +54,6 @@ export function newestAgentMessageId(messages: ChatMessage[]): string | null {
 }
 
 /**
- * A title row for a chat the agent has not spoken in yet (no message carries its name): the
- * agent's name and the call icon, at the top of the thread.
- */
-export function VoiceCallTitle({
-  agentName,
-  children
-}: {
-  agentName: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="message-author voice-call-title">
-      <strong>{agentName}</strong>
-      {children}
-    </div>
-  );
-}
-
-/**
  * The composer's place: during a call, the call panel; otherwise the composer, with why the last
  * call ended above it until dismissed.
  */
@@ -87,11 +66,15 @@ export function VoiceCallSlot({
   agentName: string;
   children: ReactNode;
 }) {
-  if (voice.enabled) return <DeferredPanels.VoiceCallPanel voice={voice} agentName={agentName} />;
-  // Why the last call ended (its module is loaded: a call ran); the composer is back below it.
-  if (voice.error)
-    return <DeferredPanels.VoiceCallEnded voice={voice}>{children}</DeferredPanels.VoiceCallEnded>;
-  return children;
+  // During a call, the call panel; after one that ended with a reason, the reason above the
+  // composer (the panel's module is loaded: a call ran).
+  return voice.enabled || voice.error ? (
+    <DeferredPanels.VoiceCallPanel voice={voice} agentName={agentName}>
+      {children}
+    </DeferredPanels.VoiceCallPanel>
+  ) : (
+    children
+  );
 }
 
 /**
@@ -110,7 +93,11 @@ export function voiceCallPlacement(
     beside: (messageId) => (messageId === anchorId ? icon : null),
     title:
       anchorId === null ? (
-        <VoiceCallTitle agentName={button.agentName}>{icon}</VoiceCallTitle>
+        // A title row for a chat the agent has not spoken in yet.
+        <div className="message-author voice-call-title">
+          <strong>{button.agentName}</strong>
+          {icon}
+        </div>
       ) : null
   };
 }

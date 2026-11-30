@@ -19,10 +19,13 @@ const callStatus = {
  */
 export function VoiceCallPanel({
   voice,
-  agentName
+  agentName,
+  children
 }: {
   voice: ReturnType<typeof useConversationVoice>;
   agentName: string;
+  /** The composer, shown under the reason once a call has ended with one. */
+  children?: ReactNode;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -31,6 +34,18 @@ export function VoiceCallPanel({
     return () => window.clearInterval(timer);
   }, [voice.startedAt]);
   const elapsed = voice.startedAt ? now - voice.startedAt.getTime() : 0;
+  if (!voice.enabled)
+    return (
+      <>
+        <p className="voice-call-ended" role="status">
+          {voice.error}{" "}
+          <button type="button" className="secondary" onClick={voice.dismissError}>
+            Dismiss
+          </button>
+        </p>
+        {children}
+      </>
+    );
   return (
     <section
       className={`voice-call-panel voice-call-${voice.state}`}
@@ -67,26 +82,5 @@ export function VoiceCallPanel({
         What you say is sent as text and stays in this chat after the call.
       </small>
     </section>
-  );
-}
-
-/** After a call ended with a reason: the reason, until dismissed, above the composer. */
-export function VoiceCallEnded({
-  voice,
-  children
-}: {
-  voice: Pick<ReturnType<typeof useConversationVoice>, "error" | "dismissError">;
-  children: ReactNode;
-}) {
-  return (
-    <>
-      <p className="voice-call-ended" role="status">
-        {voice.error}{" "}
-        <button type="button" className="secondary" onClick={voice.dismissError}>
-          Dismiss
-        </button>
-      </p>
-      {children}
-    </>
   );
 }

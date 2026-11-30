@@ -20,6 +20,8 @@ const browserQueue = {
       : globalThis.localStorage?.setItem(pendingVoiceCallsKey, value)
 };
 
+const startFailed = "Could not start the call.";
+
 /** Taps closer together than this are one tap. */
 export const toggleGuardMs = 600;
 
@@ -47,8 +49,6 @@ export function useConversationVoice(input: {
 }) {
   const [state, setState] = useState<ConversationVoiceState>("off");
   const [error, setError] = useState<string | null>(null);
-  const [startedAt, setStartedAt] = useState<Date | null>(null);
-  const [heard, setHeard] = useState<string | null>(null);
   const controller = useRef<ConversationVoice | null>(null);
   const pending = useRef<{ cancelled: boolean; close: () => void } | null>(null);
   const call = useRef<ConversationVoiceModule.ActiveCall | null>(null);
@@ -69,8 +69,6 @@ export function useConversationVoice(input: {
   function closeCall() {
     const ended = call.current;
     call.current = null;
-    setStartedAt(null);
-    setHeard(null);
     const messageIds = ended?.utterances
       .filter(ended.module.recordable)
       .map((utterance) => utterance.clientId!);
@@ -122,7 +120,7 @@ export function useConversationVoice(input: {
     try {
       speech = createSpeechSession(browserSpeechEnvironment(postVoice));
     } catch {
-      setError("Voice calls are unavailable on this device.");
+      setError(startFailed);
       setState("failed");
       return;
     }
@@ -139,7 +137,7 @@ export function useConversationVoice(input: {
       if (!loading.cancelled) {
         pending.current = null;
         loading.close();
-        setError("The voice call could not be started.");
+        setError(startFailed);
         setState("failed");
       }
       return;
@@ -156,9 +154,6 @@ export function useConversationVoice(input: {
         spoken,
         chat: () => current.current,
         speech,
-        // heard is already null: closeCall clears it when the previous call ends.
-        started: setStartedAt,
-        heard: setHeard,
         changed: (next, reason) => {
           setState(next);
           // A notice (failure, retry or "no reply") stays until the next utterance is transcribed.
@@ -247,9 +242,9 @@ export function useConversationVoice(input: {
     error,
     enabled: state !== "off" && state !== "failed",
     /** When the call connected (null when there is no call), for the call timer. */
-    startedAt,
+    startedAt: call.current?.startedAt ?? null,
     /** The last thing the person said that was sent, as text. */
-    heard,
+    heard: call.current?.heard ?? null,
     toggle,
     bargeIn: () => controller.current?.bargeIn(),
     dismissError: () => setError(null)

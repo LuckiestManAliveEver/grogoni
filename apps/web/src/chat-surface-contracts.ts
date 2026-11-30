@@ -151,8 +151,24 @@ export interface ChatSurfaceProps {
   onStatusChange: (status: ShopPresenceStatus) => void;
   onConfirm: (confirmationToken: string) => void;
   onReject?: (confirmationToken: string) => void;
-  onSend: (draft: string, provider?: ChannelProvider, subject?: string, invoiceId?: string) => void;
+  onSend: (
+    draft: string,
+    provider?: ChannelProvider,
+    subject?: string,
+    invoiceId?: string,
+    options?: SendOptions
+  ) => void;
   onCancelGeneration: () => void;
   onSmsHandoff: (status: MessageHandoffStatus, normalizedErrorCode: string | null) => void;
   onPlatformHandoff: (status: MessageHandoffStatus, normalizedErrorCode: string | null) => void;
+}
+
+/**
+ * `voiceCall`: said in a voice call. The call's words must be stored as text on the server, so the
+ * turns this device otherwise answers by itself go to the server agent instead: a buy phrase or a
+ * buyer's first question (the agent searches the marketplace server-side) and chat shop
+ * registration (which creates a shop only from what was typed, never from a transcription).
+ */
+export interface SendOptions {
+  voiceCall?: boolean;
 }

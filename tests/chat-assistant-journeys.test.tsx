@@ -8,6 +8,7 @@ import {
   parseReminderIntent
 } from "../apps/web/src/chat-assistant-intents";
 import { daemonTaskUpdatedEvent, readChatDaemonTasks } from "../apps/web/src/daemon-chat";
+import { applyThreadRead } from "../apps/web/src/messaging/recent-sends";
 import type { ConversationView } from "@grogoni/shared-types";
 import type { ChatAttachment, ChatMessage, GrogoniMode } from "../apps/web/src/app-shell";
 import type {
@@ -19,6 +20,7 @@ import type {
 describe("buyer and seller assistant journeys", () => {
   let root: Root;
   let send: (text: string) => Promise<void>;
+  let sendInCall: (text: string) => Promise<void>;
   let messages: ChatMessage[];
   let status: string;
   let draft: string;
@@ -26,6 +28,7 @@ describe("buyer and seller assistant journeys", () => {
   let attachments: ChatAttachment[];
   let historyRefresh: () => Promise<void>;
   let requests: Array<{ path: string; method: string; body: Record<string, unknown> }>;
+  let holdMessages: Promise<void> | null = null;
   const search = vi.fn(async () => undefined);
   const session = {
     account: { id: "review-account" },
@@ -55,6 +58,7 @@ describe("buyer and seller assistant journeys", () => {
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
     localStorage.clear();
     historyRefresh = async () => undefined;
+    holdMessages = null;
     completed = false;
     attachments = [];
     requests = [];
@@ -88,6 +92,15 @@ describe("buyer and seller assistant journeys", () => {
             format: "ocr",
             engine: "gpt-6-luna",
             warnings: []
+          };
+        else if (path === "/v1/messages" && holdMessages !== null && (await holdMessages, true))
+          response = {
+            id: "persisted",
+            conversationId: body.conversationId,
+            author: "merchant",
+            content: body.content,
+            createdAt: new Date().toISOString(),
+            status: "delivered"
           };
         else if (path === "/v1/messages")
           response = {
@@ -188,6 +201,8 @@ describe("buyer and seller assistant journeys", () => {
         registerReset: () => undefined
       });
       send = runtime.sendChatDraft;
+      sendInCall = (text) =>
+        runtime.sendChatDraft(text, "grogoni", undefined, undefined, { voiceCall: true });
       return null;
     }
     await act(async () => root.render(<Harness />));
@@ -419,5 +434,108 @@ describe("buyer and seller assistant journeys", () => {
     expect(parseReminderIntent("Remind me in 0 minutes to check stock")).toEqual({
       kind: "clarify"
     });
+  });
+
+  describe("in a voice call every turn is stored on the server", () => {
+    const chat = {
+      conversation: { id: "call-chat", kind: "personal", activeShopId: null },
+      participants: [],
+      messages: []
+    } as unknown as ConversationView;
+    const posted = () =>
+      requests
+        .filter((request) => request.path === "/v1/messages")
+        .map((request) => (request.body.content as { text?: string } | undefined)?.text);
+    const settle = async () => {
+      for (let index = 0; index < 10; index += 1) await act(async () => Promise.resolve());
+    };
+
+    it("a shop owner's buy phrase goes to the server agent, not the on-device search", async () => {
+      await mount("marketplace", { id: "shop-1", name: "Shop" } as ActiveBusiness, chat);
+      await act(async () => sendInCall("Help me buy 2kg of sugar"));
+      await settle();
+      expect(search).not.toHaveBeenCalled();
+      expect(posted()).toContain("Help me buy 2kg of sugar");
+      expect(messages.some((message) => message.deviceOnlyIn !== undefined)).toBe(false);
+      // Typed, the same phrase is searched on the device (unchanged).
+      await act(async () => send("Help me buy 2kg of sugar"));
+      await settle();
+      expect(search).toHaveBeenCalled();
+    });
+
+    it("shop registration is never started from a transcription; the turn reaches the server", async () => {
+      await mount("marketplace", null, chat);
+      await act(async () => sendInCall("I want to create my shop"));
+      await settle();
+      expect(posted()).toContain("I want to create my shop");
+      expect(messages.some((message) => message.deviceOnlyIn !== undefined)).toBe(false);
+      // Typed, the on-device registration flow still answers.
+      await act(async () => send("I want to create my shop"));
+      await settle();
+      expect(messages.some((message) => message.deviceOnlyIn !== undefined)).toBe(true);
+    });
+
+    it("a call turn ends a shop registration in progress, so later typing is not taken as its answer", async () => {
+      await mount("marketplace", null, chat);
+      await act(async () => send("I want to create my shop"));
+      await settle();
+      const asked = messages.length;
+      await act(async () => sendInCall("Thanks, show me my orders"));
+      await settle();
+      await act(async () => send("Show me my orders"));
+      await settle();
+      expect(posted()).toContain("Show me my orders");
+      // No new on-device registration question after the call.
+      expect(messages.slice(asked).filter((message) => message.deviceOnlyIn !== undefined)).toEqual(
+        []
+      );
+    });
+
+    it("a buyer's first question goes to the server, not the guest classifier on the device", async () => {
+      await mount("marketplace", null, chat);
+      await act(async () => sendInCall("Find me 50kg maize nearby"));
+      await settle();
+      expect(posted()).toContain("Find me 50kg maize nearby");
+      expect(messages.some((message) => message.deviceOnlyIn !== undefined)).toBe(false);
+    });
+
+    it("typed, a buyer's first question is still answered on the device (unchanged)", async () => {
+      await mount("marketplace", null, chat);
+      await act(async () => send("Find me 50kg maize nearby"));
+      await settle();
+      expect(messages.some((message) => message.deviceOnlyIn !== undefined)).toBe(true);
+    });
+  });
+
+  it("a thread read that lands while a buyer send is in flight keeps its bubble, under the id the server stores", async () => {
+    const chat = {
+      conversation: { id: "buyer-chat", kind: "personal", activeShopId: null },
+      participants: [],
+      messages: []
+    } as unknown as ConversationView;
+    let release!: () => void;
+    await mount("marketplace", null, chat);
+    // A follow-up (the first message of a fresh chat goes to the guest classifier instead).
+    await act(async () => send("Hello"));
+    for (let index = 0; index < 5; index += 1) await act(async () => Promise.resolve());
+    requests = [];
+    holdMessages = new Promise((resolve) => (release = resolve));
+    await act(async () => send("A basket costs 450 shillings. What do 3 baskets cost?"));
+    for (let index = 0; index < 5; index += 1) await act(async () => Promise.resolve());
+    const sending = requests.find((request) => request.path === "/v1/messages");
+    expect(sending).toBeDefined();
+    // A read that started before the send was accepted answers without it.
+    const read = applyThreadRead({
+      conversationId: "buyer-chat",
+      serverMessages: [],
+      known: [],
+      waiting: []
+    });
+    const after = read(messages);
+    const bubbles = after.filter((message) => message.body.startsWith("A basket"));
+    expect(bubbles).toHaveLength(1);
+    expect(bubbles[0]!.id).toBe(sending!.body.clientMessageId);
+    release();
+    for (let index = 0; index < 5; index += 1) await act(async () => Promise.resolve());
   });
 });

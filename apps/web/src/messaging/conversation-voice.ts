@@ -618,6 +618,11 @@ export interface ActiveCall {
   conversationId: string;
   accountId: string;
   startedAt: Date;
+  /**
+   * The last utterance sent. The hook reads it (and startedAt) when it renders: each change
+   * comes with a call state change, which renders.
+   */
+  heard: string | null;
   spokenMessages: number;
   /** Each utterance sent, and what became of its message (see utteranceFate). */
   utterances: Utterance[];
@@ -639,8 +644,6 @@ export interface CallHost {
     send(text: string): void;
   };
   speech: ConversationVoiceDependencies["speech"];
-  started(at: Date): void;
-  heard(text: string): void;
   changed(state: ConversationVoiceState, notice?: string): void;
   closeCall(): void;
 }
@@ -656,6 +659,7 @@ export function beginCall(host: CallHost, module: typeof Self): void {
     conversationId: host.conversationId,
     accountId: host.accountId,
     startedAt: new Date(),
+    heard: null,
     spokenMessages: 0,
     utterances: [],
     module
@@ -663,7 +667,6 @@ export function beginCall(host: CallHost, module: typeof Self): void {
   host.call.current = activeCall;
   host.seen.current = new Set(host.chat().messages.map(keyOf));
   host.spoken.current = new Set();
-  host.started(activeCall.startedAt);
   const instance = createCallVoice({
     send: (text) => {
       const chat = host.chat();
@@ -675,7 +678,7 @@ export function beginCall(host: CallHost, module: typeof Self): void {
         activeCall.spokenMessages += 1;
         activeCall.utterances.push(newUtterance(text, host.seen.current));
       }
-      host.heard(text);
+      activeCall.heard = text;
       return true;
     },
     speech: host.speech,
