@@ -490,11 +490,18 @@ export function routeReplies(
     spoken: Set<string>;
     busy: boolean;
     voice: Pick<ConversationVoice, "preview" | "final">;
+    call: Pick<ActiveCall, "spokenMessages" | "startedAt">;
   }
 ): void {
+  // Only answers to the call: nothing before its first utterance (a thread still loading when the
+  // call started must not be read out), and nothing written well before the call began (the
+  // allowance covers a device clock behind the server's).
+  if (turn.call.spokenMessages === 0) return;
+  const since = turn.call.startedAt.getTime() - historyAllowanceMs;
   for (const message of messages) {
     if (
       message.author !== "grogoniclaw" ||
+      (message.createdAt !== undefined && Date.parse(message.createdAt) < since) ||
       turn.seen.has(keyOf(message)) ||
       turn.spoken.has(keyOf(message)) ||
       isPlaceholder(message)
@@ -511,6 +518,9 @@ export function routeReplies(
     turn.voice.final(message.body);
   }
 }
+
+/** How far before a call's start a message may be dated and still be heard as part of it. */
+const historyAllowanceMs = 2 * 60 * 1000;
 
 /** Transcribes for a call; a failure retrying cannot fix (voice off, offline, quota) ends it. */
 export async function transcribeForCall(file: File, signal: AbortSignal): Promise<string> {

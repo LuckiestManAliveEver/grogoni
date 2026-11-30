@@ -754,4 +754,50 @@ describe("conversation voice hook", () => {
     expect(t.voice().state).toBe("listening");
     await act(async () => t.root.unmount());
   });
+
+  it("a thread still loading when the call starts is not read out", async () => {
+    const t = setup(async () => "Hello");
+    await act(async () => t.root.render(<t.Harness conversationId="chat-a" />));
+    await act(async () => t.voice().toggle());
+    await act(flushAll);
+    expect(t.voice().state).toBe("listening");
+    // The thread's history arrives after the call started, before anything was said.
+    await act(async () =>
+      t.root.render(
+        <t.Harness
+          conversationId="chat-a"
+          messages={[
+            {
+              ...agent("history-1", "Karibu. How can I help?"),
+              createdAt: new Date().toISOString()
+            }
+          ]}
+        />
+      )
+    );
+    await act(flushAll);
+    expect(fakes.speak).not.toHaveBeenCalled();
+    await act(async () => t.root.unmount());
+  });
+
+  it("after speaking, an old message that loads late is not heard, the reply is", async () => {
+    const t = setup(async () => "Stock of sugar");
+    await act(async () => t.root.render(<t.Harness conversationId="chat-a" />));
+    await act(async () => t.voice().toggle());
+    await t.say();
+    const old = {
+      ...agent("history-old", "Yesterday's answer."),
+      createdAt: new Date(Date.now() - 10 * 60_000).toISOString()
+    };
+    const reply = {
+      ...agent("reply-now", "You have 9 bags."),
+      createdAt: new Date().toISOString()
+    };
+    await act(async () =>
+      t.root.render(<t.Harness conversationId="chat-a" messages={[old, reply]} />)
+    );
+    await act(flushAll);
+    expect(fakes.speak.mock.calls.map(([text]) => text)).toEqual(["You have 9 bags."]);
+    await act(async () => t.root.unmount());
+  });
 });

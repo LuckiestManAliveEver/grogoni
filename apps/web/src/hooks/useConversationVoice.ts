@@ -233,7 +233,8 @@ export function useConversationVoice(input: {
       seen: seen.current,
       spoken: spoken.current,
       busy: input.busy,
-      voice: instance
+      voice: instance,
+      call: active
     });
   }, [input.messages, input.busy, state]);
 

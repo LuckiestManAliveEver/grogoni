@@ -617,6 +617,8 @@ test.describe("voice call", () => {
       "the reply is spoken exactly once"
     ).toBe(1);
     expect(fixture.spokenTexts.join(" ")).not.toContain("Working on a reply");
+    // The chat's earlier message (loaded around when the call started) is never read out.
+    expect(fixture.spokenTexts.join(" ")).not.toContain("Karibu");
     expect(Date.parse(String(fixture.voiceCalls[0]!.endedAt))).toBeGreaterThanOrEqual(
       Date.parse(String(fixture.voiceCalls[0]!.startedAt))
     );
