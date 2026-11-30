@@ -267,7 +267,9 @@ export function ChatComposer({
                 Cancel
               </button>
             ) : null}
-            <VoiceLanguageSelect />
+            {/* Only before speaking: with text in the box the message has room to wrap (on a
+                phone the row otherwise squeezes it to a few words per line). */}
+            {liveDraft.trim() ? null : <VoiceLanguageSelect />}
             <VoiceInputButton voiceInput={voiceInput} />
             <button
               className="send-button"

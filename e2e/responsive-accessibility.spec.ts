@@ -1136,9 +1136,13 @@ test("the composer grows to show a wrapped draft instead of clipping it on mobil
   // only appears once content wraps, so an empty composer should stay compact.
   expect(emptyHeight).toBeLessThan(50);
 
+  const language = page.getByRole("combobox", { name: "Voice language" });
+  await expect(language).toBeVisible();
   await composer.fill(
     "This is a somewhat long test message typed into the chat composer box on a phone"
   );
+  // The voice language picker steps aside while there is text, giving the draft its width.
+  await expect(language).toHaveCount(0);
   await expect
     .poll(async () => (await composer.boundingBox())?.height ?? 0)
     .toBeGreaterThan(emptyHeight);
@@ -1152,6 +1156,8 @@ test("the composer grows to show a wrapped draft instead of clipping it on mobil
     return { scrollHeight: textarea.scrollHeight, clientHeight: textarea.clientHeight };
   });
   expect(clientHeight).toBeGreaterThanOrEqual(scrollHeight - 4);
+  await composer.fill("");
+  await expect(language).toBeVisible();
 });
 
 test("persisted owner-control entry stays attached to its historical message and opens the hub", async ({

@@ -87,14 +87,19 @@ test("signup includes a real passkey step", async ({ page }) => {
   await page.getByLabel("Phone number", { exact: true }).fill("712345678");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("button", { name: "Create account", exact: true })).toBeDisabled();
-  await expect(page.locator("#signup-password-help")).toHaveText(
-    "Required. Use between 10 and 256 characters."
+  // Signup starts with a 4-digit PIN (3f8d4160); a password is the "more secure" option.
+  await expect(page.locator("#signup-pin-confirmation-help")).toHaveText(
+    "Enter the same PIN again."
   );
+  await expect(page.locator("#signup-password-help")).toHaveCount(0);
   await expect(page.locator("#signup-requirements")).toContainText(
     "Agree to the Terms of Service."
   );
   await page.getByLabel("Display name").fill("Jane");
   await page.getByRole("button", { name: "Use a password instead (more secure)" }).click();
+  await expect(page.locator("#signup-password-help")).toHaveText(
+    "Required. Use between 10 and 256 characters."
+  );
   await page.getByLabel("Password", { exact: true }).fill("secure first password");
   await page.getByLabel("Confirm password", { exact: true }).fill("different password");
   await expect(page.locator("#signup-confirmation-help")).toContainText("Passwords do not match.");
