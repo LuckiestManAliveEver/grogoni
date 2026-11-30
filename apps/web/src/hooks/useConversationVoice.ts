@@ -69,20 +69,7 @@ export function useConversationVoice(input: {
   function closeCall() {
     const ended = call.current;
     call.current = null;
-    const messageIds = ended?.utterances
-      .filter(ended.module.recordable)
-      .map((utterance) => utterance.clientId!);
-    if (!ended || !messageIds?.length) return;
-    void recordsFor(ended.module)
-      .save({
-        callId: ended.callId,
-        conversationId: ended.conversationId,
-        accountId: ended.accountId,
-        startedAt: ended.startedAt.toISOString(),
-        endedAt: new Date().toISOString(),
-        messageIds
-      })
-      .catch(() => {});
+    if (ended) void ended.module.saveEndedCall(ended, recordsFor(ended.module)).catch(() => {});
   }
 
   function stop() {

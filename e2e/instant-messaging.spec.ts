@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync, writeFileSync } from "node:fs";
 import { buildShopCapabilities } from "../services/api/src/cp2/domains/shop-hub/capabilities";
+import { createVoiceServices } from "../services/api/src/cp2/voice/voice-speech";
 import { voiceCallRecordText } from "../services/api/src/cp2/domains/messaging/voice-call-record";
 
 // Controlled transport gates. These numbers describe the browser under injected latency and
@@ -545,7 +547,13 @@ test.describe("voice call", () => {
   }) => {
     test.setTimeout(90_000);
     // A scripted microphone: a tone the page switches on and off, heard by the real detector.
+    // Silero (rightly) does not take a tone for speech, so this call runs on data saver, which
+    // keeps the loudness detector; "Silero speech detection in a call" below covers Silero.
     await page.addInitScript(() => {
+      Object.defineProperty(navigator, "connection", {
+        value: { saveData: true },
+        configurable: true
+      });
       const voice = { gain: null as GainNode | null };
       Object.assign(window, {
         __speak: (on: boolean) => voice.gain?.gain.setValueAtTime(on ? 0.4 : 0, 0)
@@ -667,5 +675,282 @@ test.describe("voice call", () => {
       await expect(call).toBeInViewport();
     }
     await page.screenshot({ path: "/tmp/voicecall/critique/e2e-long-chat-title.png" });
+  });
+});
+
+const productionLikeCsp = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "script-src 'self' 'wasm-unsafe-eval' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk='",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "manifest-src 'self'",
+  "worker-src 'self' blob:",
+  "child-src 'self' blob:",
+  "media-src 'self' https: blob:",
+  "connect-src 'self' http://127.0.0.1:4000 ws://127.0.0.1:5173 ws://localhost:5173"
+].join("; ");
+
+/** A microphone made of a tone the page switches on and off, plus a log of what the page did. */
+async function scriptedMicrophone(page: Page) {
+  const log: string[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    if (text.startsWith("TL ") || /Content Security Policy|Refused to/u.test(text)) log.push(text);
+  });
+  page.on("pageerror", (error) => log.push(`pageerror ${error.message}`));
+  await page.route("http://127.0.0.1:5173/workspace/**", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), "content-security-policy": productionLikeCsp }
+    });
+  });
+  await page.addInitScript(() => {
+    const Original = AudioWorkletNode;
+    (window as unknown as { AudioWorkletNode: unknown }).AudioWorkletNode = class extends Original {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        console.log(`TL worklet ${name}`);
+      }
+    };
+    const mic = { gain: null as GainNode | null };
+    Object.assign(window, {
+      __tone: (on: boolean) => mic.gain?.gain.setValueAtTime(on ? 0.4 : 0, 0)
+    });
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext();
+      await context.resume();
+      const tone = context.createOscillator();
+      mic.gain = context.createGain();
+      mic.gain.gain.value = 0;
+      const out = context.createMediaStreamDestination();
+      tone.connect(mic.gain).connect(out);
+      tone.start();
+      return out.stream;
+    };
+  });
+  return {
+    log,
+    tone: (on: boolean) =>
+      page.evaluate(
+        (value) => (window as unknown as { __tone(on: boolean): void }).__tone(value),
+        on
+      )
+  };
+}
+
+test.describe("Silero speech detection in a call", () => {
+  test.use({ permissions: ["microphone"] });
+
+  test("loads from our origin under the CSP, takes over the next turn, and ignores a tone", async ({
+    page
+  }) => {
+    test.setTimeout(120_000);
+    const mic = await scriptedMicrophone(page);
+    const transcriptions: number[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/v1/voice/transcribe")
+        transcriptions.push(Date.now());
+    });
+    const model = page.waitForResponse((response) =>
+      response.url().endsWith("/voice-vad/silero_vad_v5.onnx")
+    );
+    const fixture = await mountFixture(page, { replyAfterMs: 200 });
+    fixture.receive("instant-chat", "Karibu. How can I help?");
+    await fixture.open();
+    await page
+      .locator(".voice-call-title")
+      .getByRole("button", { name: /^Start voice call with / })
+      .click();
+    const panel = page.getByRole("region", { name: /^Voice call with / });
+    await expect(panel.getByRole("status")).toHaveText("Listening", { timeout: 15_000 });
+    expect((await model).status()).toBe(200);
+    // Turn 1 opened before Silero was here: the loudness detector takes the tone for speech.
+    await expect(async () => {
+      await mic.tone(true);
+      await page.waitForTimeout(600);
+      await mic.tone(false);
+      await expect.poll(() => transcriptions.length, { timeout: 4_000 }).toBe(1);
+    }).toPass({ timeout: 30_000 });
+    // The reply plays, the next turn opens, and Silero runs it.
+    await expect(panel.getByRole("status")).toHaveText("Listening", { timeout: 30_000 });
+    await expect
+      .poll(() => page.evaluate(() => performance.getEntriesByName("voice.vad.silero").length), {
+        timeout: 20_000
+      })
+      .toBeGreaterThan(0);
+    // A loud tone is not speech to Silero.
+    await mic.tone(true);
+    await page.waitForTimeout(2_500);
+    await mic.tone(false);
+    await page.waitForTimeout(2_000);
+    expect(transcriptions).toHaveLength(1);
+    expect(mic.log).toContain("TL worklet vad-helper-worklet");
+    expect(
+      await page.evaluate(() => performance.getEntriesByName("voice.vad.fallback").length)
+    ).toBe(0);
+    expect(
+      mic.log.filter((line) => /Content Security Policy|Refused to|pageerror/u.test(line))
+    ).toEqual([]);
+  });
+});
+
+// Live (billed, opt-in: LIVE_VOICE=1 and .env.openrouter): the Silero detector, loaded under the
+// production-equivalent CSP, ignores a loud tone and hears real synthesized speech.
+test.describe("live: Silero speech detection in a call", () => {
+  test.use({ permissions: ["microphone"] });
+  test.skip(!process.env.LIVE_VOICE, "billed; run with LIVE_VOICE=1");
+  test("Silero hears real speech and ignores a tone, under the CSP", async ({ page }) => {
+    test.setTimeout(180_000);
+    const liveEnv = Object.fromEntries(
+      readFileSync(".env.openrouter", "utf8")
+        .split("\n")
+        .filter((line) => /^[A-Z_]+=/u.test(line))
+        .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1).trim()])
+    );
+    const speaker = createVoiceServices(liveEnv as NodeJS.ProcessEnv).speaker!;
+    const speech = (await speaker({ text: "Add two crates of soda, please." })).audio.toString(
+      "base64"
+    );
+    const csp = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "form-action 'self'",
+      "script-src 'self' 'wasm-unsafe-eval' 'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk='",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "font-src 'self' data:",
+      "manifest-src 'self'",
+      "worker-src 'self' blob:",
+      "child-src 'self' blob:",
+      "media-src 'self' https: blob:",
+      "connect-src 'self' http://127.0.0.1:4000 ws://127.0.0.1:5173 ws://localhost:5173"
+    ].join("; ");
+    const t0 = Date.now();
+    const timeline: string[] = [];
+    const mark = (event: string) =>
+      timeline.push(`${((Date.now() - t0) / 1000).toFixed(2)}s ${event}`);
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/v1/voice/transcribe") mark("transcribe request");
+    });
+    page.on("console", (m) => {
+      const t = m.text();
+      if (t.startsWith("TL ") || /Content Security Policy|Refused|VAD \|/u.test(t))
+        mark(t.slice(0, 160));
+    });
+    page.on("pageerror", (e) => mark(`pageerror ${e.message.slice(0, 160)}`));
+    page.on("response", (r) => {
+      if (r.url().includes("/voice-vad/"))
+        mark(`asset ${r.status()} ${r.url().split("/voice-vad/")[1]}`);
+    });
+    await page.route("http://127.0.0.1:5173/workspace/**", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        headers: { ...response.headers(), "content-security-policy": csp }
+      });
+    });
+    await page.addInitScript(() => {
+      const Original = AudioWorkletNode;
+      (window as unknown as { AudioWorkletNode: unknown }).AudioWorkletNode = class extends (
+        Original
+      ) {
+        constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+          super(context, name, options);
+          console.log(`TL worklet ${name}`);
+        }
+      };
+      new MutationObserver(() => {
+        const s = document.querySelector('.voice-call-panel [role="status"]')?.textContent;
+        if (s && s !== (window as unknown as { __s?: string }).__s) {
+          (window as unknown as { __s?: string }).__s = s;
+          console.log(`TL status ${s}`);
+        }
+      }).observe(document, { subtree: true, childList: true, characterData: true });
+      const mic: {
+        context: AudioContext | null;
+        out: MediaStreamAudioDestinationNode | null;
+        tone: GainNode | null;
+      } = { context: null, out: null, tone: null };
+      Object.assign(window, {
+        __speech: async (base64: string) => {
+          const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+          const buffer = await mic.context!.decodeAudioData(bytes.buffer);
+          const source = mic.context!.createBufferSource();
+          source.buffer = buffer;
+          source.connect(mic.out!);
+          source.start();
+          return buffer.duration;
+        },
+        __tone: (on: boolean) => mic.tone?.gain.setValueAtTime(on ? 0.5 : 0, 0)
+      });
+      navigator.mediaDevices.getUserMedia = async () => {
+        mic.context ??= new AudioContext();
+        await mic.context.resume();
+        mic.out = mic.context.createMediaStreamDestination();
+        const osc = mic.context.createOscillator();
+        mic.tone = mic.context.createGain();
+        mic.tone.gain.value = 0;
+        osc.connect(mic.tone).connect(mic.out);
+        osc.start();
+        return mic.out.stream;
+      };
+    });
+    const fixture = await mountFixture(page, { replyAfterMs: 200 });
+    fixture.receive("instant-chat", "Karibu. How can I help?");
+    await fixture.open();
+    const call = page
+      .locator(".voice-call-title")
+      .getByRole("button", { name: /^Start voice call with / });
+    await call.click();
+    const panel = page.getByRole("region", { name: /^Voice call with / });
+    await expect(panel.getByRole("status")).toHaveText("Listening", { timeout: 15_000 });
+    // Turn 1 (Silero still downloading: the loudness detector) - real speech.
+    await page.evaluate(
+      (b) => (window as unknown as { __speech(b: string): Promise<number> }).__speech(b),
+      speech
+    );
+    await expect(panel.getByRole("status")).toHaveText("Listening", { timeout: 40_000 });
+    await expect
+      .poll(() => timeline.filter((l) => l.includes("transcribe request")).length, {
+        timeout: 30_000
+      })
+      .toBe(1);
+    await expect
+      .poll(() => timeline.some((l) => l.includes("asset 200 silero_vad_v5.onnx")), {
+        timeout: 60_000
+      })
+      .toBe(true);
+    // The reply plays and the next turn opens: by now Silero is ready.
+    await expect(panel.getByRole("status")).toHaveText("Listening", { timeout: 40_000 });
+    await page.waitForTimeout(1_500);
+    // A loud tone is not speech for Silero.
+    await page.evaluate(() => (window as unknown as { __tone(on: boolean): void }).__tone(true));
+    await page.waitForTimeout(2_500);
+    await page.evaluate(() => (window as unknown as { __tone(on: boolean): void }).__tone(false));
+    await page.waitForTimeout(2_000);
+    const afterTone = timeline.filter((l) => l.includes("transcribe request")).length;
+    mark(`transcriptions after tone: ${afterTone}`);
+    // Real speech is.
+    await page.evaluate(
+      (b) => (window as unknown as { __speech(b: string): Promise<number> }).__speech(b),
+      speech
+    );
+    await expect
+      .poll(() => timeline.filter((l) => l.includes("transcribe request")).length, {
+        timeout: 30_000
+      })
+      .toBe(afterTone + 1);
+    writeFileSync(test.info().outputPath("timeline.txt"), timeline.join("\n"));
+    expect(timeline.some((line) => /Content Security Policy|Refused/u.test(line))).toBe(false);
+    expect(afterTone).toBe(1);
+    expect(timeline.some((l) => l.includes("worklet vad-helper-worklet"))).toBe(true);
   });
 });

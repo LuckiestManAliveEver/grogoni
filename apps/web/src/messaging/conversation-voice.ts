@@ -2,7 +2,9 @@ import type { ChatMessage } from "../app-shell";
 import type * as Self from "./conversation-voice";
 import { agentPreviewIdPrefix } from "../inference/agent-turn-preview";
 import { ApiRequestError } from "../lib/api";
-import { watchVoiceActivity } from "./voice-activity";
+import type * as SileroModule from "./silero-activity";
+import { sileroAllowed, watchVoiceActivity } from "./voice-activity";
+import { loadLazyModuleWithRecovery } from "../lazy-module-recovery";
 import { readVoiceLanguage } from "./voice-language";
 import { startConversationRecording } from "./voice-note";
 import { DictationError, postVoice, transcribeRecording } from "./voice-speech";
@@ -72,6 +74,11 @@ export class ConversationVoice {
     this.pendingText = null;
     this.deps.speech.close();
     this.setState("off");
+  }
+
+  /** The agent's reply is playing (speech detectors raise their bar against its echo). */
+  get speaking(): boolean {
+    return this.state === "speaking";
   }
 
   /** Tapping during playback interrupts it and resumes listening. */
@@ -602,15 +609,30 @@ export const newCallId = () =>
 export function createCallVoice(
   deps: Pick<ConversationVoiceDependencies, "send" | "speech" | "changed">
 ): ConversationVoice {
-  return new ConversationVoice({
+  // The Silero detector (silero-activity.ts) loads while the call starts, never on data saver;
+  // until it is here a turn uses the loudness detector, which raises its bar while the agent speaks.
+  let silero: typeof SileroModule | null = null;
+  if (sileroAllowed())
+    void loadLazyModuleWithRecovery("silero-activity", () => import("./silero-activity"))
+      .then((module) => {
+        silero = module;
+        return module.preloadSilero();
+      })
+      .catch(() => {});
+  const voice: ConversationVoice = new ConversationVoice({
     ...deps,
     record: () => startConversationRecording(),
     watch: (recording, onActivity, onFailure) => {
-      if (!recording.stream) throw new Error("Microphone stream unavailable.");
-      return watchVoiceActivity(recording.stream, onActivity, onFailure);
+      const stream = recording.stream;
+      if (!stream) throw new Error("Microphone stream unavailable.");
+      const options = { playing: () => voice.speaking };
+      return silero
+        ? silero.watchSpeech(stream, onActivity, onFailure, options)
+        : watchVoiceActivity(stream, onActivity, onFailure, options);
     },
     transcribe: transcribeForCall
   });
+  return voice;
 }
 
 /** A sent utterance, before its message appears in the thread. */
@@ -702,4 +724,18 @@ export function beginCall(host: CallHost, module: typeof Self): void {
   });
   host.controller.current = instance;
   instance.start();
+}
+
+/** Saves an ended call's record: the messages it sent that reached (or will reach) the server. */
+export async function saveEndedCall(ended: ActiveCall, records: CallRecords): Promise<void> {
+  const messageIds = ended.utterances.filter(recordable).map((utterance) => utterance.clientId!);
+  if (!messageIds.length) return;
+  await records.save({
+    callId: ended.callId,
+    conversationId: ended.conversationId,
+    accountId: ended.accountId,
+    startedAt: ended.startedAt.toISOString(),
+    endedAt: new Date().toISOString(),
+    messageIds
+  });
 }

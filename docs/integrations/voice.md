@@ -71,6 +71,35 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     and online again (up to a week later). A record the server cannot take yet is tried again
     after 10 s and 60 s, then on the next app start or reconnect; one it refuses for good is
     dropped. Another account signed in on the same device never sends it.
+  - **Hearing when you speak.** A call detects speech with Silero (`@ricky0123/vad-web` 0.0.31's
+    real-time detector on `onnxruntime-web` 1.31.1 WebAssembly,
+    `apps/web/src/messaging/silero-activity.ts`), which tells speech from noise, music and tones
+    far better than a loudness threshold; a turn ends after 0.8 s of quiet. Its engine and model
+    (17.2 MB uncompressed: the WebAssembly runtime 14.8 MB, the Silero v5 model 2.3 MB; about 5.8 to 6.2 MB
+    to download, depending on whether the host compresses the model) are served from our own origin under `/voice-vad/` (copied from `node_modules` at
+    build time by `vite.config.ts`, never committed, never precached) and downloaded the first time
+    a call starts, then come from the browser cache. The detector's code (23 KB gzipped) loads only
+    then too, and never on a device with data saver on, which keeps the loudness detector.
+  - Each turn listens with the loudness detector from the first instant and hands over to Silero
+    once it is running (about 0.2 s on a warm turn, up to 1.6 s on the first), unless an utterance
+    is already in progress, which the loudness detector finishes: a quick "yes" right after the
+    agent stops is never lost. If Silero cannot start on a device it is not tried again on that
+    page. `voice.vad.silero` and `voice.vad.fallback` performance marks record which ran. It runs on
+    one thread, so it needs no cross-origin isolation, and within the CSP (`script-src 'self'
+'wasm-unsafe-eval'`).
+  - **Silero listens only while the agent is silent.** It judges whether sound is speech, not how
+    loud it is or whose voice it is, so the agent's reply leaking from the speaker into the
+    microphone is speech to it, and a person talking over the reply joins the same speech segment.
+    Interrupting the agent is therefore the loudness detector's job, as it was before Silero: while
+    a reply plays, speech must be 2.5 times the normal speech level (its echo guard), so the echo
+    does not cut the agent off and a person speaking over it at a normal distance does. A turn
+    opened during a reply uses the loudness detector, and a reply that starts while Silero listens
+    hands the turn back to it.
+  - Checks: the e2e "Silero speech detection in a call" (in every run, free) loads Silero from
+    `/voice-vad/` under a production-equivalent CSP, checks it takes over the next turn and ignores a
+    loud tone, with no fallback and no CSP violation. A live check (billed, opt-in:
+    `LIVE_VOICE=1 pnpm exec playwright test e2e/instant-messaging.spec.ts --grep "Silero hears"`)
+    also synthesizes real speech and checks it is heard.
   - The recorder requests echo cancellation; headphones improve interruption detection in noisy
     environments. Calls need network transcription.
 - **Listen.** Agent replies have a Listen button. Long replies are split at sentence ends

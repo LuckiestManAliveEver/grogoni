@@ -83,6 +83,55 @@ function tesseractOfflineAssets(): Plugin {
   };
 }
 
+/**
+ * Silero speech detection for voice calls (apps/web/src/messaging/silero-activity.ts): the ONNX
+ * Runtime WebAssembly engine, the Silero v5 model and the audio worklet, served from our own origin
+ * under voice-vad/ (the CSP allows no third-party script). Fetched only when a call starts, never
+ * precached (offline-manifest.json lists assets/ only), copied from node_modules at build time so
+ * no binary lives in the repository.
+ */
+export const voiceVadAssetFiles = [
+  ["onnxruntime-web", "dist/ort-wasm-simd-threaded.wasm"],
+  ["onnxruntime-web", "dist/ort-wasm-simd-threaded.mjs"],
+  ["@ricky0123/vad-web", "dist/silero_vad_v5.onnx"],
+  ["@ricky0123/vad-web", "dist/vad.worklet.bundle.min.js"]
+] as const;
+
+function voiceVadAssets(): Plugin {
+  const require = createRequire(import.meta.url);
+  const files = () =>
+    voiceVadAssetFiles.map(([name, path]) => {
+      // onnxruntime-web does not export package.json: find the package root from its entry.
+      const entry = require.resolve(name);
+      const marker = `/node_modules/${name}/`;
+      const source = join(entry.slice(0, entry.lastIndexOf(marker) + marker.length), path);
+      return { fileName: path.slice(path.lastIndexOf("/") + 1), buffer: readFileSync(source) };
+    });
+  const contentType = (fileName: string) =>
+    fileName.endsWith(".wasm")
+      ? "application/wasm"
+      : fileName.endsWith(".js") || fileName.endsWith(".mjs")
+        ? "text/javascript"
+        : "application/octet-stream";
+  return {
+    name: "voice-vad-assets",
+    configureServer(server) {
+      const entries = files();
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split("?")[0] ?? "";
+        const entry = entries.find((item) => path === `/voice-vad/${item.fileName}`);
+        if (!entry) return next();
+        res.setHeader("Content-Type", contentType(entry.fileName));
+        res.end(entry.buffer);
+      });
+    },
+    generateBundle() {
+      for (const { fileName, buffer } of files())
+        this.emitFile({ type: "asset", fileName: `voice-vad/${fileName}`, source: buffer });
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, workspaceRoot, "");
   const apiBase =
@@ -179,6 +228,7 @@ export default defineConfig(({ mode }) => {
       },
       react(),
       tesseractOfflineAssets(),
+      voiceVadAssets(),
       {
         // A lightweight, server-fetchable build identity (docs/architecture/
         // frontend-deployment-recovery.md). apps/web/src/lazy-module-recovery.ts fetches this
