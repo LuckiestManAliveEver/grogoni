@@ -75,8 +75,7 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     real-time detector on `onnxruntime-web` 1.31.1 WebAssembly,
     `apps/web/src/messaging/silero-activity.ts`), which tells speech from noise, music and tones
     far better than a loudness threshold; a turn ends after 0.8 s of quiet. Its engine and model
-    (17.2 MB uncompressed: the WebAssembly runtime 14.8 MB, the Silero v5 model 2.3 MB; about 5.8 to 6.2 MB
-    to download, depending on whether the host compresses the model) are served from our own origin under `/voice-vad/` (copied from `node_modules` at
+    (17.2 MB uncompressed: the WebAssembly runtime 14.8 MB, the Silero v5 model 2.3 MB; 5.35 MB to download, measured from production with Brotli: runtime 3.45 MB, model 1.89 MB) are served from our own origin under `/voice-vad/` (copied from `node_modules` at
     build time by `vite.config.ts`, never committed, never precached) and downloaded the first time
     a call starts, then come from the browser cache. The detector's code (23 KB gzipped) loads only
     then too, and never on a device with data saver on, which keeps the loudness detector.

@@ -1,4 +1,4 @@
-/** Whether this device may download the Silero detector (about 6 MB once): not on data saver. */
+/** Whether this device may download the Silero detector (5.35 MB once): not on data saver. */
 export function sileroAllowed(): boolean {
   const connection = (globalThis.navigator as Navigator & { connection?: { saveData?: boolean } })
     ?.connection;
