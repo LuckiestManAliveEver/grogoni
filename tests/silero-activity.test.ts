@@ -157,8 +157,12 @@ describe("a call turn's speech detection", () => {
     expect(fake.context.resume).toHaveBeenCalled();
     await fake.ready();
     expect(loud.stop).toHaveBeenCalledOnce();
+    fake.options().onSpeechStart();
     fake.options().onSpeechRealStart();
     fake.options().onSpeechEnd(new Float32Array());
+    // Silero's own 600 ms, then the rest of the adaptive end-of-turn pause.
+    expect(turn.heard()).toEqual(["speech"]);
+    await new Promise((resolve) => setTimeout(resolve, 150));
     expect(turn.heard()).toEqual(["speech", "silence"]);
     turn.stop();
     expect(fake.vad.destroy).toHaveBeenCalledOnce();
@@ -291,8 +295,9 @@ describe("the loudness detector's echo guard", () => {
     level: number,
     playing: boolean
   ) => {
+    // Past both onsets: 120 ms for speech, 250 ms for an interruption while the agent speaks.
     detector.sample(level, 0, playing);
-    return detector.sample(level, 200, playing);
+    return detector.sample(level, 300, playing);
   };
 
   it("counts ordinary speech normally, but not the agent's echo while it speaks", () => {
