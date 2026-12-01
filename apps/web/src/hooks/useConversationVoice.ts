@@ -224,7 +224,13 @@ export function useConversationVoice(input: {
     const instance = controller.current;
     const active = call.current;
     if (!instance || !active) return;
-    if (state !== "waiting" && state !== "speaking" && state !== "listening") return;
+    if (
+      state !== "waiting" &&
+      state !== "speaking" &&
+      state !== "listening" &&
+      state !== "user_speaking"
+    )
+      return;
     active.module.routeReplies(input.messages, {
       seen: seen.current,
       spoken: spoken.current,

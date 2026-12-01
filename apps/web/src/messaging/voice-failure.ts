@@ -69,12 +69,14 @@ export function retriesSameRecording(category: VoiceFailureCategory): boolean {
   );
 }
 
-/** Failures no retry in this call can fix: the call says why and ends. */
+/**
+ * Failures no retry in this call can fix: the call says why and ends. Being offline is not one:
+ * the call waits for the connection with the turn kept (conversation-voice.ts reconnecting).
+ */
 export function endsCall(category: VoiceFailureCategory): boolean {
   return (
     category === "mic_denied" ||
     category === "mic_unavailable" ||
-    category === "offline" ||
     category === "auth" ||
     category === "provider_config" ||
     category === "quota"

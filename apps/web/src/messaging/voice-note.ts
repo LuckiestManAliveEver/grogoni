@@ -102,7 +102,11 @@ export class VoiceNoteUnavailableError extends Error {
  * never stays on.
  */
 export async function startVoiceNoteRecording(
-  environment: VoiceNoteEnvironment | null = browserVoiceNoteEnvironment()
+  environment: VoiceNoteEnvironment | null = browserVoiceNoteEnvironment(),
+  options: {
+    /** The stream outlives the recording (a call's warm microphone); its owner releases it. */
+    keepStream?: boolean;
+  } = {}
 ): Promise<VoiceNoteRecording> {
   if (environment === null) throw new VoiceNoteUnavailableError("unsupported");
   const mimeType = voiceNoteMimeType(environment.isTypeSupported);
@@ -116,7 +120,9 @@ export async function startVoiceNoteRecording(
       name === "NotAllowedError" || name === "SecurityError" ? "denied" : "failed"
     );
   }
-  const release = () => stream.getTracks().forEach((track) => track.stop());
+  const release = () => {
+    if (!options.keepStream) stream.getTracks().forEach((track) => track.stop());
+  };
   let recorder: RecorderLike;
   try {
     recorder = environment.createRecorder(stream, mimeType);
@@ -160,17 +166,74 @@ export async function startVoiceNoteRecording(
   };
 }
 
-/** Request echo cancellation while listening during spoken agent replies. */
+const conversationAudio: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true
+};
+
+/**
+ * A call's warm microphone: one stream for the whole call, so each turn starts recording at once
+ * instead of asking the browser for the microphone again (no repeated permission round trip, no
+ * flickering recording indicator, less work on a low-end phone). Released when the call ends or
+ * pauses (releaseConversationMicrophone); a track that died (unplugged, permission revoked) is
+ * replaced on the next turn. Never kept while the app is hidden.
+ */
+let callStream: MediaStream | null = null;
+let callStreamPending: Promise<MediaStream> | null = null;
+let callMicrophoneGeneration = 0;
+
+const liveStream = (stream: MediaStream | null): boolean =>
+  stream !== null && stream.getAudioTracks().some((track) => track.readyState === "live");
+
+async function acquireCallStream(): Promise<MediaStream> {
+  if (callStream && liveStream(callStream)) return callStream;
+  callStream?.getTracks().forEach((track) => track.stop());
+  callStream = null;
+  const generation = callMicrophoneGeneration;
+  callStreamPending ??= navigator.mediaDevices.getUserMedia({ audio: conversationAudio });
+  const pending = callStreamPending;
+  let stream: MediaStream;
+  try {
+    stream = await pending;
+  } finally {
+    if (callStreamPending === pending) callStreamPending = null;
+  }
+  if (generation !== callMicrophoneGeneration) {
+    // Released while the browser was granting it: give it straight back.
+    stream.getTracks().forEach((track) => track.stop());
+    throw new VoiceNoteUnavailableError("failed");
+  }
+  callStream = stream;
+  return stream;
+}
+
+/** Records one call turn on the call's warm microphone (echo cancellation requested). */
 export function startConversationRecording(): Promise<VoiceNoteRecording> {
   const environment = browserVoiceNoteEnvironment();
   if (!environment) return startVoiceNoteRecording(null);
-  return startVoiceNoteRecording({
-    ...environment,
-    getUserMedia: () =>
-      navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-      })
-  });
+  return startVoiceNoteRecording(
+    { ...environment, getUserMedia: () => acquireCallStream() },
+    { keepStream: true }
+  );
+}
+
+/** Ends the call's microphone: every track stopped, so the browser's indicator goes off. */
+export function releaseConversationMicrophone(): void {
+  callMicrophoneGeneration += 1;
+  callStreamPending = null;
+  callStream?.getTracks().forEach((track) => track.stop());
+  callStream = null;
+}
+
+/**
+ * Whether the browser applied echo cancellation to the call's microphone: false means the agent's
+ * voice would reach the microphone, so the call listens only while the agent is silent. Null when
+ * unknown (no microphone yet, or the browser does not say).
+ */
+export function conversationEchoCancelled(): boolean | null {
+  const settings = callStream?.getAudioTracks()[0]?.getSettings?.();
+  return typeof settings?.echoCancellation === "boolean" ? settings.echoCancellation : null;
 }
 
 /**

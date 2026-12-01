@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { useConversationVoice } from "./hooks/useConversationVoice";
+import type { ConversationVoiceState } from "./messaging/conversation-voice";
 import { formatRecordingTime } from "./messaging/voice-note";
 import {
   readPausePreference,
@@ -7,17 +8,19 @@ import {
   type PausePreference
 } from "./messaging/voice-turn-taking";
 
-const callStatus = {
+const callStatus: Readonly<Record<ConversationVoiceState, string>> = {
   off: "Call ended",
   opening: "Connecting…",
   listening: "Listening",
+  user_speaking: "Hearing you…",
+  reconnecting: "Connection lost · reconnecting…",
   transcribing: "Got it…",
   queued: "Waiting for the previous reply…",
   waiting: "Working on it…",
   speaking: "Speaking",
   paused: "Call paused",
   failed: "Call ended"
-} as const;
+};
 
 /**
  * The chat during a voice call. The thread above stays as the live text transcript (and shows any
@@ -75,7 +78,7 @@ export function VoiceCallPanel({
       </p>
       {voice.heard ? <p className="voice-call-heard">You said: “{voice.heard}”</p> : null}
       <div className="voice-call-actions">
-        {voice.state === "listening" ? (
+        {voice.state === "listening" || voice.state === "user_speaking" ? (
           <button type="button" className="secondary" onClick={voice.finishUtterance}>
             Done speaking
           </button>

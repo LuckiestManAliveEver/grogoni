@@ -113,7 +113,8 @@ describe("conversation voice hook", () => {
     expect(voice.state).toBe("speaking");
     await act(async () => activity("speech"));
     expect(fakes.stop).toHaveBeenCalledOnce();
-    expect(voice.state).toBe("listening");
+    // Interrupted by speech: the person is talking now.
+    expect(voice.state).toBe("user_speaking");
     await act(async () => activity("silence"));
     expect(voice.state).toBe("queued");
     await act(async () => root.render(<Harness busy={false} messages={[]} />));
