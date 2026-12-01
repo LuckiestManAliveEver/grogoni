@@ -363,7 +363,15 @@ export function silentWav(): Blob {
 export function speakReply(
   environment: SpeechEnvironment,
   text: string,
-  prepared?: { audio: AudioLike | null }
+  prepared?: {
+    audio: AudioLike | null;
+    /**
+     * Data saver or 2G (voice-device.ts): try the device's own voice first, and server speech only
+     * if the device voice could not say anything (some phones expose speech synthesis with no
+     * working voice).
+     */
+    preferDevice?: boolean;
+  }
 ): SpeechPlayback {
   const chunks = splitForSpeech(speakableText(text));
   const controller = new AbortController();
@@ -416,6 +424,8 @@ export function speakReply(
   // Browser speech from server chunk `from` on, in short parts: Chrome stops firing onend on
   // utterances over about 15 s, and a watchdog ends a part that never reports back (iOS outside a
   // gesture), so `done` always settles.
+  /** Parts the device's voice has finished speaking in this reply. */
+  let localPartsSpoken = 0;
   const speakLocally = (from: number) =>
     new Promise<"finished" | "stopped" | "failed">((resolve) => {
       const synthesis = environment.synthesis;
@@ -438,6 +448,7 @@ export function speakReply(
             synthesis!.cancel();
             return resolve("failed");
           }
+          localPartsSpoken += 1;
           next(index + 1);
         }
         synthesis.speak(parts[index]!, settle);
@@ -448,6 +459,12 @@ export function speakReply(
   const run = async (): Promise<"finished" | "stopped" | "failed"> => {
     if (chunks.length === 0) return "finished";
     if (!audio) return speakLocally(0);
+    if (prepared?.preferDevice && environment.synthesis) {
+      const local = await speakLocally(0);
+      // Spoken (or stopped, or failed part-way: never start the reply again from the top).
+      if (local !== "failed" || localPartsSpoken > 0 || stopped) return local;
+      // The device's voice could not say anything: server speech reads the reply.
+    }
     const player = audio;
     let pending = fetchChunk(chunks[0]!);
     for (let index = 0; index < chunks.length; index += 1) {
@@ -505,10 +522,9 @@ export function createSpeechSession(
   options: { preferDevice?: boolean } = {}
 ) {
   environment.synthesis?.prime();
-  const audio =
-    serverVoice.speak && !(options.preferDevice && environment.synthesis)
-      ? environment.createAudio()
-      : null;
+  // Unlocked in the tap even when the device's voice is preferred: it is the fallback for a
+  // device whose speech synthesis cannot actually speak.
+  const audio = serverVoice.speak ? environment.createAudio() : null;
   const silentUrl = audio ? environment.createObjectUrl(silentWav()) : null;
   if (audio && silentUrl) {
     audio.src = silentUrl;
@@ -516,7 +532,8 @@ export function createSpeechSession(
   }
   let closed = false;
   return {
-    speak: (text: string) => speakReply(environment, text, { audio }),
+    speak: (text: string) =>
+      speakReply(environment, text, { audio, preferDevice: options.preferDevice === true }),
     /**
      * Says a short fixed prompt (voice-feedback.ts). The device's own voice first: instant, free,
      * and it works with the network down. Without one, server speech unless `localOnly` (a

@@ -74,35 +74,60 @@ describe("device-aware voice", () => {
     expect(preferDeviceVoice()).toBe(true);
   });
 
-  it("with preferDevice, a reply is spoken locally and no speech is downloaded", async () => {
-    resetServerVoiceAvailability();
-    const post = vi.fn();
+  function speechEnvironment(deviceVoiceWorks: boolean) {
+    const post = vi.fn(async () => ({ audioBase64: "AAAA", contentType: "audio/mpeg" }));
     const spoken: string[] = [];
+    const played: string[] = [];
     const environment: SpeechEnvironment = {
       post: post as never,
-      createAudio: vi.fn(() => ({
-        src: "",
-        onended: null,
-        onerror: null,
-        play: async () => {},
-        pause: () => {}
-      })),
+      createAudio: vi.fn(() => {
+        const audio = {
+          src: "",
+          onended: null as (() => void) | null,
+          onerror: null as (() => void) | null,
+          play: async () => {
+            played.push(audio.src);
+            setTimeout(() => audio.onended?.(), 0);
+          },
+          pause: () => {}
+        };
+        return audio;
+      }),
       createObjectUrl: () => "blob:1",
       revokeObjectUrl: () => {},
       synthesis: {
         speak: (text, onEnd) => {
-          spoken.push(text);
-          onEnd(true);
+          if (deviceVoiceWorks) spoken.push(text);
+          onEnd(deviceVoiceWorks);
         },
         cancel: () => {},
         prime: () => {}
       }
     };
+    return { environment, post, spoken, played };
+  }
+
+  it("with preferDevice, a reply is spoken locally and no speech is downloaded", async () => {
+    resetServerVoiceAvailability();
+    const { environment, post, spoken } = speechEnvironment(true);
     const session = createSpeechSession(environment, { preferDevice: true });
     await expect(session.speak("Rice is 150 shillings.").done).resolves.toBe("finished");
     expect(spoken).toEqual(["Rice is 150 shillings."]);
     expect(post).not.toHaveBeenCalled();
-    expect(environment.createAudio).not.toHaveBeenCalled();
+  });
+
+  it("with preferDevice, a device voice that cannot speak falls back to server speech", async () => {
+    // Headless browsers and some phones expose speechSynthesis without a working voice.
+    resetServerVoiceAvailability();
+    const { environment, post, spoken } = speechEnvironment(false);
+    const session = createSpeechSession(environment, { preferDevice: true });
+    await expect(session.speak("Rice is 150 shillings.").done).resolves.toBe("finished");
+    expect(spoken).toEqual([]);
+    expect(post).toHaveBeenCalledWith(
+      "/v1/voice/speak",
+      expect.objectContaining({ text: "Rice is 150 shillings." }),
+      expect.anything()
+    );
   });
 });
 
