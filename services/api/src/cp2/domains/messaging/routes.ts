@@ -33,6 +33,7 @@ import type {
   E2eePublicKey,
   MessageChannel,
   MessageHandoffChannel,
+  MessageInteraction,
   MessageHandoffStatus,
   NativeSmsResultCode,
   TrustedMessageAttachmentReference
@@ -1848,6 +1849,26 @@ function parseConversationKind(value: unknown): ConversationKind {
   throw new Cp2Error(400, "conversation_kind_invalid", "Conversation kind is not supported.");
 }
 
+/**
+ * `content.interaction` (shared-types MessageInteraction). Exactly one known modality and an opaque
+ * call id; anything else is refused rather than stored, since the runtime acts on it.
+ */
+export function parseMessageInteraction(value: unknown): MessageInteraction {
+  if (typeof value !== "object" || value === null || Array.isArray(value))
+    throw new Cp2Error(400, "message_interaction_invalid", "content.interaction is invalid.");
+  const interaction = value as Record<string, unknown>;
+  const modality = interaction.modality;
+  const voiceSessionId = interaction.voiceSessionId;
+  if (
+    modality !== "voice_live" ||
+    typeof voiceSessionId !== "string" ||
+    !/^[A-Za-z0-9_-]{8,80}$/u.test(voiceSessionId) ||
+    Object.keys(interaction).some((key) => key !== "modality" && key !== "voiceSessionId")
+  )
+    throw new Cp2Error(400, "message_interaction_invalid", "content.interaction is invalid.");
+  return { modality, voiceSessionId };
+}
+
 export function parseConversationMessageContent(value: unknown): ConversationMessageContent {
   const content = parseRequestBody(value);
   const type = parseString(content.type, "content.type");
@@ -1950,7 +1971,10 @@ export function parseConversationMessageContent(value: unknown): ConversationMes
               };
             })
           }
-        : {})
+        : {}),
+      ...(content.interaction === undefined || content.interaction === null
+        ? {}
+        : { interaction: parseMessageInteraction(content.interaction) })
     };
   }
 

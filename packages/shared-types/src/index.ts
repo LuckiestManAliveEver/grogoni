@@ -577,12 +577,26 @@ export interface EncryptedMessageEnvelope {
   ciphertext: string;
 }
 
+/**
+ * How a person produced a message, recorded explicitly by the client that captured it and never
+ * inferred from the text. Absent: typed (or dictated into the composer, reviewed, then sent).
+ * "voice_live": said in a hands-free voice call and transcribed automatically; the agent treats it
+ * as possibly misheard, so nothing consequential runs without an explicit confirmation tap. The
+ * marker can only add restrictions, so a client that omits it gets the typed behaviour, no more.
+ */
+export interface MessageInteraction {
+  modality: "voice_live";
+  /** The call's id (also on its voice-call record), so a call's turns can be grouped. */
+  voiceSessionId: string;
+}
+
 export type ConversationMessageContent =
   | {
       type: "text";
       text: string;
       attachments?: ConversationAttachment[];
       businessTask?: { businessId: string; taskId: string };
+      interaction?: MessageInteraction;
     }
   | { type: "product-card"; product: CatalogueProductSummary }
   | {

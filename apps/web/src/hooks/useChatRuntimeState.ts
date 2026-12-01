@@ -1203,6 +1203,13 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       text: message,
       ...(attachments.length > 0
         ? { attachments: chatAttachmentsToConversationAttachments(attachments) }
+        : {}),
+      // Said in a live call: stored with the message, and the agent asks for a confirmation tap
+      // before anything consequential (shared-types MessageInteraction).
+      ...(options?.voiceCall && options.voiceSessionId
+        ? {
+            interaction: { modality: "voice_live" as const, voiceSessionId: options.voiceSessionId }
+          }
         : {})
     };
     if (hasAccountRecipient && activeConversationId !== null) {

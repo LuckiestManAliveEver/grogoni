@@ -918,7 +918,7 @@ export interface CallHost {
     messages: ChatMessage[];
     available: boolean;
     busy: boolean;
-    send(text: string): void;
+    send(text: string, voiceSessionId: string): void;
   };
   speech: ConversationVoiceDependencies["speech"];
   changed(state: ConversationVoiceState, notice?: string): void;
@@ -950,7 +950,7 @@ export function beginCall(host: CallHost, module: typeof Self): void {
       if (!chat.available || chat.busy) return false;
       host.seen.current = new Set(chat.messages.map(keyOf));
       host.spoken.current = new Set();
-      chat.send(text);
+      chat.send(text, activeCall.callId);
       if (host.call.current === activeCall) {
         activeCall.spokenMessages += 1;
         activeCall.utterances.push(newUtterance(text, host.seen.current));

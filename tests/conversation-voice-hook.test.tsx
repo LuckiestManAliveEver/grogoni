@@ -96,7 +96,8 @@ describe("conversation voice hook", () => {
     await act(async () => {
       voice.finishUtterance();
     });
-    expect(send).toHaveBeenCalledWith("One crate");
+    // Each utterance carries the call's id, so it is stored as spoken (content.interaction).
+    expect(send).toHaveBeenCalledWith("One crate", expect.stringMatching(/^[A-Za-z0-9_-]{8,80}$/u));
     expect(voice.state).toBe("waiting");
     await act(async () =>
       root.render(
@@ -390,6 +391,25 @@ describe("conversation voice hook", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("a reply that arrives after hanging up is never spoken: the chat is back to text", async () => {
+    const t = setup(async () => "How much is rice?");
+    await act(async () => t.root.render(<t.Harness conversationId="chat-a" />));
+    await act(async () => t.voice().toggle());
+    await t.say();
+    expect(t.send).toHaveBeenCalledWith("How much is rice?");
+    await act(async () => t.voice().toggle());
+    expect(t.voice().state).toBe("off");
+    fakes.speak.mockClear();
+    await act(async () =>
+      t.root.render(
+        <t.Harness conversationId="chat-a" messages={[agent("after-1", "Rice is 150.")]} />
+      )
+    );
+    await act(flushAll);
+    expect(fakes.speak).not.toHaveBeenCalled();
+    await act(async () => t.root.unmount());
   });
 
   it("speaks every agent message of a turn, in order, once", async () => {
