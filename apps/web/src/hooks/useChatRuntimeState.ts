@@ -1344,6 +1344,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             ? await withAgentTurnPreview({
                 setChatMessages,
                 onStatus: setStatusMessage,
+                clientMessageId,
                 run: (turnHeaders) =>
                   runtimeManager
                     .runWithSession(

@@ -13448,6 +13448,12 @@ export class Cp2Store {
     return { accepted: true };
   }
 
+  /** The account whose turn previews this session may watch (edge-turn-stream.ts). */
+  authorizeAgentTurnStream(input: { sessionId: string | null; now?: Date }): { accountId: string } {
+    const session = this.requirePinVerifiedSession(input.sessionId, input.now ?? new Date());
+    return { accountId: session.account.id };
+  }
+
   /** Live reply preview for one of the caller's own turns (see inference/turn-stream.ts). */
   subscribeAgentTurnStream(input: {
     sessionId: string | null;

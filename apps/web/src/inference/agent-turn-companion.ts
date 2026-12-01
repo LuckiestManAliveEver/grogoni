@@ -39,7 +39,13 @@ export interface AgentTurnCompanionOptions {
   installedModels?: () => string[];
   deviceSupported?: () => boolean;
   generate?: typeof runDeviceGeneration;
+  /** Test hook: pause before reopening a stream that ended without `done`. */
+  reconnectDelayMs?: number;
 }
+
+/** A stream that ends without `done` (the server's time limit, a dropped connection) reopens. */
+export const turnStreamMaxConnections = 6;
+const turnStreamReconnectDelayMs = 1_000;
 
 export function startAgentTurnCompanion(options: AgentTurnCompanionOptions): AgentTurnCompanion {
   const turnId = options.turnId ?? crypto.randomUUID();
@@ -52,9 +58,26 @@ export function startAgentTurnCompanion(options: AgentTurnCompanionOptions): Age
     options.onPreview(preview);
   };
 
-  void readTurnStream(doFetch, base, turnId, controller.signal, (event) => {
-    if (event.type === "text") emit(preview + event.text);
-    if (event.type === "reset") emit("");
+  // Each connection starts from nothing: its first text is the whole reply so far (a reconnect
+  // resends it), so it replaces the preview; later text extends it.
+  let replaceNext = true;
+  void readTurnStream(doFetch, base, turnId, controller.signal, {
+    onEvent(event) {
+      if (event.type === "text") {
+        emit(replaceNext ? event.text : preview + event.text);
+        replaceNext = false;
+      }
+      if (event.type === "reset") {
+        emit("");
+        replaceNext = false;
+      }
+    },
+    onConnect() {
+      replaceNext = true;
+    },
+    ...(options.reconnectDelayMs === undefined
+      ? {}
+      : { reconnectDelayMs: options.reconnectDelayMs })
   });
 
   const installed = (options.installedModels ?? listInstalledDeviceModels)();
@@ -83,21 +106,48 @@ async function readTurnStream(
   base: string,
   turnId: string,
   signal: AbortSignal,
-  onEvent: (event: AgentTurnStreamEvent) => void
+  handlers: {
+    onEvent: (event: AgentTurnStreamEvent) => void;
+    onConnect: () => void;
+    reconnectDelayMs?: number;
+  }
 ): Promise<void> {
+  for (let connection = 0; connection < turnStreamMaxConnections; connection += 1) {
+    if (signal.aborted) return;
+    if (connection > 0)
+      await pause(handlers.reconnectDelayMs ?? turnStreamReconnectDelayMs, signal);
+    if (signal.aborted) return;
+    const outcome = await readOneTurnStream(doFetch, base, turnId, signal, handlers);
+    // Finished, refused (signed out, invalid id) or unavailable: nothing more to preview.
+    if (outcome !== "ended") return;
+  }
+}
+
+/**
+ * One connection: "done" when the turn finished, "ended" when it closed or dropped early (worth
+ * reopening), "stopped" when refused or aborted.
+ */
+async function readOneTurnStream(
+  doFetch: typeof fetch,
+  base: string,
+  turnId: string,
+  signal: AbortSignal,
+  handlers: { onEvent: (event: AgentTurnStreamEvent) => void; onConnect: () => void }
+): Promise<"done" | "ended" | "stopped"> {
   try {
     const response = await doFetch(`${base}/v1/ai/turn-stream/${encodeURIComponent(turnId)}`, {
       credentials: "include",
       headers: { accept: "text/event-stream" },
       signal
     });
-    if (!response.ok || response.body === null) return;
+    if (!response.ok || response.body === null) return "stopped";
+    handlers.onConnect();
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return;
+      if (done) return "ended";
       buffer += decoder.decode(value, { stream: true });
       let boundary = buffer.indexOf("\n\n");
       while (boundary !== -1) {
@@ -105,17 +155,25 @@ async function readTurnStream(
         buffer = buffer.slice(boundary + 2);
         for (const line of frame.split("\n")) {
           if (!line.startsWith("data: ")) continue;
+          let event: AgentTurnStreamEvent;
           try {
-            onEvent(JSON.parse(line.slice(6)) as AgentTurnStreamEvent);
+            event = JSON.parse(line.slice(6)) as AgentTurnStreamEvent;
           } catch {
             // Ignore a malformed frame; the turn response is authoritative anyway.
+            continue;
           }
+          if (event.type === "done") {
+            await reader.cancel().catch(() => {});
+            return "done";
+          }
+          handlers.onEvent(event);
         }
         boundary = buffer.indexOf("\n\n");
       }
     }
   } catch {
-    // Aborted when the turn finished, or the stream is unavailable: the preview is optional.
+    // Aborted when the turn finished: stop. A dropped connection is reopened (bounded).
+    return signal.aborted ? "stopped" : "ended";
   }
 }
 

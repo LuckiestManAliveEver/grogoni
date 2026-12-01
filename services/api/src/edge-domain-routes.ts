@@ -36,7 +36,8 @@ import { registerLinkedAttachmentCipher } from "./messaging/whatsapp-linked/rout
 import websocket from "@fastify/websocket";
 import { registerMcpRoutes, createMcpRouteState } from "./mcp/routes.js";
 import { edgeRouteInventory } from "./edge-route-inventory.generated.js";
-import { isValidTurnId, turnContext } from "./inference/turn-stream.js";
+import { isValidTurnId, turnContext, turnStreamHub } from "./inference/turn-stream.js";
+import { edgeTurnStreamResponse } from "./edge-turn-stream.js";
 import {
   currentRequestTiming,
   messageAcceptedLogLine,
@@ -83,6 +84,10 @@ import {
   findAgentTurnByMessage,
   settleAnsweredAgentTurn,
   completeAgentTurn,
+  clearAgentTurnPreview,
+  readAgentTurnPreview,
+  sessionCanReadAccountTurns,
+  writeAgentTurnPreview,
   type AgentTurnRecord
 } from "./edge-agent-turns.js";
 import { createAgentTurnWorker } from "./edge-agent-turn-worker.js";
@@ -873,65 +878,13 @@ export async function createEdgeDomainRoutes(
         const turnId = path.slice("/v1/ai/turn-stream/".length);
         if (!isValidTurnId(turnId))
           return Response.json({ code: "turn_id_invalid" }, { status: 400 });
-        const encoder = new TextEncoder();
-        let stop = () => {};
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let closed = false;
-        const close = () => {
-          if (!closed) {
-            closed = true;
-            stop();
-            if (timer) clearTimeout(timer);
-          }
-        };
+        // Authorize before opening a stream; the DB transaction ends as soon as it is returned.
+        // Afterwards each relay read is its own short transaction (edge-turn-stream.ts).
+        const sessionId = readSessionCookie(request.headers.get("cookie") ?? undefined);
+        let accountId: string;
         try {
-          // Authorize before opening a stream; the DB transaction ends as soon as it is returned.
-          const sessionId = readSessionCookie(request.headers.get("cookie") ?? undefined);
-          stop = store.subscribeAgentTurnStream({ sessionId, turnId, listener: () => {} });
-          stop();
-          const stream = new ReadableStream<Uint8Array>({
-            start(controller) {
-              controller.enqueue(encoder.encode(": connected\n\n"));
-              stop = store.subscribeAgentTurnStream({
-                sessionId,
-                turnId,
-                listener: (event) => {
-                  if (closed) return;
-                  controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
-                  if (event.type === "done") {
-                    close();
-                    controller.close();
-                  }
-                }
-              });
-              if (closed) stop();
-              if (!closed)
-                timer = setTimeout(() => {
-                  close();
-                  controller.close();
-                }, 30000);
-              request.signal.addEventListener(
-                "abort",
-                () => {
-                  close();
-                  try {
-                    controller.close();
-                  } catch {
-                    // Cancellation may already have closed the stream.
-                  }
-                },
-                { once: true }
-              );
-            },
-            cancel() {
-              close();
-            }
-          });
-          return new Response(stream, {
-            headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-store" }
-          });
+          ({ accountId } = store.authorizeAgentTurnStream({ sessionId }));
         } catch (error) {
-          close();
           if (error instanceof Cp2Error)
             return Response.json(
               { code: error.code, message: error.message },
@@ -939,6 +892,20 @@ export async function createEdgeDomainRoutes(
             );
           throw error;
         }
+        return edgeTurnStreamResponse({
+          signal: request.signal,
+          accountId,
+          turnId,
+          hub: turnStreamHub,
+          readPreview: () =>
+            edgeDatabase.transaction((db) => readAgentTurnPreview(db, accountId, turnId)),
+          sessionValid: () =>
+            sessionId === null
+              ? Promise.resolve(false)
+              : edgeDatabase.transaction((db) =>
+                  sessionCanReadAccountTurns(db, sessionId, accountId)
+                )
+        });
       }
       const appBuildStartedAt = performance.now();
       const needsMcpState = isMcpPath(path);
@@ -1310,10 +1277,43 @@ export async function createEdgeDomainRoutes(
       }
     }
   };
+  const queueTransaction = <T>(work: (db: PoolClient) => Promise<T>) =>
+    (edgeDatabase.approvalTransaction ?? edgeDatabase.transaction)(work);
+  // Streamed reply text reaches stream requests served by other isolates through the turn row.
+  // Only turns this isolate's worker runs have a row to write; synchronous routes stream too.
+  const checkpointedTurns = new Map<string, number>();
+  const checkpointKey = (accountId: string, streamTurnId: string) => `${accountId}:${streamTurnId}`;
+  turnStreamHub.setCheckpointSink(async ({ accountId, turnId, text }) => {
+    if (!checkpointedTurns.has(checkpointKey(accountId, turnId))) return;
+    await queueTransaction((db) =>
+      writeAgentTurnPreview(db, { accountId, streamTurnId: turnId, text })
+    );
+  });
   const worker = createAgentTurnWorker({
-    queue: (work) => (edgeDatabase.approvalTransaction ?? edgeDatabase.transaction)(work),
+    queue: queueTransaction,
     read: (work) => edgeDatabase.transaction(work),
     newLedger,
+    started: (turn) => {
+      if (turn.streamTurnId === null || !isValidTurnId(turn.streamTurnId)) return;
+      const key = checkpointKey(turn.accountId, turn.streamTurnId);
+      checkpointedTurns.set(key, (checkpointedTurns.get(key) ?? 0) + 1);
+    },
+    finished: (turn, handedOver) => {
+      if (turn.streamTurnId !== null && isValidTurnId(turn.streamTurnId)) {
+        const key = checkpointKey(turn.accountId, turn.streamTurnId);
+        // The final flush below still has to pass the filter: end the stream first.
+        if (!handedOver) turnStreamHub.finish(turn.accountId, turn.streamTurnId);
+        const left = (checkpointedTurns.get(key) ?? 1) - 1;
+        if (left <= 0) checkpointedTurns.delete(key);
+        else checkpointedTurns.set(key, left);
+      }
+      if (!handedOver)
+        void queueTransaction((db) => clearAgentTurnPreview(db, turn.id)).catch(() => {});
+    },
+    firstTextAt: (turn) =>
+      turn.streamTurnId === null
+        ? null
+        : (turnStreamHub.snapshot(turn.accountId, turn.streamTurnId)?.firstTextAt ?? null),
     ...(runtime.waitUntil === undefined ? {} : { waitUntil: runtime.waitUntil }),
     report: (event) => console.log(JSON.stringify(event)),
     attempt: (turn, leaseToken, ledger) => runTurnAttempt(turn, leaseToken, ledger)

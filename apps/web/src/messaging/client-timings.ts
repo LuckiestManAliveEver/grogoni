@@ -1,6 +1,6 @@
 /**
  * Sends the web app's send and reply timings (message.send.accepted_ms, message.send.ack_ms,
- * agent.turn.reply_ms) to POST /v1/client-timings, where the Edge API logs each as one
+ * agent.turn.first_text_ms, agent.turn.reply_ms) to POST /v1/client-timings, where the Edge API logs each as one
  * `client_timing` line (supabase/functions/api/client-timings.ts). They are performance
  * measures already; this only carries them off the device, so the instant-messaging targets are
  * measured on real phones and networks. A duration, the random clientMessageId and the network
@@ -11,6 +11,7 @@ export const reportedTimingNames = new Set([
   "message.send.accepted_ms",
   "message.send.ack_ms",
   "agent.turn.reply_ms",
+  "agent.turn.first_text_ms",
   // Voice calls (voice-failure.ts): keyed by the random voice turn id, never words or audio.
   "voice.transcribe_ms",
   "voice.first_audio_ms",

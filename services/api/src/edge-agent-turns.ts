@@ -295,6 +295,80 @@ export async function settleAnsweredAgentTurn(
   );
 }
 
+/**
+ * The reply text a running turn has streamed so far, copied from the isolate that runs it
+ * (turn-stream.ts checkpoint sink, migration 145) so a stream request served by another isolate
+ * can relay it. Only a running turn of that account is written, so a late write after the turn
+ * finished matches nothing (clearAgentTurnPreview then drops what is left).
+ */
+export async function writeAgentTurnPreview(
+  db: TurnQueryable,
+  input: { accountId: string; streamTurnId: string; text: string }
+): Promise<void> {
+  await db.query(
+    `update agent_chat_turns set preview_text = $3, preview_seq = preview_seq + 1
+     where account_id = $1 and stream_turn_id = $2 and status = 'running'`,
+    [input.accountId, input.streamTurnId, input.text]
+  );
+}
+
+/**
+ * Drops a finished turn's preview (the reply of record replaced it). Separate from completing and
+ * failing the turn, so those never depend on migration 145; callers ignore its failure.
+ */
+export async function clearAgentTurnPreview(db: TurnQueryable, turnId: string): Promise<void> {
+  await db.query(
+    `update agent_chat_turns set preview_text = null
+     where id = $1 and status in ('completed', 'failed') and preview_text is not null`,
+    [turnId]
+  );
+}
+
+export interface AgentTurnPreview {
+  status: AgentTurnStatus;
+  text: string;
+  seq: number;
+}
+
+/** The newest turn of this account with this stream id; null before its message is accepted. */
+export async function readAgentTurnPreview(
+  db: TurnQueryable,
+  accountId: string,
+  streamTurnId: string
+): Promise<AgentTurnPreview | null> {
+  const row = (
+    await db.query<{ status: string; preview_text: string | null; preview_seq: number }>(
+      `select status, preview_text, preview_seq from agent_chat_turns
+       where account_id = $1 and stream_turn_id = $2 order by created_at desc limit 1`,
+      [accountId, streamTurnId]
+    )
+  ).rows[0];
+  if (row === undefined) return null;
+  return {
+    status: row.status as AgentTurnStatus,
+    text: row.preview_text ?? "",
+    seq: Number(row.preview_seq)
+  };
+}
+
+/** Whether a session can still read its account's turns (the same checks as the turn poll). */
+export async function sessionCanReadAccountTurns(
+  db: TurnQueryable,
+  sessionId: string,
+  accountId: string
+): Promise<boolean> {
+  const row = (
+    await db.query(
+      `select 1 from sessions s join accounts a on a.id = s.account_id
+       where s.id = $1 and s.account_id = $2 and s.revoked_at is null and s.expires_at > now()
+         and s.inactivity_expires_at > now() and s.absolute_expires_at > now()
+         and a.status = 'active' and a.deleted_at is null`,
+      [sessionId, accountId]
+    )
+  ).rows[0];
+  return row !== undefined;
+}
+
 /** The turn as its own account may read it; null for anyone else. */
 export async function readAgentTurnForSession(
   db: TurnQueryable,

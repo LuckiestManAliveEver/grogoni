@@ -42,6 +42,15 @@ export interface AgentTurnWorkerDeps {
   newLedger: (streamTurnId: string | null) => ModelCallLedger;
   waitUntil?: (work: Promise<unknown>) => void;
   report: (event: Record<string, unknown>) => void;
+  /** A run of this turn started in this isolate (its streamed text may be checkpointed). */
+  started?: (turn: AgentTurnRecord) => void;
+  /**
+   * The run in this isolate ended. `handedOver` when its lease was lost: another isolate runs it
+   * now, so its preview stream is not over.
+   */
+  finished?: (turn: AgentTurnRecord, handedOver: boolean) => void;
+  /** When this isolate published the turn's first reply text (epoch ms), if it did. */
+  firstTextAt?: (turn: AgentTurnRecord) => number | null;
   leaseMs?: number;
   /** The whole run, inside Supabase's 150 s wall clock. */
   deadlineMs?: number;
@@ -158,8 +167,22 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
       timedOut = true;
       controller.abort();
     }, deadlineMs);
+    try {
+      deps.started?.(turn);
+    } catch {
+      // Preview bookkeeping never affects the turn.
+    }
     const ledger = deps.newLedger(turn.streamTurnId);
     let attempts = 0;
+    // Latency split for the turn's log line: waiting in the queue, then until the first reply text.
+    const timings = () => {
+      const queued = Date.parse(turn.createdAt);
+      const firstText = deps.firstTextAt?.(turn) ?? null;
+      return {
+        ...(Number.isFinite(queued) ? { queueWaitMs: Math.max(0, started - queued) } : {}),
+        ...(firstText === null ? {} : { firstTextMs: Math.max(0, firstText - started) })
+      };
+    };
     try {
       for (let conflicts = 0; ;) {
         if (ledger.pending !== null) await ledger.callLive(controller.signal);
@@ -176,6 +199,7 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
             conversationId: turn.conversationId,
             attempt: turn.attempts,
             durationMs: Date.now() - started,
+            ...timings(),
             lockedAttempts: attempts,
             liveModelCalls: ledger.liveCalls,
             replayedModelCalls: ledger.replayed,
@@ -198,6 +222,7 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
       }
     } catch (error) {
       if (leaseLost || error instanceof AgentTurnLeaseLostError) {
+        leaseLost = true;
         deps.report({ event: "agent_turn_lease_lost", turnId });
         return;
       }
@@ -213,6 +238,7 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
         ...failure,
         recorded,
         durationMs: Date.now() - started,
+        ...timings(),
         lockedAttempts: attempts,
         liveModelCalls: ledger.liveCalls,
         errorType: error instanceof Error ? error.name : "UnknownError"
@@ -220,6 +246,11 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
     } finally {
       clearInterval(renew);
       clearTimeout(deadline);
+      try {
+        deps.finished?.(turn, leaseLost);
+      } catch {
+        // Ending a preview never affects the turn.
+      }
       // The conversation's next message waited for this one; start it now.
       const next = await deps
         .queue((db) => nextQueuedTurn(db, turn.conversationId))
