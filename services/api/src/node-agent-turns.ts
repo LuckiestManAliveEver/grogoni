@@ -8,6 +8,7 @@ import type {
 import type { ConversationMessageContent } from "@grogoni/shared-types";
 import {
   agentTurnResponse,
+  cancelAgentTurnForSession,
   claimAgentTurn,
   completeAgentTurn,
   enqueueAgentTurn,
@@ -193,6 +194,31 @@ export function createNodeAgentTurns(
     if (turn.status === "pending" || turn.status === "running") dispatch(id);
     return agentTurnResponse(turn);
   }
+  /**
+   * POST /v1/agent-turns/:turnId/cancel. A queued turn never runs. Unlike the Edge worker, a Node
+   * run saves its reply before completing the turn, so a reply already being written may still
+   * appear; the turn itself is recorded as cancelled either way.
+   */
+  async function cancel(id: string, sessionId: string | null) {
+    const actor = store.getSession(sessionId);
+    if (!actor || !sessionId)
+      throw new Cp2Error(401, "session_required", "Sign in to stop this reply.");
+    if (db) {
+      const outcome = await cancelAgentTurnForSession(db, id, sessionId);
+      if (!outcome || outcome.turn.accountId !== actor.account.id)
+        throw new Cp2Error(404, "agent_turn_not_found", "This agent turn was not found.");
+      return agentTurnResponse(outcome.turn);
+    }
+    const turn = memory.get(id);
+    if (!turn || turn.accountId !== actor.account.id)
+      throw new Cp2Error(404, "agent_turn_not_found", "This agent turn was not found.");
+    if (turn.status === "pending" || turn.status === "running") {
+      turn.status = "failed";
+      turn.errorCode = "AGENT_TURN_CANCELLED";
+      turn.retryable = false;
+    }
+    return agentTurnResponse(turn);
+  }
   const recovery = setInterval(() => {
     if (db)
       void db
@@ -208,6 +234,7 @@ export function createNodeAgentTurns(
   return {
     accept,
     poll,
+    cancel,
     close: async () => {
       closed = true;
       clearInterval(recovery);

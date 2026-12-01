@@ -34,9 +34,16 @@ describe("agent turn lifecycle", () => {
       // Guards on earlier turns of the conversation (`not exists (...)`) are not this row's.
       const own = rest.slice(rest.indexOf("where")).split("not exists")[0] ?? "";
       const from = new Set<string>();
-      for (const match of own.matchAll(/status in \(([^)]*)\)/g))
+      // Only this row's status (bare, `turn.` or `agent_chat_turns.`), not another table's (`a.status = 'active'`) or
+      // a subquery's (`busy.status`).
+      for (const match of own.matchAll(
+        /(?<!\w\.)(?:turn\.|agent_chat_turns\.)?status in \(([^)]*)\)/g
+      ))
         for (const value of (match[1] ?? "").matchAll(/'(\w+)'/g)) from.add(value[1] ?? "");
-      for (const match of own.matchAll(/status\s*=\s*'(\w+)'/g)) from.add(match[1] ?? "");
+      for (const match of own.matchAll(
+        /(?<!\w\.)(?:turn\.|agent_chat_turns\.)?status\s*=\s*'(\w+)'/g
+      ))
+        from.add(match[1] ?? "");
       expect(from.size, statement).toBeGreaterThan(0);
       for (const status of from)
         expect(

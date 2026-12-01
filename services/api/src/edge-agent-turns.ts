@@ -194,16 +194,62 @@ export async function enqueueAgentTurn(
   return existing;
 }
 
+/** Per-business fairness on the shared agent queue (docs/performance/agent-execution.md). */
+export interface AgentTurnBusinessLimits {
+  /** Most turns of one business running at once; further turns wait in the queue. */
+  concurrency: number;
+  /** Most unfinished turns one business may have; a turn past it is deferred (AGENT_TURNS_BUSY). */
+  backlog: number;
+  /** Businesses the limits never apply to (the platform's own marketplace shop). */
+  exempt: readonly string[];
+}
+
+export const defaultAgentTurnBusinessLimits: AgentTurnBusinessLimits = {
+  concurrency: 4,
+  backlog: 40,
+  exempt: []
+};
+
+/** Reads AGENT_TURN_BUSINESS_CONCURRENCY and AGENT_TURN_BUSINESS_BACKLOG (positive integers). */
+export function agentTurnBusinessLimitsFromEnvironment(
+  environment: Record<string, string | undefined>,
+  exempt: readonly string[] = []
+): AgentTurnBusinessLimits {
+  const read = (name: string, fallback: number) => {
+    const value = Number(environment[name]);
+    return Number.isInteger(value) && value > 0 && value <= 1_000 ? value : fallback;
+  };
+  return {
+    concurrency: read(
+      "AGENT_TURN_BUSINESS_CONCURRENCY",
+      defaultAgentTurnBusinessLimits.concurrency
+    ),
+    backlog: read("AGENT_TURN_BUSINESS_BACKLOG", defaultAgentTurnBusinessLimits.backlog),
+    exempt
+  };
+}
+
 /**
  * Claims a turn for one run: a pending turn, or a running one whose worker stopped renewing.
  * Turns of one conversation run in the order their messages arrived, so a turn waits while an
- * earlier one of its conversation is unfinished. Returns null when there is nothing to claim.
+ * earlier one of its conversation is unfinished. With `limits`, a turn also waits while its
+ * business already runs `limits.concurrency` turns under a live lease; claims of one business are
+ * serialized by a transaction advisory lock, so two isolates cannot both take the last slot
+ * (inside a transaction; on an autocommit pool the cap is approximate). Returns null when there is
+ * nothing to claim.
  */
 export async function claimAgentTurn(
   db: TurnQueryable,
   turnId: string,
-  leaseMs = agentTurnLeaseMs
+  leaseMs = agentTurnLeaseMs,
+  limits?: AgentTurnBusinessLimits
 ): Promise<AgentTurnRecord | null> {
+  if (limits !== undefined)
+    await db.query(
+      `select pg_advisory_xact_lock(hashtextextended('agent-turns:business:' || business_id, 0))
+       from agent_chat_turns where id = $1 and not (business_id = any($2::text[]))`,
+      [turnId, [...limits.exempt]]
+    );
   const row = (
     await db.query(
       `update agent_chat_turns turn set status = 'running', attempts = turn.attempts + 1,
@@ -215,11 +261,99 @@ export async function claimAgentTurn(
            select 1 from agent_chat_turns earlier
            where earlier.conversation_id = turn.conversation_id and earlier.id <> turn.id
              and earlier.status in ('pending', 'running') and earlier.created_at < turn.created_at)
+         and ($4::integer is null or turn.business_id = any($5::text[]) or (
+           select count(*) from agent_chat_turns busy
+           where busy.business_id = turn.business_id and busy.id <> turn.id
+             and busy.status = 'running' and busy.lease_until >= now()) < $4::integer)
        returning ${columns}`,
-      [turnId, randomUUID(), String(leaseMs)]
+      [
+        turnId,
+        randomUUID(),
+        String(leaseMs),
+        limits?.concurrency ?? null,
+        [...(limits?.exempt ?? [])]
+      ]
     )
   ).rows[0];
   return row === undefined ? null : toRecord(row);
+}
+
+/**
+ * Defers a newly queued turn when its business already has `limits.backlog` unfinished turns: it
+ * is failed as AGENT_TURNS_BUSY (retryable), so the message stays saved and the client's outbox
+ * asks again on its backoff instead of the queue growing without bound. True when deferred.
+ */
+export async function deferTurnOverBusinessBacklog(
+  db: TurnQueryable,
+  turnId: string,
+  limits: AgentTurnBusinessLimits
+): Promise<boolean> {
+  const result = await db.query(
+    `update agent_chat_turns turn set status = 'failed', error_code = 'AGENT_TURNS_BUSY',
+       retryable = true, session_id = null, request = request - 'content', finished_at = now(),
+       updated_at = now()
+     where turn.id = $1 and turn.status = 'pending' and not (turn.business_id = any($3::text[]))
+       and (select count(*) from agent_chat_turns queued
+            where queued.business_id = turn.business_id and queued.id <> turn.id
+              and queued.status in ('pending', 'running')) >= $2::integer`,
+    [turnId, limits.backlog, [...limits.exempt]]
+  );
+  return (result.rowCount ?? 0) === 1;
+}
+
+/**
+ * The oldest queued turn of a business that its conversation lets run now: started when one of
+ * the business's runs ends, so a turn that waited for a slot does not wait for its client's poll.
+ */
+export async function nextQueuedBusinessTurn(
+  db: TurnQueryable,
+  businessId: string
+): Promise<string | null> {
+  const row = (
+    await db.query<{ id: string }>(
+      `select turn.id from agent_chat_turns turn
+       where turn.business_id = $1 and turn.status = 'pending'
+         and not exists (
+           select 1 from agent_chat_turns earlier
+           where earlier.conversation_id = turn.conversation_id and earlier.id <> turn.id
+             and earlier.status in ('pending', 'running') and earlier.created_at < turn.created_at)
+       order by turn.created_at limit 1`,
+      [businessId]
+    )
+  ).rows[0];
+  return row?.id ?? null;
+}
+
+/**
+ * The person who sent a turn's message stops its reply (POST /v1/agent-turns/:id/cancel). A
+ * pending or running turn is failed as AGENT_TURN_CANCELLED, not retryable, and its lease is
+ * cleared: a running worker's next renewal fails (it aborts its model call), and its final commit,
+ * fenced by the lease in the same transaction as the reply, can no longer save a reply. Work a run
+ * already committed on its own (an approved action) stays committed; cancelling never undoes or
+ * repeats it. Returns the turn as its account sees it afterwards, or null when that session
+ * cannot read it.
+ */
+export async function cancelAgentTurnForSession(
+  db: TurnQueryable,
+  turnId: string,
+  sessionId: string
+): Promise<{ turn: AgentTurnRecord; cancelled: boolean } | null> {
+  const updated = await db.query(
+    `update agent_chat_turns turn set status = 'failed', error_code = 'AGENT_TURN_CANCELLED',
+       retryable = false, lease_token = null, lease_until = null, session_id = null,
+       request = turn.request - 'content', finished_at = now(), updated_at = now()
+     from sessions s join accounts a on a.id = s.account_id
+     where turn.id = $1 and s.id = $2 and s.account_id = turn.account_id
+       and s.revoked_at is null and s.expires_at > now() and s.inactivity_expires_at > now()
+       and s.absolute_expires_at > now() and a.status = 'active' and a.deleted_at is null
+       and turn.status in ('pending', 'running')
+     returning ${columns.replace(/(^|,\s*)(\w+)/gu, "$1turn.$2")}`,
+    [turnId, sessionId]
+  );
+  const row = updated.rows[0];
+  if (row !== undefined) return { turn: toRecord(row), cancelled: true };
+  const current = await readAgentTurnForSession(db, turnId, sessionId);
+  return current === null ? null : { turn: current, cancelled: false };
 }
 
 /** Renews a claim. False: the lease is gone (taken over or finished); stop working on it. */
@@ -293,6 +427,96 @@ export async function settleAnsweredAgentTurn(
      where message_id = $1 and status in ('pending', 'failed')`,
     [messageId, JSON.stringify(result)]
   );
+}
+
+/**
+ * The reply text a running turn has streamed so far, copied from the isolate that runs it
+ * (turn-stream.ts checkpoint sink, migration 145) so a stream request served by another isolate
+ * can relay it. Only a running turn of that account is written, so a late write after the turn
+ * finished matches nothing (clearAgentTurnPreview then drops what is left).
+ */
+export async function writeAgentTurnPreview(
+  db: TurnQueryable,
+  input: { accountId: string; streamTurnId: string; text: string }
+): Promise<void> {
+  await db.query(
+    `update agent_chat_turns set preview_text = $3, preview_seq = preview_seq + 1
+     where account_id = $1 and stream_turn_id = $2 and status = 'running'`,
+    [input.accountId, input.streamTurnId, input.text]
+  );
+}
+
+/**
+ * Drops a finished turn's preview (the reply of record replaced it). Separate from completing and
+ * failing the turn, so those never depend on migration 145; callers ignore its failure.
+ */
+export async function clearAgentTurnPreview(db: TurnQueryable, turnId: string): Promise<void> {
+  await db.query(
+    `update agent_chat_turns set preview_text = null
+     where id = $1 and status in ('completed', 'failed') and preview_text is not null`,
+    [turnId]
+  );
+}
+
+export interface AgentTurnPreview {
+  status: AgentTurnStatus;
+  text: string;
+  seq: number;
+}
+
+/** The newest turn of this account with this stream id; null before its message is accepted. */
+export async function readAgentTurnPreview(
+  db: TurnQueryable,
+  accountId: string,
+  streamTurnId: string
+): Promise<AgentTurnPreview | null> {
+  const row = (
+    await db.query<{ status: string; preview_text: string | null; preview_seq: number }>(
+      `select status, preview_text, preview_seq from agent_chat_turns
+       where account_id = $1 and stream_turn_id = $2 order by created_at desc limit 1`,
+      [accountId, streamTurnId]
+    )
+  ).rows[0];
+  if (row === undefined) return null;
+  return {
+    status: row.status as AgentTurnStatus,
+    text: row.preview_text ?? "",
+    seq: Number(row.preview_seq)
+  };
+}
+
+/** Whether a session can still read its account's turns (the same checks as the turn poll). */
+export async function sessionCanReadAccountTurns(
+  db: TurnQueryable,
+  sessionId: string,
+  accountId: string
+): Promise<boolean> {
+  const row = (
+    await db.query(
+      `select 1 from sessions s join accounts a on a.id = s.account_id
+       where s.id = $1 and s.account_id = $2 and s.revoked_at is null and s.expires_at > now()
+         and s.inactivity_expires_at > now() and s.absolute_expires_at > now()
+         and a.status = 'active' and a.deleted_at is null`,
+      [sessionId, accountId]
+    )
+  ).rows[0];
+  return row !== undefined;
+}
+
+/** A turn's status and error code, for a worker deciding why its lease was lost. */
+export async function readAgentTurnStatus(
+  db: TurnQueryable,
+  turnId: string
+): Promise<{ status: AgentTurnStatus; errorCode: string | null } | null> {
+  const row = (
+    await db.query<{ status: string; error_code: string | null }>(
+      "select status, error_code from agent_chat_turns where id = $1",
+      [turnId]
+    )
+  ).rows[0];
+  return row === undefined
+    ? null
+    : { status: row.status as AgentTurnStatus, errorCode: row.error_code };
 }
 
 /** The turn as its own account may read it; null for anyone else. */

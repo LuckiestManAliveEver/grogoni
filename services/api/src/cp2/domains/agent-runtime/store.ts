@@ -133,6 +133,7 @@ import {
   type BusinessTaskPlanStep
 } from "@grogoni/tool-core";
 import * as regeneration from "./regeneration.js";
+import { fastPathForTurn, fastPathTelemetry } from "./fast-path.js";
 import * as voiceTurn from "./voice-evidence-turn.js";
 import { queryCatalogueProducts, roleCan, type BusinessPermission } from "@grogoni/business-core";
 import { Cp2Error } from "../../cp2-error.js";
@@ -2643,9 +2644,12 @@ export class AgentRuntimeDomain {
             .slice(0, shopRuntime.memory.maximumItemsPerScope)
             .map((correction) => correction.correction)
         : [];
+    // Small talk gets no tools and no retrieved records (fast-path.ts): only ever narrows.
+    const fastPath = fastPathForTurn(input, parserResult.intent, modelTemplate, willCallModel);
     const modelRoute = willCallModel
       ? await this.createRuntimeModelRoute({
           toolAllowed: (tool) =>
+            fastPath === null &&
             (!input.voiceEvidenceOnly || tool === "unknown.clarify") &&
             (!delegatedTools || tool === "unknown.clarify" || delegatedTools.includes(tool)) &&
             (this.deps.assistantPermissionErrors?.(input.sessionId, tool).length ?? 0) === 0,
@@ -2668,7 +2672,7 @@ export class AgentRuntimeDomain {
           shopRuntime,
           ...(input.portableCatalog ? { portableCatalog: input.portableCatalog } : {}),
           ...(input.portableSkill ? { portableSkill: input.portableSkill } : {}),
-          retrievedContext,
+          retrievedContext: fastPath === null ? retrievedContext : [],
           memory: runtimeMemory,
           intent: parserResult.intent,
           ...(modelTemplate === undefined || modelTemplate === null
@@ -2716,6 +2720,7 @@ export class AgentRuntimeDomain {
     appendTelemetry("intent.routed", "completed", null, null, {
       intent: parserResult.intent,
       confidence: parserResult.confidence,
+      ...fastPathTelemetry(fastPath),
       source:
         input.plannedStep !== undefined
           ? "business_task"

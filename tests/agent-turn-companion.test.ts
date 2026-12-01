@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 
-import { startAgentTurnCompanion } from "../apps/web/src/inference/agent-turn-companion";
+import {
+  startAgentTurnCompanion,
+  turnStreamMaxConnections
+} from "../apps/web/src/inference/agent-turn-companion";
 
 function sse(events: unknown[]): Response {
   return new Response(
@@ -149,5 +152,65 @@ describe("agent turn companion", () => {
     await settle();
     companion.stop();
     expect(urls.every((url) => url.includes("/turn-stream/"))).toBe(true);
+  });
+
+  it("reopens a stream that ended without done, replacing the preview with the resent text", async () => {
+    const previews: string[] = [];
+    const connections: string[] = [];
+    const companion = startAgentTurnCompanion({
+      baseUrl: "https://api.test",
+      installedModels: () => [],
+      reconnectDelayMs: 1,
+      fetchImpl: (async (input: RequestInfo | URL) => {
+        connections.push(String(input));
+        // The first connection hits the server's time limit; the second resends the whole text
+        // so far (edge-turn-stream.ts) and then the turn finishes.
+        if (connections.length === 1) return sse([{ type: "text", text: "Tuna sukari" }]);
+        if (connections.length === 2)
+          return sse([{ type: "text", text: "Tuna sukari ya kilo" }, { type: "done" }]);
+        throw new Error("no third connection after done");
+      }) as typeof fetch,
+      onPreview: (text) => previews.push(text)
+    });
+    await settle();
+    companion.stop();
+    expect(connections).toHaveLength(2);
+    // Replaced, never doubled into "Tuna sukariTuna sukari ya kilo".
+    expect(previews).toEqual(["Tuna sukari", "Tuna sukari ya kilo"]);
+  });
+
+  it("reopens after a dropped connection but gives up when the server refuses the stream", async () => {
+    let connections = 0;
+    const companion = startAgentTurnCompanion({
+      baseUrl: "https://api.test",
+      installedModels: () => [],
+      reconnectDelayMs: 1,
+      fetchImpl: (async () => {
+        connections += 1;
+        if (connections === 1) throw new TypeError("Failed to fetch");
+        return new Response(JSON.stringify({ code: "auth_required" }), { status: 401 });
+      }) as typeof fetch,
+      onPreview: () => {}
+    });
+    await settle();
+    companion.stop();
+    expect(connections).toBe(2);
+  });
+
+  it("opens a bounded number of connections for a turn that never finishes", async () => {
+    let connections = 0;
+    const companion = startAgentTurnCompanion({
+      baseUrl: "https://api.test",
+      installedModels: () => [],
+      reconnectDelayMs: 1,
+      fetchImpl: (async () => {
+        connections += 1;
+        return sse([]);
+      }) as typeof fetch,
+      onPreview: () => {}
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    companion.stop();
+    expect(connections).toBe(turnStreamMaxConnections);
   });
 });

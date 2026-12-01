@@ -13,6 +13,11 @@ import { createRuntimeReplyTextStream } from "@grogoni/tool-core";
  *
  * Streams are keyed by (account, turn id), so one account can never read another's turn.
  * In-process by design, like the owner-node broker: the API runs as one authoritative writer.
+ *
+ * On the Edge API a turn runs in whichever isolate accepted its message, and the client's stream
+ * request can land on another one. There a checkpoint sink (setCheckpointSink) copies each turn's
+ * reply text so far to its agent_chat_turns row, at most every `intervalMs`, and the stream route
+ * relays it from there (edge-turn-stream.ts, docs/performance/streaming-protocol.md).
  */
 export const turnContext = new AsyncLocalStorage<{ turnId: string }>();
 
@@ -32,24 +37,68 @@ interface Channel {
   bufferedChars: number;
   done: boolean;
   expiresAt: number;
+  /** Whether anything was ever published here, i.e. the turn runs in this process. */
+  published: boolean;
+  /** Reply text since the last reset (capped like the buffer). */
+  text: string;
+  firstTextAt: number | null;
+  checkpoint: { dirty: boolean; lastAt: number; timer: ReturnType<typeof setTimeout> | null };
 }
+
+/** Where a turn's reply text so far is copied for other processes (the Edge API's turn row). */
+export type TurnCheckpointSink = (input: {
+  accountId: string;
+  turnId: string;
+  text: string;
+}) => Promise<void>;
 
 const bufferCharLimit = 64_000;
 const channelTtlMs = 5 * 60_000;
+/** Default spacing of checkpoint writes for one turn: a few short updates per second at most. */
+export const turnCheckpointIntervalMs = 250;
 
 export class TurnStreamHub {
   private readonly channels = new Map<string, Channel>();
+  private sink: { write: TurnCheckpointSink; intervalMs: number } | null = null;
 
   constructor(private readonly now: () => number = Date.now) {}
+
+  /** Copies reply text to `write`, throttled per turn; null stops it. Failures are ignored. */
+  setCheckpointSink(write: TurnCheckpointSink | null, intervalMs = turnCheckpointIntervalMs): void {
+    this.sink = write === null ? null : { write, intervalMs };
+  }
+
+  /** What this process knows about a turn's reply, without creating a channel for it. */
+  snapshot(
+    accountId: string,
+    turnId: string
+  ): { published: boolean; text: string; done: boolean; firstTextAt: number | null } | null {
+    const channel = this.channels.get(`${accountId}:${turnId}`);
+    if (channel === undefined) return null;
+    return {
+      published: channel.published,
+      text: channel.text,
+      done: channel.done,
+      firstTextAt: channel.firstTextAt
+    };
+  }
 
   publish(accountId: string, turnId: string, event: AgentTurnStreamEvent): void {
     const channel = this.channel(accountId, turnId);
     if (channel.done) return;
+    channel.published = true;
     if (event.type === "done") channel.done = true;
     if (event.type === "reset") {
       channel.buffer = [];
       channel.bufferedChars = 0;
+      channel.text = "";
     }
+    if (event.type === "text") {
+      channel.firstTextAt ??= this.now();
+      if (channel.text.length + event.text.length <= bufferCharLimit) channel.text += event.text;
+    }
+    if (event.type === "text" || event.type === "reset" || event.type === "done")
+      this.scheduleCheckpoint(accountId, turnId, channel, event.type === "done");
     // Buffer for a subscriber that connects slightly after the turn started.
     const size = event.type === "text" ? event.text.length : 0;
     if (channel.bufferedChars + size <= bufferCharLimit) {
@@ -90,6 +139,39 @@ export class TurnStreamHub {
     this.publish(accountId, turnId, { type: "done" });
   }
 
+  private scheduleCheckpoint(
+    accountId: string,
+    turnId: string,
+    channel: Channel,
+    final: boolean
+  ): void {
+    const sink = this.sink;
+    if (sink === null) return;
+    const state = channel.checkpoint;
+    if (!final) state.dirty = true;
+    const flush = () => {
+      state.timer = null;
+      if (!state.dirty) return;
+      state.dirty = false;
+      state.lastAt = this.now();
+      void sink.write({ accountId, turnId, text: channel.text }).catch(() => {
+        // A checkpoint is a preview for another process; the reply of record is unaffected.
+      });
+    };
+    if (final) {
+      if (state.timer !== null) clearTimeout(state.timer);
+      flush();
+      return;
+    }
+    if (state.timer !== null) return;
+    const wait = Math.max(0, state.lastAt + sink.intervalMs - this.now());
+    if (wait === 0) flush();
+    else {
+      state.timer = setTimeout(flush, wait);
+      (state.timer as { unref?: () => void }).unref?.();
+    }
+  }
+
   private channel(accountId: string, turnId: string): Channel {
     const key = `${accountId}:${turnId}`;
     let channel = this.channels.get(key);
@@ -99,7 +181,11 @@ export class TurnStreamHub {
         buffer: [],
         bufferedChars: 0,
         done: false,
-        expiresAt: this.now() + channelTtlMs
+        expiresAt: this.now() + channelTtlMs,
+        published: false,
+        text: "",
+        firstTextAt: null,
+        checkpoint: { dirty: false, lastAt: 0, timer: null }
       };
       this.channels.set(key, channel);
     }

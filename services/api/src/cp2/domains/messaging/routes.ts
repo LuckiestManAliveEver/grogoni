@@ -794,6 +794,22 @@ export function registerMessagingRoutes(
     }
   );
 
+  app.post(
+    "/v1/agent-turns/:turnId/cancel",
+    async (request: FastifyRequest<{ Params: { turnId: string } }>, reply) => {
+      try {
+        if (!turns)
+          throw new Cp2Error(404, "agent_turn_not_found", "This agent turn was not found.");
+        return await turns.cancel(
+          parseString(request.params.turnId, "turnId"),
+          readSessionCookie(request.headers.cookie)
+        );
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.get(
     "/businesses/:businessId/mailboxes/providers",
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {

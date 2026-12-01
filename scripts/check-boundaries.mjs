@@ -257,7 +257,9 @@ const lineBudgets = new Map([
   // Bumped again for WhatsApp channel delegation: a delegated turn must be deduplicated, audited
   // and given the customer audience inside executeRuntimeTurn itself, beside the owner/staff
   // audience decision it replaces, so the checks cannot be skipped by another entry point.
-  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4015],
+  // +5 (2026-12-01) for the conversational fast path: the decision lives in fast-path.ts; the turn
+  // keeps only the call, the two places it narrows (tools, retrieved records) and its telemetry.
+  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4020],
   ["services/api/src/cp2/domains/agent-runtime/domain-deps.ts", 325],
   ["services/api/src/cp2/domains/agent-runtime/runtime-context.ts", 300],
   ["services/api/src/cp2/domains/agent-runtime/runtime-model-routing.ts", 550],

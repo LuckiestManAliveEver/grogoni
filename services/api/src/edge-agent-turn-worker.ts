@@ -4,13 +4,17 @@ import {
   AgentTurnLeaseLostError,
   agentTurnLeaseMs,
   agentTurnResponse,
+  cancelAgentTurnForSession,
   claimAgentTurn,
   failAgentTurn,
   isUnfinishedAgentTurn,
+  nextQueuedBusinessTurn,
   nextQueuedTurn,
   readAgentTurnForSession,
+  readAgentTurnStatus,
   recoverConversationTurns,
   renewAgentTurnLease,
+  type AgentTurnBusinessLimits,
   type AgentTurnRecord,
   type TurnQueryable
 } from "./edge-agent-turns.js";
@@ -42,6 +46,17 @@ export interface AgentTurnWorkerDeps {
   newLedger: (streamTurnId: string | null) => ModelCallLedger;
   waitUntil?: (work: Promise<unknown>) => void;
   report: (event: Record<string, unknown>) => void;
+  /** A run of this turn started in this isolate (its streamed text may be checkpointed). */
+  started?: (turn: AgentTurnRecord) => void;
+  /**
+   * The run in this isolate ended. `handedOver` when its lease was lost: another isolate runs it
+   * now, so its preview stream is not over.
+   */
+  finished?: (turn: AgentTurnRecord, handedOver: boolean) => void;
+  /** When this isolate published the turn's first reply text (epoch ms), if it did. */
+  firstTextAt?: (turn: AgentTurnRecord) => number | null;
+  /** Per-business concurrency on claims (edge-agent-turns.ts); none when omitted. */
+  businessLimits?: AgentTurnBusinessLimits;
   leaseMs?: number;
   /** The whole run, inside Supabase's 150 s wall clock. */
   deadlineMs?: number;
@@ -80,6 +95,13 @@ function failureOf(error: unknown, timedOut: boolean): { errorCode: string; retr
   return { errorCode: "AGENT_TURN_FAILED", retryable: true };
 }
 
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const notFound = () =>
+  Response.json(
+    { code: "agent_turn_not_found", message: "This agent turn was not found." },
+    { status: 404 }
+  );
+
 export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
   const leaseMs = deps.leaseMs ?? agentTurnLeaseMs;
   const deadlineMs = deps.deadlineMs ?? agentTurnDeadlineMs;
@@ -89,6 +111,8 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
   /** Turns whose run is live in this isolate: their polls wait for the wake, re-reading only every
    * agentTurnPollMaxRecheckMs as a bound on a missed wake. */
   const runningHere = new Map<string, number>();
+  /** Live runs in this isolate, so a cancel served here stops the model call at once. */
+  const runControls = new Map<string, { abort: () => void; cancelled: boolean }>();
   /** Polls waiting in this isolate, woken when a run here ends (completed, failed or lost). */
   const waiters = new Map<string, Set<() => void>>();
   const wake = (turnId: string) => {
@@ -135,11 +159,13 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
   }
 
   async function run(turnId: string): Promise<void> {
-    const turn = await deps.queue((db) => claimAgentTurn(db, turnId, leaseMs));
+    const turn = await deps.queue((db) => claimAgentTurn(db, turnId, leaseMs, deps.businessLimits));
     if (turn === null) return;
     const leaseToken = turn.leaseToken!;
     const started = Date.now();
     const controller = new AbortController();
+    const control = { abort: () => controller.abort(), cancelled: false };
+    runControls.set(turnId, control);
     let leaseLost = false;
     let timedOut = false;
     const renew = setInterval(() => {
@@ -158,8 +184,22 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
       timedOut = true;
       controller.abort();
     }, deadlineMs);
+    try {
+      deps.started?.(turn);
+    } catch {
+      // Preview bookkeeping never affects the turn.
+    }
     const ledger = deps.newLedger(turn.streamTurnId);
     let attempts = 0;
+    // Latency split for the turn's log line: waiting in the queue, then until the first reply text.
+    const timings = () => {
+      const queued = Date.parse(turn.createdAt);
+      const firstText = deps.firstTextAt?.(turn) ?? null;
+      return {
+        ...(Number.isFinite(queued) ? { queueWaitMs: Math.max(0, started - queued) } : {}),
+        ...(firstText === null ? {} : { firstTextMs: Math.max(0, firstText - started) })
+      };
+    };
     try {
       for (let conflicts = 0; ;) {
         if (ledger.pending !== null) await ledger.callLive(controller.signal);
@@ -176,6 +216,7 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
             conversationId: turn.conversationId,
             attempt: turn.attempts,
             durationMs: Date.now() - started,
+            ...timings(),
             lockedAttempts: attempts,
             liveModelCalls: ledger.liveCalls,
             replayedModelCalls: ledger.replayed,
@@ -197,8 +238,30 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
         }
       }
     } catch (error) {
-      if (leaseLost || error instanceof AgentTurnLeaseLostError) {
-        deps.report({ event: "agent_turn_lease_lost", turnId });
+      if (!control.cancelled && (leaseLost || error instanceof AgentTurnLeaseLostError)) {
+        // Either another isolate took the turn over, or its sender cancelled it from another
+        // isolate (the cancel clears the lease). Only a takeover leaves the turn running.
+        const status = await deps.queue((db) => readAgentTurnStatus(db, turnId)).catch(() => null);
+        if (status?.errorCode === "AGENT_TURN_CANCELLED") control.cancelled = true;
+        else {
+          leaseLost = status === null || status.status === "running";
+          deps.report({ event: "agent_turn_lease_lost", turnId });
+          return;
+        }
+      }
+      if (control.cancelled) {
+        // The cancel already recorded the turn; nothing is saved and nothing is retried.
+        leaseLost = false;
+        wake(turnId);
+        deps.report({
+          event: "agent_turn_cancelled",
+          turnId,
+          conversationId: turn.conversationId,
+          durationMs: Date.now() - started,
+          ...timings(),
+          lockedAttempts: attempts,
+          liveModelCalls: ledger.liveCalls
+        });
         return;
       }
       const failure = failureOf(error, timedOut);
@@ -213,6 +276,7 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
         ...failure,
         recorded,
         durationMs: Date.now() - started,
+        ...timings(),
         lockedAttempts: attempts,
         liveModelCalls: ledger.liveCalls,
         errorType: error instanceof Error ? error.name : "UnknownError"
@@ -220,12 +284,58 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
     } finally {
       clearInterval(renew);
       clearTimeout(deadline);
+      if (runControls.get(turnId) === control) runControls.delete(turnId);
+      try {
+        deps.finished?.(turn, leaseLost);
+      } catch {
+        // Ending a preview never affects the turn.
+      }
       // The conversation's next message waited for this one; start it now.
       const next = await deps
         .queue((db) => nextQueuedTurn(db, turn.conversationId))
         .catch(() => null);
       if (next !== null) dispatch(next);
+      // A turn of this business may have waited for the slot this run held.
+      if (deps.businessLimits !== undefined) {
+        const waiting = await deps
+          .queue((db) => nextQueuedBusinessTurn(db, turn.businessId))
+          .catch(() => null);
+        if (waiting !== null && waiting !== next) dispatch(waiting);
+      }
     }
+  }
+
+  /**
+   * POST /v1/agent-turns/:turnId/cancel: the sender stops the reply. Answers the turn as its
+   * poll would (failed AGENT_TURN_CANCELLED, or the finished turn when the cancel came too late).
+   * A run in this isolate stops its model call now; one elsewhere at its next lease renewal.
+   */
+  async function cancel(request: Request, turnId: string): Promise<Response> {
+    const sessionId = readSessionCookie(request.headers.get("cookie") ?? undefined);
+    if (sessionId === null)
+      return Response.json(
+        { code: "auth_required", message: "Authentication is required." },
+        { status: 401 }
+      );
+    if (!uuidPattern.test(turnId)) return notFound();
+    const outcome = await deps.queue((db) => cancelAgentTurnForSession(db, turnId, sessionId));
+    if (outcome === null) return notFound();
+    if (outcome.cancelled) {
+      const control = runControls.get(turnId);
+      if (control !== undefined) {
+        control.cancelled = true;
+        control.abort();
+      }
+      wake(turnId);
+      deps.report({
+        event: "agent_turn_cancel_requested",
+        turnId,
+        runningHere: control !== undefined
+      });
+    }
+    return Response.json(agentTurnResponse(outcome.turn), {
+      headers: { "Cache-Control": "no-store" }
+    });
   }
 
   /**
@@ -295,6 +405,7 @@ export function createAgentTurnWorker(deps: AgentTurnWorkerDeps) {
   return {
     dispatch,
     poll,
+    cancel,
     /** Resolves once every run started in this isolate has finished (tests, local runs). */
     settled: async () => {
       while (inFlight.size > 0) await Promise.allSettled([...inFlight]);

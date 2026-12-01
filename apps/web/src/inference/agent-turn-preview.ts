@@ -15,10 +15,14 @@ export async function withAgentTurnPreview<T>(input: {
   setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>;
   onStatus?: (status: string) => void;
   run: (headers: Record<string, string>) => Promise<T>;
+  /** Joins the first-text timing to the send's own timings (client-timings.ts). */
+  clientMessageId?: string;
 }): Promise<T> {
   const previewId = `${agentPreviewIdPrefix}${crypto.randomUUID()}`;
+  const started = performance.now();
   const turnId = crypto.randomUUID();
   let shown = false;
+  let measuredFirstText = false;
   let settled = false;
   let companion: AgentTurnCompanion | null = null;
   // Loaded on demand so the companion (and the on-device engine behind it) stays out of the owner
@@ -38,6 +42,19 @@ export async function withAgentTurnPreview<T>(input: {
           return;
         }
         if (!shown) {
+          if (!measuredFirstText) {
+            measuredFirstText = true;
+            // Request start to the first streamed reply text on screen (time to first token).
+            try {
+              performance.measure("agent.turn.first_text_ms", {
+                start: started,
+                end: performance.now(),
+                detail: { clientMessageId: input.clientMessageId }
+              });
+            } catch {
+              // Older browsers without measure options: the timing is optional.
+            }
+          }
           shown = true;
           input.setChatMessages((messages) => [
             ...messages,

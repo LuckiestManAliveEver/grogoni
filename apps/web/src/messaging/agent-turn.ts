@@ -32,6 +32,44 @@ export const agentTurnLongPollWaitMs = 10_000;
 /** Longer than the server's own limit for a turn (120 s) plus one recovery. */
 export const agentTurnWaitLimitMs = 180_000;
 
+/** The error code of a turn its sender stopped: never retried, never shown as a failure. */
+export const agentTurnCancelledCode = "AGENT_TURN_CANCELLED";
+
+export function isCancelledAgentTurn(
+  processing: { errorCode?: string | null } | undefined
+): boolean {
+  return processing?.errorCode === agentTurnCancelledCode;
+}
+
+/** Turns this page is waiting on, by the id of the message they answer. */
+const waitingTurns = new Map<string, { turnId: string; settle: (answer: unknown) => void }>();
+
+/** Whether a reply to this message is running and can be stopped from this page. */
+export function canStopAgentReply(messageId: string): boolean {
+  return waitingTurns.has(messageId);
+}
+
+/**
+ * Stops the reply to `messageId` (POST /v1/agent-turns/:turnId/cancel). The wait for it ends with
+ * the server's answer: cancelled, or the finished reply when it came too late to stop. Throws when
+ * the server could not be asked; the reply then keeps running and its wait continues.
+ */
+export async function stopAgentReply(
+  messageId: string,
+  request: (path: string) => Promise<unknown> = (path) =>
+    apiFetch(path, { method: "POST", timeoutMs: 15_000 })
+): Promise<"stopped" | "finished" | "not_running"> {
+  const waiting = waitingTurns.get(messageId);
+  if (waiting === undefined) return "not_running";
+  const answer = (await request(
+    `/v1/agent-turns/${encodeURIComponent(waiting.turnId)}/cancel`
+  )) as { processing?: AgentTurnProcessing } | null;
+  // The finished reply is not dropped: the wait returns it like any poll answer.
+  if (answer?.processing !== undefined && answer.processing.status !== "pending")
+    waiting.settle(answer);
+  return isCancelledAgentTurn(answer?.processing) ? "stopped" : "finished";
+}
+
 export async function waitForAgentTurn<T extends { id?: string; processing?: AgentTurnProcessing }>(
   response: T,
   options: {
@@ -45,6 +83,40 @@ export async function waitForAgentTurn<T extends { id?: string; processing?: Age
   const turnId = response.processing?.turnId;
   if (response.processing?.status !== "pending" || turnId === undefined) return response;
   const replyStarted = performance.now();
+  // A stop answered by the server settles the wait at once, without waiting for the next poll.
+  let stopped: ((answer: unknown) => void) | undefined;
+  const stoppedAnswer = new Promise<Partial<T>>((resolve) => {
+    stopped = (answer) => resolve(answer as Partial<T>);
+  });
+  const messageId = response.id;
+  if (messageId !== undefined) waitingTurns.set(messageId, { turnId, settle: stopped! });
+  try {
+    return await waitForTurn(
+      response as T & { processing: AgentTurnProcessing },
+      turnId,
+      replyStarted,
+      stoppedAnswer,
+      options
+    );
+  } finally {
+    if (messageId !== undefined && waitingTurns.get(messageId)?.turnId === turnId)
+      waitingTurns.delete(messageId);
+  }
+}
+
+async function waitForTurn<T extends { id?: string; processing?: AgentTurnProcessing }>(
+  response: T & { processing: AgentTurnProcessing },
+  turnId: string,
+  replyStarted: number,
+  stoppedAnswer: Promise<Partial<T>>,
+  options: {
+    onPending?: () => void;
+    poll?: (turnId: string) => Promise<Partial<T>>;
+    sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
+    limitMs?: number;
+  }
+): Promise<T> {
   options.onPending?.();
   const poll =
     options.poll ??
@@ -64,7 +136,7 @@ export async function waitForAgentTurn<T extends { id?: string; processing?: Age
     const asked = now();
     let turn: Partial<T> | null = null;
     try {
-      turn = await poll(turnId);
+      turn = await Promise.race([poll(turnId), stoppedAnswer]);
     } catch {
       // A dropped poll is asked again; the turn keeps running on the server either way.
     }
@@ -79,7 +151,11 @@ export async function waitForAgentTurn<T extends { id?: string; processing?: Age
     }
     // A failed ask always backs off fully, so a network outage never turns into a tight loop.
     const rest = turn === null ? step : step - (now() - asked);
-    if (rest > 0) await sleep(rest);
+    if (rest > 0) {
+      const early = await Promise.race([sleep(rest).then(() => null), stoppedAnswer]);
+      if (early?.processing !== undefined && early.processing.status !== "pending")
+        return { ...response, ...early, id: response.id ?? early.id } as T;
+    }
   }
   // Still running after the wait: the outbox resends the same message later, which answers with
   // this same turn (never a second one) or its reply.
@@ -95,7 +171,9 @@ export async function waitForAgentTurn<T extends { id?: string; processing?: Age
   } as T;
 }
 
-const pendingId = (messageId: string) => `agent-turn-pending-${messageId}`;
+/** Id prefix of the "Working on a reply…" placeholder (StopReplyButton shows under it). */
+export const agentTurnPendingPrefix = "agent-turn-pending-";
+const pendingId = (messageId: string) => `${agentTurnPendingPrefix}${messageId}`;
 const failedId = (messageId: string) => `agent-turn-failed-${messageId}`;
 
 /**
@@ -160,6 +238,21 @@ export function showFailedAgentReply(
       ? [...rest, notice]
       : [...rest.slice(0, answered + 1), notice, ...rest.slice(answered + 1)];
   });
+}
+
+/**
+ * When `response` is a reply its sender stopped: says so under its message (never marked as
+ * waiting for a resend) and returns true, so the caller neither retries it nor answers locally.
+ */
+export function showStoppedReply(
+  setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>,
+  conversationId: unknown,
+  response: { id: string; processing?: { errorCode?: string | null } }
+): boolean {
+  if (!isCancelledAgentTurn(response.processing)) return false;
+  const text = "You stopped this reply.";
+  showFailedAgentReply(setChatMessages, String(conversationId), response.id, text, false);
+  return true;
 }
 
 export function clearAgentReplyPlaceholders(
