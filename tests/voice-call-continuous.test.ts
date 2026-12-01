@@ -225,8 +225,12 @@ describe("the call's warm microphone", () => {
       getAudioTracks: () => tracks
     } as unknown as MediaStream;
     const getUserMedia = vi.fn(async () => stream);
+    const recorderOptions: unknown[] = [];
     class Recorder {
       static isTypeSupported = () => true;
+      constructor(_stream: MediaStream, options: unknown) {
+        recorderOptions.push(options);
+      }
       state = "inactive";
       mimeType = "audio/webm";
       ondataavailable: ((event: { data: Blob }) => void) | null = null;
@@ -252,6 +256,11 @@ describe("the call's warm microphone", () => {
         expect(await recording.stop()).toBeInstanceOf(File);
       }
       expect(getUserMedia).toHaveBeenCalledOnce();
+      // Speech-sized Opus, not the browser's ~128 kbps default (a fifth of the data).
+      expect(recorderOptions[0]).toMatchObject({ audioBitsPerSecond: expect.any(Number) });
+      expect(
+        (recorderOptions[0] as { audioBitsPerSecond: number }).audioBitsPerSecond
+      ).toBeLessThanOrEqual(24_000);
       expect(tracks[0]!.stop).not.toHaveBeenCalled(); // kept between turns
       expect(conversationEchoCancelled()).toBe(true);
       releaseConversationMicrophone();

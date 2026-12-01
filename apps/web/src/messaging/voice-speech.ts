@@ -495,10 +495,20 @@ export function speakReply(
   };
 }
 
-/** One gesture-unlocked player shared by all sentences of a streamed reply. */
-export function createSpeechSession(environment: SpeechEnvironment) {
+/**
+ * One gesture-unlocked player shared by all sentences of a streamed reply. `preferDevice` (data
+ * saver, 2G): replies are read by the device's own voice where it has one, saving the speech
+ * download; prompts already prefer it.
+ */
+export function createSpeechSession(
+  environment: SpeechEnvironment,
+  options: { preferDevice?: boolean } = {}
+) {
   environment.synthesis?.prime();
-  const audio = serverVoice.speak ? environment.createAudio() : null;
+  const audio =
+    serverVoice.speak && !(options.preferDevice && environment.synthesis)
+      ? environment.createAudio()
+      : null;
   const silentUrl = audio ? environment.createObjectUrl(silentWav()) : null;
   if (audio && silentUrl) {
     audio.src = silentUrl;

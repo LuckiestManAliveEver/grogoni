@@ -92,6 +92,20 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     asking the browser again every turn: turns start sooner, the recording indicator does not
     flicker, and low-end phones do less work. A track that dies (headset unplugged, permission
     revoked) is replaced on the next turn. It is released on hang-up, pause and loss of connection.
+  - **Low-end phones and expensive data** (`voice-device.ts`, reusing the app's capability
+    profile; nothing is stored or sent). Calls record speech-sized Opus: 24 kbps, or 16 kbps on a
+    constrained phone (data saver, 2G, 2 GB of memory or less, 2 cores or fewer), instead of the
+    browser's default of about 128 kbps. Measured in Chromium: 5 s of audio is 80 KB at the
+    default, 15.6 KB at 24 kbps and 10.5 KB at 16 kbps, all measured by the server at 4.98 s.
+    Constrained phones keep the loudness detector (Silero's 15 MB runtime is never loaded) and
+    show no orb animation. On data saver or 2G, replies are read by the device's own voice where
+    it has one (server speech is about 1 MB per 1,000 characters). The orb's animation uses only
+    transform and opacity, so it does not repaint the panel every frame.
+  - **Mute, Type instead.** **Mute** lets the microphone go at once (the browser's indicator turns
+    off) and records nothing; a reply already on its way is still spoken, and the call stays muted
+    until **Unmute**. **Type instead** ends the call and brings the message box back.
+  - **App updates wait.** A new app version (service worker) normally reloads the page at once;
+    during a call the reload waits until the call ends (`reload-guard.ts`).
   - **Half-duplex where needed.** If the browser reports no echo cancellation on the call's
     microphone, the call does not listen while the agent speaks (the agent would hear itself);
     **Interrupt** is then a tap. Otherwise a person can talk over the agent to interrupt it.

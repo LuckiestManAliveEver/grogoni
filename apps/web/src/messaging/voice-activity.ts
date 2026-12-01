@@ -1,10 +1,13 @@
+import { voiceDeviceProfile } from "./voice-device";
 import { endOfTurnSilenceMs, minimumInterruptionMs, minimumUtteranceMs } from "./voice-turn-taking";
 
-/** Whether this device may download the Silero detector (5.35 MB once): not on data saver. */
+/**
+ * Whether this device may download and run the Silero detector (5.35 MB once, a WebAssembly
+ * runtime in memory): not on data saver, a 2G connection or a low-memory or low-core phone
+ * (voice-device.ts), which keep the lightweight loudness detector.
+ */
 export function sileroAllowed(): boolean {
-  const connection = (globalThis.navigator as Navigator & { connection?: { saveData?: boolean } })
-    ?.connection;
-  return connection?.saveData !== true;
+  return !voiceDeviceProfile().constrained;
 }
 
 /** The quietest level that counts as speech; while the agent is speaking it must be this much louder. */

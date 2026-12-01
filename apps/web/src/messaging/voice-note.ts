@@ -1,3 +1,5 @@
+import { callRecordingBitsPerSecond } from "./voice-device";
+
 /**
  * Voice notes: a recording made in the composer becomes an ordinary audio attachment (its own
  * pending attachment, sent with the next send, end-to-end encrypted in a person-to-person chat
@@ -54,7 +56,7 @@ interface RecorderLike {
 
 export interface VoiceNoteEnvironment {
   getUserMedia: (constraints: { audio: boolean }) => Promise<MediaStream>;
-  createRecorder: (stream: MediaStream, mimeType: string) => RecorderLike;
+  createRecorder: (stream: MediaStream, mimeType: string, bitsPerSecond?: number) => RecorderLike;
   isTypeSupported: (type: string) => boolean;
   now: () => Date;
 }
@@ -65,8 +67,11 @@ export function browserVoiceNoteEnvironment(): VoiceNoteEnvironment | null {
   if (Recorder === undefined || typeof media?.getUserMedia !== "function") return null;
   return {
     getUserMedia: (constraints) => media.getUserMedia(constraints),
-    createRecorder: (stream, mimeType) =>
-      new Recorder(stream, { mimeType }) as unknown as RecorderLike,
+    createRecorder: (stream, mimeType, bitsPerSecond) =>
+      new Recorder(stream, {
+        mimeType,
+        ...(bitsPerSecond ? { audioBitsPerSecond: bitsPerSecond } : {})
+      }) as unknown as RecorderLike,
     isTypeSupported: (type) =>
       typeof Recorder.isTypeSupported === "function" ? Recorder.isTypeSupported(type) : false,
     now: () => new Date()
@@ -106,6 +111,8 @@ export async function startVoiceNoteRecording(
   options: {
     /** The stream outlives the recording (a call's warm microphone); its owner releases it. */
     keepStream?: boolean;
+    /** Encoder bit rate (a call's speech needs far less than the browser default). */
+    bitsPerSecond?: number;
   } = {}
 ): Promise<VoiceNoteRecording> {
   if (environment === null) throw new VoiceNoteUnavailableError("unsupported");
@@ -125,7 +132,7 @@ export async function startVoiceNoteRecording(
   };
   let recorder: RecorderLike;
   try {
-    recorder = environment.createRecorder(stream, mimeType);
+    recorder = environment.createRecorder(stream, mimeType, options.bitsPerSecond);
   } catch {
     release();
     throw new VoiceNoteUnavailableError("failed");
@@ -214,7 +221,7 @@ export function startConversationRecording(): Promise<VoiceNoteRecording> {
   if (!environment) return startVoiceNoteRecording(null);
   return startVoiceNoteRecording(
     { ...environment, getUserMedia: () => acquireCallStream() },
-    { keepStream: true }
+    { keepStream: true, bitsPerSecond: callRecordingBitsPerSecond() }
   );
 }
 

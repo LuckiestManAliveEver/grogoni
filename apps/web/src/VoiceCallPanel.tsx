@@ -14,6 +14,7 @@ const callStatus: Readonly<Record<ConversationVoiceState, string>> = {
   listening: "Listening",
   user_speaking: "Hearing you…",
   reconnecting: "Connection lost · reconnecting…",
+  muted: "Muted · the agent can still speak",
   transcribing: "Got it…",
   queued: "Waiting for the previous reply…",
   waiting: "Working on it…",
@@ -88,9 +89,22 @@ export function VoiceCallPanel({
             Interrupt
           </button>
         ) : null}
+        <button
+          type="button"
+          className="secondary"
+          aria-pressed={voice.muted}
+          onClick={voice.toggleMute}
+        >
+          {voice.muted ? "Unmute" : "Mute"}
+        </button>
         <button type="button" className="voice-call-end" onClick={() => void voice.toggle()}>
           <span className="call-icon" aria-hidden="true" />
           End call
+        </button>
+      </div>
+      <div className="voice-call-actions">
+        <button type="button" className="voice-call-type" onClick={() => void voice.toggle()}>
+          Type instead
         </button>
       </div>
       <label className="voice-call-pause">

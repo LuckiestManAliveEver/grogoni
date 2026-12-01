@@ -41,7 +41,8 @@ import type { SpeechPlayback } from "./voice-speech";
  * "user_speaking" hears it; "transcribing" turns it into text; "queued" and "waiting" are the agent
  * thinking; "speaking" is the agent's reply (interrupting it returns to listening);
  * "reconnecting" waits out a lost connection with the turn kept; "paused" is the app in the
- * background; "off" and "failed" are ended.
+ * background; "muted" is the person's microphone switched off (the agent still speaks); "off" and
+ * "failed" are ended.
  */
 export type ConversationVoiceState =
   | "off"
@@ -54,6 +55,7 @@ export type ConversationVoiceState =
   | "speaking"
   | "paused"
   | "reconnecting"
+  | "muted"
   | "failed";
 
 export interface ConversationVoiceDependencies {
@@ -143,6 +145,8 @@ export class ConversationVoice {
   private heldRecording: File | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private stopWaitingOnline: (() => void) | null = null;
+  /** The person switched the microphone off: nothing is recorded until they switch it on. */
+  private isMuted = false;
 
   /** Waiting for the person to speak, or hearing them. */
   private get hearing(): boolean {
@@ -158,6 +162,7 @@ export class ConversationVoice {
   start(): void {
     if (this.state !== "off") return;
     this.generation += 1;
+    this.isMuted = false;
     this.failedTranscriptions = 0;
     void this.openCapture(false);
   }
@@ -176,6 +181,7 @@ export class ConversationVoice {
     this.announcing = null;
     this.turn = null;
     this.heldRecording = null;
+    this.isMuted = false;
     this.clearReconnect();
     this.deps.release?.();
     this.deps.speech.close();
@@ -215,6 +221,32 @@ export class ConversationVoice {
     } else if (previous === "reconnecting" || this.heldRecording) {
       this.waitForConnection(this.heldRecording);
     } else void this.openCapture(false);
+  }
+
+  get muted(): boolean {
+    return this.isMuted;
+  }
+
+  /**
+   * Mute: the microphone is let go at once (the browser's indicator goes off) and nothing is
+   * recorded or sent; a reply already on its way is still spoken. Unmute listens again.
+   */
+  setMuted(muted: boolean): void {
+    if (this.state === "off" || this.state === "failed" || muted === this.isMuted) return;
+    this.isMuted = muted;
+    if (muted) {
+      const wasHearing = this.hearing || this.state === "opening";
+      this.clearCapture();
+      this.deps.release?.();
+      if (wasHearing) this.setState("muted");
+      else this.deps.changed(this.state);
+    } else if (this.state === "muted") void this.openCapture(false);
+    else {
+      this.deps.changed(this.state);
+      // Unmuted mid-reply: listen for a spoken interruption again.
+      if (this.state === "speaking" && !this.recording && this.deps.fullDuplex?.() !== false)
+        void this.openCapture(true);
+    }
   }
 
   /** The agent's reply is playing (speech detectors raise their bar against its echo). */
@@ -281,7 +313,8 @@ export class ConversationVoice {
    * no-reply notice) while the microphone listens, as long as the person has not started talking.
    */
   private canSpeak(): boolean {
-    if (this.state === "waiting" || this.state === "speaking") return true;
+    if (this.state === "waiting" || this.state === "speaking" || this.state === "muted")
+      return true;
     return this.state === "listening" && !this.heardSpeech;
   }
 
@@ -377,7 +410,7 @@ export class ConversationVoice {
           if (this.turn) markVoiceTiming("voice.turn_failed", this.turn.id, 0, "tts_failed");
           this.deps.changed(this.state, conversationPlaybackFailedNotice);
         }
-        if (this.state === "speaking" || this.state === "waiting") {
+        if (this.state === "speaking" || this.state === "waiting" || this.state === "muted") {
           this.clearCapture();
           void this.openCapture(false);
         }
@@ -388,6 +421,13 @@ export class ConversationVoice {
   }
 
   private async openCapture(duringPlayback: boolean): Promise<void> {
+    if (this.isMuted) {
+      // Muted: no microphone. Rest in "muted" rather than listening.
+      this.captureGeneration += 1;
+      this.opening = false;
+      if (!duringPlayback) this.setState("muted");
+      return;
+    }
     const session = this.generation;
     const capture = ++this.captureGeneration;
     this.opening = true;

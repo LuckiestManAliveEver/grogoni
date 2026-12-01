@@ -26,6 +26,8 @@ const voice = (overrides: Partial<Voice> = {}): Voice => ({
   bargeIn: vi.fn(),
   finishUtterance: vi.fn(),
   dismissError: vi.fn(),
+  muted: false,
+  toggleMute: vi.fn(),
   ...overrides
 });
 
@@ -95,7 +97,9 @@ describe("the call view", () => {
     // Interrupt is offered only while the agent is speaking.
     expect([...view.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
       "Done speaking",
-      "End call"
+      "Mute",
+      "End call",
+      "Type instead"
     ]);
     act(() => [...view.querySelectorAll("button")][0]!.click());
     expect(live.finishUtterance).toHaveBeenCalledOnce();

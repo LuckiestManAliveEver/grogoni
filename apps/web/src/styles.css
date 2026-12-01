@@ -9575,8 +9575,36 @@ body {
   width: 76px;
 }
 
-.voice-call-listening .voice-call-orb {
+/* The listening ring is a pseudo-element animated with transform and opacity only, so it runs
+   on the compositor and never repaints the panel each frame (cheap phones). */
+.voice-call-orb {
+  position: relative;
+}
+
+.voice-call-orb::after {
+  border: 3px solid rgb(79 179 140 / 55%);
+  border-radius: 50%;
+  content: "";
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.voice-call-listening .voice-call-orb::after,
+.voice-call-user_speaking .voice-call-orb::after {
   animation: voice-call-listen 1.6s ease-out infinite;
+}
+
+.voice-call-user_speaking .voice-call-orb::after {
+  animation-duration: 0.8s;
+}
+
+.voice-call-muted .voice-call-orb,
+.voice-call-reconnecting .voice-call-orb,
+.voice-call-paused .voice-call-orb {
+  filter: grayscale(1);
+  opacity: 0.6;
 }
 
 .voice-call-speaking .voice-call-orb {
@@ -9593,10 +9621,12 @@ body {
 
 @keyframes voice-call-listen {
   from {
-    box-shadow: 0 0 0 0 rgb(79 179 140 / 45%);
+    opacity: 1;
+    transform: scale(1);
   }
   to {
-    box-shadow: 0 0 0 18px rgb(79 179 140 / 0%);
+    opacity: 0;
+    transform: scale(1.45);
   }
 }
 
@@ -9696,8 +9726,24 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .voice-call-listening .voice-call-orb,
+  .voice-call-orb::after,
   .voice-call-speaking .voice-call-orb {
     animation: none;
   }
+}
+
+/* Constrained phones (capability-profile.ts): no orb animation at all; the status line says it. */
+[data-capability-profile="constrained"] .voice-call-orb::after,
+[data-capability-profile="constrained"] .voice-call-speaking .voice-call-orb {
+  animation: none;
+}
+
+.voice-call-type {
+  background: none;
+  border: 0;
+  color: var(--grogoni-ink-soft, #c7cbd4);
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0 12px;
+  text-decoration: underline;
 }

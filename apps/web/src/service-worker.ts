@@ -1,4 +1,5 @@
 import { isExplicitOfflineMode } from "./offline-runtime";
+import { reloadWhenSafe } from "./reload-guard";
 export function registerAppServiceWorker() {
   // The native host serves this same build from its signed APK, including while offline.
   if (document.querySelector('meta[name="grogoni-native-channel"]') !== null) return;
@@ -14,7 +15,8 @@ export function registerAppServiceWorker() {
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!controlledAtStartup || reloadingForUpdate || isExplicitOfflineMode()) return;
     reloadingForUpdate = true;
-    window.location.reload();
+    // Never mid-call: an update waits for the call to end (reload-guard.ts).
+    reloadWhenSafe(() => window.location.reload());
   });
 
   void navigator.serviceWorker
