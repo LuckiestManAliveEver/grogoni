@@ -6,6 +6,11 @@ import { readSessionCookie, type Cp2Store } from "../store.js";
 import { voiceAudioDurationSeconds } from "./audio-duration.js";
 import { runWithVoiceUsage, type VoiceUsage } from "./voice-usage.js";
 import {
+  readVoiceCallRollout,
+  voiceCallsEnabledFor,
+  type VoiceCallRollout
+} from "./voice-rollout.js";
+import {
   parseSpeechRequest,
   parseTranscriptionRequest,
   voiceDictationMaxBytes,
@@ -45,6 +50,7 @@ export function createVoiceRateLimiter(input: {
 
 export const voiceTranscribePath = "/v1/voice/transcribe";
 export const voiceSpeakPath = "/v1/voice/speak";
+export const voiceStatusPath = "/v1/voice/status";
 export const guestVoiceTranscribePath = "/public/storefronts/:agentId/voice/transcribe";
 export const guestVoiceSpeakPath = "/public/storefronts/:agentId/voice/speak";
 /** Matches the two guest voice paths with any storefront id. */
@@ -71,6 +77,8 @@ export function registerVoiceRoutes(
     services: () => VoiceServices;
     limits?: VoiceLimits;
     usage?: VoiceUsage;
+    /** Who is offered voice calls (voice-rollout.ts). Default: everyone. */
+    callRollout?: VoiceCallRollout;
     /**
      * Where the per-call trace line goes. Default: the request logger. The Edge app runs Fastify
      * with logging off, so it passes a JSON console line.
@@ -96,6 +104,30 @@ export function registerVoiceRoutes(
     services: options.services,
     ...(options.usage ? { usage: options.usage } : {}),
     ...(options.trace ? { trace: options.trace } : {})
+  });
+  const rollout = options.callRollout ?? readVoiceCallRollout({});
+  /**
+   * POST /v1/voice/status -> { calls, transcription, speech }: what this account is offered. The
+   * app shows the call icon only when `calls` is true. A POST (not a GET) so it is never cached
+   * and rides the Edge API's speech path, which holds no database connection.
+   */
+  app.post(voiceStatusPath, { bodyLimit: 1_024 }, async (request, reply) => {
+    try {
+      const accountId = options.authenticate
+        ? ((await options.authenticate(request))?.accountId ?? null)
+        : (options.store?.getSession(readSessionCookie(request.headers.cookie))?.account.id ??
+          null);
+      if (!accountId) throw new Cp2Error(401, "auth_required", "Authentication is required.");
+      const { transcriber, speaker } = options.services();
+      reply.header("cache-control", "no-store");
+      return {
+        calls: Boolean(transcriber) && voiceCallsEnabledFor(rollout, accountId),
+        transcription: Boolean(transcriber),
+        speech: Boolean(speaker)
+      };
+    } catch (error) {
+      return sendCp2Error(reply, error);
+    }
   });
 }
 

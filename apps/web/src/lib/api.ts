@@ -60,7 +60,8 @@ function readSessionGeneration(): string {
 const accountEpochStorageKey = "grogoni.session-account-epoch.v1";
 let memoryAccountEpoch = "initial";
 
-function readAccountEpoch(): string {
+/** The signed-in account generation: changes on every sign-in or sign-out. */
+export function readAccountEpoch(): string {
   try {
     return localStorage.getItem(accountEpochStorageKey) ?? memoryAccountEpoch;
   } catch {

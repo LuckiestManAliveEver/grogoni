@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import * as DeferredPanels from "./chat-deferred-panels";
 import type { useConversationVoice } from "./hooks/useConversationVoice";
+import { useVoiceCallsOffered } from "./messaging/voice-rollout";
 
 type Voice = ReturnType<typeof useConversationVoice>;
 
@@ -66,10 +67,13 @@ export function VoiceCallTitle(button: {
   available: boolean;
   agentName: string;
 }) {
+  // Staged rollout (voice-rollout.ts): no icon for an account not offered calls yet, but a call
+  // already running keeps its button so it can always be ended.
+  const offered = useVoiceCallsOffered();
   return (
     <div className="voice-call-title">
       <strong>{button.agentName}</strong>
-      <VoiceCallButton {...button} />
+      {offered || button.voice.enabled ? <VoiceCallButton {...button} /> : null}
     </div>
   );
 }

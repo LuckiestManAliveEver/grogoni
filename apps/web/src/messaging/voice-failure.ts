@@ -119,7 +119,10 @@ export function classifyTranscriptionFailure(error: unknown): VoiceFailureCatego
   const name = (error as { name?: unknown } | null)?.name;
   const message = (error instanceof Error ? error.message : String(error ?? "")).toLowerCase();
   if (name === "TimeoutError" || timeoutPattern.test(message)) return "provider_timeout";
-  if (networkPattern.test(message) || error instanceof TypeError) return "network";
+  // By message only: a browser's failed fetch says so ("Failed to fetch", "Load failed",
+  // "NetworkError"). Any other TypeError is a bug, not a lost connection, and must not tell the
+  // person their connection dropped.
+  if (networkPattern.test(message)) return "network";
   return "unknown";
 }
 

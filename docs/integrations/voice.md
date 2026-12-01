@@ -294,6 +294,17 @@ of their own, so a shop's shared Wi-Fi is not limited as one person; the API-wid
 | 503    | `voice_usage_unavailable`                                                                                                                      | The usage store is unavailable; the request cannot be completed.                                                   |
 | 502    | `voice_provider_failed`                                                                                                                        | OpenRouter failed. The message is redacted, and `retryable` is set for 429, 5xx, connection failures and timeouts. |
 
+### Who is offered calls
+
+`POST /v1/voice/status` with `{}` returns `{ calls, transcription, speech }` for the signed-in
+account (401 otherwise, `cache-control: no-store`). The app shows the call icon only when
+`calls` is true; a call already running keeps its button so it can be ended. `calls` follows
+`VOICE_CALL_ROLLOUT` and `VOICE_CALL_ACCOUNTS` (`voice-rollout.ts`): percentages use a stable hash
+of the account id, so raising the percentage only adds accounts. It is a rollout control, not a
+permission: a call sends ordinary messages under the usual authorization and confirmations. An
+invalid setting stops the Node API at startup; on Edge it offers calls to no one and logs
+`voice_configuration_invalid`. The app treats a missing route (an older API) as "offered".
+
 ### Voice call records
 
 `POST /v1/conversations/:conversationId/voice-calls` with
@@ -345,6 +356,8 @@ Set these as Supabase Edge secrets or in the Node API environment:
 | `VOICE_DAILY_SECONDS`       | unlimited                    | Per-account transcription seconds per UTC day.                                                             |
 | `VOICE_DAILY_CHARACTERS`    | unlimited                    | Per-account speech characters per UTC day.                                                                 |
 | `VOICE_TIMEOUT_MS`          | `30000`                      | 1000 to 35000 (the web client waits 45 s; a connect retry can add 10 s).                                   |
+| `VOICE_CALL_ROLLOUT`        | `on`                         | Who is offered voice calls: `on`, `off` (kill switch, no deploy) or a stable percentage such as `10%`.     |
+| `VOICE_CALL_ACCOUNTS`       | none                         | Comma-separated account ids always offered calls (test accounts), unless the rollout is `off`.             |
 
 If any of these is invalid, the Node API stops at startup. The Edge API logs
 `voice_configuration_invalid` and answers `voice_unavailable`; chat keeps working.
@@ -380,6 +393,19 @@ minute limits and are not charged to an account's daily quota.
   not an instruction to the agent until they send it.
 
 ## Eval
+
+**Human speech (release gate).** `pnpm eval:voice:human --recordings DIR` transcribes consented
+recordings of real people, sent exactly as a call sends them, and scores them twice: word error
+rate, and separately the commerce-critical entities (amounts, quantities with units, and named
+people or shops). These are read in English and Kiswahili numerals, including agreement forms,
+so "magunia mawili kwa shilingi elfu sita" is two bags for 6,000. Every manifest entry needs a
+consent record (`purpose: "grogoni-voice-eval"`) or it is refused. To pass, mean WER must be at
+most 0.15 overall and per language, and every amount and quantity must be right: "KES 1,500"
+heard as "KES 15,000" fails the run whatever the WER. Reports give ids, scores and the critical
+values, never the words or names. With `--transcripts heard.json` it scores transcripts made
+elsewhere, with no key and no upload. Recordings never go in the repository.
+
+**Synthetic round trip.**
 
 `pnpm eval:voice` (billed, about $0.01 a run) works like this:
 
