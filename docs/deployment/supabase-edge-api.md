@@ -277,7 +277,8 @@ Offline sequence watermarks are per business rather than a global write hotspot.
 This remains an in-memory tenant adapter: a large individual tenant can still
 require substantial hydration, and future per-entity SQL persistence is desirable.
 The browser uses awaited HTTP sync polling for the first-party `/api` proxy.
-Turn-stream previews remain worker-local and best effort; durable messages are
+Turn-stream previews reach other isolates through the turn row (migration 145,
+[streaming protocol](../performance/streaming-protocol.md)); durable messages are
 available through normal conversation and sync endpoints.
 
 Run `pnpm test:business:supabase` against the candidate, or set `SMOKE_API_URL` to
@@ -504,9 +505,11 @@ Now:
    then 4 s, counted from the start of the ask); after a failed ask it waits the full step. Before this, a finished reply waited up to one backoff step (1 to
    4 s) for the client's next poll. Without `waitMs` the route answers at once. It answers the body the synchronous
    API answers (`agentMessage`, `runtime`, `processing`). The reply is saved with its message's
-   `createdAt` + 1 ms, so it sorts right under the message it answers. In-memory turn-stream
-   previews (`/v1/ai/turn-stream`, now also fed by streamed Luna calls) still work only within
-   one isolate.
+   `createdAt` + 1 ms, so it sorts right under the message it answers. Turn-stream previews
+   (`/v1/ai/turn-stream`, fed by streamed Luna calls) reach any isolate: the running isolate
+   checkpoints the text to the turn row at most every 250 ms, and a stream served elsewhere relays
+   it and ends with `done` when the turn does
+   ([streaming protocol](../performance/streaming-protocol.md)).
 6. **A dead run never stays pending.** A run that dies (isolate killed, the 150 s wall clock, a
    crash) stops renewing its lease. The next poll of any turn in that conversation finds it and,
    with an attempt left (two per queueing), starts it again; otherwise it marks it `failed` with
