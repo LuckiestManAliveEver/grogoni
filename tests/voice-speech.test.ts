@@ -163,6 +163,29 @@ describe("transcribeRecording", () => {
     const post = vi.fn(async () => ({ text: "  " })) as unknown as VoicePost;
     await expect(transcribeRecording(post, recording)).rejects.toMatchObject({ reason: "empty" });
   });
+
+  it.each([
+    [
+      new TypeError("Failed to fetch"),
+      "Could not connect to transcribe your speech. Check your connection and try again."
+    ],
+    [
+      new Error("request timed out"),
+      "Transcription timed out. Check your connection and try again."
+    ],
+    [
+      new Error("sensitive provider detail"),
+      "Your recording could not be turned into text. Please try again."
+    ]
+  ])("gives a safe and useful message for transcription failures", async (failure, message) => {
+    const post = vi.fn(async () => {
+      throw failure;
+    }) as unknown as VoicePost;
+    await expect(transcribeRecording(post, recording)).rejects.toMatchObject({
+      reason: "failed",
+      message
+    });
+  });
 });
 
 /** A fake browser: audio plays when the test calls end(); every step is recorded. */

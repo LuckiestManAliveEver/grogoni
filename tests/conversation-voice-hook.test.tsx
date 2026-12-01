@@ -91,8 +91,7 @@ describe("conversation voice hook", () => {
     });
     expect(voice.state).toBe("listening");
     await act(async () => {
-      activity("speech");
-      activity("silence");
+      voice.finishUtterance();
     });
     expect(send).toHaveBeenCalledWith("One crate");
     expect(voice.state).toBe("waiting");

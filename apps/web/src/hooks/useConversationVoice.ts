@@ -243,6 +243,7 @@ export function useConversationVoice(input: {
     heard: call.current?.heard ?? null,
     toggle,
     bargeIn: () => controller.current?.bargeIn(),
+    finishUtterance: () => controller.current?.finishUtterance(),
     dismissError: () => setError(null)
   };
 }

@@ -69,6 +69,11 @@ export function VoiceCallPanel({
       </p>
       {voice.heard ? <p className="voice-call-heard">You said: “{voice.heard}”</p> : null}
       <div className="voice-call-actions">
+        {voice.state === "listening" ? (
+          <button type="button" className="secondary" onClick={voice.finishUtterance}>
+            Done speaking
+          </button>
+        ) : null}
         {voice.state === "speaking" ? (
           <button type="button" className="secondary" onClick={voice.bargeIn}>
             Interrupt

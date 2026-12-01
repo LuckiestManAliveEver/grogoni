@@ -24,6 +24,7 @@ const voice = (overrides: Partial<Voice> = {}): Voice => ({
   heard: null,
   toggle: vi.fn(async () => {}),
   bargeIn: vi.fn(),
+  finishUtterance: vi.fn(),
   dismissError: vi.fn(),
   ...overrides
 });
@@ -92,7 +93,12 @@ describe("the call view", () => {
     expect(view.textContent).toContain("stays in this chat after the call");
     expect(view.querySelector(".voice-call-orb")!.textContent).toBe("S");
     // Interrupt is offered only while the agent is speaking.
-    expect([...view.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["End call"]);
+    expect([...view.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Done speaking",
+      "End call"
+    ]);
+    act(() => [...view.querySelectorAll("button")][0]!.click());
+    expect(live.finishUtterance).toHaveBeenCalledOnce();
     act(() => [...view.querySelectorAll("button")].at(-1)!.click());
     expect(live.toggle).toHaveBeenCalledOnce();
   });

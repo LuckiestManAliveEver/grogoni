@@ -127,6 +127,11 @@ export class ConversationVoice {
     if (!this.recording && !this.opening) void this.openCapture(false);
   }
 
+  /** Explicitly finish an utterance if automatic speech detection missed it. */
+  finishUtterance(): void {
+    if (this.state === "listening" && this.recording) void this.finishCapture();
+  }
+
   /** Send a transcribed interruption once the preceding turn has finished. */
   readyToSend(): void {
     if (this.state !== "queued" || !this.pendingText) return;
@@ -295,8 +300,13 @@ export class ConversationVoice {
       // One dropped upload or provider hiccup must not hang up the call.
       this.failedTranscriptions += 1;
       if (this.failedTranscriptions >= conversationTranscriptionAttempts)
-        return this.fail("Could not transcribe your speech.");
-      this.deps.changed(this.state, conversationRetryNotice);
+        return this.fail(
+          error instanceof DictationError ? error.message : "Could not transcribe your speech."
+        );
+      this.deps.changed(
+        this.state,
+        error instanceof DictationError ? error.message : conversationRetryNotice
+      );
       void this.openCapture(false);
     }
   }

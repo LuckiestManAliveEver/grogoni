@@ -220,14 +220,25 @@ export async function transcribeRecording(
         "quota",
         "You have used today's voice allowance. Type your message, or try again tomorrow."
       );
-    throw new DictationError(
-      "failed",
-      "Your recording could not be turned into text. Please try again."
-    );
+    throw new DictationError("failed", transcriptionFailureMessage(error));
   }
   const text = typeof result.text === "string" ? result.text.trim() : "";
   if (!text) throw new DictationError("empty", "No speech was heard. Please try again.");
   return text;
+}
+
+/** Network error classification adapted from OpenWhispr (MIT); see THIRD_PARTY_NOTICES.md. */
+export function transcriptionFailureMessage(error: unknown): string {
+  const message = (error instanceof Error ? error.message : String(error ?? "")).toLowerCase();
+  if (/code=-1001|timed out|timeout/.test(message))
+    return "Transcription timed out. Check your connection and try again.";
+  if (
+    /nsurlerrordomain|code=-100[0-9]|code=-120[0-9]|network request failed|failed to fetch|load failed|network error|offline|not connected to the internet/.test(
+      message
+    )
+  )
+    return "Could not connect to transcribe your speech. Check your connection and try again.";
+  return "Your recording could not be turned into text. Please try again.";
 }
 
 export interface AudioLike {
