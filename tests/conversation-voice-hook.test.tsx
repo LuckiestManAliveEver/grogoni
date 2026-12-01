@@ -97,7 +97,10 @@ describe("conversation voice hook", () => {
       voice.finishUtterance();
     });
     // Each utterance carries the call's id, so it is stored as spoken (content.interaction).
-    expect(send).toHaveBeenCalledWith("One crate", expect.stringMatching(/^[A-Za-z0-9_-]{8,80}$/u));
+    expect(send).toHaveBeenCalledWith("One crate", {
+      voiceCall: true,
+      voiceSessionId: expect.stringMatching(/^[A-Za-z0-9_-]{8,80}$/u)
+    });
     expect(voice.state).toBe("waiting");
     await act(async () =>
       root.render(

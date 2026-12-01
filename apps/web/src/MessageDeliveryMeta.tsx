@@ -65,6 +65,10 @@ export function MessageDeliveryMeta({
           <time dateTime={message.createdAt}>{formatMessageTime(message.createdAt)}</time>
         ) : null}
         {message.editedAt ? <span>edited</span> : null}
+        {message.content?.type === "text" &&
+        message.content.interaction?.modality === "voice_live" ? (
+          <span>spoken in a call</span>
+        ) : null}
         {label !== null ? (
           // No role="status" here: the message list is already a polite live region.
           <span className={label.failed ? "message-status-failed" : undefined}>{label.text}</span>

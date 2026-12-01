@@ -348,8 +348,7 @@ export function ChatSurface({
     available: conversationVoiceAvailable,
     busy: isSending || isBrowserGenerating,
     messages,
-    send: (text, voiceSessionId) =>
-      onSend(text, "grogoni", undefined, undefined, { voiceCall: true, voiceSessionId }),
+    send: (text, options) => onSend(text, "grogoni", undefined, undefined, options),
     stopOtherPlayback: () => {
       if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
     }
@@ -699,10 +698,6 @@ export function ChatSurface({
                   ) : null}
                   {message.forwardedFromMessageId ? (
                     <small className="message-context">Forwarded</small>
-                  ) : null}
-                  {message.content?.type === "text" &&
-                  message.content.interaction?.modality === "voice_live" ? (
-                    <small className="message-context">Spoken in a call</small>
                   ) : null}
                   <p className={message.deletedAt ? "deleted-message" : undefined}>
                     {message.author === "grogoniclaw" ? (

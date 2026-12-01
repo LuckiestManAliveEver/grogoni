@@ -38,8 +38,8 @@ export function useConversationVoice(input: {
   available: boolean;
   busy: boolean;
   messages: ChatMessage[];
-  /** Sends an utterance as a message, marked with the call's id as spoken. */
-  send: (text: string, voiceSessionId: string) => void;
+  /** Sends an utterance as a message, marked as spoken in this call (SendOptions). */
+  send: (text: string, options: { voiceCall: true; voiceSessionId: string }) => void;
   stopOtherPlayback: () => void;
   /** Sends a record; the default posts it to the API. Injected by tests. */
   saveCall?: (path: string, body: Record<string, unknown>) => Promise<unknown>;

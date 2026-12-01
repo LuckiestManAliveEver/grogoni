@@ -75,6 +75,7 @@ import {
   appendAttachmentSummary,
   appendExtractedDocumentContent,
   chatAttachmentsToConversationAttachments,
+  outgoingTextContent,
   createAttachmentOnlyMessage,
   createClientMessageId,
   getConversationEncryptionDevices,
@@ -1198,20 +1199,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       }
     }
     let localFallbackStatus: string | null = null;
-    let messageContent: ConversationMessageContent = {
-      type: "text",
-      text: message,
-      ...(attachments.length > 0
-        ? { attachments: chatAttachmentsToConversationAttachments(attachments) }
-        : {}),
-      // Said in a live call: stored with the message, and the agent asks for a confirmation tap
-      // before anything consequential (shared-types MessageInteraction).
-      ...(options?.voiceCall && options.voiceSessionId
-        ? {
-            interaction: { modality: "voice_live" as const, voiceSessionId: options.voiceSessionId }
-          }
-        : {})
-    };
+    let messageContent = outgoingTextContent(message, attachments, options);
     if (hasAccountRecipient && activeConversationId !== null) {
       try {
         const devices = await getConversationEncryptionDevices(activeConversationId);
