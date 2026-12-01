@@ -13,7 +13,15 @@ import type { VoiceNoteRecording } from "./voice-note";
 import type { SpeechPlayback } from "./voice-speech";
 
 export type ConversationVoiceState =
-  "off" | "opening" | "listening" | "transcribing" | "queued" | "waiting" | "speaking" | "failed";
+  | "off"
+  | "opening"
+  | "listening"
+  | "transcribing"
+  | "queued"
+  | "waiting"
+  | "speaking"
+  | "paused"
+  | "failed";
 
 export interface ConversationVoiceDependencies {
   record(): Promise<VoiceNoteRecording>;
@@ -53,6 +61,7 @@ export class ConversationVoice {
   private pendingText: string | null = null;
   private replyTimer: ReturnType<typeof setTimeout> | null = null;
   private failedTranscriptions = 0;
+  private pausedFrom: ConversationVoiceState | null = null;
 
   constructor(private readonly deps: ConversationVoiceDependencies) {}
 
@@ -72,8 +81,36 @@ export class ConversationVoice {
     this.reply?.stop();
     this.reply = null;
     this.pendingText = null;
+    this.pausedFrom = null;
     this.deps.speech.close();
     this.setState("off");
+  }
+
+  /** Release microphone and playback while the app is hidden, keeping the call open. */
+  pause(): void {
+    if (this.state === "off" || this.state === "failed" || this.state === "paused") return;
+    this.pausedFrom = this.state;
+    this.generation += 1;
+    this.clearCapture();
+    this.clearReplyTimer();
+    this.upload?.abort();
+    this.upload = null;
+    this.reply?.stop();
+    this.reply = null;
+    this.setState("paused", "Call paused. Listening resumes when you return.");
+  }
+
+  resume(): void {
+    if (this.state !== "paused") return;
+    const previous = this.pausedFrom;
+    this.pausedFrom = null;
+    if (previous === "queued" && this.pendingText) {
+      this.setState("queued");
+      this.readyToSend();
+    } else if (previous === "waiting") {
+      this.setState("waiting");
+      this.armReplyTimer();
+    } else void this.openCapture(false);
   }
 
   /** The agent's reply is playing (speech detectors raise their bar against its echo). */

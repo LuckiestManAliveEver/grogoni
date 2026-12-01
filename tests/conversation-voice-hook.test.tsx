@@ -80,6 +80,17 @@ describe("conversation voice hook", () => {
     await act(async () => voice.toggle());
     expect(voice.state).toBe("listening");
     await act(async () => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(voice.state).toBe("paused");
+    expect(voice.enabled).toBe(true);
+    await act(async () => {
+      Object.defineProperty(document, "hidden", { configurable: true, value: false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(voice.state).toBe("listening");
+    await act(async () => {
       activity("speech");
       activity("silence");
     });

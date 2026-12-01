@@ -146,11 +146,18 @@ export function useConversationVoice(input: {
           // A notice (failure, retry or "no reply") stays until the next utterance is transcribed.
           if (reason) setError(reason);
           else if (next === "transcribing") setError(null);
+          else
+            setError((currentError) =>
+              currentError === "Call paused. Listening resumes when you return."
+                ? null
+                : currentError
+            );
         },
         closeCall
       },
       module
     );
+    if (document.hidden) (controller.current as ConversationVoice | null)?.pause();
   }
   // Effects end the call through the latest stop (it reads the current call and controller).
   const latestStop = useRef(stop);
@@ -163,9 +170,10 @@ export function useConversationVoice(input: {
   useEffect(() => () => latestStop.current(), [input.conversationId]);
 
   useEffect(() => {
-    // A call is a foreground activity: the browser stops the microphone in the background anyway.
+    // Release the microphone in the background but keep the call until the person ends it.
     const onVisibilityChange = () => {
-      if (document.hidden) latestStop.current();
+      if (document.hidden) controller.current?.pause();
+      else controller.current?.resume();
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => document.removeEventListener("visibilitychange", onVisibilityChange);

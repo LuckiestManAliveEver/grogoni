@@ -10,6 +10,7 @@ const callStatus = {
   queued: "Waiting for the previous reply…",
   waiting: "Working on it…",
   speaking: "Speaking",
+  paused: "Call paused",
   failed: "Call ended"
 } as const;
 

@@ -21,4 +21,11 @@ describe("voice activity detection", () => {
     expect(detector.sample(0, 1499)).toBeNull();
     expect(detector.sample(0, 1500)).toBe("silence");
   });
+
+  it("detects quieter sustained speech", () => {
+    const detector = new VoiceActivityDetector();
+    expect(detector.sample(0.02, 0)).toBeNull();
+    expect(detector.sample(0.02, 120)).toBe("speech");
+    expect(detector.sample(0, 1020)).toBe("silence");
+  });
 });

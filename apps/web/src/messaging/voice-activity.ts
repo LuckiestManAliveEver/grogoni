@@ -6,7 +6,7 @@ export function sileroAllowed(): boolean {
 }
 
 /** The loudness that counts as speech; while the agent is speaking it must be this much louder. */
-export const speechLevel = 0.035;
+export const speechLevel = 0.015;
 export const echoGuardFactor = 2.5;
 
 /** Detect speech followed by a pause, without treating a single noisy sample as an utterance. */
