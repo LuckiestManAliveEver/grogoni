@@ -1,5 +1,12 @@
 import { MicVAD } from "@ricky0123/vad-web/dist/real-time-vad";
-import { sileroAllowed, watchVoiceActivity } from "./voice-activity";
+import { sileroAllowed, watchVoiceActivity, type VoiceActivity } from "./voice-activity";
+import { endOfTurnSilenceMs, minimumUtteranceMs } from "./voice-turn-taking";
+
+/**
+ * Silero reports the end of speech after this much non-speech; the call then waits the rest of the
+ * adaptive end-of-turn pause (voice-turn-taking.ts), cancelled by any new speech in between.
+ */
+export const sileroRedemptionMs = 600;
 
 /**
  * Speech detection for voice calls with the Silero model (@ricky0123/vad-web's real-time detector
@@ -65,7 +72,7 @@ export function resetSilero(): void {
  */
 export function watchSpeech(
   stream: MediaStream,
-  onActivity: (activity: "speech" | "silence") => void,
+  onActivity: (activity: VoiceActivity) => void,
   onFailure: () => void,
   options: { playing: () => boolean },
   create: typeof MicVAD.new = (vadOptions) => MicVAD.new(vadOptions),
@@ -96,6 +103,13 @@ export function watchSpeech(
 
   let active = false;
   let counted = false;
+  /** When this utterance's first speech began, and a pending end of turn (cancelled by speech). */
+  let utteranceStartedAt: number | null = null;
+  let ending: ReturnType<typeof setTimeout> | null = null;
+  const cancelEnding = () => {
+    if (ending) clearTimeout(ending);
+    ending = null;
+  };
   let vad: MicVAD | null = null;
   let context: AudioContext | null = null;
   const release = () => {
@@ -126,26 +140,44 @@ export function watchSpeech(
     resumeStream: async () => stream,
     positiveSpeechThreshold: 0.5,
     negativeSpeechThreshold: 0.35,
-    redemptionMs: 800,
-    minSpeechMs: 250,
+    redemptionMs: sileroRedemptionMs,
+    minSpeechMs: minimumUtteranceMs,
     preSpeechPadMs: 0,
     onFrameProcessed: () => {
       // A reply began while Silero listened: the loudness detector handles interrupting it.
       if (!active || stopped || !options.playing()) return;
       active = false;
       counted = false;
+      cancelEnding();
       release();
       listenByLoudness();
     },
+    onSpeechStart: () => {
+      // More speech before the adaptive pause ran out: the same utterance goes on.
+      if (ending) cancelEnding();
+      utteranceStartedAt ??= performance.now();
+    },
     onSpeechRealStart: () => {
-      if (!active || stopped) return;
+      if (!active || stopped || counted) return;
       counted = true;
       onActivity("speech");
     },
     onSpeechEnd: () => {
-      const wasCounted = counted;
-      counted = false;
-      if (active && !stopped && wasCounted) onActivity("silence");
+      if (!active || stopped || !counted) return;
+      const spokenMs = performance.now() - sileroRedemptionMs - (utteranceStartedAt ?? 0);
+      const rest = Math.max(0, endOfTurnSilenceMs(spokenMs) - sileroRedemptionMs);
+      cancelEnding();
+      ending = setTimeout(() => {
+        ending = null;
+        if (!active || stopped || !counted) return;
+        counted = false;
+        utteranceStartedAt = null;
+        onActivity("silence");
+      }, rest);
+    },
+    onVADMisfire: () => {
+      // Too short to be a word: not an utterance (the loudness detector says "noise" likewise).
+      if (!counted) utteranceStartedAt = null;
     }
   }).then(
     (created) => {
@@ -172,6 +204,7 @@ export function watchSpeech(
   );
   return () => {
     stopped = true;
+    cancelEnding();
     stopLoudness?.();
     stopLoudness = null;
     // A detector still starting is released when it arrives (closing its context under it would

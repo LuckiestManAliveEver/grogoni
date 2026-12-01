@@ -1,6 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { useConversationVoice } from "./hooks/useConversationVoice";
 import { formatRecordingTime } from "./messaging/voice-note";
+import {
+  readPausePreference,
+  savePausePreference,
+  type PausePreference
+} from "./messaging/voice-turn-taking";
 
 const callStatus = {
   off: "Call ended",
@@ -29,6 +34,7 @@ export function VoiceCallPanel({
   children?: ReactNode;
 }) {
   const [now, setNow] = useState(() => Date.now());
+  const [pause, setPause] = useState<PausePreference>(() => readPausePreference());
   useEffect(() => {
     if (!voice.startedAt) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
@@ -84,6 +90,21 @@ export function VoiceCallPanel({
           End call
         </button>
       </div>
+      <label className="voice-call-pause">
+        Wait before replying
+        <select
+          value={pause}
+          onChange={(event) => {
+            const next = event.target.value as PausePreference;
+            savePausePreference(next);
+            setPause(next);
+          }}
+        >
+          <option value="short">Short pause</option>
+          <option value="normal">Normal pause</option>
+          <option value="long">Long pause</option>
+        </select>
+      </label>
       <small className="voice-call-note">
         What you say is sent as text and stays in this chat after the call.
       </small>

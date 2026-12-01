@@ -1,3 +1,5 @@
+import { endOfTurnSilenceMs, minimumInterruptionMs, minimumUtteranceMs } from "./voice-turn-taking";
+
 /** Whether this device may download the Silero detector (5.35 MB once): not on data saver. */
 export function sileroAllowed(): boolean {
   const connection = (globalThis.navigator as Navigator & { connection?: { saveData?: boolean } })
@@ -5,34 +7,92 @@ export function sileroAllowed(): boolean {
   return connection?.saveData !== true;
 }
 
-/** The loudness that counts as speech; while the agent is speaking it must be this much louder. */
+/** The quietest level that counts as speech; while the agent is speaking it must be this much louder. */
 export const speechLevel = 0.015;
 export const echoGuardFactor = 2.5;
+/** Speech must be this many times louder than the room's steady background noise. */
+export const noiseMargin = 3;
+/** Background estimate: a quiet room starts here; a noisy shop raises it (to at most the cap). */
+export const initialNoiseFloor = 0.003;
+export const maximumNoiseFloor = 0.025;
+/** Once speaking, a syllable this fraction of the start level still counts (no early cut-off). */
+export const continueFactor = 0.6;
+/** Onset: sustained this long before it is speech (an interruption needs longer, see below). */
+export const speechOnsetMs = 120;
 
-/** Detect speech followed by a pause, without treating a single noisy sample as an utterance. */
+/**
+ * What one turn's microphone is doing: "speech" once speech is real, "silence" after the pause
+ * that ends an utterance, "noise" when what started as speech was too short to be a word (a cough
+ * or a till drawer): the turn goes on listening.
+ */
+export type VoiceActivity = "speech" | "silence" | "noise";
+
+/**
+ * Detects speech followed by a pause, by loudness. Adapts to the room: the background level is
+ * tracked while nobody speaks (rising slowly, falling quickly), and speech must stand clear of it,
+ * so a noisy shop does not count as talking while a quiet voice in a quiet room still does. The
+ * pause that ends a turn grows with the utterance (voice-turn-taking.ts).
+ */
 export class VoiceActivityDetector {
   private loudSince: number | null = null;
   private lastLoud = 0;
   private speaking = false;
+  private speechStartedAt = 0;
+  private voicedMs = 0;
+  private lastSampleAt: number | null = null;
+  private floor = initialNoiseFloor;
+
+  constructor(
+    private readonly endOfTurn: (speechMs: number) => number = (speechMs) =>
+      endOfTurnSilenceMs(speechMs)
+  ) {}
+
+  /** The room's background level as currently estimated. */
+  get noiseFloor(): number {
+    return this.floor;
+  }
+
+  /** The level that starts speech now. */
+  startLevel(playing = false): number {
+    const level = Math.max(speechLevel, this.floor * noiseMargin);
+    return playing ? level * echoGuardFactor : level;
+  }
 
   /**
    * `playing`: the agent's reply is coming out of the speaker. What leaks back into the microphone
-   * despite echo cancellation must not count as the person interrupting, so the bar is raised.
+   * despite echo cancellation must not count as the person interrupting, so the bar is raised and
+   * an interruption must last longer than an echo burst.
    */
-  sample(level: number, now: number, playing = false): "speech" | "silence" | null {
-    if (level >= (playing ? speechLevel * echoGuardFactor : speechLevel)) {
+  sample(level: number, now: number, playing = false): VoiceActivity | null {
+    const elapsed = this.lastSampleAt === null ? 0 : Math.min(100, now - this.lastSampleAt);
+    this.lastSampleAt = now;
+    const start = this.startLevel(playing);
+    const loud = level >= (this.speaking ? start * continueFactor : start);
+    if (loud) {
+      if (this.speaking) this.voicedMs += elapsed;
       this.loudSince ??= now;
       this.lastLoud = now;
-      if (!this.speaking && now - this.loudSince >= 120) {
+      const onset = playing ? minimumInterruptionMs : speechOnsetMs;
+      if (!this.speaking && now - this.loudSince >= onset) {
         this.speaking = true;
+        this.speechStartedAt = this.loudSince;
+        this.voicedMs = now - this.loudSince;
         return "speech";
       }
       return null;
     }
+    if (!this.speaking && this.loudSince === null && elapsed > 0) {
+      // Background only: follow it, up slowly (a voice must not become "background") and down fast.
+      const rate = 1 - Math.exp(-elapsed / (level > this.floor ? 1_500 : 300));
+      this.floor = Math.min(maximumNoiseFloor, this.floor + (level - this.floor) * rate);
+    }
     this.loudSince = null;
-    if (this.speaking && now - this.lastLoud >= 900) {
+    if (
+      this.speaking &&
+      now - this.lastLoud >= this.endOfTurn(this.lastLoud - this.speechStartedAt)
+    ) {
       this.speaking = false;
-      return "silence";
+      return this.voicedMs < minimumUtteranceMs ? "noise" : "silence";
     }
     return null;
   }
@@ -41,7 +101,7 @@ export class VoiceActivityDetector {
 /** Monitor the already-authorized microphone stream; the caller owns the stream and its tracks. */
 export function watchVoiceActivity(
   stream: MediaStream,
-  onActivity: (activity: "speech" | "silence") => void,
+  onActivity: (activity: VoiceActivity) => void,
   onFailure: () => void,
   options: { playing?: () => boolean } = {}
 ): () => void {

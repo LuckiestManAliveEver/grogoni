@@ -3,7 +3,7 @@ import type * as Self from "./conversation-voice";
 import { agentPreviewIdPrefix } from "../inference/agent-turn-preview";
 import { ApiRequestError } from "../lib/api";
 import type * as SileroModule from "./silero-activity";
-import { sileroAllowed, watchVoiceActivity } from "./voice-activity";
+import { sileroAllowed, watchVoiceActivity, type VoiceActivity } from "./voice-activity";
 import { loadLazyModuleWithRecovery } from "../lazy-module-recovery";
 import { readVoiceLanguage, transcriptionLanguageHint } from "./voice-language";
 import { startConversationRecording } from "./voice-note";
@@ -47,7 +47,7 @@ export interface ConversationVoiceDependencies {
   record(): Promise<VoiceNoteRecording>;
   watch(
     recording: VoiceNoteRecording,
-    onActivity: (activity: "speech" | "silence") => void,
+    onActivity: (activity: VoiceActivity) => void,
     onFailure: () => void
   ): () => void;
   /** `turnId` correlates this turn's server log lines (sent as x-request-id). */
@@ -366,6 +366,9 @@ export class ConversationVoice {
           if (activity === "speech") {
             this.heardSpeech = true;
             if (this.state === "speaking") this.bargeIn();
+          } else if (activity === "noise") {
+            // A cough or a till drawer, not a word: keep listening for the real utterance.
+            this.heardSpeech = false;
           } else if (this.state === "listening" && this.heardSpeech) {
             void this.finishCapture();
           }

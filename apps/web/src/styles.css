@@ -9637,6 +9637,20 @@ body {
   font-size: 12px;
 }
 
+.voice-call-pause {
+  align-items: center;
+  color: var(--grogoni-ink-faint, #8b93a3);
+  display: inline-flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 8px;
+  justify-content: center;
+}
+
+.voice-call-pause select {
+  min-height: 36px;
+}
+
 .voice-call-actions {
   display: flex;
   flex-wrap: wrap;
