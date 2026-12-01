@@ -303,7 +303,10 @@ account (401 otherwise, `cache-control: no-store`). The app shows the call icon 
 of the account id, so raising the percentage only adds accounts. It is a rollout control, not a
 permission: a call sends ordinary messages under the usual authorization and confirmations. An
 invalid setting stops the Node API at startup; on Edge it offers calls to no one and logs
-`voice_configuration_invalid`. The app treats a missing route (an older API) as "offered".
+`voice_configuration_invalid`. The app treats a missing route (an older API) as "offered". `pnpm deploy:api:supabase` requires
+`VOICE_CALL_ROLLOUT` to be set (it refuses to deploy otherwise) and sends it, with
+`VOICE_CALL_ACCOUNTS` when given, to the function's secrets
+(`scripts/voice-call-deploy-settings.mjs`).
 
 ### Voice call records
 

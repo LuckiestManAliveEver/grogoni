@@ -132,9 +132,11 @@ Not done: a penetration test, and a review of Kiswahili prompts by native speake
 
 ## Release runbook (Phase 8)
 
-1. **Merge and deploy** the web app (Vercel) and the `api` Edge function from the same commit,
-   with `VOICE_CALL_ROLLOUT=off` and the team's test accounts in `VOICE_CALL_ACCOUNTS`. Only
-   those accounts see the call icon.
+1. **Merge and deploy** the web app (Vercel) and the `api` Edge function from the same commit:
+   `VOICE_CALL_ROLLOUT=off VOICE_CALL_ACCOUNTS=<test account ids> pnpm deploy:api:supabase`.
+   The deploy script requires `VOICE_CALL_ROLLOUT` and refuses to run without it. Only the test
+   accounts see the call icon. Later steps change the rollout with the same command or by
+   editing the function's secret.
 2. **Internal and authorized test accounts.** Run the device matrix (Android Chrome and the
    installed PWA on a low-end and a mid-range phone, Samsung Internet, desktop Chromium, iOS
    Safari; quiet and noisy shop; 3G-like, 4G and flaky networks). Run
