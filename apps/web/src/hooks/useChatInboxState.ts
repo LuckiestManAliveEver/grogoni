@@ -51,6 +51,8 @@ import {
 import {
   clearAgentReplyPlaceholders,
   showFailedAgentReply,
+  isCancelledAgentTurn,
+  showStoppedReply,
   showPendingAgentReply,
   waitForAgentTurn
 } from "../messaging/agent-turn";
@@ -968,7 +970,10 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
       if (conversationId === activeConversationIdRef.current)
         clearAgentReplyPlaceholders(setChatMessages, accepted.id);
       reconcileResent(entry, sent);
-      if (sent.processing?.status === "failed") {
+      const stopped = isCancelledAgentTurn(sent.processing);
+      if (stopped && conversationId === activeConversationIdRef.current)
+        showStoppedReply(setChatMessages, conversationId, { ...sent, id: accepted.id });
+      else if (!stopped && sent.processing?.status === "failed") {
         queueMessagingOutbox({ ...entry, retryKind: "agent-turn" });
         noteFailedResend(entry.accountId, entry.clientMessageId);
         if (conversationId === activeConversationIdRef.current) {

@@ -518,9 +518,13 @@ Now:
    turns nobody polls, the hourly `agent_turn_recovery` job fails expired leases and turns queued
    for over 10 minutes, and deletes finished turns after 7 days.
 
+A shop runs at most `AGENT_TURN_BUSINESS_CONCURRENCY` (4) turns at once and may queue at most
+`AGENT_TURN_BUSINESS_BACKLOG` (40); the person who sent a message can stop its reply with
+`POST /v1/agent-turns/:turnId/cancel` ([agent execution](../performance/agent-execution.md)).
+
 The worker logs one line per turn: `agent_turn_completed` (with `durationMs`, `lockedAttempts`,
 `liveModelCalls`, `replayedModelCalls`, `mismatchedModelCalls`), `agent_turn_failed` (with
-`errorCode`), `agent_turn_recovered` or `agent_turn_lease_lost`.
+`errorCode`), `agent_turn_cancelled`, `agent_turn_recovered` or `agent_turn_lease_lost`.
 
 Deploy order: apply `128_agent_chat_turns.sql` first (`NODE_ENV=production pnpm db:migrate`), then
 deploy the function, then the web app (an older web build would show a pending answer without a

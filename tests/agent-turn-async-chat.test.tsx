@@ -329,6 +329,28 @@ describe("chat with an agent reply that runs after the message was accepted", ()
     // The retry: the same message (same clientMessageId) waits in the outbox.
     expect(readMessagingOutbox("account-1")).toHaveLength(1);
   }, 20_000);
+  it("says a stopped reply was stopped and never queues it for a retry", async () => {
+    const result = await run([
+      {
+        processing: {
+          correlationId: "server-message-1",
+          status: "failed",
+          errorCode: "AGENT_TURN_CANCELLED",
+          retryable: false
+        }
+      }
+    ]);
+    const final = result.current();
+    expect(final.map((item) => item.id)).toEqual([
+      "server-message-1",
+      "agent-turn-failed-server-message-1"
+    ]);
+    expect(final[1]!.body).toBe("You stopped this reply.");
+    // Not marked as waiting for a resend, and nothing waits in the outbox.
+    expect(final[1]!.outboxState).toBeUndefined();
+    expect(readMessagingOutbox("account-1")).toEqual([]);
+  }, 20_000);
+
   it("removes a definitively refused message from the durable retry queue", async () => {
     const result = await run([], { postStatus: 400 });
     await vi.waitFor(async () => {

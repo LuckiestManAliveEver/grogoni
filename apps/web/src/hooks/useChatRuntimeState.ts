@@ -123,6 +123,7 @@ import {
   clearAgentReplyPlaceholders,
   placeReplyAfter,
   showFailedAgentReply,
+  showStoppedReply,
   showPendingAgentReply,
   waitForAgentTurn
 } from "../messaging/agent-turn";
@@ -1447,7 +1448,9 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
           };
         }
         clearAgentReplyPlaceholders(setChatMessages, persisted.id);
-        if (persisted.processing?.status === "failed") {
+        const stopped = showStoppedReply(setChatMessages, payload.conversationId, persisted);
+        agentProcessingFailed = stopped; // A stop gets no retry and no local fallback answer.
+        if (!stopped && persisted.processing?.status === "failed") {
           showFailedAgentReply(
             setChatMessages,
             String(payload.conversationId),

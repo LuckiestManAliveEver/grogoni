@@ -84,7 +84,9 @@ import {
   findAgentTurnByMessage,
   settleAnsweredAgentTurn,
   completeAgentTurn,
+  agentTurnBusinessLimitsFromEnvironment,
   clearAgentTurnPreview,
+  deferTurnOverBusinessBacklog,
   readAgentTurnPreview,
   sessionCanReadAccountTurns,
   writeAgentTurnPreview,
@@ -665,6 +667,11 @@ export async function createEdgeDomainRoutes(
   /** One attempt of a request, in one transaction. */
   /** Set once ensureSystemShop has seen or made a complete Jane's Shop in this isolate. */
   let systemShopReady = false;
+  // Fair share of the shared agent queue per business (AGENT_TURN_BUSINESS_* variables). The
+  // platform's own marketplace shop serves every buyer and is never capped.
+  const agentTurnBusinessLimits = agentTurnBusinessLimitsFromEnvironment(process.env, [
+    systemShop.businessId
+  ]);
   const runAttempt = (input: AttemptInput): Promise<Response> => {
     const { request, path, url, payload, attempt, ledger } = input;
     ledger.beginAttempt();
@@ -833,6 +840,12 @@ export async function createEdgeDomainRoutes(
               ...turnInput,
               streamTurnId: turns.streamTurnId
             });
+            // A business past its backlog: the message is saved, its turn waits for a resend.
+            if (
+              turn.status === "pending" &&
+              (await deferTurnOverBusinessBacklog(pool, turn.id, agentTurnBusinessLimits))
+            )
+              return { ...turn, status: "failed" };
             if (turn.status === "pending") turns.dispatch.push(turn.id);
             return turn;
           },
@@ -1057,6 +1070,9 @@ export async function createEdgeDomainRoutes(
     const turnPoll = /^\/v1\/agent-turns\/([^/]+)$/u.exec(path);
     if (request.method === "GET" && turnPoll !== null)
       return worker.poll(request, decodeURIComponent(turnPoll[1]!));
+    const turnCancel = /^\/v1\/agent-turns\/([^/]+)\/cancel$/u.exec(path);
+    if (request.method === "POST" && turnCancel !== null)
+      return worker.cancel(request, decodeURIComponent(turnCancel[1]!));
     const route = patterns.find(
       (candidate) => candidate.method === request.method && candidate.pattern.test(path)
     );
@@ -1291,6 +1307,7 @@ export async function createEdgeDomainRoutes(
   });
   const worker = createAgentTurnWorker({
     queue: queueTransaction,
+    businessLimits: agentTurnBusinessLimits,
     read: (work) => edgeDatabase.transaction(work),
     newLedger,
     started: (turn) => {

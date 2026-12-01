@@ -27,18 +27,18 @@ snapshot query planning, and physical low-end Android.
 
 ## Phase 2: end-to-end streaming
 
-| Task                                           | Files                                                                                         | Status   | Evidence                                                                                                                                  |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| OpenRouter → adapter → hub streaming           | `openrouter-model-runtime.ts`, `turn-stream.ts`                                               | Existing | `tests/openrouter-streaming.test.ts`                                                                                                      |
-| **Cross-isolate relay (F1)**                   | `edge-turn-stream.ts`, `turn-stream.ts` checkpoint sink, `edge-agent-turns.ts`, migration 145 | Done     | `tests/turn-stream-relay.test.ts` (16, mutation-checked), `tests/turn-stream-relay-postgres.test.ts` (real pipeline)                      |
-| **`done` on turn end (F2)**                    | `edge-agent-turn-worker.ts` `finished`, relay terminal status                                 | Done     | Both test files above; a lease handed to another isolate does not end the stream                                                          |
-| **Heartbeat, no-transform, no buffering (F3)** | `edge-turn-stream.ts`                                                                         | Done     | Heartbeat and header tests                                                                                                                |
-| **Client reconnect, replace on resend (F4)**   | `agent-turn-companion.ts`                                                                     | Done     | `tests/agent-turn-companion.test.ts` (3 new)                                                                                              |
-| Session revocation stops the stream ≤ 5 s      | `edge-turn-stream.ts`                                                                         | Done     | Unit test; `sessionCanReadAccountTurns` checked on PostgreSQL                                                                             |
-| Cross-account isolation of previews            | `readAgentTurnPreview` scoped by `account_id`                                                 | Done     | Postgres test: another account reads `null`, another session is refused                                                                   |
-| Stream cancellation propagates to OpenRouter   | n/a                                                                                           | **Open** | The model call keeps running when the watcher leaves, by design (the reply is still saved). User-initiated turn cancel does not exist yet |
-| Incremental Markdown rendering                 | n/a                                                                                           | **Open** | The preview bubble re-renders its body per update; not profiled on low-end devices                                                        |
-| Verified in production                         | n/a                                                                                           | **Open** | Needs migration 145 and an Edge deploy; see the [deployment runbook](deployment-runbook.md)                                               |
+| Task                                           | Files                                                                                         | Status   | Evidence                                                                                                                                                                    |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenRouter → adapter → hub streaming           | `openrouter-model-runtime.ts`, `turn-stream.ts`                                               | Existing | `tests/openrouter-streaming.test.ts`                                                                                                                                        |
+| **Cross-isolate relay (F1)**                   | `edge-turn-stream.ts`, `turn-stream.ts` checkpoint sink, `edge-agent-turns.ts`, migration 145 | Done     | `tests/turn-stream-relay.test.ts` (16, mutation-checked), `tests/turn-stream-relay-postgres.test.ts` (real pipeline)                                                        |
+| **`done` on turn end (F2)**                    | `edge-agent-turn-worker.ts` `finished`, relay terminal status                                 | Done     | Both test files above; a lease handed to another isolate does not end the stream                                                                                            |
+| **Heartbeat, no-transform, no buffering (F3)** | `edge-turn-stream.ts`                                                                         | Done     | Heartbeat and header tests                                                                                                                                                  |
+| **Client reconnect, replace on resend (F4)**   | `agent-turn-companion.ts`                                                                     | Done     | `tests/agent-turn-companion.test.ts` (3 new)                                                                                                                                |
+| Session revocation stops the stream ≤ 5 s      | `edge-turn-stream.ts`                                                                         | Done     | Unit test; `sessionCanReadAccountTurns` checked on PostgreSQL                                                                                                               |
+| Cross-account isolation of previews            | `readAgentTurnPreview` scoped by `account_id`                                                 | Done     | Postgres test: another account reads `null`, another session is refused                                                                                                     |
+| User stops a reply; model call aborted         | `edge-agent-turn-worker.ts` `cancel`, `cancelAgentTurnForSession`                             | Done     | [agent-execution.md](agent-execution.md); same isolate aborts at once, another within one lease renewal (≤ 10 s). A watcher leaving still does not stop the turn, by design |
+| Incremental Markdown rendering                 | n/a                                                                                           | **Open** | The preview bubble re-renders its body per update; not profiled on low-end devices                                                                                          |
+| Verified in production                         | n/a                                                                                           | **Open** | Needs migration 145 and an Edge deploy; see the [deployment runbook](deployment-runbook.md)                                                                                 |
 
 ## Phase 3: asynchronous execution (Existing)
 
@@ -46,16 +46,27 @@ Durable `agent_chat_turns` with leases, recovery, bounded retries, a deadline, p
 order, idempotency by message, and the fenced final commit:
 [Agent turns](../deployment/supabase-edge-api.md#agent-turns), `tests/edge-async-agent-turns.test.ts`
 and `services/api/src/edge-agent-turn-lifecycle.test.ts`.
-**Open:** per-tenant concurrency limits on turns (none found in the worker); a dead-letter view
-beyond `failed` rows; user-initiated cancellation.
+**Done (this programme):** stopping a running reply and per-business limits (concurrency and
+backlog), see [agent-execution.md](agent-execution.md); evidence in
+`tests/agent-turn-cancel-limits-postgres.test.ts` (6, real Edge pipeline, including a stop served
+by another isolate and six racing claims), `tests/agent-reply-stop.test.tsx` (7) and
+`tests/agent-turn-async-chat.test.tsx` (a stopped reply is never retried; this test found a bug
+where a stop fell through to the local fallback reply). Not deployed.
+**Open:** a dead-letter view beyond `failed` rows; limits on the Node API.
 
 ## Phase 4: fast-path routing
 
-**Partly existing.** There is a guest intent classifier (`services/api/src/guest-intent/`) with
-deterministic fallback rules, and deterministic receipt and inventory workflows run before any
-model fallback (`model-catalog.ts`). **Open:** no general fast path for signed-in shop
-conversations was found. Every agent message goes through the full turn pipeline. Deciding one
-needs a measured breakdown of where turn time goes; the Phase 0 log fields now provide it.
+**Done (this programme):** small talk (greetings, "how are you", thanks, farewells in English,
+Kiswahili and Sheng) is offered no tools and no retrieved records: 3,050 against 10,298
+characters of model instructions with the default tools. Deterministic, no classification call,
+never for confirmation words, digits or mixed requests. See [fast-path.md](fast-path.md);
+evidence in `tests/agent-fast-path.test.ts` (33, mutation-checked). Not deployed.
+Already existing: the guest intent classifier and the deterministic receipt and inventory
+workflows that run before any model.
+**Open:** small talk still takes the queue and two locked attempts (snapshot load before and
+after the model call). Skipping the first locked attempt for a tool-free turn is the next
+measurable saving (about one `load` stage, 165-190 ms recorded) but changes the deferral
+mechanism, so it was not done here.
 
 ## Phase 5: sessions and context
 
@@ -68,7 +79,7 @@ conversations.
 
 **Existing:** one model and default agent per deployment, with tenant-scoped context, tools and
 permissions; agent and model bindings can be configured per shop (`tests/agent-model-*.test.ts`).
-**Open:** fair scheduling and per-tenant inference quotas on the shared queue.
+**Done:** fair share per business on the shared queue ([agent-execution.md](agent-execution.md)). **Open:** inference cost quotas per tenant.
 
 ## Phase 7: OpenRouter latency
 

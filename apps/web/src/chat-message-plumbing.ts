@@ -633,6 +633,10 @@ export function getErrorMessage(error: unknown): string {
 }
 
 export function agentProcessingFailureMessage(errorCode: string | null): string {
+  if (errorCode === "AGENT_TURN_CANCELLED") return "You stopped this reply.";
+  if (errorCode === "AGENT_TURNS_BUSY") {
+    return "This shop's assistant is busy. Your message is saved; Grogoni will ask again shortly.";
+  }
   if (errorCode === "AGENT_TURN_WAITING") {
     return "The reply is taking longer than usual. Your message is saved; Grogoni will check again.";
   }

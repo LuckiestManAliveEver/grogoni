@@ -7,6 +7,7 @@ import type { ChatMessage } from "./app-shell";
 import { getErrorMessage } from "./chat-message-plumbing";
 import { formatMessageTime } from "./formatters";
 import { messageDeliveryLabel } from "./message-delivery-label";
+import { StopReplyButton } from "./StopReplyButton";
 
 export type DeliveryAttempts = ReturnType<typeof useDeliveryAttempts>;
 
@@ -73,6 +74,7 @@ export function MessageDeliveryMeta({
           // No role="status" here: the message list is already a polite live region.
           <span className={label.failed ? "message-status-failed" : undefined}>{label.text}</span>
         ) : null}
+        <StopReplyButton message={message} />
         {message.author === "merchant" && message.status === "failed" && onRetry ? (
           <button type="button" onClick={onRetry}>
             Retry message
