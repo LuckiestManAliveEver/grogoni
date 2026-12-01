@@ -5,9 +5,29 @@ import { ApiRequestError } from "../lib/api";
 import type * as SileroModule from "./silero-activity";
 import { sileroAllowed, watchVoiceActivity } from "./voice-activity";
 import { loadLazyModuleWithRecovery } from "../lazy-module-recovery";
-import { readVoiceLanguage } from "./voice-language";
+import { readVoiceLanguage, transcriptionLanguageHint } from "./voice-language";
 import { startConversationRecording } from "./voice-note";
-import { DictationError, postVoice, transcribeRecording } from "./voice-speech";
+import {
+  DictationError,
+  minimumRecordingBytes,
+  postVoice,
+  transcribeRecording
+} from "./voice-speech";
+import {
+  classifyMicrophoneFailure,
+  classifyTranscriptionFailure,
+  endsCall,
+  markVoiceTiming,
+  newVoiceTurnId,
+  retriesSameRecording,
+  type VoiceFailureCategory
+} from "./voice-failure";
+import {
+  feedbackForFailure,
+  feedbackNeedsLocalVoice,
+  voiceFeedbackText,
+  type VoiceFeedbackKind
+} from "./voice-feedback";
 import { StreamedSpeech } from "./streamed-speech";
 import type { VoiceNoteRecording } from "./voice-note";
 import type { SpeechPlayback } from "./voice-speech";
@@ -30,21 +50,48 @@ export interface ConversationVoiceDependencies {
     onActivity: (activity: "speech" | "silence") => void,
     onFailure: () => void
   ): () => void;
-  transcribe(file: File, signal: AbortSignal): Promise<string>;
+  /** `turnId` correlates this turn's server log lines (sent as x-request-id). */
+  transcribe(file: File, signal: AbortSignal, turnId?: string): Promise<string>;
   send(text: string): boolean;
-  speech: { speak(text: string): SpeechPlayback; close(): void };
+  speech: {
+    speak(text: string): SpeechPlayback;
+    close(): void;
+    /** Says a fixed prompt (voice-feedback.ts); resolves when done. Absent: prompts are shown only. */
+    say?(text: string, localOnly?: boolean): Promise<boolean>;
+    /** Silences a prompt still being said (a reply is about to play). */
+    hush?(): void;
+  };
   changed(state: ConversationVoiceState, notice?: string): void;
   /** How long to wait for any reply text before listening again. Default 120 s. */
   replyTimeoutMs?: number;
+  /** After this long transcribing or waiting, the call says it is still working. Default 8 s. */
+  progressAfterMs?: number;
+  /** Clock for latency measures; tests inject one. */
+  now?: () => number;
 }
 
 /** A transcription failure that retrying cannot fix (voice off, offline, quota): ends the call. */
-export class ConversationVoiceStop extends Error {}
+export class ConversationVoiceStop extends Error {
+  constructor(
+    message: string,
+    readonly category: VoiceFailureCategory = "provider_config"
+  ) {
+    super(message);
+  }
+}
 
-export const conversationReplyTimeoutNotice = "No reply arrived. Listening again.";
-export const conversationRetryNotice = "Didn't catch that. Listening again.";
+export const conversationReplyTimeoutNotice = voiceFeedbackText.en.no_reply;
+export const conversationRetryNotice = voiceFeedbackText.en.not_understood;
+export const conversationPlaybackFailedNotice =
+  "The reply could not be played aloud. It is in the chat above.";
 /** A call outlives a dropped upload; this many failed transcriptions in a row end it. */
 export const conversationTranscriptionAttempts = 3;
+
+function categoryOf(error: unknown): VoiceFailureCategory {
+  if (error instanceof ConversationVoiceStop) return error.category;
+  if (error instanceof DictationError) return error.category;
+  return classifyTranscriptionFailure(error);
+}
 
 /** One explicitly enabled hands-free session. It owns all recording and playback resources. */
 export class ConversationVoice {
@@ -60,10 +107,19 @@ export class ConversationVoice {
   private reply: StreamedSpeech | null = null;
   private pendingText: string | null = null;
   private replyTimer: ReturnType<typeof setTimeout> | null = null;
+  private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private failedTranscriptions = 0;
   private pausedFrom: ConversationVoiceState | null = null;
+  /** A prompt being said: the microphone does not open until it ends (no self-hearing). */
+  private announcing: Promise<void> | null = null;
+  /** The current turn's correlation id and when the person stopped speaking. */
+  private turn: { id: string; endedAt: number; firstAudio: boolean } | null = null;
 
   constructor(private readonly deps: ConversationVoiceDependencies) {}
+
+  private now(): number {
+    return this.deps.now?.() ?? Date.now();
+  }
 
   start(): void {
     if (this.state !== "off") return;
@@ -76,12 +132,15 @@ export class ConversationVoice {
     this.generation += 1;
     this.clearCapture();
     this.clearReplyTimer();
+    this.clearProgress();
     this.upload?.abort();
     this.upload = null;
     this.reply?.stop();
     this.reply = null;
     this.pendingText = null;
     this.pausedFrom = null;
+    this.announcing = null;
+    this.turn = null;
     this.deps.speech.close();
     this.setState("off");
   }
@@ -93,10 +152,13 @@ export class ConversationVoice {
     this.generation += 1;
     this.clearCapture();
     this.clearReplyTimer();
+    this.clearProgress();
     this.upload?.abort();
     this.upload = null;
     this.reply?.stop();
     this.reply = null;
+    this.announcing = null;
+    this.deps.speech.hush?.();
     this.setState("paused", "Call paused. Listening resumes when you return.");
   }
 
@@ -153,7 +215,9 @@ export class ConversationVoice {
   sendFailed(notice: string): void {
     if (this.state !== "waiting" || this.reply) return;
     this.clearReplyTimer();
+    this.clearProgress();
     this.deps.changed(this.state, notice);
+    this.announce("send_failed", false);
     void this.openCapture(false);
   }
 
@@ -179,14 +243,57 @@ export class ConversationVoice {
     return this.state === "listening" && !this.heardSpeech;
   }
 
+  /**
+   * Says a fixed prompt in the chosen language and, with `notice`, shows it too. The microphone
+   * stays closed until it ends (openCapture waits), so a prompt can never be heard as a turn.
+   */
+  private announce(kind: VoiceFeedbackKind, notice = true): void {
+    const text = voiceFeedbackText[readVoiceLanguage()][kind];
+    if (notice) this.deps.changed(this.state, text);
+    const say = this.deps.speech.say;
+    if (!say) return;
+    const session = this.generation;
+    const spoken: Promise<void> = say
+      .call(this.deps.speech, text, feedbackNeedsLocalVoice(kind))
+      .then(
+        () => {},
+        () => {}
+      )
+      .finally(() => {
+        if (session === this.generation && this.announcing === spoken) this.announcing = null;
+      });
+    this.announcing = spoken;
+  }
+
+  /** While transcribing or waiting too long, say so once (the person cannot see the screen). */
+  private armProgress(kind: VoiceFeedbackKind, from: ConversationVoiceState): void {
+    this.clearProgress();
+    const after = this.deps.progressAfterMs ?? 8_000;
+    if (after >= (this.deps.replyTimeoutMs ?? 120_000)) return;
+    const session = this.generation;
+    this.progressTimer = setTimeout(() => {
+      this.progressTimer = null;
+      if (session !== this.generation || this.state !== from || this.reply) return;
+      this.announce(kind, false);
+    }, after);
+  }
+
+  private clearProgress(): void {
+    if (this.progressTimer) clearTimeout(this.progressTimer);
+    this.progressTimer = null;
+  }
+
   /** A failed or silent agent turn must not leave the session waiting with the microphone shut. */
   private armReplyTimer(): void {
     this.clearReplyTimer();
+    this.armProgress("still_working", "waiting");
     const session = this.generation;
     this.replyTimer = setTimeout(() => {
       this.replyTimer = null;
       if (session !== this.generation || this.state !== "waiting" || this.reply) return;
-      this.deps.changed(this.state, conversationReplyTimeoutNotice);
+      this.clearProgress();
+      if (this.turn) markVoiceTiming("voice.turn_failed", this.turn.id, 0, "agent_timeout");
+      this.announce("no_reply");
       void this.openCapture(false);
     }, this.deps.replyTimeoutMs ?? 120_000);
   }
@@ -198,16 +305,32 @@ export class ConversationVoice {
 
   private ensureReply(): StreamedSpeech {
     this.clearReplyTimer();
+    this.clearProgress();
     if (this.reply) return this.reply;
     const reply = new StreamedSpeech(
       (text) => {
+        // A progress prompt still being said gives way to the real answer.
+        if (this.announcing) {
+          this.deps.speech.hush?.();
+          this.announcing = null;
+        }
+        const turn = this.turn;
+        if (turn && !turn.firstAudio) {
+          turn.firstAudio = true;
+          markVoiceTiming("voice.first_audio_ms", turn.id, this.now() - turn.endedAt);
+        }
         this.setState("speaking");
         if (!this.recording && !this.opening) void this.openCapture(true);
         return this.deps.speech.speak(text);
       },
-      () => {
+      (failed) => {
         if (this.reply !== reply) return;
         this.reply = null;
+        if (failed) {
+          // No server or device voice could play it: say so on screen; the words are in the chat.
+          if (this.turn) markVoiceTiming("voice.turn_failed", this.turn.id, 0, "tts_failed");
+          this.deps.changed(this.state, conversationPlaybackFailedNotice);
+        }
         if (this.state === "speaking" || this.state === "waiting") {
           this.clearCapture();
           void this.openCapture(false);
@@ -223,6 +346,10 @@ export class ConversationVoice {
     const capture = ++this.captureGeneration;
     this.opening = true;
     if (!duringPlayback) this.setState("opening");
+    if (!duringPlayback && this.announcing) {
+      await this.announcing;
+      if (session !== this.generation || capture !== this.captureGeneration) return;
+    }
     try {
       const recording = await this.deps.record();
       if (session !== this.generation || capture !== this.captureGeneration) {
@@ -262,9 +389,17 @@ export class ConversationVoice {
         }
       }, 60_000);
       if (!duringPlayback || this.state !== "speaking") this.setState("listening");
-    } catch {
-      if (session === this.generation && capture === this.captureGeneration)
-        this.fail("Could not start the microphone.");
+    } catch (error) {
+      if (session !== this.generation || capture !== this.captureGeneration) return;
+      const category = classifyMicrophoneFailure(error);
+      markVoiceTiming("voice.turn_failed", newVoiceTurnId(), 0, category);
+      await this.sayThenFail(
+        "mic_unavailable",
+        category === "mic_denied"
+          ? "Allow microphone access to keep talking, then start the call again."
+          : "Could not start the microphone.",
+        session
+      );
     }
   }
 
@@ -278,37 +413,86 @@ export class ConversationVoice {
     if (this.timeout) clearTimeout(this.timeout);
     this.timeout = null;
     this.captureGeneration += 1;
+    const turn = { id: newVoiceTurnId(), endedAt: this.now(), firstAudio: false };
+    this.turn = turn;
     this.setState("transcribing");
+    this.armProgress("still_processing", "transcribing");
     try {
       const file = await recording.stop();
       if (session !== this.generation) return;
-      if (!file) return void this.openCapture(false);
+      if (!file || file.size === 0) {
+        this.clearProgress();
+        return void this.openCapture(false);
+      }
       const controller = new AbortController();
       this.upload = controller;
-      const text = (await this.deps.transcribe(file, controller.signal)).trim();
+      let text: string;
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          text = (await this.deps.transcribe(file, controller.signal, turn.id)).trim();
+          break;
+        } catch (error) {
+          // The same recording is sent once more when the failure was in transit or at the
+          // provider (nothing was transcribed, nothing was billed): the person need not repeat.
+          if (
+            attempt === 0 &&
+            session === this.generation &&
+            !controller.signal.aborted &&
+            !(error instanceof ConversationVoiceStop) &&
+            retriesSameRecording(categoryOf(error))
+          )
+            continue;
+          throw error;
+        }
+      }
       if (session !== this.generation) return;
+      this.clearProgress();
       this.upload = null;
       this.failedTranscriptions = 0;
-      if (!text) return void this.openCapture(false);
+      markVoiceTiming("voice.transcribe_ms", turn.id, this.now() - turn.endedAt);
+      if (!text) {
+        this.announce("not_understood");
+        return void this.openCapture(false);
+      }
       this.pendingText = text;
       this.setState("queued");
       this.readyToSend();
     } catch (error) {
       if (session !== this.generation) return;
+      this.clearProgress();
       this.upload = null;
-      if (error instanceof ConversationVoiceStop) return this.fail(error.message);
+      const category = categoryOf(error);
+      markVoiceTiming("voice.turn_failed", turn.id, this.now() - turn.endedAt, category);
+      const message =
+        error instanceof ConversationVoiceStop || error instanceof DictationError
+          ? error.message
+          : "Could not transcribe your speech.";
+      if (error instanceof ConversationVoiceStop || endsCall(category))
+        return this.sayThenFail(feedbackForFailure(category), message, session);
+      // Hearing nothing is not a failure of the call: say so and listen again, however often.
+      if (category === "no_speech" || category === "empty_recording") {
+        this.announce("not_understood");
+        return void this.openCapture(false);
+      }
       // One dropped upload or provider hiccup must not hang up the call.
       this.failedTranscriptions += 1;
       if (this.failedTranscriptions >= conversationTranscriptionAttempts)
-        return this.fail(
-          error instanceof DictationError ? error.message : "Could not transcribe your speech."
-        );
-      this.deps.changed(
-        this.state,
-        error instanceof DictationError ? error.message : conversationRetryNotice
-      );
+        return this.sayThenFail("voice_service_trouble", message, session);
+      this.announce(feedbackForFailure(category));
       void this.openCapture(false);
     }
+  }
+
+  /** Says why the call is ending (the speech session closes with the call), then ends it. */
+  private async sayThenFail(
+    kind: VoiceFeedbackKind,
+    message: string,
+    session: number
+  ): Promise<void> {
+    this.announce(kind, false);
+    if (this.announcing) await this.announcing;
+    if (session !== this.generation) return;
+    this.fail(message);
   }
 
   private clearCapture(): void {
@@ -576,12 +760,25 @@ export function routeReplies(
 /** How far before a call's start a message may be dated and still be heard as part of it. */
 const historyAllowanceMs = 2 * 60 * 1000;
 
-/** Transcribes for a call; a failure retrying cannot fix (voice off, offline, quota) ends it. */
-export async function transcribeForCall(file: File, signal: AbortSignal): Promise<string> {
+/**
+ * Transcribes for a call; a failure retrying cannot fix (voice off, offline, quota) ends it.
+ * The language hint is sent only when the person chose Kiswahili: otherwise the model detects the
+ * language itself, so Kiswahili and English-Kiswahili mixing are never forced into English.
+ */
+export async function transcribeForCall(
+  file: File,
+  signal: AbortSignal,
+  turnId?: string
+): Promise<string> {
+  // Nothing worth sending (a recorder that stopped before its first packet): no upload, no bill.
+  if (file.size < minimumRecordingBytes)
+    throw new DictationError("empty", "No speech was heard.", "empty_recording");
+  const language = transcriptionLanguageHint();
   try {
     return await transcribeRecording(postVoice, file, {
       signal,
-      language: readVoiceLanguage(),
+      ...(language ? { language } : {}),
+      ...(turnId ? { requestId: turnId } : {}),
       online: globalThis.navigator?.onLine !== false
     });
   } catch (caught) {
@@ -592,7 +789,8 @@ export async function transcribeForCall(file: File, signal: AbortSignal): Promis
       throw new ConversationVoiceStop(
         caught.reason === "unavailable"
           ? "Voice calls are not available on this server."
-          : caught.message
+          : caught.message,
+        caught.category
       );
     throw caught;
   }

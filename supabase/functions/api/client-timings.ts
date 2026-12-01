@@ -13,8 +13,14 @@
 export const clientTimingNames = [
   "message.send.accepted_ms",
   "message.send.ack_ms",
-  "agent.turn.reply_ms"
+  "agent.turn.reply_ms",
+  "voice.transcribe_ms",
+  "voice.first_audio_ms",
+  "voice.turn_failed"
 ] as const;
+
+/** Voice failure categories a line may name (apps/web/src/messaging/voice-failure.ts). */
+export const voiceFailureCategoryPattern = /^[a-z_]{2,40}$/u;
 export type ClientTimingName = (typeof clientTimingNames)[number];
 
 const networkClasses = ["slow-2g", "2g", "3g", "4g"] as const;
@@ -31,6 +37,8 @@ export interface ClientTimingLine {
   ms: number;
   clientMessageId: string | null;
   network: (typeof networkClasses)[number] | null;
+  /** voice.turn_failed only: which pipeline stage failed. */
+  category?: string;
 }
 
 const messageId = /^[A-Za-z0-9._:-]{1,120}$/u;
@@ -42,7 +50,7 @@ export function parseClientTimings(body: unknown): ClientTimingLine[] {
   const lines: ClientTimingLine[] = [];
   for (const entry of entries.slice(0, clientTimingsMaxEntries)) {
     if (entry === null || typeof entry !== "object") continue;
-    const { name, ms, clientMessageId, network } = entry as Record<string, unknown>;
+    const { name, ms, clientMessageId, network, category } = entry as Record<string, unknown>;
     if (!(clientTimingNames as readonly unknown[]).includes(name)) continue;
     if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0 || ms > clientTimingMaxMs)
       continue;
@@ -56,7 +64,12 @@ export function parseClientTimings(body: unknown): ClientTimingLine[] {
           : null,
       network: (networkClasses as readonly unknown[]).includes(network)
         ? (network as (typeof networkClasses)[number])
-        : null
+        : null,
+      ...(name === "voice.turn_failed" &&
+      typeof category === "string" &&
+      voiceFailureCategoryPattern.test(category)
+        ? { category }
+        : {})
     });
   }
   return lines;

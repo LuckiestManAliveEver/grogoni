@@ -198,3 +198,53 @@ describe("client timing reporter (web)", () => {
     });
   });
 });
+
+describe("voice turn measures", () => {
+  it("keeps a voice failure's category, and only a plain category word", () => {
+    expect(
+      parseClientTimings({
+        timings: [
+          {
+            name: "voice.turn_failed",
+            ms: 1200,
+            clientMessageId: "voice-abc12345",
+            category: "network"
+          },
+          { name: "voice.turn_failed", ms: 10, category: "Two bags of sugar please" },
+          { name: "agent.turn.reply_ms", ms: 10, category: "network" },
+          { name: "voice.first_audio_ms", ms: 2900, clientMessageId: "voice-abc12345" }
+        ]
+      })
+    ).toEqual([
+      {
+        event: "client_timing",
+        name: "voice.turn_failed",
+        ms: 1200,
+        clientMessageId: "voice-abc12345",
+        network: null,
+        category: "network"
+      },
+      {
+        event: "client_timing",
+        name: "voice.turn_failed",
+        ms: 10,
+        clientMessageId: null,
+        network: null
+      },
+      {
+        event: "client_timing",
+        name: "agent.turn.reply_ms",
+        ms: 10,
+        clientMessageId: null,
+        network: null
+      },
+      {
+        event: "client_timing",
+        name: "voice.first_audio_ms",
+        ms: 2900,
+        clientMessageId: "voice-abc12345",
+        network: null
+      }
+    ]);
+  });
+});

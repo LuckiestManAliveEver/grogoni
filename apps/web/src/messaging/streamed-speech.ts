@@ -10,7 +10,8 @@ export class StreamedSpeech {
 
   constructor(
     private readonly speak: (text: string) => SpeechPlayback,
-    private readonly onDone: () => void = () => {}
+    /** `failed`: playback stopped because no voice could play a part (not a stop or barge-in). */
+    private readonly onDone: (failed: boolean) => void = () => {}
   ) {}
 
   preview(text: string): void {
@@ -36,7 +37,7 @@ export class StreamedSpeech {
     } else if (text.startsWith(this.consumed)) this.enqueue(text.slice(this.consumed.length));
     else {
       this.stop();
-      this.onDone();
+      this.onDone(false);
       return;
     }
     this.completeIfDrained();
@@ -74,7 +75,7 @@ export class StreamedSpeech {
       this.active = null;
       if (outcome !== "finished") {
         this.stop();
-        this.onDone();
+        this.onDone(outcome === "failed");
         return;
       }
       this.pump();
@@ -85,7 +86,7 @@ export class StreamedSpeech {
   private completeIfDrained(): void {
     if (!this.stopped && this.finished && !this.active && this.queue.length === 0) {
       this.stopped = true;
-      this.onDone();
+      this.onDone(false);
     }
   }
 }

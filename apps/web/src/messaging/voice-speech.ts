@@ -8,6 +8,7 @@
 import { apiFetch, ApiRequestError } from "../lib/api";
 import { dataUrlToBlob } from "./voice-note";
 import { readVoiceLanguage } from "./voice-language";
+import { classifyTranscriptionFailure, type VoiceFailureCategory } from "./voice-failure";
 
 /** Dictation stops itself here; the server accepts up to two minutes. */
 export const dictationMaxMs = 60_000;
@@ -139,7 +140,7 @@ export async function blobToBase64(blob: Blob): Promise<string> {
 export type VoicePost = <T>(
   path: string,
   body: Record<string, unknown>,
-  options: { signal?: AbortSignal; timeoutMs: number }
+  options: { signal?: AbortSignal; timeoutMs: number; requestId?: string }
 ) => Promise<T>;
 
 /** The app's API client for speech calls: skips the one-at-a-time queue (the person is waiting). */
@@ -177,24 +178,43 @@ export function serverTranscriptionAvailable(): boolean {
 }
 
 export class DictationError extends Error {
+  /** Which pipeline stage failed (voice-failure.ts); calls choose their spoken feedback by it. */
+  readonly category: VoiceFailureCategory;
   constructor(
     readonly reason: "unavailable" | "offline" | "too_long" | "quota" | "failed" | "empty",
-    message: string
+    message: string,
+    category?: VoiceFailureCategory
   ) {
     super(message);
     this.name = "DictationError";
+    this.category =
+      category ??
+      (reason === "unavailable"
+        ? "provider_config"
+        : reason === "offline"
+          ? "offline"
+          : reason === "too_long"
+            ? "audio_too_long"
+            : reason === "quota"
+              ? "quota"
+              : reason === "empty"
+                ? "no_speech"
+                : "unknown");
   }
 }
+
+/** Smaller than any real recording's container headers plus one audio packet. */
+export const minimumRecordingBytes = 400;
 
 /** Sends one recording to the server; resolves the transcript or throws a DictationError. */
 export async function transcribeRecording(
   post: VoicePost,
   file: Blob,
-  options: { language?: string; signal?: AbortSignal; online?: boolean } = {}
+  options: { language?: string; signal?: AbortSignal; online?: boolean; requestId?: string } = {}
 ): Promise<string> {
   if (options.online === false)
     throw new DictationError("offline", "You are offline. Voice typing needs a connection.");
-  let result: { text?: unknown };
+  let result: { text?: unknown } | null;
   try {
     result = await post<{ text?: unknown }>(
       "/v1/voice/transcribe",
@@ -203,7 +223,11 @@ export async function transcribeRecording(
         contentType: file.type || "audio/webm",
         ...(options.language ? { language: options.language } : {})
       },
-      { timeoutMs: 45_000, ...(options.signal ? { signal: options.signal } : {}) }
+      {
+        timeoutMs: 45_000,
+        ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.requestId ? { requestId: options.requestId } : {})
+      }
     );
   } catch (error) {
     if (error instanceof ApiRequestError && error.code === "voice_unavailable") {
@@ -220,9 +244,13 @@ export async function transcribeRecording(
         "quota",
         "You have used today's voice allowance. Type your message, or try again tomorrow."
       );
-    throw new DictationError("failed", transcriptionFailureMessage(error));
+    throw new DictationError(
+      "failed",
+      transcriptionFailureMessage(error),
+      classifyTranscriptionFailure(error)
+    );
   }
-  const text = typeof result.text === "string" ? result.text.trim() : "";
+  const text = typeof result?.text === "string" ? result.text.trim() : "";
   if (!text) throw new DictationError("empty", "No speech was heard. Please try again.");
   return text;
 }
@@ -328,7 +356,8 @@ export function silentWav(): Blob {
  * an element play later if it first played inside a gesture), then reuses that element for every
  * chunk. Chunk 1 is fetched, then each next chunk while the previous one plays, so long replies
  * do not pause between parts. Uses server speech until it answers voice_unavailable, and the
- * browser's speech synthesis from the chunk where server speech stopped or playback was refused.
+ * browser's speech synthesis from the chunk where server speech failed for any reason, or where
+ * playback was refused or broke.
  * When it ends, for any reason, the pending fetch is aborted and every blob URL is revoked.
  */
 export function speakReply(
@@ -424,7 +453,10 @@ export function speakReply(
     for (let index = 0; index < chunks.length; index += 1) {
       const url = await pending;
       if (stopped) return "stopped";
-      if (url === null) return serverVoice.speak ? "failed" : speakLocally(index);
+      // Server speech failed for this part (provider error, timeout, voice off): the device's own
+      // voice reads the rest, so a failing speech service never silences the reply. Before
+      // 2026-12-01 only voice_unavailable fell back; any other failure ended playback silently.
+      if (url === null) return speakLocally(index);
       if (index + 1 < chunks.length) pending = fetchChunk(chunks[index + 1]!);
       const played = await playUrl(player, url);
       // Played parts are let go at once: a long reply never holds every part in memory.
@@ -435,8 +467,7 @@ export function speakReply(
       }
       if (stopped) return "stopped";
       // The browser would not play (autoplay policy): its own speech still can.
-      if (played === "refused") return speakLocally(index);
-      if (played === "error") return "failed";
+      if (played === "refused" || played === "error") return speakLocally(index);
     }
     return "finished";
   };
@@ -476,6 +507,37 @@ export function createSpeechSession(environment: SpeechEnvironment) {
   let closed = false;
   return {
     speak: (text: string) => speakReply(environment, text, { audio }),
+    /**
+     * Says a short fixed prompt (voice-feedback.ts). The device's own voice first: instant, free,
+     * and it works with the network down. Without one, server speech unless `localOnly` (a
+     * prompt about the connection or the speech service itself). Resolves true once something was
+     * spoken, false when no audio path exists (the prompt is still shown on screen).
+     */
+    hush: () => environment.synthesis?.cancel(),
+    say: (text: string, localOnly = false): Promise<boolean> => {
+      if (closed) return Promise.resolve(false);
+      const synthesis = environment.synthesis;
+      if (synthesis)
+        return new Promise((resolve) => {
+          let settled = false;
+          const settle = (ok: boolean) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(watchdog);
+            resolve(ok);
+          };
+          const watchdog = setTimeout(() => settle(false), Math.max(6_000, text.length * 150));
+          try {
+            synthesis.speak(text, settle);
+          } catch {
+            settle(false);
+          }
+        });
+      if (localOnly || !audio) return Promise.resolve(false);
+      return speakReply(environment, text, { audio }).done.then(
+        (outcome) => outcome === "finished"
+      );
+    },
     close: () => {
       if (closed) return;
       closed = true;

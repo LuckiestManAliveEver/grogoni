@@ -405,15 +405,23 @@ describe("speakReply", () => {
     expect(again.players).toHaveLength(0);
   });
 
-  it("fails without browser speech, and on a provider error", async () => {
+  it("falls back to browser speech on a provider error, and fails only with no voice at all", async () => {
+    // 2026-12-01: a provider error (not voice_unavailable) used to end playback silently.
     const down = fakeEnvironment({
       post: vi.fn(async () => {
         throw new ApiRequestError(502, "x", { code: "voice_provider_failed" });
       }) as unknown as VoicePost,
       synthesis: true
     });
-    await expect(speakReply(down.environment, "Hello.").done).resolves.toBe("failed");
-    expect(down.events.some((event) => event.startsWith("say:"))).toBe(false);
+    await expect(speakReply(down.environment, "Hello.").done).resolves.toBe("finished");
+    expect(down.events).toContain("say:Hello.");
+
+    const downNoSynthesis = fakeEnvironment({
+      post: vi.fn(async () => {
+        throw new ApiRequestError(502, "x", { code: "voice_provider_failed" });
+      }) as unknown as VoicePost
+    });
+    await expect(speakReply(downNoSynthesis.environment, "Hello.").done).resolves.toBe("failed");
 
     const refused = fakeEnvironment({ refuseAfterUnlock: true });
     await expect(speakReply(refused.environment, "Hello.").done).resolves.toBe("failed");

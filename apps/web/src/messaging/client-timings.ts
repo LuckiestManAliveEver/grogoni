@@ -10,7 +10,11 @@
 export const reportedTimingNames = new Set([
   "message.send.accepted_ms",
   "message.send.ack_ms",
-  "agent.turn.reply_ms"
+  "agent.turn.reply_ms",
+  // Voice calls (voice-failure.ts): keyed by the random voice turn id, never words or audio.
+  "voice.transcribe_ms",
+  "voice.first_audio_ms",
+  "voice.turn_failed"
 ]);
 /** A beacon goes when this many are waiting, or when the page is hidden. */
 export const clientTimingsBatchSize = 20;
@@ -21,6 +25,8 @@ export interface ClientTiming {
   ms: number;
   clientMessageId?: string;
   network?: string;
+  /** voice.turn_failed only: the failure category (a fixed word list, checked by the server). */
+  category?: string;
 }
 
 interface TimingEnvironment {
@@ -42,12 +48,16 @@ export function startClientTimings(environment: TimingEnvironment): () => void {
   };
   environment.observe((entry) => {
     if (!reportedTimingNames.has(entry.name)) return;
-    const id = (entry.detail as { clientMessageId?: unknown } | null | undefined)?.clientMessageId;
+    const detail = entry.detail as
+      { clientMessageId?: unknown; category?: unknown } | null | undefined;
+    const id = detail?.clientMessageId;
+    const category = detail?.category;
     const network = environment.network();
     waiting.push({
       name: entry.name,
       ms: Math.round(entry.duration),
       ...(typeof id === "string" ? { clientMessageId: id } : {}),
+      ...(typeof category === "string" ? { category } : {}),
       ...(network ? { network } : {})
     });
     if (waiting.length > maxWaiting) waiting = waiting.slice(-maxWaiting);

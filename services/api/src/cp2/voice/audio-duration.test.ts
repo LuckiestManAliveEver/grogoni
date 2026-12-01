@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { voiceAudioDurationSeconds } from "./audio-duration.js";
 import { parseTranscriptionRequest } from "./voice-speech.js";
 
@@ -141,5 +143,38 @@ describe("bounded durations for other voice note formats", () => {
   it("uses M4A audio sample timing and rejects missing tables", () => {
     expect(voiceAudioDurationSeconds(m4a(6001), "m4a")).toBe(120.02);
     expect(voiceAudioDurationSeconds(box("moov"), "m4a")).toBeNull();
+  });
+});
+
+// Real browser recordings (a tone, no speech): what production actually receives. The 2026-12-01
+// call failure was every Chrome recording reading as "unmeasurable" (8-byte unknown EBML sizes),
+// which the routes refuse as voice_audio_invalid whenever the usage store is on.
+const fixture = (name: string) =>
+  readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)));
+
+describe("real MediaRecorder recordings", () => {
+  it("measures Chromium WebM/Opus with 8-byte unknown Segment and Cluster sizes", () => {
+    const seconds = voiceAudioDurationSeconds(fixture("chromium-mediarecorder-600ms.webm"), "webm");
+    expect(seconds).not.toBeNull();
+    expect(seconds!).toBeGreaterThan(0.4);
+    expect(seconds!).toBeLessThan(1);
+  });
+
+  it("measures Chromium's fragmented MP4 (Opus in moof/trun)", () => {
+    const seconds = voiceAudioDurationSeconds(fixture("chromium-mediarecorder-2s.mp4"), "m4a");
+    expect(seconds).not.toBeNull();
+    expect(seconds!).toBeGreaterThan(1.5);
+    expect(seconds!).toBeLessThan(2.5);
+  });
+
+  it("measures Safari-style fragmented AAC (empty moov, default_base_moof)", () => {
+    const seconds = voiceAudioDurationSeconds(fixture("fragmented-aac-1500ms.m4a"), "m4a");
+    expect(seconds).not.toBeNull();
+    expect(seconds!).toBeCloseTo(1.5, 0);
+  });
+
+  it("still refuses a truncated real recording", () => {
+    const bytes = fixture("chromium-mediarecorder-2s.mp4");
+    expect(voiceAudioDurationSeconds(bytes.subarray(0, bytes.length - 100), "m4a")).toBeNull();
   });
 });

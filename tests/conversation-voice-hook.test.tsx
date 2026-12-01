@@ -35,6 +35,9 @@ const { sendFailedNotice } = await import("../apps/web/src/messaging/conversatio
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
+/** About as large as the shortest real MediaRecorder file (tiny files are refused unsent). */
+const recordedAudio = "a".repeat(1024);
+
 function memoryQueue(initial: string | null = null) {
   let value = initial;
   return { read: () => value, write: (next: string | null) => void (value = next) };
@@ -47,7 +50,7 @@ describe("conversation voice hook", () => {
       startedAt: new Date(),
       stream: {} as MediaStream,
       cancel: vi.fn(),
-      stop: vi.fn(async () => new File(["audio"], "note.webm", { type: "audio/webm" }))
+      stop: vi.fn(async () => new File([recordedAudio], "note.webm", { type: "audio/webm" }))
     });
     fakes.record.mockReset().mockImplementation(async () => recording());
     fakes.watch.mockReset().mockImplementation((_stream, callback) => {
@@ -140,7 +143,7 @@ describe("conversation voice hook", () => {
       startedAt: new Date(),
       stream: {} as MediaStream,
       cancel: vi.fn(),
-      stop: vi.fn(async () => new File(["audio"], "note.webm", { type: "audio/webm" }))
+      stop: vi.fn(async () => new File([recordedAudio], "note.webm", { type: "audio/webm" }))
     }));
     fakes.watch.mockReset().mockImplementation((_stream, callback) => {
       activity = callback;

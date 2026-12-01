@@ -1,4 +1,6 @@
 import Fastify from "fastify";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import type { Cp2Store } from "../store.js";
 import {
@@ -824,5 +826,69 @@ describe("guest voice (storefront)", () => {
     expect(guestVoicePathPattern.test("/public/storefronts/a/b/voice/speak")).toBe(false);
     expect(guestVoicePathPattern.test("/public/storefronts/a/voice/speak/x")).toBe(false);
     expect(guestVoicePathPattern.test("/public/storefronts/a/messages")).toBe(false);
+  });
+});
+
+describe("2026-12-01 call failure: real browser recordings with the usage store on", () => {
+  const recording = (name: string) =>
+    readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)));
+
+  it.each([
+    ["chromium-mediarecorder-600ms.webm", "audio/webm"],
+    ["chromium-mediarecorder-2s.mp4", "audio/mp4"],
+    ["fragmented-aac-1500ms.m4a", "audio/mp4"]
+  ])("transcribes %s instead of refusing it as unmeasurable", async (name, contentType) => {
+    const reservation = { id: "r", accountId: "owner", day: "2026-12-01" };
+    const usage = { reserve: vi.fn(async () => reservation), finish: vi.fn(async () => {}) };
+    const { app, request } = await fixture({ usage });
+    try {
+      const result = await app.inject({
+        method: "POST",
+        url: voiceTranscribePath,
+        headers: { "x-request-id": "voice-call1234-turn1" },
+        payload: dictation(recording(name), contentType)
+      });
+      expect(result.statusCode).toBe(200);
+      expect(result.json().text).toBe("two crates of soda for Mama Wanjiru");
+      expect(request).toHaveBeenCalledTimes(1);
+      const [[, measured]] = usage.reserve.mock.calls as unknown as [[string, { seconds: number }]];
+      expect(measured.seconds).toBeGreaterThanOrEqual(1);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("traces a refused upload with its stage, type and turn id, never its content", async () => {
+    const lines: Record<string, unknown>[] = [];
+    const usage = { reserve: vi.fn(), finish: vi.fn(async () => {}) };
+    const app = Fastify();
+    registerVoiceRoutes(app, {
+      store: { getSession: () => ({ account: { id: "owner" } }) } as unknown as Cp2Store,
+      services: () => createVoiceServices({ OPENROUTER_API_KEY: key }, provider(defaultAnswer)),
+      usage,
+      trace: (_request, _level, line) => lines.push(line)
+    });
+    await app.ready();
+    try {
+      const result = await app.inject({
+        method: "POST",
+        url: voiceTranscribePath,
+        headers: { "x-request-id": "voice-call1234-turn2" },
+        payload: dictation(webm)
+      });
+      expect(result.json().code).toBe("voice_audio_invalid");
+      expect(lines).toEqual([
+        expect.objectContaining({
+          event: "voice.transcribe_failed",
+          code: "voice_audio_invalid",
+          stage: "input",
+          contentType: "audio/webm",
+          turnId: "voice-call1234-turn2"
+        })
+      ]);
+      expect(JSON.stringify(lines)).not.toContain(webm.toString("base64"));
+    } finally {
+      await app.close();
+    }
   });
 });
