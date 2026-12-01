@@ -85,7 +85,8 @@ describe("composer voice typing", () => {
       expect.objectContaining({
         method: "POST",
         urgent: true,
-        body: { audioBase64: "AQID", contentType: "audio/webm", language: "en" }
+        // English is detected, not forced: no language hint (Kiswahili sends one, below).
+        body: { audioBase64: "AQID", contentType: "audio/webm" }
       })
     );
     expect(draft).toBe("Order: two crates of soda");

@@ -3,48 +3,122 @@ import type * as Self from "./conversation-voice";
 import { agentPreviewIdPrefix } from "../inference/agent-turn-preview";
 import { ApiRequestError } from "../lib/api";
 import type * as SileroModule from "./silero-activity";
-import { sileroAllowed, watchVoiceActivity } from "./voice-activity";
+import { sileroAllowed, watchVoiceActivity, type VoiceActivity } from "./voice-activity";
 import { loadLazyModuleWithRecovery } from "../lazy-module-recovery";
-import { readVoiceLanguage } from "./voice-language";
-import { startConversationRecording } from "./voice-note";
-import { DictationError, postVoice, transcribeRecording } from "./voice-speech";
+import { readVoiceLanguage, transcriptionLanguageHint } from "./voice-language";
+import {
+  conversationEchoCancelled,
+  releaseConversationMicrophone,
+  startConversationRecording
+} from "./voice-note";
+import {
+  DictationError,
+  minimumRecordingBytes,
+  postVoice,
+  transcribeRecording
+} from "./voice-speech";
+import {
+  classifyMicrophoneFailure,
+  classifyTranscriptionFailure,
+  endsCall,
+  markVoiceTiming,
+  newVoiceTurnId,
+  retriesSameRecording,
+  type VoiceFailureCategory
+} from "./voice-failure";
+import {
+  feedbackForFailure,
+  feedbackNeedsLocalVoice,
+  voiceFeedbackText,
+  type VoiceFeedbackKind
+} from "./voice-feedback";
 import { StreamedSpeech } from "./streamed-speech";
 import type { VoiceNoteRecording } from "./voice-note";
 import type { SpeechPlayback } from "./voice-speech";
 
+/**
+ * One call's states. "opening" is connecting the microphone; "listening" waits for speech and
+ * "user_speaking" hears it; "transcribing" turns it into text; "queued" and "waiting" are the agent
+ * thinking; "speaking" is the agent's reply (interrupting it returns to listening);
+ * "reconnecting" waits out a lost connection with the turn kept; "paused" is the app in the
+ * background; "muted" is the person's microphone switched off (the agent still speaks); "off" and
+ * "failed" are ended.
+ */
 export type ConversationVoiceState =
   | "off"
   | "opening"
   | "listening"
+  | "user_speaking"
   | "transcribing"
   | "queued"
   | "waiting"
   | "speaking"
   | "paused"
+  | "reconnecting"
+  | "muted"
   | "failed";
 
 export interface ConversationVoiceDependencies {
   record(): Promise<VoiceNoteRecording>;
   watch(
     recording: VoiceNoteRecording,
-    onActivity: (activity: "speech" | "silence") => void,
+    onActivity: (activity: VoiceActivity) => void,
     onFailure: () => void
   ): () => void;
-  transcribe(file: File, signal: AbortSignal): Promise<string>;
+  /** `turnId` correlates this turn's server log lines (sent as x-request-id). */
+  transcribe(file: File, signal: AbortSignal, turnId?: string): Promise<string>;
   send(text: string): boolean;
-  speech: { speak(text: string): SpeechPlayback; close(): void };
+  speech: {
+    speak(text: string): SpeechPlayback;
+    close(): void;
+    /** Says a fixed prompt (voice-feedback.ts); resolves when done. Absent: prompts are shown only. */
+    say?(text: string, localOnly?: boolean): Promise<boolean>;
+    /** Silences a prompt still being said (a reply is about to play). */
+    hush?(): void;
+  };
   changed(state: ConversationVoiceState, notice?: string): void;
   /** How long to wait for any reply text before listening again. Default 120 s. */
   replyTimeoutMs?: number;
+  /** After this long transcribing or waiting, the call says it is still working. Default 8 s. */
+  progressAfterMs?: number;
+  /** Clock for latency measures; tests inject one. */
+  now?: () => number;
+  /** Lets the microphone go (the call ended, paused or lost its connection). */
+  release?(): void;
+  /**
+   * Whether the call may listen while the agent speaks (for spoken interruptions). False where
+   * the microphone has no echo cancellation: the agent would hear itself. Default true.
+   */
+  fullDuplex?(): boolean;
+  /** Whether the device is online, and a way to hear when it comes back. */
+  isOnline?(): boolean;
+  onOnline?(listener: () => void): () => void;
+  /** How long a lost connection may last before the call ends. Default 2 minutes. */
+  reconnectTimeoutMs?: number;
 }
 
 /** A transcription failure that retrying cannot fix (voice off, offline, quota): ends the call. */
-export class ConversationVoiceStop extends Error {}
+export class ConversationVoiceStop extends Error {
+  constructor(
+    message: string,
+    readonly category: VoiceFailureCategory = "provider_config"
+  ) {
+    super(message);
+  }
+}
 
-export const conversationReplyTimeoutNotice = "No reply arrived. Listening again.";
-export const conversationRetryNotice = "Didn't catch that. Listening again.";
+export const conversationReplyTimeoutNotice = voiceFeedbackText.en.no_reply;
+export const conversationRetryNotice = voiceFeedbackText.en.not_understood;
+export const conversationPlaybackFailedNotice =
+  "The reply could not be played aloud. It is in the chat above.";
 /** A call outlives a dropped upload; this many failed transcriptions in a row end it. */
 export const conversationTranscriptionAttempts = 3;
+
+function categoryOf(error: unknown): VoiceFailureCategory {
+  if (error instanceof ConversationVoiceStop) return error.category;
+  if (error instanceof DictationError) return error.category;
+  return classifyTranscriptionFailure(error);
+}
 
 /** One explicitly enabled hands-free session. It owns all recording and playback resources. */
 export class ConversationVoice {
@@ -60,14 +134,35 @@ export class ConversationVoice {
   private reply: StreamedSpeech | null = null;
   private pendingText: string | null = null;
   private replyTimer: ReturnType<typeof setTimeout> | null = null;
+  private progressTimer: ReturnType<typeof setTimeout> | null = null;
   private failedTranscriptions = 0;
   private pausedFrom: ConversationVoiceState | null = null;
+  /** A prompt being said: the microphone does not open until it ends (no self-hearing). */
+  private announcing: Promise<void> | null = null;
+  /** The current turn's correlation id and when the person stopped speaking. */
+  private turn: { id: string; endedAt: number; firstAudio: boolean } | null = null;
+  /** While reconnecting: the recording the connection dropped, sent once it is back. */
+  private heldRecording: File | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private stopWaitingOnline: (() => void) | null = null;
+  /** The person switched the microphone off: nothing is recorded until they switch it on. */
+  private isMuted = false;
+
+  /** Waiting for the person to speak, or hearing them. */
+  private get hearing(): boolean {
+    return this.state === "listening" || this.state === "user_speaking";
+  }
 
   constructor(private readonly deps: ConversationVoiceDependencies) {}
+
+  private now(): number {
+    return this.deps.now?.() ?? Date.now();
+  }
 
   start(): void {
     if (this.state !== "off") return;
     this.generation += 1;
+    this.isMuted = false;
     this.failedTranscriptions = 0;
     void this.openCapture(false);
   }
@@ -76,12 +171,19 @@ export class ConversationVoice {
     this.generation += 1;
     this.clearCapture();
     this.clearReplyTimer();
+    this.clearProgress();
     this.upload?.abort();
     this.upload = null;
     this.reply?.stop();
     this.reply = null;
     this.pendingText = null;
     this.pausedFrom = null;
+    this.announcing = null;
+    this.turn = null;
+    this.heldRecording = null;
+    this.isMuted = false;
+    this.clearReconnect();
+    this.deps.release?.();
     this.deps.speech.close();
     this.setState("off");
   }
@@ -93,10 +195,16 @@ export class ConversationVoice {
     this.generation += 1;
     this.clearCapture();
     this.clearReplyTimer();
+    this.clearProgress();
     this.upload?.abort();
     this.upload = null;
     this.reply?.stop();
     this.reply = null;
+    this.announcing = null;
+    this.clearReconnect();
+    // Browsers stop background microphones anyway; the call never keeps one while hidden.
+    this.deps.release?.();
+    this.deps.speech.hush?.();
     this.setState("paused", "Call paused. Listening resumes when you return.");
   }
 
@@ -110,7 +218,35 @@ export class ConversationVoice {
     } else if (previous === "waiting") {
       this.setState("waiting");
       this.armReplyTimer();
+    } else if (previous === "reconnecting" || this.heldRecording) {
+      this.waitForConnection(this.heldRecording);
     } else void this.openCapture(false);
+  }
+
+  get muted(): boolean {
+    return this.isMuted;
+  }
+
+  /**
+   * Mute: the microphone is let go at once (the browser's indicator goes off) and nothing is
+   * recorded or sent; a reply already on its way is still spoken. Unmute listens again.
+   */
+  setMuted(muted: boolean): void {
+    if (this.state === "off" || this.state === "failed" || muted === this.isMuted) return;
+    this.isMuted = muted;
+    if (muted) {
+      const wasHearing = this.hearing || this.state === "opening";
+      this.clearCapture();
+      this.deps.release?.();
+      if (wasHearing) this.setState("muted");
+      else this.deps.changed(this.state);
+    } else if (this.state === "muted") void this.openCapture(false);
+    else {
+      this.deps.changed(this.state);
+      // Unmuted mid-reply: listen for a spoken interruption again.
+      if (this.state === "speaking" && !this.recording && this.deps.fullDuplex?.() !== false)
+        void this.openCapture(true);
+    }
   }
 
   /** The agent's reply is playing (speech detectors raise their bar against its echo). */
@@ -129,7 +265,7 @@ export class ConversationVoice {
 
   /** Explicitly finish an utterance if automatic speech detection missed it. */
   finishUtterance(): void {
-    if (this.state === "listening" && this.recording) void this.finishCapture();
+    if (this.hearing && this.recording) void this.finishCapture();
   }
 
   /** Send a transcribed interruption once the preceding turn has finished. */
@@ -153,7 +289,9 @@ export class ConversationVoice {
   sendFailed(notice: string): void {
     if (this.state !== "waiting" || this.reply) return;
     this.clearReplyTimer();
+    this.clearProgress();
     this.deps.changed(this.state, notice);
+    this.announce("send_failed", false);
     void this.openCapture(false);
   }
 
@@ -175,18 +313,62 @@ export class ConversationVoice {
    * no-reply notice) while the microphone listens, as long as the person has not started talking.
    */
   private canSpeak(): boolean {
-    if (this.state === "waiting" || this.state === "speaking") return true;
+    if (this.state === "waiting" || this.state === "speaking" || this.state === "muted")
+      return true;
     return this.state === "listening" && !this.heardSpeech;
+  }
+
+  /**
+   * Says a fixed prompt in the chosen language and, with `notice`, shows it too. The microphone
+   * stays closed until it ends (openCapture waits), so a prompt can never be heard as a turn.
+   */
+  private announce(kind: VoiceFeedbackKind, notice = true): void {
+    const text = voiceFeedbackText[readVoiceLanguage()][kind];
+    if (notice) this.deps.changed(this.state, text);
+    const say = this.deps.speech.say;
+    if (!say) return;
+    const session = this.generation;
+    const spoken: Promise<void> = say
+      .call(this.deps.speech, text, feedbackNeedsLocalVoice(kind))
+      .then(
+        () => {},
+        () => {}
+      )
+      .finally(() => {
+        if (session === this.generation && this.announcing === spoken) this.announcing = null;
+      });
+    this.announcing = spoken;
+  }
+
+  /** While transcribing or waiting too long, say so once (the person cannot see the screen). */
+  private armProgress(kind: VoiceFeedbackKind, from: ConversationVoiceState): void {
+    this.clearProgress();
+    const after = this.deps.progressAfterMs ?? 8_000;
+    if (after >= (this.deps.replyTimeoutMs ?? 120_000)) return;
+    const session = this.generation;
+    this.progressTimer = setTimeout(() => {
+      this.progressTimer = null;
+      if (session !== this.generation || this.state !== from || this.reply) return;
+      this.announce(kind, false);
+    }, after);
+  }
+
+  private clearProgress(): void {
+    if (this.progressTimer) clearTimeout(this.progressTimer);
+    this.progressTimer = null;
   }
 
   /** A failed or silent agent turn must not leave the session waiting with the microphone shut. */
   private armReplyTimer(): void {
     this.clearReplyTimer();
+    this.armProgress("still_working", "waiting");
     const session = this.generation;
     this.replyTimer = setTimeout(() => {
       this.replyTimer = null;
       if (session !== this.generation || this.state !== "waiting" || this.reply) return;
-      this.deps.changed(this.state, conversationReplyTimeoutNotice);
+      this.clearProgress();
+      if (this.turn) markVoiceTiming("voice.turn_failed", this.turn.id, 0, "agent_timeout");
+      this.announce("no_reply");
       void this.openCapture(false);
     }, this.deps.replyTimeoutMs ?? 120_000);
   }
@@ -198,17 +380,37 @@ export class ConversationVoice {
 
   private ensureReply(): StreamedSpeech {
     this.clearReplyTimer();
+    this.clearProgress();
     if (this.reply) return this.reply;
     const reply = new StreamedSpeech(
       (text) => {
+        // A progress prompt still being said gives way to the real answer.
+        if (this.announcing) {
+          this.deps.speech.hush?.();
+          this.announcing = null;
+        }
+        const turn = this.turn;
+        if (turn && !turn.firstAudio) {
+          turn.firstAudio = true;
+          markVoiceTiming("voice.first_audio_ms", turn.id, this.now() - turn.endedAt);
+        }
         this.setState("speaking");
-        if (!this.recording && !this.opening) void this.openCapture(true);
+        // Listen during the reply for a spoken interruption, unless this device's microphone
+        // would hear the agent too (no echo cancellation): then the call is half-duplex and
+        // Interrupt is a tap.
+        if (!this.recording && !this.opening && this.deps.fullDuplex?.() !== false)
+          void this.openCapture(true);
         return this.deps.speech.speak(text);
       },
-      () => {
+      (failed) => {
         if (this.reply !== reply) return;
         this.reply = null;
-        if (this.state === "speaking" || this.state === "waiting") {
+        if (failed) {
+          // No server or device voice could play it: say so on screen; the words are in the chat.
+          if (this.turn) markVoiceTiming("voice.turn_failed", this.turn.id, 0, "tts_failed");
+          this.deps.changed(this.state, conversationPlaybackFailedNotice);
+        }
+        if (this.state === "speaking" || this.state === "waiting" || this.state === "muted") {
           this.clearCapture();
           void this.openCapture(false);
         }
@@ -219,10 +421,21 @@ export class ConversationVoice {
   }
 
   private async openCapture(duringPlayback: boolean): Promise<void> {
+    if (this.isMuted) {
+      // Muted: no microphone. Rest in "muted" rather than listening.
+      this.captureGeneration += 1;
+      this.opening = false;
+      if (!duringPlayback) this.setState("muted");
+      return;
+    }
     const session = this.generation;
     const capture = ++this.captureGeneration;
     this.opening = true;
     if (!duringPlayback) this.setState("opening");
+    if (!duringPlayback && this.announcing) {
+      await this.announcing;
+      if (session !== this.generation || capture !== this.captureGeneration) return;
+    }
     try {
       const recording = await this.deps.record();
       if (session !== this.generation || capture !== this.captureGeneration) {
@@ -239,7 +452,12 @@ export class ConversationVoice {
           if (activity === "speech") {
             this.heardSpeech = true;
             if (this.state === "speaking") this.bargeIn();
-          } else if (this.state === "listening" && this.heardSpeech) {
+            if (this.state === "listening") this.setState("user_speaking");
+          } else if (activity === "noise") {
+            // A cough or a till drawer, not a word: keep listening for the real utterance.
+            this.heardSpeech = false;
+            if (this.state === "user_speaking") this.setState("listening");
+          } else if (this.hearing && this.heardSpeech) {
             void this.finishCapture();
           }
         },
@@ -254,7 +472,7 @@ export class ConversationVoice {
         return;
       }
       this.timeout = setTimeout(() => {
-        if (this.state !== "listening") return;
+        if (!this.hearing) return;
         if (this.heardSpeech) void this.finishCapture();
         else {
           this.clearCapture();
@@ -262,15 +480,23 @@ export class ConversationVoice {
         }
       }, 60_000);
       if (!duringPlayback || this.state !== "speaking") this.setState("listening");
-    } catch {
-      if (session === this.generation && capture === this.captureGeneration)
-        this.fail("Could not start the microphone.");
+    } catch (error) {
+      if (session !== this.generation || capture !== this.captureGeneration) return;
+      const category = classifyMicrophoneFailure(error);
+      markVoiceTiming("voice.turn_failed", newVoiceTurnId(), 0, category);
+      await this.sayThenFail(
+        "mic_unavailable",
+        category === "mic_denied"
+          ? "Allow microphone access to keep talking, then start the call again."
+          : "Could not start the microphone.",
+        session
+      );
     }
   }
 
   private async finishCapture(): Promise<void> {
     const recording = this.recording;
-    if (!recording || this.state !== "listening") return;
+    if (!recording || !this.hearing) return;
     const session = this.generation;
     this.recording = null;
     this.unwatch?.();
@@ -279,36 +505,136 @@ export class ConversationVoice {
     this.timeout = null;
     this.captureGeneration += 1;
     this.setState("transcribing");
+    const file = await recording.stop();
+    if (session !== this.generation) return;
+    if (!file || file.size === 0) return void this.openCapture(false);
+    await this.transcribeTurn(file, session);
+  }
+
+  /** Transcribes one turn's recording and sends it (or says why not and listens again). */
+  private async transcribeTurn(file: File, session: number): Promise<void> {
+    const turn = { id: newVoiceTurnId(), endedAt: this.now(), firstAudio: false };
+    this.turn = turn;
+    this.setState("transcribing");
+    this.armProgress("still_processing", "transcribing");
     try {
-      const file = await recording.stop();
-      if (session !== this.generation) return;
-      if (!file) return void this.openCapture(false);
       const controller = new AbortController();
       this.upload = controller;
-      const text = (await this.deps.transcribe(file, controller.signal)).trim();
+      let text: string;
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          text = (await this.deps.transcribe(file, controller.signal, turn.id)).trim();
+          break;
+        } catch (error) {
+          // The same recording is sent once more when the failure was in transit or at the
+          // provider (nothing was transcribed, nothing was billed): the person need not repeat.
+          if (
+            attempt === 0 &&
+            session === this.generation &&
+            !controller.signal.aborted &&
+            !(error instanceof ConversationVoiceStop) &&
+            retriesSameRecording(categoryOf(error))
+          )
+            continue;
+          throw error;
+        }
+      }
       if (session !== this.generation) return;
+      this.clearProgress();
       this.upload = null;
       this.failedTranscriptions = 0;
-      if (!text) return void this.openCapture(false);
+      markVoiceTiming("voice.transcribe_ms", turn.id, this.now() - turn.endedAt);
+      if (!text) {
+        this.announce("not_understood");
+        return void this.openCapture(false);
+      }
       this.pendingText = text;
       this.setState("queued");
       this.readyToSend();
     } catch (error) {
       if (session !== this.generation) return;
+      this.clearProgress();
       this.upload = null;
-      if (error instanceof ConversationVoiceStop) return this.fail(error.message);
+      const category = categoryOf(error);
+      markVoiceTiming("voice.turn_failed", turn.id, this.now() - turn.endedAt, category);
+      const message =
+        error instanceof ConversationVoiceStop || error instanceof DictationError
+          ? error.message
+          : "Could not transcribe your speech.";
+      if (error instanceof ConversationVoiceStop || endsCall(category))
+        return this.sayThenFail(feedbackForFailure(category), message, session);
+      // The connection is gone: keep this recording, wait for it to come back, then send it.
+      if (category === "offline" || (category === "network" && this.deps.isOnline?.() === false))
+        return this.waitForConnection(file);
+      // Hearing nothing is not a failure of the call: say so and listen again, however often.
+      if (category === "no_speech" || category === "empty_recording") {
+        this.announce("not_understood");
+        return void this.openCapture(false);
+      }
       // One dropped upload or provider hiccup must not hang up the call.
       this.failedTranscriptions += 1;
       if (this.failedTranscriptions >= conversationTranscriptionAttempts)
-        return this.fail(
-          error instanceof DictationError ? error.message : "Could not transcribe your speech."
-        );
-      this.deps.changed(
-        this.state,
-        error instanceof DictationError ? error.message : conversationRetryNotice
-      );
+        return this.sayThenFail("voice_service_trouble", message, session);
+      this.announce(feedbackForFailure(category));
       void this.openCapture(false);
     }
+  }
+
+  /**
+   * Holds the call while the device is offline: the microphone is let go, the call says so (with
+   * the device's own voice), and the unsent recording is kept. When the connection returns it says
+   * so and sends that recording, so nothing has to be repeated. Ends the call if the connection
+   * stays away too long.
+   */
+  private waitForConnection(file: File | null): void {
+    const session = this.generation;
+    this.clearCapture();
+    this.clearReconnect();
+    this.deps.release?.();
+    this.heldRecording = file;
+    this.setState("reconnecting");
+    this.announce("connection_lost");
+    const resume = () => {
+      if (session !== this.generation || this.state !== "reconnecting") return;
+      this.clearReconnect();
+      this.announce("reconnected");
+      const held = this.heldRecording;
+      this.heldRecording = null;
+      if (held) void this.transcribeTurn(held, session);
+      else void this.openCapture(false);
+    };
+    this.stopWaitingOnline = this.deps.onOnline?.(resume) ?? null;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (session !== this.generation || this.state !== "reconnecting") return;
+      this.heldRecording = null;
+      void this.sayThenFail(
+        "connection_lost",
+        "The connection did not come back, so the call ended. What you said before is in the chat.",
+        session
+      );
+    }, this.deps.reconnectTimeoutMs ?? 120_000);
+    // Back already (a blip shorter than the prompt): carry on.
+    if (this.deps.isOnline?.() === true) resume();
+  }
+
+  private clearReconnect(): void {
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.stopWaitingOnline?.();
+    this.stopWaitingOnline = null;
+  }
+
+  /** Says why the call is ending (the speech session closes with the call), then ends it. */
+  private async sayThenFail(
+    kind: VoiceFeedbackKind,
+    message: string,
+    session: number
+  ): Promise<void> {
+    this.announce(kind, false);
+    if (this.announcing) await this.announcing;
+    if (session !== this.generation) return;
+    this.fail(message);
   }
 
   private clearCapture(): void {
@@ -576,23 +902,37 @@ export function routeReplies(
 /** How far before a call's start a message may be dated and still be heard as part of it. */
 const historyAllowanceMs = 2 * 60 * 1000;
 
-/** Transcribes for a call; a failure retrying cannot fix (voice off, offline, quota) ends it. */
-export async function transcribeForCall(file: File, signal: AbortSignal): Promise<string> {
+/**
+ * Transcribes for a call; a failure retrying cannot fix (voice off, offline, quota) ends it.
+ * The language hint is sent only when the person chose Kiswahili: otherwise the model detects the
+ * language itself, so Kiswahili and English-Kiswahili mixing are never forced into English.
+ */
+export async function transcribeForCall(
+  file: File,
+  signal: AbortSignal,
+  turnId?: string
+): Promise<string> {
+  // Nothing worth sending (a recorder that stopped before its first packet): no upload, no bill.
+  if (file.size < minimumRecordingBytes)
+    throw new DictationError("empty", "No speech was heard.", "empty_recording");
+  const language = transcriptionLanguageHint();
   try {
     return await transcribeRecording(postVoice, file, {
       signal,
-      language: readVoiceLanguage(),
+      ...(language ? { language } : {}),
+      ...(turnId ? { requestId: turnId } : {}),
       online: globalThis.navigator?.onLine !== false
     });
   } catch (caught) {
     if (
       caught instanceof DictationError &&
-      (caught.reason === "unavailable" || caught.reason === "offline" || caught.reason === "quota")
+      (caught.reason === "unavailable" || caught.reason === "quota")
     )
       throw new ConversationVoiceStop(
         caught.reason === "unavailable"
           ? "Voice calls are not available on this server."
-          : caught.message
+          : caught.message,
+        caught.category
       );
     throw caught;
   }
@@ -669,6 +1009,13 @@ export function createCallVoice(
   const voice: ConversationVoice = new ConversationVoice({
     ...deps,
     record: () => startConversationRecording(),
+    release: () => releaseConversationMicrophone(),
+    fullDuplex: () => conversationEchoCancelled() !== false,
+    isOnline: () => globalThis.navigator?.onLine !== false,
+    onOnline: (listener) => {
+      globalThis.addEventListener?.("online", listener);
+      return () => globalThis.removeEventListener?.("online", listener);
+    },
     watch: (recording, onActivity, onFailure) => {
       const stream = recording.stream;
       if (!stream) throw new Error("Microphone stream unavailable.");
@@ -720,7 +1067,7 @@ export interface CallHost {
     messages: ChatMessage[];
     available: boolean;
     busy: boolean;
-    send(text: string): void;
+    send(text: string, options: { voiceCall: true; voiceSessionId: string }): void;
   };
   speech: ConversationVoiceDependencies["speech"];
   changed(state: ConversationVoiceState, notice?: string): void;
@@ -752,7 +1099,7 @@ export function beginCall(host: CallHost, module: typeof Self): void {
       if (!chat.available || chat.busy) return false;
       host.seen.current = new Set(chat.messages.map(keyOf));
       host.spoken.current = new Set();
-      chat.send(text);
+      chat.send(text, { voiceCall: true, voiceSessionId: activeCall.callId });
       if (host.call.current === activeCall) {
         activeCall.spokenMessages += 1;
         activeCall.utterances.push(newUtterance(text, host.seen.current));

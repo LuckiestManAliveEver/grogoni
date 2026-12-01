@@ -339,6 +339,8 @@ export interface MessagingDomainDeps {
     regeneration?: boolean;
     channelEvidence?: string;
     voiceEvidenceOnly?: boolean;
+    /** Said in a live voice call (content.interaction): consequential tools need a confirmation. */
+    liveVoice?: boolean;
     signal?: AbortSignal;
     now?: Date;
   }) => Promise<RuntimeTurnResult>;
@@ -4613,6 +4615,12 @@ export class MessagingDomain {
           ? {}
           : { runtimeSessionId: input.runtimeSessionId }),
         message: hasAudio ? "Please consider the attached voice note." : input.message,
+        // The interaction is read from the stored message, never from the request's agent block,
+        // so a turn's restrictions always match what the thread shows.
+        ...(message.content.type === "text" &&
+        message.content.interaction?.modality === "voice_live"
+          ? { liveVoice: true }
+          : {}),
         ...(evidence.length
           ? {
               channelEvidence: `Message accompanying the voice note: ${JSON.stringify(input.message)}\n${evidence.join("\n")}`,

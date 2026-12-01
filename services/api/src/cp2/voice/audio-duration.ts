@@ -68,6 +68,11 @@ function vint(
     value = value * 256 + bytes[offset + i]!;
     unknown &&= bytes[offset + i] === 255;
   }
+  // Chrome's MediaRecorder writes "unknown size" for the Segment and each Cluster as the 8-byte
+  // form 0x01FFFFFFFFFFFFFF, whose numeric value (2^56 - 1) is beyond Number.MAX_SAFE_INTEGER.
+  // An unknown size carries no value, so it must be recognised before the overflow check; before
+  // this, every real Chrome recording was "unmeasurable" and refused as voice_audio_invalid.
+  if (unknown) return { value: 0, length, unknown };
   return Number.isSafeInteger(value) ? { value, length, unknown } : null;
 }
 
@@ -264,7 +269,8 @@ function mp4Duration(bytes: Buffer): number | null {
   }
   const top = boxes(0, bytes.length);
   const movies = top?.filter((box) => box.type === "moov");
-  if (!movies || movies.length !== 1 || top?.some((box) => box.type === "moof")) return null;
+  if (!top || !movies || movies.length !== 1) return null;
+  if (top.some((box) => box.type === "moof")) return fragmentedMp4Duration(top, movies[0]!);
   const tracks = children(movies[0]!, "trak");
   if (!tracks) return null;
   let total = 0;
@@ -308,6 +314,89 @@ function mp4Duration(bytes: Buffer): number | null {
     audioTracks++;
   }
   return audioTracks ? total : null;
+
+  /** One audio track's id and media timescale, from moov/trak (tkhd and mdhd). */
+  function audioTrackScales(movie: Box): Map<number, number> | null {
+    const scales = new Map<number, number>();
+    const tracks = children(movie, "trak");
+    if (!tracks) return null;
+    for (const track of tracks) {
+      const media = children(track, "mdia");
+      const header = children(track, "tkhd");
+      if (!media || media.length !== 1 || !header || header.length !== 1) return null;
+      const hdlr = children(media[0]!, "hdlr");
+      if (!hdlr || hdlr.length !== 1 || hdlr[0]!.start + 12 > hdlr[0]!.end) return null;
+      if (bytes.toString("ascii", hdlr[0]!.start + 8, hdlr[0]!.start + 12) !== "soun") continue;
+      const tkhdVersion = bytes[header[0]!.start];
+      const idOffset = header[0]!.start + (tkhdVersion === 1 ? 20 : 12);
+      const mdhd = children(media[0]!, "mdhd");
+      if (!mdhd || mdhd.length !== 1 || idOffset + 4 > header[0]!.end) return null;
+      const version = bytes[mdhd[0]!.start];
+      const scaleOffset = mdhd[0]!.start + (version === 1 ? 20 : 12);
+      if ((version !== 0 && version !== 1) || scaleOffset + 4 > mdhd[0]!.end) return null;
+      const scale = bytes.readUInt32BE(scaleOffset);
+      if (!scale) return null;
+      scales.set(bytes.readUInt32BE(idOffset), scale);
+    }
+    return scales;
+  }
+
+  /**
+   * MediaRecorder's MP4 (Chrome and Safari) is fragmented: an empty sample table in moov, then
+   * moof/traf boxes whose trun entries carry each sample's duration (or tfhd/trex defaults).
+   */
+  function fragmentedMp4Duration(top: Box[], movie: Box): number | null {
+    const scales = audioTrackScales(movie);
+    if (!scales || scales.size === 0) return null;
+    const defaults = new Map<number, number>();
+    for (const extends_ of children(movie, "mvex") ?? []) {
+      for (const trex of children(extends_, "trex") ?? []) {
+        if (trex.start + 16 > trex.end) return null;
+        defaults.set(bytes.readUInt32BE(trex.start + 4), bytes.readUInt32BE(trex.start + 12));
+      }
+    }
+    const ticks = new Map<number, bigint>();
+    for (const fragment of top.filter((box) => box.type === "moof")) {
+      const trafs = children(fragment, "traf");
+      if (!trafs) return null;
+      for (const traf of trafs) {
+        const tfhd = children(traf, "tfhd");
+        if (!tfhd || tfhd.length !== 1 || tfhd[0]!.start + 8 > tfhd[0]!.end) return null;
+        const flags = bytes.readUInt32BE(tfhd[0]!.start) & 0xffffff;
+        const trackId = bytes.readUInt32BE(tfhd[0]!.start + 4);
+        let at = tfhd[0]!.start + 8;
+        if (flags & 0x1) at += 8;
+        if (flags & 0x2) at += 4;
+        let defaultDuration = defaults.get(trackId) ?? 0;
+        if (flags & 0x8) {
+          if (at + 4 > tfhd[0]!.end) return null;
+          defaultDuration = bytes.readUInt32BE(at);
+        }
+        if (!scales.has(trackId)) continue;
+        const runs = children(traf, "trun");
+        if (!runs) return null;
+        for (const run of runs) {
+          if (run.start + 8 > run.end) return null;
+          const runFlags = bytes.readUInt32BE(run.start) & 0xffffff;
+          const count = bytes.readUInt32BE(run.start + 4);
+          let offset = run.start + 8 + (runFlags & 0x1 ? 4 : 0) + (runFlags & 0x4 ? 4 : 0);
+          const fields = [0x100, 0x200, 0x400, 0x800].filter((bit) => runFlags & bit).length;
+          if (offset + count * fields * 4 > run.end) return null;
+          let sum = 0n;
+          for (let i = 0; i < count; i++) {
+            const duration = runFlags & 0x100 ? bytes.readUInt32BE(offset) : defaultDuration;
+            if (!duration) return null;
+            sum += BigInt(duration);
+            offset += fields * 4;
+          }
+          ticks.set(trackId, (ticks.get(trackId) ?? 0n) + sum);
+        }
+      }
+    }
+    let total = 0;
+    for (const [trackId, value] of ticks) total += Number(value) / scales.get(trackId)!;
+    return ticks.size ? total : null;
+  }
 }
 
 /** Returns null if duration cannot be established; callers requiring a bound must fail closed. */

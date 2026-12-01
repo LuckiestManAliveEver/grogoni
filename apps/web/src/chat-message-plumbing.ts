@@ -1,6 +1,7 @@
 import type {
   ReceiptOCRJobSummary,
   ConversationAttachment,
+  ConversationMessageContent,
   ConversationMessageSummary,
   ConversationParticipantSummary,
   ConversationView,
@@ -266,6 +267,28 @@ export function conversationGoesToPeople(
     isHumanDirectConversation(conversation, session) ||
     isExternalChannelConversation(conversation)
   );
+}
+
+/**
+ * A sent text message's content. Said in a live call (`voiceCall` with the call's id): marked
+ * as spoken, so it is stored that way and the agent asks for a confirmation tap before anything
+ * consequential (shared-types MessageInteraction).
+ */
+export function outgoingTextContent(
+  text: string,
+  attachments: ChatAttachment[],
+  options?: { voiceCall?: boolean; voiceSessionId?: string }
+): ConversationMessageContent {
+  return {
+    type: "text",
+    text,
+    ...(attachments.length > 0
+      ? { attachments: chatAttachmentsToConversationAttachments(attachments) }
+      : {}),
+    ...(options?.voiceCall && options.voiceSessionId
+      ? { interaction: { modality: "voice_live", voiceSessionId: options.voiceSessionId } }
+      : {})
+  };
 }
 
 export function chatAttachmentsToConversationAttachments(

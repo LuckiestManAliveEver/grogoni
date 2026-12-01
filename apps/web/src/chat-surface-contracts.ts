@@ -171,4 +171,6 @@ export interface ChatSurfaceProps {
  */
 export interface SendOptions {
   voiceCall?: boolean;
+  /** The call's id: the message is marked as spoken (content.interaction voice_live). */
+  voiceSessionId?: string;
 }

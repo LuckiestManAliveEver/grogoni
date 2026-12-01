@@ -11886,7 +11886,12 @@ export class Cp2Store {
   ): ReturnType<AgentRuntimeDomain["createRuntimeTurn"]> {
     const input = args[0];
     const match = /^\/skill\s+(\S+)\s+([\s\S]+)$/.exec(input.message);
-    if (match && !input.voiceEvidenceOnly && input.confirmationToken === undefined) {
+    if (
+      match &&
+      !input.voiceEvidenceOnly &&
+      !input.liveVoice &&
+      input.confirmationToken === undefined
+    ) {
       const profile = this.agentRuntimeDomain.getAgentProfile({
         sessionId: input.sessionId,
         businessId: input.businessId

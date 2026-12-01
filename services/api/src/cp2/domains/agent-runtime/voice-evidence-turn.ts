@@ -17,3 +17,23 @@ export function voiceEvidenceOnlyProposal<P extends RuntimeToolProposal>(
     validation: validateRuntimeToolInput("unknown.clarify", {})
   };
 }
+
+/**
+ * A live voice call turn (content.interaction voice_live): the transcript is the person's own
+ * request, so it may act exactly like a typed one, except that anything not read-only waits for an
+ * explicit confirmation tap. A transcription can mishear an amount, quantity or name, and spoken
+ * words alone must never move money, stock or debt.
+ */
+export function liveVoiceRequiresConfirmation(
+  liveVoice: boolean | undefined,
+  definition: { readOnly: boolean }
+): boolean {
+  return liveVoice === true && !definition.readOnly;
+}
+
+/** Appended to the model's view of a live voice turn (never to what is stored or shown). */
+export const liveVoiceModelNote =
+  "\n\n(This message was spoken in a live voice call and transcribed automatically, so words, " +
+  "numbers and names may be misheard. Your reply will be read aloud: answer briefly in plain " +
+  "sentences without tables, lists or links. Before any change to sales, stock, money or debts, " +
+  "repeat back the amounts, quantities and names you understood.)";

@@ -12,8 +12,10 @@ import {
   registerGuestVoiceRoutes,
   registerVoiceRoutes,
   voiceSpeakPath,
+  voiceStatusPath,
   voiceTranscribePath
 } from "./cp2/voice/voice-routes.js";
+import { readVoiceCallRollout, type VoiceCallRollout } from "./cp2/voice/voice-rollout.js";
 import { hashCustomerCapability } from "./cp2/domains/messaging/shared.js";
 import { createVoiceServices, type VoiceServices } from "./cp2/voice/voice-speech.js";
 import {
@@ -516,8 +518,11 @@ export async function createEdgeDomainRoutes(
     });
     // Speech calls hold no database connection either: the session lookup commits first.
     let voiceServices: VoiceServices = {};
+    // Invalid rollout settings offer calls to no one (logged below) rather than to everyone.
+    let callRollout: VoiceCallRollout = readVoiceCallRollout({ VOICE_CALL_ROLLOUT: "off" });
     try {
       voiceServices = createVoiceServices(process.env);
+      callRollout = readVoiceCallRollout(process.env);
       const pool = edgeDatabase.daemon!.queue;
       if (edgeDatabase.voiceUsage) voiceUsage = edgeDatabase.voiceUsage;
       else if (typeof pool.connect === "function")
@@ -545,6 +550,7 @@ export async function createEdgeDomainRoutes(
         return { accountId: user.accountId ?? user.userId };
       },
       services: () => voiceServices,
+      callRollout,
       ...(voiceUsage ? { usage: voiceUsage } : {}),
       // Fastify logging is off here; one redacted JSON line per call, like the other Edge events.
       trace: (_request, level, line) =>
@@ -569,7 +575,12 @@ export async function createEdgeDomainRoutes(
     });
     await imageReader.ready();
   }
-  const speechRoutes = new Set(["/v1/chat/images/read", voiceTranscribePath, voiceSpeakPath]);
+  const speechRoutes = new Set([
+    "/v1/chat/images/read",
+    voiceTranscribePath,
+    voiceSpeakPath,
+    voiceStatusPath
+  ]);
   const isSpeechRoute = (path: string) =>
     speechRoutes.has(path) || guestVoicePathPattern.test(path);
   /** One attempt's store dependencies: model calls deferred, sends stopped once one is. */

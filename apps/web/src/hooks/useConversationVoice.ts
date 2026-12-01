@@ -9,6 +9,8 @@ import {
   createSpeechSession,
   postVoice
 } from "../messaging/voice-speech";
+import { preferDeviceVoice } from "../messaging/voice-device";
+import { holdReload } from "../reload-guard";
 
 /** Records of ended calls not yet accepted by the server, on this device. */
 export const pendingVoiceCallsKey = "grogoni.voice-calls.pending.v1";
@@ -38,7 +40,8 @@ export function useConversationVoice(input: {
   available: boolean;
   busy: boolean;
   messages: ChatMessage[];
-  send: (text: string) => void;
+  /** Sends an utterance as a message, marked as spoken in this call (SendOptions). */
+  send: (text: string, options: { voiceCall: true; voiceSessionId: string }) => void;
   stopOtherPlayback: () => void;
   /** Sends a record; the default posts it to the API. Injected by tests. */
   saveCall?: (path: string, body: Record<string, unknown>) => Promise<unknown>;
@@ -49,6 +52,7 @@ export function useConversationVoice(input: {
 }) {
   const [state, setState] = useState<ConversationVoiceState>("off");
   const [error, setError] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
   const controller = useRef<ConversationVoice | null>(null);
   const pending = useRef<{ cancelled: boolean; close: () => void } | null>(null);
   const call = useRef<ConversationVoiceModule.ActiveCall | null>(null);
@@ -105,7 +109,9 @@ export function useConversationVoice(input: {
     // This is inside the toggle gesture, so iOS permits subsequent playback on the same element.
     let speech: ReturnType<typeof createSpeechSession>;
     try {
-      speech = createSpeechSession(browserSpeechEnvironment(postVoice));
+      speech = createSpeechSession(browserSpeechEnvironment(postVoice), {
+        preferDevice: preferDeviceVoice()
+      });
     } catch {
       setError(startFailed);
       setState("failed");
@@ -223,7 +229,14 @@ export function useConversationVoice(input: {
     const instance = controller.current;
     const active = call.current;
     if (!instance || !active) return;
-    if (state !== "waiting" && state !== "speaking" && state !== "listening") return;
+    if (
+      state !== "waiting" &&
+      state !== "speaking" &&
+      state !== "listening" &&
+      state !== "user_speaking" &&
+      state !== "muted"
+    )
+      return;
     active.module.routeReplies(input.messages, {
       seen: seen.current,
       spoken: spoken.current,
@@ -233,9 +246,26 @@ export function useConversationVoice(input: {
     });
   }, [input.messages, input.busy, state]);
 
+  const inCall = state !== "off" && state !== "failed";
+  useEffect(() => {
+    if (!inCall) {
+      setMuted(false);
+      return;
+    }
+    // An app update (service worker) waits until the call ends instead of cutting it off.
+    return holdReload();
+  }, [inCall]);
+
   return {
     state,
     error,
+    muted,
+    toggleMute: () => {
+      const instance = controller.current;
+      if (!instance) return;
+      instance.setMuted(!instance.muted);
+      setMuted(instance.muted);
+    },
     enabled: state !== "off" && state !== "failed",
     /** When the call connected (null when there is no call), for the call timer. */
     startedAt: call.current?.startedAt ?? null,

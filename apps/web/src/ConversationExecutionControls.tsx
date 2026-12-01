@@ -4,6 +4,14 @@ import { apiCloudFetch } from "./lib/api";
 import { daemonTaskUpdatedEvent } from "./daemon-chat";
 import { daemonLaneWakeEvent } from "./hooks/useDaemonLane";
 
+const executionStatusText: Readonly<Record<ConversationExecutionSummary["status"], string>> = {
+  queued: "waiting to start",
+  running: "working on it",
+  completed: "done",
+  failed: "could not finish",
+  cancelled: "stopped"
+};
+
 export function DaemonExecutionStatus({
   execution,
   label
@@ -31,11 +39,18 @@ export function DaemonExecutionStatus({
       setBusy(false);
     }
   }
+  // A finished task is the reply itself: "Background task: completed" under every answer is
+  // internal bookkeeping, not something the person needs to read. Waiting, failed and cancelled
+  // tasks stay visible (with Retry where it can help).
+  if (execution.status === "completed") return null;
   return (
     <div className="conversation-execution" role="status">
-      <small>
-        {label}: {execution.status}
-        {execution.errorCode ? ` · ${execution.errorCode}` : ""}
+      <small
+        // The raw error code is for diagnostics (hover, accessibility tree, screenshots shared
+        // with support), never part of the sentence the person reads.
+        title={execution.errorCode ?? undefined}
+      >
+        {label}: {executionStatusText[execution.status]}
       </small>
       {execution.retryable ? (
         <button type="button" disabled={busy} onClick={() => void retry()}>

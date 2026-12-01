@@ -6,6 +6,11 @@ import { readSessionCookie, type Cp2Store } from "../store.js";
 import { voiceAudioDurationSeconds } from "./audio-duration.js";
 import { runWithVoiceUsage, type VoiceUsage } from "./voice-usage.js";
 import {
+  readVoiceCallRollout,
+  voiceCallsEnabledFor,
+  type VoiceCallRollout
+} from "./voice-rollout.js";
+import {
   parseSpeechRequest,
   parseTranscriptionRequest,
   voiceDictationMaxBytes,
@@ -45,6 +50,7 @@ export function createVoiceRateLimiter(input: {
 
 export const voiceTranscribePath = "/v1/voice/transcribe";
 export const voiceSpeakPath = "/v1/voice/speak";
+export const voiceStatusPath = "/v1/voice/status";
 export const guestVoiceTranscribePath = "/public/storefronts/:agentId/voice/transcribe";
 export const guestVoiceSpeakPath = "/public/storefronts/:agentId/voice/speak";
 /** Matches the two guest voice paths with any storefront id. */
@@ -71,6 +77,8 @@ export function registerVoiceRoutes(
     services: () => VoiceServices;
     limits?: VoiceLimits;
     usage?: VoiceUsage;
+    /** Who is offered voice calls (voice-rollout.ts). Default: everyone. */
+    callRollout?: VoiceCallRollout;
     /**
      * Where the per-call trace line goes. Default: the request logger. The Edge app runs Fastify
      * with logging off, so it passes a JSON console line.
@@ -96,6 +104,30 @@ export function registerVoiceRoutes(
     services: options.services,
     ...(options.usage ? { usage: options.usage } : {}),
     ...(options.trace ? { trace: options.trace } : {})
+  });
+  const rollout = options.callRollout ?? readVoiceCallRollout({});
+  /**
+   * POST /v1/voice/status -> { calls, transcription, speech }: what this account is offered. The
+   * app shows the call icon only when `calls` is true. A POST (not a GET) so it is never cached
+   * and rides the Edge API's speech path, which holds no database connection.
+   */
+  app.post(voiceStatusPath, { bodyLimit: 1_024 }, async (request, reply) => {
+    try {
+      const accountId = options.authenticate
+        ? ((await options.authenticate(request))?.accountId ?? null)
+        : (options.store?.getSession(readSessionCookie(request.headers.cookie))?.account.id ??
+          null);
+      if (!accountId) throw new Cp2Error(401, "auth_required", "Authentication is required.");
+      const { transcriber, speaker } = options.services();
+      reply.header("cache-control", "no-store");
+      return {
+        calls: Boolean(transcriber) && voiceCallsEnabledFor(rollout, accountId),
+        transcription: Boolean(transcriber),
+        speech: Boolean(speaker)
+      };
+    } catch (error) {
+      return sendCp2Error(reply, error);
+    }
   });
 }
 
@@ -224,19 +256,26 @@ function registerVoicePair(
         trace(request, "info", {
           event: "voice.transcribed",
           audience,
+          turnId: voiceTurnId(request),
           model: transcriptionModel,
           format: audio.format,
           audioBytes: audio.bytes.length,
+          audioSeconds: measuredSeconds === null ? null : Math.round(measuredSeconds * 100) / 100,
+          language: audio.language ?? "auto",
           transcriptChars: result.text.length,
           ms: Date.now() - started
         });
         reply.header("cache-control", "no-store");
         return { text: result.text, model: result.model };
       } catch (error) {
+        const code = errorCode(error);
         trace(request, "warn", {
           event: "voice.transcribe_failed",
           audience,
-          code: errorCode(error),
+          turnId: voiceTurnId(request),
+          code,
+          stage: voiceFailureStage(code),
+          ...audioShape(request.body),
           ms: Date.now() - started
         });
         return fail(reply, error, "transcribe this recording");
@@ -261,6 +300,7 @@ function registerVoicePair(
       trace(request, "info", {
         event: "voice.spoken",
         audience,
+        turnId: voiceTurnId(request),
         model: speechModel,
         textChars: text.length,
         audioBytes: result.audio.length,
@@ -274,15 +314,50 @@ function registerVoicePair(
         voice: result.voice
       };
     } catch (error) {
+      const code = errorCode(error);
       trace(request, "warn", {
         event: "voice.speak_failed",
         audience,
-        code: errorCode(error),
+        turnId: voiceTurnId(request),
+        code,
+        stage: voiceFailureStage(code),
         ms: Date.now() - started
       });
       return fail(reply, error, "read this aloud");
     }
   });
+}
+
+/**
+ * The client's per-turn correlation id, so one spoken turn can be followed from the browser
+ * through transcription, the agent turn and playback. It rides in x-request-id (already allowed
+ * by every CORS preflight) as "voice-<random>"; anything else is not a voice turn id.
+ */
+export function voiceTurnId(request: FastifyRequest): string | undefined {
+  const value = request.headers["x-request-id"];
+  return typeof value === "string" && /^voice-[A-Za-z0-9_-]{8,80}$/u.test(value)
+    ? value
+    : undefined;
+}
+
+/** Which pipeline stage a failure belongs to, for logs and dashboards (never the message). */
+export function voiceFailureStage(code: string): string {
+  if (code === "auth_required" || code === "customer_capability_invalid") return "auth";
+  if (code === "voice_rate_limited" || code === "voice_quota_exceeded") return "quota";
+  if (code === "voice_unavailable" || code === "CREDENTIAL_MISSING") return "configuration";
+  if (code === "voice_usage_unavailable") return "usage_store";
+  if (code.startsWith("voice_audio_") || code.startsWith("voice_text_")) return "input";
+  if (code === "unexpected") return "server";
+  return "provider";
+}
+
+/** Size and declared type of a refused upload: enough to tell a format defect from noise. */
+function audioShape(body: unknown): Record<string, unknown> {
+  const record = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const contentType =
+    typeof record.contentType === "string" ? record.contentType.split(";")[0]!.slice(0, 40) : null;
+  const base64 = typeof record.audioBase64 === "string" ? record.audioBase64.length : 0;
+  return { contentType, audioBytes: Math.floor((base64 * 3) / 4) };
 }
 
 function errorCode(error: unknown): string {

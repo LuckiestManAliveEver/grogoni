@@ -35,6 +35,9 @@ const { sendFailedNotice } = await import("../apps/web/src/messaging/conversatio
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
+/** About as large as the shortest real MediaRecorder file (tiny files are refused unsent). */
+const recordedAudio = "a".repeat(1024);
+
 function memoryQueue(initial: string | null = null) {
   let value = initial;
   return { read: () => value, write: (next: string | null) => void (value = next) };
@@ -47,7 +50,7 @@ describe("conversation voice hook", () => {
       startedAt: new Date(),
       stream: {} as MediaStream,
       cancel: vi.fn(),
-      stop: vi.fn(async () => new File(["audio"], "note.webm", { type: "audio/webm" }))
+      stop: vi.fn(async () => new File([recordedAudio], "note.webm", { type: "audio/webm" }))
     });
     fakes.record.mockReset().mockImplementation(async () => recording());
     fakes.watch.mockReset().mockImplementation((_stream, callback) => {
@@ -93,7 +96,11 @@ describe("conversation voice hook", () => {
     await act(async () => {
       voice.finishUtterance();
     });
-    expect(send).toHaveBeenCalledWith("One crate");
+    // Each utterance carries the call's id, so it is stored as spoken (content.interaction).
+    expect(send).toHaveBeenCalledWith("One crate", {
+      voiceCall: true,
+      voiceSessionId: expect.stringMatching(/^[A-Za-z0-9_-]{8,80}$/u)
+    });
     expect(voice.state).toBe("waiting");
     await act(async () =>
       root.render(
@@ -109,7 +116,8 @@ describe("conversation voice hook", () => {
     expect(voice.state).toBe("speaking");
     await act(async () => activity("speech"));
     expect(fakes.stop).toHaveBeenCalledOnce();
-    expect(voice.state).toBe("listening");
+    // Interrupted by speech: the person is talking now.
+    expect(voice.state).toBe("user_speaking");
     await act(async () => activity("silence"));
     expect(voice.state).toBe("queued");
     await act(async () => root.render(<Harness busy={false} messages={[]} />));
@@ -140,7 +148,7 @@ describe("conversation voice hook", () => {
       startedAt: new Date(),
       stream: {} as MediaStream,
       cancel: vi.fn(),
-      stop: vi.fn(async () => new File(["audio"], "note.webm", { type: "audio/webm" }))
+      stop: vi.fn(async () => new File([recordedAudio], "note.webm", { type: "audio/webm" }))
     }));
     fakes.watch.mockReset().mockImplementation((_stream, callback) => {
       activity = callback;
@@ -387,6 +395,25 @@ describe("conversation voice hook", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("a reply that arrives after hanging up is never spoken: the chat is back to text", async () => {
+    const t = setup(async () => "How much is rice?");
+    await act(async () => t.root.render(<t.Harness conversationId="chat-a" />));
+    await act(async () => t.voice().toggle());
+    await t.say();
+    expect(t.send).toHaveBeenCalledWith("How much is rice?");
+    await act(async () => t.voice().toggle());
+    expect(t.voice().state).toBe("off");
+    fakes.speak.mockClear();
+    await act(async () =>
+      t.root.render(
+        <t.Harness conversationId="chat-a" messages={[agent("after-1", "Rice is 150.")]} />
+      )
+    );
+    await act(flushAll);
+    expect(fakes.speak).not.toHaveBeenCalled();
+    await act(async () => t.root.unmount());
   });
 
   it("speaks every agent message of a turn, in order, once", async () => {

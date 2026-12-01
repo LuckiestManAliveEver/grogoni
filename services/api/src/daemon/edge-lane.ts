@@ -50,6 +50,14 @@ export interface EdgeDaemonConfig {
   maxActivePerUser: number;
   minUserIntervalMs: number;
   modelId: string | null;
+  /**
+   * Interactive chat replies (a conversation task of kind "reply", not recurring) are due for the
+   * server at once (`server_immediate`) instead of after `takeoverMs`. The open tab still usually
+   * claims first (it is woken when the task is created); the server is the fallback when no tab
+   * does, at the next minute's wake instead of 10 minutes later. DAEMON_CHAT_REPLY_SERVER_IMMEDIATE
+   * =false restores the takeover delay without a deploy.
+   */
+  immediateChatReplies: boolean;
 }
 
 export function readEdgeDaemonConfig(environment: NodeJS.ProcessEnv): EdgeDaemonConfig {
@@ -90,8 +98,16 @@ export function readEdgeDaemonConfig(environment: NodeJS.ProcessEnv): EdgeDaemon
       30 * 86_400_000,
       environment
     ),
-    modelId: environment.PLATFORM_DEFAULT_MODEL_ID?.trim() || null
+    modelId: environment.PLATFORM_DEFAULT_MODEL_ID?.trim() || null,
+    immediateChatReplies: readImmediateChatReplies(environment)
   };
+}
+
+function readImmediateChatReplies(environment: NodeJS.ProcessEnv): boolean {
+  const raw = environment.DAEMON_CHAT_REPLY_SERVER_IMMEDIATE?.trim().toLowerCase();
+  if (raw === undefined || raw === "" || raw === "true") return true;
+  if (raw === "false") return false;
+  throw new Error("DAEMON_CHAT_REPLY_SERVER_IMMEDIATE must be true or false.");
 }
 
 /**
@@ -337,11 +353,18 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
       });
     } else if (!written) report({ type: "wake_hint_unavailable" });
   }
-  /** After a task is re-queued, the server may need it at its next run plus the takeover delay. */
+  /**
+   * After a task is queued or re-queued, the server may need it at its next run plus the takeover
+   * delay, the same rule claim() and nextServerDueAt() apply: none for operator work or a
+   * server_immediate task. (Before 2026-12-01 this added the delay to server_immediate tasks too,
+   * so their wake could sleep for the full takeover delay.)
+   */
   async function lowerHintFor(task: DaemonTask | null) {
     if (task === null || task.status !== "queued") return;
     const due = new Date(task.run_at).getTime();
-    await lowerHint(new Date(due + (task.owner_user_id === null ? 0 : config.takeoverMs)));
+    const delay =
+      task.owner_user_id === null || task.server_immediate === true ? 0 : config.takeoverMs;
+    await lowerHint(new Date(due + delay));
   }
 
   async function ownedClaim(userId: string, id: string, body: Record<string, unknown>) {
@@ -473,7 +496,15 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
         runAt,
         ...(intervalMs === undefined ? {} : { intervalMs }),
         maxAttempts: 3,
-        ownerUserId: userId
+        ownerUserId: userId,
+        // A person is waiting on a chat reply: if no tab of theirs claims it, the server answers at
+        // its next wake rather than after the takeover delay. Reminders and recurring work keep
+        // the delay (nobody is waiting, and the device gets its chance first).
+        ...(config.immediateChatReplies &&
+        conversation?.kind === "reply" &&
+        intervalMs === undefined
+          ? { serverImmediate: true }
+          : {})
       },
       config.maxActivePerUser
     );

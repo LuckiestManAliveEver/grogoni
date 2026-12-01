@@ -627,6 +627,101 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
       expect((await call("session-a", "POST", unpublished, {})).status, unpublished).toBe(0);
   });
 
+  it("a chat reply no tab claims is answered by the server at its next wake, not 10 minutes later", async () => {
+    // 2026-12-01: a reply arrived 12 minutes after its message (takeover delay plus the cron).
+    const conversation = {
+      id: "11111111-1111-4111-8111-111111111111",
+      scope: "test",
+      kind: "reply" as const
+    };
+    await pool.query("update grogoni_internal.daemon_wake set next_due_at=null");
+    const before = Date.now();
+    const reply = (
+      await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:reply-1",
+        message: "How much is sugar?",
+        conversation: { ...conversation, clientMessageId: "reply-1" }
+      })
+    ).json.task.id;
+    expect(
+      (await pool.query("select server_immediate from grogoni_daemon_tasks where id=$1", [reply]))
+        .rows[0].server_immediate
+    ).toBe(true);
+    // The wake hint is lowered to now, so the per-minute check calls the worker right away.
+    const hinted = new Date((await hintRow()).next_due_at).getTime();
+    expect(hinted).toBeGreaterThanOrEqual(before - 1_000);
+    expect(hinted).toBeLessThanOrEqual(Date.now() + 1_000);
+    await pool.query("select public.grogoni_daemon_wake()");
+    expect(await wakeCalls()).toBe(1);
+    // Reminders and plain background tasks keep the takeover delay.
+    const reminder = (
+      await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:reminder-1",
+        message: "Remind me",
+        conversation: { ...conversation, kind: "reminder", clientMessageId: "reminder-1" }
+      })
+    ).json.task.id;
+    const plain = (
+      await call("session-a", "POST", "/v1/daemon/tasks", { key: "plain", message: "plain job" })
+    ).json.task.id;
+    const run = await daemon.runWorker();
+    expect(run).toMatchObject({ claimed: 1, finished: 1 });
+    expect(await daemon.store.get(reply)).toMatchObject({
+      status: "completed",
+      lane: "server",
+      result: { executedBy: "server" }
+    });
+    expect((await daemon.store.get(reminder))?.status).toBe("queued");
+    expect((await daemon.store.get(plain))?.status).toBe("queued");
+    const reminderRunAt = new Date((await daemon.store.get(reminder))!.run_at).getTime();
+    expect(new Date(run.nextServerDueAt!).getTime()).toBeGreaterThanOrEqual(
+      reminderRunAt + 600_000
+    );
+  });
+
+  it("the open tab still claims an immediate chat reply first, and only one lane runs it", async () => {
+    const id = (
+      await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:reply-2",
+        message: "Price of rice?",
+        conversation: {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientMessageId: "reply-2",
+          scope: "test",
+          kind: "reply"
+        }
+      })
+    ).json.task.id;
+    const claim = (await call("session-a", "POST", "/v1/daemon/claims")).json.claim;
+    expect(claim.task.id).toBe(id);
+    // The server finds nothing to take while the browser holds a live lease.
+    expect(await daemon.runWorker()).toMatchObject({ claimed: 0 });
+    expect(calls).toEqual([]);
+  });
+
+  it("DAEMON_CHAT_REPLY_SERVER_IMMEDIATE=false restores the takeover delay for chat replies", async () => {
+    daemon = build({ ...environment, DAEMON_CHAT_REPLY_SERVER_IMMEDIATE: "false" });
+    await pool.query("update grogoni_internal.daemon_wake set next_due_at=null");
+    const before = Date.now();
+    const id = (
+      await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:reply-3",
+        message: "Hello",
+        conversation: {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientMessageId: "reply-3",
+          scope: "test",
+          kind: "reply"
+        }
+      })
+    ).json.task.id;
+    expect(new Date((await hintRow()).next_due_at).getTime()).toBeGreaterThanOrEqual(
+      before + 600_000 - 1_000
+    );
+    expect(await daemon.runWorker()).toMatchObject({ claimed: 0 });
+    expect((await daemon.store.get(id))?.status).toBe("queued");
+  });
+
   it("server lane: operator work at once, a user's task only after the takeover delay", async () => {
     const operator = await daemon.store.enqueue({
       key: "operator",
@@ -1119,8 +1214,15 @@ describe("daemon lane configuration", () => {
       browserLeaseMs: 60_000,
       maxActivePerUser: 20,
       minUserIntervalMs: 900_000,
-      modelId: null
+      modelId: null,
+      immediateChatReplies: true
     });
+    expect(
+      readEdgeDaemonConfig({ DAEMON_CHAT_REPLY_SERVER_IMMEDIATE: "false" }).immediateChatReplies
+    ).toBe(false);
+    expect(() => readEdgeDaemonConfig({ DAEMON_CHAT_REPLY_SERVER_IMMEDIATE: "0" })).toThrow(
+      "DAEMON_CHAT_REPLY_SERVER_IMMEDIATE"
+    );
     expect(() => readEdgeDaemonConfig({ DAEMON_USER_TAKEOVER_MS: "59999" })).toThrow(
       "DAEMON_USER_TAKEOVER_MS"
     );

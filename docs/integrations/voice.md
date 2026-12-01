@@ -32,9 +32,17 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   The chat turns into the call: the composer is replaced by the call panel (the agent's name, the
   call state, a timer, what was last heard, **Interrupt** while the agent speaks, and **End
   call**), and the thread above stays as the live text transcript. A pause after speech ends the
-  recording and sends its transcript as an ordinary text message, so the agent acts on it exactly
-  as on a typed message: the same tools, the same permission checks, and any confirmation card
-  appears in the thread to tap. The reply is spoken and the microphone reopens, until the person
+  recording and sends its transcript as a text message marked as spoken
+  (`content.interaction: { modality: "voice_live", voiceSessionId: <call id> }`, shown as
+  "Spoken in a call"). The agent acts on it like a typed message, with the same agent, model,
+  history, tools and permission checks, and any confirmation card appears in the thread to tap.
+  One difference: because a transcript can mishear an amount or a name ("1,500" as "15,000"), any
+  tool that is not read-only needs that confirmation tap even where a typed request would run at
+  once (for example `product.create` with starting stock). The model is also told the words were
+  transcribed and will be heard: brief plain sentences, and repeat back amounts, quantities and
+  names before any change. The marker is set by the call, never inferred from text; it can only add
+  restrictions, so a client that leaves it out gets typed behaviour. `/skill` commands are not
+  taken from a call. The reply is spoken and the microphone reopens, until the person
   hangs up. When one turn ends with several agent messages (a card, then the answer), each is
   spoken in order. Stand-ins are never spoken: the server turn's "Working on a reply…" and the
   on-device model's "…" before its first words; an on-device reply is spoken sentence by sentence
@@ -47,14 +55,60 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     continues. A message box with text in it stops a call from starting, never one in progress. Speak or tap **Interrupt** during a reply to stop playback and start the next
     turn.
     Completed sentences of a streaming reply are spoken while the agent is still writing.
-  - The call is persistent: a transcription that fails shows "Didn't catch that. Listening
-    again." and listens again; three failures in a row end the call. A failure retrying cannot
-    fix (voice off on the server, offline, today's quota spent) ends it at once with the reason.
-    If no reply text arrives within 120 s of sending (a failed or silent turn), the status shows
-    "No reply arrived. Listening again." and the microphone reopens.
-  - The call ends when the person hangs up, the chat changes, the page is hidden (browsers stop
-    background microphones), or calls stop being possible in the chat (for example, the session
-    ends). It is never on by default.
+  - The call is persistent, and it **says** what went wrong, so nobody has to look at the screen
+    (`apps/web/src/messaging/voice-failure.ts`, `voice-feedback.ts`). Every failed turn gets a
+    category (microphone denied or missing, empty recording, unsupported or unmeasurable audio,
+    no speech, offline, network, signed out, voice service misconfigured, rate limited, quota,
+    provider timeout or failure, usage store, agent timeout, send failed, speech failed). A
+    failure in transit or at the provider sends **the same recording once more** before saying
+    anything (nothing was transcribed or billed, so the person need not repeat). Then the call
+    says a fixed sentence in the chosen language ("I didn't catch that. Could you repeat
+    yourself?", "I've lost the connection. Let me try again.", "I'm having trouble with the voice
+    service.", "Your voice allowance has been reached. You can continue by typing.", "I can't
+    access your microphone. Please check your permissions.", and the Kiswahili equivalents) and
+    shows it. Prompts are spoken by the device's own voice first (instant, free, works offline),
+    by server speech only where the device has none, and never by the model; prompts about the
+    connection or the voice service use the device voice only. The microphone stays closed while
+    a prompt is spoken, so the call can never hear its own prompt as a turn, and prompts never
+    reach the agent. Hearing nothing never ends the call; three other failures in a row do. A
+    failure retrying cannot fix (voice off, signed out, quota) is said, then ends the call with
+    the reason on screen. **Losing the connection does not end the call**: it says "I've lost the
+    connection", lets the microphone go, keeps the unsent recording, and shows "Connection lost ·
+    reconnecting…". When the device is back online it says "We're connected again" and sends that
+    same recording, so nothing has to be repeated. After two minutes offline the call ends with
+    the reason. After 8 s transcribing the call says "I'm still processing
+    what you said."; after 8 s waiting for the agent, "I'm still working on that." (a reply that
+    starts meanwhile cuts the prompt off). If no reply text arrives within 120 s of sending, it
+    says "No reply arrived. I'm listening again." and the microphone reopens.
+  - The call ends when the person hangs up, the chat changes, or calls stop being possible in the
+    chat (for example, the session ends). When the page is hidden the call pauses and lets the
+    microphone go (browsers stop background microphones, and the call never records in the
+    background); it resumes when the page is visible again. It is never on by default.
+  - **States.** Connecting, Listening, "Hearing you…" (speech detected), "Got it…" (transcribing),
+    "Working on it…" (the agent), Speaking, reconnecting, paused, ended. One controller owns them,
+    and every asynchronous callback checks it still belongs to the current call and turn.
+  - **Warm microphone.** A call asks for the microphone once and records each turn on that stream
+    (`startConversationRecording` / `releaseConversationMicrophone` in `voice-note.ts`), instead of
+    asking the browser again every turn: turns start sooner, the recording indicator does not
+    flicker, and low-end phones do less work. A track that dies (headset unplugged, permission
+    revoked) is replaced on the next turn. It is released on hang-up, pause and loss of connection.
+  - **Low-end phones and expensive data** (`voice-device.ts`, reusing the app's capability
+    profile; nothing is stored or sent). Calls record speech-sized Opus: 24 kbps, or 16 kbps on a
+    constrained phone (data saver, 2G, 2 GB of memory or less, 2 cores or fewer), instead of the
+    browser's default of about 128 kbps. Measured in Chromium: 5 s of audio is 80 KB at the
+    default, 15.6 KB at 24 kbps and 10.5 KB at 16 kbps, all measured by the server at 4.98 s.
+    Constrained phones keep the loudness detector (Silero's 15 MB runtime is never loaded) and
+    show no orb animation. On data saver or 2G, replies are read by the device's own voice where
+    it has one (server speech is about 1 MB per 1,000 characters). The orb's animation uses only
+    transform and opacity, so it does not repaint the panel every frame.
+  - **Mute, Type instead.** **Mute** lets the microphone go at once (the browser's indicator turns
+    off) and records nothing; a reply already on its way is still spoken, and the call stays muted
+    until **Unmute**. **Type instead** ends the call and brings the message box back.
+  - **App updates wait.** A new app version (service worker) normally reloads the page at once;
+    during a call the reload waits until the call ends (`reload-guard.ts`).
+  - **Half-duplex where needed.** If the browser reports no echo cancellation on the call's
+    microphone, the call does not listen while the agent speaks (the agent would hear itself);
+    **Interrupt** is then a tap. Otherwise a person can talk over the agent to interrupt it.
   - **Stored as text.** Everything said is already in the thread as text messages (the person's
     words as their messages, the agent's replies as its messages), stored on the server like any
     typed message and on every device. When a call in which something was said ends, for any
@@ -74,7 +128,7 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   - **Hearing when you speak.** A call detects speech with Silero (`@ricky0123/vad-web` 0.0.31's
     real-time detector on `onnxruntime-web` 1.31.1 WebAssembly,
     `apps/web/src/messaging/silero-activity.ts`), which tells speech from noise, music and tones
-    far better than a loudness threshold; a turn ends after 0.8 s of quiet. Its engine and model
+    far better than a loudness threshold. Its engine and model
     (17.2 MB uncompressed: the WebAssembly runtime 14.8 MB, the Silero v5 model 2.3 MB; 5.35 MB to download, measured from production with Brotli: runtime 3.45 MB, model 1.89 MB) are served from our own origin under `/voice-vad/` (copied from `node_modules` at
     build time by `vite.config.ts`, never committed, never precached) and downloaded the first time
     a call starts, then come from the browser cache. The detector's code (23 KB gzipped) loads only
@@ -86,6 +140,21 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     page. `voice.vad.silero` and `voice.vad.fallback` performance marks record which ran. It runs on
     one thread, so it needs no cross-origin isolation, and within the CSP (`script-src 'self'
 'wasm-unsafe-eval'`).
+  - **When a turn ends** (`voice-turn-taking.ts`, both detectors). The pause that ends a turn
+    grows with the utterance: about 0.7 s after a short answer ("Yes", "Hapana"), up to 1.4 s
+    after a long request, so a person pausing to think mid-sentence is not cut off. **Wait before
+    replying** in the call panel scales it (short ×0.75, normal, long ×1.4; remembered on the
+    device as `grogoni.voice.pause`). Silero ends its segment after 0.6 s and the call waits the
+    rest of the pause; speech in between continues the same turn. Under 0.2 s of voiced sound is
+    a blip (a cough, a till drawer), not a turn: the call keeps listening. **Done speaking** ends a
+    turn by hand.
+  - **Noisy shops.** The loudness detector tracks the room's background level while nobody speaks
+    (rising slowly, falling quickly, capped) and needs speech three times above it, with
+    hysteresis so fading syllables stay in the utterance. A quiet room keeps the old floor, so a
+    quiet voice is still heard. While the agent speaks, an interruption must also last 0.25 s,
+    so a burst of echo does not cut the agent off.
+  - The whole recording is uploaded from the moment the microphone opens, so the first syllable is
+    never lost to detection starting up (no separate pre-roll buffer is needed).
   - **Silero listens only while the agent is silent.** It judges whether sound is speech, not how
     loud it is or whose voice it is, so the agent's reply leaking from the speaker into the
     microphone is speech to it, and a person talking over the reply joins the same speech segment.
@@ -100,7 +169,18 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     `LIVE_VOICE=1 pnpm exec playwright test e2e/instant-messaging.spec.ts --grep "Silero hears"`)
     also synthesizes real speech and checks it is heard.
   - The recorder requests echo cancellation; headphones improve interruption detection in noisy
-    environments. Calls need network transcription.
+    environments. Calls need network transcription. A recording under 400 bytes (the recorder
+    stopped before its first audio packet) is not uploaded.
+  - **Language.** A call sends a language hint only when the person chose Kiswahili. With
+    English (the default) the model detects the language, so Kiswahili and English-Kiswahili
+    code-switching are transcribed as spoken rather than forced into English.
+  - **Tracing one turn.** Each turn has a random id (`voice-…`) sent as `x-request-id`. The
+    server's `voice.transcribed` / `voice.transcribe_failed` lines carry it as `turnId`, with the
+    audio's measured seconds, format, language and (for failures) `stage` (`auth`, `quota`,
+    `configuration`, `usage_store`, `input`, `provider`, `server`). The client beacons
+    `voice.transcribe_ms`, `voice.first_audio_ms` (end of speech to the reply's first audio) and
+    `voice.turn_failed` with its category to `/v1/client-timings` under the same id. Never audio,
+    words or an account.
 - **Listen.** Agent replies have a Listen button. Long replies are split at sentence ends
   (900 characters per request). The next part is fetched while the current one plays, so a
   long reply does not pause between parts. Stop ends playback. Only one reply plays at a time.
@@ -108,7 +188,10 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   part: iOS Safari only lets audio play after a network call if the element first played inside
   the tap. If the browser still refuses to play, the rest is read with `speechSynthesis`.
   Markdown, code, tables, HTML tags, link targets, URLs and entities are not read out;
-  `stock_level`, prices (`KES 1,250.50`) and domains stay whole. Listen can start during a
+  `stock_level`, prices (`KES 1,250.50`) and domains stay whole. If server speech fails for a
+  part (any provider error or timeout, not only `voice_unavailable`), or the audio errors while
+  playing, the rest is read by the browser's `speechSynthesis`; playback fails only when neither
+  voice is available, and a call then says on screen that the reply is in the chat. Listen can start during a
   streaming reply; completed sentences play as they arrive and the final answer supplies only
   the unspoken remainder. If the validated answer diverges, playback stops. Browser speech, when used, speaks in 200-character parts (Chrome stops
   reporting the end of longer utterances) with a watchdog, so a part that never reports back
@@ -175,7 +258,13 @@ Play declarations: `docs/android/play-console-submission.md`.
   `audio/x-m4a`, `audio/aac`, `audio/mpeg`, `audio/wav`, `audio/x-wav` or `audio/wave`.
   Codec parameters are allowed.
 - The limits are 4 MiB of audio and 2 minutes. Durable accounting requires a measurable duration;
-  an unmeasurable recording is refused before the provider call. Voice notes likewise require a
+  an unmeasurable recording is refused before the provider call. Duration is read from the
+  container: WebM with unknown-size Segment/Cluster elements in either the 1-byte or Chrome's
+  8-byte form, and fragmented MP4 (Chrome's and Safari's MediaRecorder `audio/mp4`, from
+  `trun`/`tfhd`/`trex` sample durations) as well as ordinary MP4. Real recordings are kept as
+  regression fixtures in `services/api/src/cp2/voice/fixtures/`. Until 2026-12-01 every Chrome
+  recording read as unmeasurable, which broke calls, voice typing and agent voice notes wherever
+  the usage store was on (always, on Edge). Voice notes likewise require a
   measurable duration; see the voice-note section above.
 - `language` is an optional ISO-639-1 code (`en`, `sw`). Without it, the model detects the
   language.
@@ -204,6 +293,17 @@ of their own, so a shop's shared Wi-Fi is not limited as one person; the API-wid
 | 503    | `voice_unavailable`                                                                                                                            | This host has no speech service. The web client falls back to browser speech.                                      |
 | 503    | `voice_usage_unavailable`                                                                                                                      | The usage store is unavailable; the request cannot be completed.                                                   |
 | 502    | `voice_provider_failed`                                                                                                                        | OpenRouter failed. The message is redacted, and `retryable` is set for 429, 5xx, connection failures and timeouts. |
+
+### Who is offered calls
+
+`POST /v1/voice/status` with `{}` returns `{ calls, transcription, speech }` for the signed-in
+account (401 otherwise, `cache-control: no-store`). The app shows the call icon only when
+`calls` is true; a call already running keeps its button so it can be ended. `calls` follows
+`VOICE_CALL_ROLLOUT` and `VOICE_CALL_ACCOUNTS` (`voice-rollout.ts`): percentages use a stable hash
+of the account id, so raising the percentage only adds accounts. It is a rollout control, not a
+permission: a call sends ordinary messages under the usual authorization and confirmations. An
+invalid setting stops the Node API at startup; on Edge it offers calls to no one and logs
+`voice_configuration_invalid`. The app treats a missing route (an older API) as "offered".
 
 ### Voice call records
 
@@ -256,6 +356,8 @@ Set these as Supabase Edge secrets or in the Node API environment:
 | `VOICE_DAILY_SECONDS`       | unlimited                    | Per-account transcription seconds per UTC day.                                                             |
 | `VOICE_DAILY_CHARACTERS`    | unlimited                    | Per-account speech characters per UTC day.                                                                 |
 | `VOICE_TIMEOUT_MS`          | `30000`                      | 1000 to 35000 (the web client waits 45 s; a connect retry can add 10 s).                                   |
+| `VOICE_CALL_ROLLOUT`        | `on`                         | Who is offered voice calls: `on`, `off` (kill switch, no deploy) or a stable percentage such as `10%`.     |
+| `VOICE_CALL_ACCOUNTS`       | none                         | Comma-separated account ids always offered calls (test accounts), unless the rollout is `off`.             |
 
 If any of these is invalid, the Node API stops at startup. The Edge API logs
 `voice_configuration_invalid` and answers `voice_unavailable`; chat keeps working.
@@ -291,6 +393,19 @@ minute limits and are not charged to an account's daily quota.
   not an instruction to the agent until they send it.
 
 ## Eval
+
+**Human speech (release gate).** `pnpm eval:voice:human --recordings DIR` transcribes consented
+recordings of real people, sent exactly as a call sends them, and scores them twice: word error
+rate, and separately the commerce-critical entities (amounts, quantities with units, and named
+people or shops). These are read in English and Kiswahili numerals, including agreement forms,
+so "magunia mawili kwa shilingi elfu sita" is two bags for 6,000. Every manifest entry needs a
+consent record (`purpose: "grogoni-voice-eval"`) or it is refused. To pass, mean WER must be at
+most 0.15 overall and per language, and every amount and quantity must be right: "KES 1,500"
+heard as "KES 15,000" fails the run whatever the WER. Reports give ids, scores and the critical
+values, never the words or names. With `--transcripts heard.json` it scores transcripts made
+elsewhere, with no key and no upload. Recordings never go in the repository.
+
+**Synthetic round trip.**
 
 `pnpm eval:voice` (billed, about $0.01 a run) works like this:
 

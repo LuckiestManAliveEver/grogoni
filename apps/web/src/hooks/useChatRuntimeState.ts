@@ -75,6 +75,7 @@ import {
   appendAttachmentSummary,
   appendExtractedDocumentContent,
   chatAttachmentsToConversationAttachments,
+  outgoingTextContent,
   createAttachmentOnlyMessage,
   createClientMessageId,
   getConversationEncryptionDevices,
@@ -1198,13 +1199,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       }
     }
     let localFallbackStatus: string | null = null;
-    let messageContent: ConversationMessageContent = {
-      type: "text",
-      text: message,
-      ...(attachments.length > 0
-        ? { attachments: chatAttachmentsToConversationAttachments(attachments) }
-        : {})
-    };
+    let messageContent = outgoingTextContent(message, attachments, options);
     if (hasAccountRecipient && activeConversationId !== null) {
       try {
         const devices = await getConversationEncryptionDevices(activeConversationId);

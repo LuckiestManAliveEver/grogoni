@@ -5,6 +5,7 @@ import { registerOfflineRuntimeRoutes } from "./offline-runtime-routes.js";
 import { registerChatImageRoutes } from "./chat-image-routes.js";
 import { registerGuestVoiceRoutes, registerVoiceRoutes } from "./voice/voice-routes.js";
 import { createVoiceServices, type VoiceServices } from "./voice/voice-speech.js";
+import { readVoiceCallRollout } from "./voice/voice-rollout.js";
 import type { VoiceUsage } from "./voice/voice-usage.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { BusinessPermission } from "@grogoni/business-core";
@@ -357,6 +358,8 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
   registerVoiceRoutes(app, {
     store,
     services: () => voiceServices,
+    // Read once at registration too: an invalid rollout stops the Node API at startup.
+    callRollout: readVoiceCallRollout(process.env),
     ...(options.voiceUsage ? { usage: options.voiceUsage } : {})
   });
   registerGuestVoiceRoutes(app, {

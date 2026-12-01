@@ -98,7 +98,12 @@ content_type_invalid` (not `application/json`).
      and one attempt is spent.
 3. **Server takeover.** If nobody runs it, the server lane may take a user's task once it has
    waited 10 minutes past its due time (or past an abandoned lease). Operator tasks are due for
-   the server immediately.
+   the server immediately, and so are a person's **chat replies** (a conversation task of kind
+   `reply`, not recurring): they are created `server_immediate`, so when no tab claims one the
+   server answers at the next minute's wake instead of 10 minutes later. The tab is woken when
+   the reply is submitted and almost always claims it first; the claim is exclusive, so only one
+   lane ever runs it. Reminders and other background tasks keep the 10-minute takeover.
+   `DAEMON_CHAT_REPLY_SERVER_IMMEDIATE=false` turns this off.
 4. **Settled.** Success completes the task, or re-queues it at `now + intervalMs` for recurring
    work. A retryable failure backs off and retries (3 attempts). User results have one shape:
    `{ text, modelId, executedBy: "device" | "server" }`, and `lane` records who claimed it. A
@@ -118,7 +123,8 @@ With no app open anywhere and nothing due, nothing runs and Neon can suspend.
 The hint is kept conservative. It can wake a run for nothing, but it can never sleep through work:
 
 - Whenever a task is queued or re-queued, the API **lowers** the hint to when the server would
-  next need it (immediately for operator work, due time + 10 minutes for a user's), retrying once.
+  next need it (immediately for operator work and `server_immediate` tasks, due time + 10 minutes
+  for other user tasks), retrying once.
   Lowering bumps a version number.
 - Each worker run reads the version first, works, computes the true next due time from Neon, and
   writes it **only if the version is unchanged**. If new work landed meanwhile, the lower value
@@ -205,6 +211,7 @@ with the reason. Every other route keeps working.
 | `OPENROUTER_API_KEY`, `PLATFORM_DEFAULT_MODEL_ID` | none     | Required for agent tasks. Without them, `POST /v1/daemon/tasks` answers 503 `daemon_server_lane_unavailable` (the server must always be able to finish a user's task).                                                                                                                                             |
 | `DAEMON_SERVICE_TOKEN`                            | none     | Enables `/internal/daemon/*` (at least 32 characters). Without it those routes answer 404.                                                                                                                                                                                                                         |
 | `DAEMON_USER_TAKEOVER_MS`                         | `600000` | How long a user's due task waits for their browser (60000 to 86400000). The Node daemon reads it too.                                                                                                                                                                                                              |
+| `DAEMON_CHAT_REPLY_SERVER_IMMEDIATE`              | `true`   | `true` or `false`. Chat replies (conversation tasks of kind `reply`, not recurring) are due for the server at once instead of after the takeover delay. `false` gives them the takeover delay again. Applies to tasks created after the change.                                                                    |
 | `DAEMON_EDGE_RUN_BUDGET_MS`                       | `120000` | Longest server-lane run (10000 to 140000).                                                                                                                                                                                                                                                                         |
 | `DAEMON_EDGE_TASK_TIMEOUT_MS`                     | `60000`  | One task's model call, server lane and `/execute` (5000 to the smaller of budget minus 5000 and 120000).                                                                                                                                                                                                           |
 | `DAEMON_BROWSER_LEASE_MS`                         | `60000`  | A browser claim's lease (15000 to 300000).                                                                                                                                                                                                                                                                         |

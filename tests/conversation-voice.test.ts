@@ -108,7 +108,8 @@ describe("hands-free voice conversation", () => {
     await flush();
     f.activity("speech");
     expect(f.stopSpeech).toHaveBeenCalledOnce();
-    expect(f.states.at(-1)).toBe("listening");
+    // Interrupted by speech: the person is talking now.
+    expect(f.states.at(-1)).toBe("user_speaking");
     f.send.mockReturnValueOnce(false);
     f.activity("silence");
     await flush();

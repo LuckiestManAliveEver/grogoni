@@ -348,7 +348,7 @@ export function ChatSurface({
     available: conversationVoiceAvailable,
     busy: isSending || isBrowserGenerating,
     messages,
-    send: (text) => onSend(text, "grogoni", undefined, undefined, { voiceCall: true }),
+    send: (text, options) => onSend(text, "grogoni", undefined, undefined, options),
     stopOtherPlayback: () => {
       if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
     }
