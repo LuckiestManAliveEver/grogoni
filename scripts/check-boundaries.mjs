@@ -240,7 +240,8 @@ const lineBudgets = new Map([
   // smsFallbackRecipient into useChatComposerState is cohesive with the surrounding composer
   // wiring (see docs/messaging/cross-device-sms.md), not worth splitting out on its own.
   // +1 (2026-12-02): the thread agent's names reach the voice call so "<name>, hang up" ends it.
-  ["apps/web/src/ChatSurface.tsx", 1201],
+  // +4 (2026-12-02): the marketplace ads strip beside the home suggestion chips.
+  ["apps/web/src/ChatSurface.tsx", 1205],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).

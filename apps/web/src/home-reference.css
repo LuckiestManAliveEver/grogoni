@@ -253,3 +253,49 @@
   border-right: 2px solid currentColor;
   transform: rotate(45deg);
 }
+/* Marketplace ads (MarketplaceAdsStrip): a quiet, scrollable row apart from the shop's own content. */
+.marketplace-ads {
+  flex-shrink: 0;
+  padding: 0 16px 8px;
+}
+.marketplace-ads-heading {
+  margin: 0 0 6px;
+  color: var(--grogoni-ink-faint);
+  font-size: 12px;
+}
+.marketplace-ads ul {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+.marketplace-ad {
+  display: grid;
+  flex-shrink: 0;
+  gap: 2px;
+  min-width: 150px;
+  max-width: 200px;
+  padding: 8px 10px;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.marketplace-ad a {
+  display: grid;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+.marketplace-ad strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.marketplace-ad .marketplace-ad-seller {
+  color: var(--grogoni-ink-faint);
+  font-size: 12px;
+}
