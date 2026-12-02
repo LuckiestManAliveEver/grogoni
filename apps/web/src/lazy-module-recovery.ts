@@ -20,6 +20,7 @@ export const agentProfileModuleKeys = {
 
 /** Lazy panels and cards of the owner app (apps/web/src/grogoni-application-shared.ts). */
 export const ownerModuleKeys = {
+  preparingSendsTake: "preparing-sends-take",
   inventoryTaskCard: "inventory-task-card",
   productCaptureItemsCard: "product-capture-items-card",
   productManagementCard: "product-management-card",
@@ -45,6 +46,7 @@ export const workspaceModuleKeys = {
   ownerWorkspace: "owner-workspace",
   shopHub: "shop-hub",
   catalogue: "workspace-catalogue",
+  homeMarketplace: "home-marketplace",
   phoneContacts: "phone-contacts",
   connectionRequests: "connection-requests",
   supplierSurface: "workspace-suppliers",

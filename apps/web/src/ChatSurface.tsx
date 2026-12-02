@@ -3,7 +3,7 @@ import { DiscussionMembersButton } from "./DiscussionMembersButton";
 import { RegenerateMenuItem, ReplyVersionRow, useReplyVersions } from "./features/reply-versions";
 import { useMobileChatNavigation } from "./hooks/useMobileChatNavigation";
 import { HomeSuggestionChips } from "./HomeSuggestionChips";
-import { HomeMarketplace } from "./MarketplaceOnboardingCard";
+import { HomeMarketplace } from "./HomeMarketplaceSlot";
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CountryCode } from "libphonenumber-js";
 import type { Scope } from "@grogoni/offline-runtime";
