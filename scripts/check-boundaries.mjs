@@ -263,7 +263,10 @@ const lineBudgets = new Map([
   // keeps only the call, the two places it narrows (tools, retrieved records) and its telemetry.
   // +4 (2026-12-02): storedAgentProfileRole, read by Grogoni Shop provisioning to replace an
   // older profile of the marketplace agent.
-  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4024],
+  // +39 (2026-12-02) for standing delegations: rules, validation and audit payload live in
+  // standing-delegations.ts; the store keeps the save hook, its audit event and the planner check
+  // that must sit beside the existing confirmation gates.
+  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4063],
   ["services/api/src/cp2/domains/agent-runtime/domain-deps.ts", 325],
   ["services/api/src/cp2/domains/agent-runtime/runtime-context.ts", 300],
   ["services/api/src/cp2/domains/agent-runtime/runtime-model-routing.ts", 550],

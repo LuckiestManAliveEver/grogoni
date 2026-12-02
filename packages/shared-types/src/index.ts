@@ -4542,6 +4542,8 @@ export interface RuntimeChannelDelegation {
 }
 export interface RuntimePlannedAction {
   channelDelegation?: RuntimeChannelDelegation;
+  /** Set when an owner's standing delegation authorized this action without a confirmation. */
+  standingDelegationId?: string;
   portableSkill?: { id: string; version: number; digest: string };
   id: string;
   toolName: RuntimeToolName;
@@ -4815,6 +4817,25 @@ export interface AgentInstructions {
   customerDataRecommendationsAllowed: boolean;
   catalogueModificationAllowed: boolean;
   externalMessagingAllowed: boolean;
+  /**
+   * Owner-granted standing authority: the agent may run these confirmation-gated tools without
+   * asking each time, within limits and until expiry. Enforced by the API planner
+   * (services/api/src/cp2/domains/agent-runtime/standing-delegations.ts).
+   */
+  standingDelegations?: AgentStandingDelegation[];
+}
+
+export interface AgentStandingDelegation {
+  id: string;
+  toolName: RuntimeToolName;
+  /** Largest price, amount, total or cost allowed in one call; null means no amount limit. */
+  maxAmount: number | null;
+  /** Largest quantity allowed in one call; null means no quantity limit. */
+  maxQuantity: number | null;
+  expiresAt: string;
+  /** Server-stamped: the user who saved the grant, and when. */
+  grantedBy: string;
+  grantedAt: string;
 }
 
 export interface AgentContextAccessRules {

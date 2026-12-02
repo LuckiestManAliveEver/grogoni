@@ -1,0 +1,83 @@
+# Grogoni unified production checklist
+
+Branch `claude/grogoni-unified-production-in81kn`, baseline commit `08cda44` (2026-12-02).
+Legend: **Implemented** (code on the branch), **Tested** (automated tests on this branch, including
+the PostgreSQL 16 lane), **Deployed**, **Verified in production**. Nothing on this branch is
+deployed or verified in production yet: that needs the owner actions at the end.
+
+## Baseline (before any change)
+
+- `pnpm typecheck`: passed.
+- `vitest run`: 4951 passed, 418 skipped (PostgreSQL lanes without a database), and 1 failed.
+  The failure is `tests/computer-runtime-browser.integration.test.ts`, which cannot start
+  Chromium in this container. It is unrelated and still fails the same way.
+- Production path: Vercel PWA → Supabase Edge function (`supabase/functions/api`, bundling
+  `services/api` domains) → Neon PostgreSQL. Supabase Cron wakes the server daemon lane every
+  minute.
+
+## Phase status
+
+| Phase                                  | Status                      | Evidence                                                                                                                                                                                                                               |
+| -------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 Audit and checklist                  | Done                        | This file                                                                                                                                                                                                                              |
+| 1 Message latency (~90 s)              | Implemented, tested         | `1586eb6`; `services/api/src/daemon/edge-lane.test.ts` (PG)                                                                                                                                                                            |
+| 2 Agent execution, delegated authority | Partly implemented, tested  | Standing delegations: `docs/agents/delegated-authority.md`, `tests/standing-delegations.test.ts`                                                                                                                                       |
+| 3 Voice call lifecycle (end call)      | Implemented, tested         | `5308dbd`; `tests/voice-call-end.test.ts`                                                                                                                                                                                              |
+| 4 Agent identity and name in voice     | Implemented, tested         | `5308dbd`; identity rules in `agent-business-runtime.ts`                                                                                                                                                                               |
+| 5 Grogoni Shop (@grogoni)              | Implemented, tested         | `bc67658`; `tests/system-shop*.test.ts` (PG and Edge PG)                                                                                                                                                                               |
+| 6 Shared marketplace inventory         | Existing only               | The catalogue sharing that existed before this branch (`catalogue.marketplace.import`, the seed catalogue). Nothing new.                                                                                                               |
+| 7–8 Onboarding, provisioning, handover | Not implemented             | —                                                                                                                                                                                                                                      |
+| 9 Marketplace advertising statuses     | Implemented, tested         | `72b0baf`; `docs/marketplace/advertising.md`; `tests/marketplace-ads*.test.ts` (PG)                                                                                                                                                    |
+| 10 Macro / micro separation            | Partly (by existing design) | Grogoni Shop's agent has marketplace-level-only rules and a public descriptor declaring `no_shop_management` and `no_private_shop_records`. No new enforcement beyond the existing per-business authorization.                         |
+| 11 PWA and security hardening          | Not implemented as a phase  | New surfaces were hardened individually: reserved names and handles, server-stamped grants, public routes that return storefront-public fields only.                                                                                   |
+| 12 End-to-end tests                    | Per phase only              | API-level and PostgreSQL tests above. No browser end-to-end run: Chromium cannot launch in this container.                                                                                                                             |
+| 13 Deployment and observability docs   | Done for shipped phases     | Deploy and rollback below. New log and audit events: `chat_reply_dispatched`, `system_shop.identity_migrated` / `identity_conflict`, `agent_profile.standing_delegations_changed`, and telemetry `authorization: standing_delegation`. |
+
+## Root causes found
+
+1. **About 90 s replies.** A chat reply that no open tab claimed waited for the next per-minute
+   cron wake of the server lane, then paid a cold start, then the model call. Fix: the isolate that
+   accepted the message runs it itself after a 3 s grace period (`DAEMON_CHAT_REPLY_GRACE_MS`),
+   using `waitUntil`. A tab that claims it first still wins. The web app polls a fresh reply every
+   1.5 s for 20 s.
+2. **"The agent says it will do it but nothing happens".**
+   - "My Assistant" (Grogoni Daemon) conversations run the model with chat only and no tools
+     (`services/api/src/daemon/executor.ts`), so they can only describe actions.
+   - In shop threads, 18+ tools need a confirmation on every call.
+   - Fixed: standing delegations remove the second problem for bounded tools.
+   - Still open: the first. Today the bridge is `/business <id> /skill …`.
+3. **Calls could not be ended by voice.** No closing-intent detection existed. Fixed with
+   English, Kiswahili and Sheng closings, accepted only when the whole utterance is a closing.
+4. **Identity drift.** The agent did not treat its own name in a transcript as being addressed,
+   and nothing told it that its identity cannot be overwritten. Both are now identity rules.
+
+## Deploy (owner action; requires authorization)
+
+1. Before deploying, check that no merchant shop already uses the new ID:
+   `select id, name from businesses where grogoni_id = 'grogoni.grogoni';`
+   It should return no rows, or only Grogoni Shop's own business ID. If another shop holds it, the
+   migration keeps the old ID and logs `system_shop.identity_conflict`. Nothing breaks.
+2. Apply migration `infra/db/migrations/146_marketplace_ad_cycles.sql` (additive: one new table).
+3. Deploy the Supabase Edge function `api`, then the web app (Vercel).
+4. Optional: set `DAEMON_CHAT_REPLY_GRACE_MS` (default 3000).
+
+No destructive migration is included. The Grogoni Shop rename happens in place on first
+provisioning and records the old ID in `grogoniIdHistory`, so old links resolve.
+
+## Rollback
+
+- Code: redeploy the previous Edge function and web build.
+  - The ads strip hides itself on 404.
+  - Stored delegations are ignored by old code, which keeps asking for confirmation.
+- Database: `infra/db/rollbacks/146_marketplace_ad_cycles.down.sql`.
+- Grogoni Shop's identity: see `services/api/src/cp2/domains/system-shop/README.md`.
+
+## Verify after deploy (owner)
+
+- Send a message in a My Assistant thread with no other tab open. The reply should arrive within
+  seconds, and the logs should show `chat_reply_dispatched`.
+- `GET /public/marketplace-agent` should return Grogoni Shop. `/s/grogoni.janes-shop` should
+  redirect to it.
+- `GET /public/marketplace-ads` should return at most 10 ads, the same ones for the rest of the
+  12-hour cycle.
+- In a call, say "kwaheri". The call should end after a short spoken farewell.

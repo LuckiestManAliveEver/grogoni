@@ -1101,7 +1101,10 @@ export function cloneAgentInstructions(value: AgentInstructions): AgentInstructi
     customerPrivacyRules: [...value.customerPrivacyRules],
     escalationRules: [...value.escalationRules],
     restrictedActions: [...value.restrictedActions],
-    ownerApprovalRequiredFor: [...value.ownerApprovalRequiredFor]
+    ownerApprovalRequiredFor: [...value.ownerApprovalRequiredFor],
+    ...(value.standingDelegations
+      ? { standingDelegations: value.standingDelegations.map((item) => ({ ...item })) }
+      : {})
   };
 }
 
