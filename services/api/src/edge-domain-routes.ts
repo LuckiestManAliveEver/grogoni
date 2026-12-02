@@ -1421,14 +1421,18 @@ export async function createEdgeDomainRoutes(
              exists (select 1 from cp2_shop_presences where entity_id = $1
                and record->>'status' = 'online' and record->>'catalogueShareable' = 'true'
                and record->>'category' = $4)
-             and exists (select 1 from cp2_agent_profiles where entity_id = $1)
+             and exists (select 1 from cp2_agent_profiles where entity_id = $1
+               and record->>'role' = $6)
+             and exists (select 1 from businesses where id = $1::uuid and name = $5)
              and exists (select 1 from business_memberships where business_id = $1::uuid
                and user_id = $2::uuid and role = 'owner') as ready`,
         [
           systemShop.businessId,
           systemShop.userId,
           seedCatalogue.version,
-          systemShop.directoryCategory
+          systemShop.directoryCategory,
+          systemShop.name,
+          systemShop.agentRole
         ]
       );
       const row = result.rows[0];

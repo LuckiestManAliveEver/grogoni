@@ -802,6 +802,8 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "PUT", path: "/account/phone", websocket: false },
   { method: "PUT", path: "/account/display-name", websocket: false },
   { method: "POST", path: "/roles/check", websocket: false },
+  { method: "GET", path: "/public/marketplace-agent", websocket: false },
+  { method: "HEAD", path: "/public/marketplace-agent", websocket: false },
   { method: "GET", path: "/public/storefronts", websocket: false },
   { method: "HEAD", path: "/public/storefronts", websocket: false },
   { method: "GET", path: "/public/storefronts/:agentId", websocket: false },

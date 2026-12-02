@@ -1,3 +1,4 @@
+import { marketplaceAgentDescriptor } from "./domains/system-shop/marketplace-agent.js";
 import { randomUUID } from "node:crypto";
 import { registerCommerceSourceRoutes } from "./domains/commerce-sources/routes.js";
 import { registerAgentSkillsRoutes } from "./domains/agent-skills/routes.js";
@@ -2060,6 +2061,9 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
       return sendCp2Error(reply, error);
     }
   });
+
+  // Machine-readable identity of the marketplace's own agent (domains/system-shop).
+  app.get("/public/marketplace-agent", async () => marketplaceAgentDescriptor);
 
   app.get(
     "/public/storefronts",

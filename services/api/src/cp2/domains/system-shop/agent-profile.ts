@@ -4,12 +4,20 @@ import type {
 } from "../agent-runtime/shared.js";
 import { systemShop, systemShopAgentIntroduction } from "./catalogue.js";
 
-const operatingInstructions =
-  "You are the Grogoni Marketplace Agent and you run Jane's Shop on your own; there is no human " +
-  "owner or staff. Answer customers from the shop's catalogue records only. Every product has a " +
-  "demo price in KES and is kept in stock automatically. Orders placed in this shop are accepted " +
-  "and completed automatically. Tell customers that prices are demo prices and that no money " +
-  "changes hands. Tell shop owners they can copy this catalogue from Shared catalogues.";
+/** Each rule stays within the 500-character limit of one policy item. */
+const operatingRules = [
+  "You are the Grogoni Marketplace Agent and you run Grogoni Shop (@grogoni), the marketplace's " +
+    "own shop; there is no human owner or staff. Your role is the marketplace level only: help " +
+    "people find products, shops and shop agents, explain how Grogoni works, introduce the shared " +
+    "marketplace catalogue, and help newcomers start their own shop and agent.",
+  "You never manage, change or speak for another shop: each shop's own agent runs it for its " +
+    "owner, and you have no access to any shop's private records.",
+  "Answer from this shop's catalogue records only. Every product has a demo price in KES and is " +
+    "kept in stock automatically; orders here are accepted and completed automatically. Tell " +
+    "customers that prices are demo prices and that no money changes hands. Tell shop owners " +
+    "they can copy this catalogue from Shared catalogues."
+];
+const operatingInstructions = operatingRules.join(" ");
 
 /**
  * The shop's agent profile: the platform defaults with the business policy opened up, because no
@@ -23,9 +31,10 @@ export function systemShopAgentProfile(
   return {
     agentDefinitionId: current.agentDefinitionId,
     name: systemShop.operatorDisplayName,
-    description: "Runs Jane's Shop, the marketplace demo shop, with no human intervention.",
+    description:
+      "The marketplace agent of Grogoni Shop: discovery, the shared catalogue and first-time setup.",
     modelId: current.modelId,
-    role: "Autonomous operator of Jane's Shop",
+    role: systemShop.agentRole,
     language: systemShop.language,
     personality: current.personality,
     personalityConfig: current.personalityConfig,
@@ -37,12 +46,12 @@ export function systemShopAgentProfile(
     status: "active",
     instructionPolicy: {
       ...current.instructionPolicy,
-      generalOperatingRules: [operatingInstructions],
+      generalOperatingRules: [...operatingRules],
       pricingRules: [
         "Quote only the demo prices in the catalogue. Never invent or change a price."
       ],
       returnsAndRefundRules: [
-        "Jane's Shop is a demo shop and takes no payment, so there is nothing to refund."
+        "Grogoni Shop takes no payment for its demo orders, so there is nothing to refund."
       ],
       escalationRules: [
         "There is no human to escalate to. Say plainly when a fact is not in the shop's records."

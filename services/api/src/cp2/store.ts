@@ -184,6 +184,7 @@ import {
   hashMatches,
   hashOtp,
   isReservedGrogoniHandle,
+  impersonatesMarketplaceShopName,
   suffixableReservedGrogoniHandles,
   isGrogoniStorefrontId,
   maximumGrogoniHandleLength,
@@ -2450,6 +2451,34 @@ export class Cp2Store {
         this.shopPresences.set(presence.businessId, presence);
       },
       hasAgentProfile: (businessId) => this.agentRuntimeDomain.hasStoredAgentProfile(businessId),
+      agentProfileRole: (businessId) => this.agentRuntimeDomain.storedAgentProfileRole(businessId),
+      migrateIdentity: ({ businessId, name, grogoniId, actorId, now }) => {
+        const business = this.requireBusiness(businessId);
+        if (business.grogoniId !== grogoniId) {
+          const historyEntryId = randomUUID();
+          this.grogoniIdHistory.set(historyEntryId, {
+            id: historyEntryId,
+            businessId,
+            grogoniId: business.grogoniId,
+            releasedAt: null,
+            createdAt: now.toISOString()
+          });
+        }
+        this.businesses.set(businessId, { ...business, name, grogoniId });
+        this.recordAuditEvent({
+          type: "system_shop.identity_migrated",
+          aggregateType: "business",
+          aggregateId: businessId,
+          actorId,
+          occurredAt: now.toISOString(),
+          payload: {
+            previousName: business.name,
+            name,
+            previousGrogoniId: business.grogoniId,
+            grogoniId
+          }
+        });
+      },
       installAgentProfile: ({ businessId, actorId, now }) => {
         this.agentRuntimeDomain.installTrustedAgentProfile({
           businessId,
@@ -4349,6 +4378,13 @@ export class Cp2Store {
         400,
         "business_name_invalid",
         "Business name must be at least 2 characters."
+      );
+    }
+    if (impersonatesMarketplaceShopName(name)) {
+      throw new Cp2Error(
+        409,
+        "business_name_reserved",
+        "This name belongs to Grogoni Shop, the marketplace's own shop. Choose another name."
       );
     }
 

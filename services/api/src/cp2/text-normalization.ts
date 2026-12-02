@@ -137,7 +137,12 @@ export const reservedGrogoniHandles: ReadonlySet<string> = new Set([
   "staging",
   "status",
   "support",
-  // Jane's Shop, the marketplace demo shop (domains/system-shop).
+  // Grogoni Shop (@grogoni), the marketplace's own shop, and its former handle (domains/system-shop).
+  "grogoni",
+  "grogoni-shop",
+  "grogonishop",
+  "grogoni-official",
+  "grogoni-marketplace",
   "janes-shop"
 ]);
 
@@ -239,4 +244,68 @@ export function otpHmacSecret(): string {
  */
 export function hashMatches(actual: string, expected: string): boolean {
   return timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+}
+
+/** Look-alike characters folded before comparing a shop name to the marketplace's own. */
+const confusableLetters: Readonly<Record<string, string>> = {
+  "0": "o",
+  "1": "i",
+  "!": "i",
+  "|": "i",
+  а: "a",
+  о: "o",
+  ο: "o",
+  р: "p",
+  е: "e",
+  і: "i",
+  ı: "i",
+  ι: "i",
+  ѕ: "s",
+  һ: "h",
+  ɡ: "g",
+  ԍ: "g"
+};
+
+/** Words that do not make a shop name different from the marketplace's own ("Grogoni Official"). */
+const marketplaceNameDecorations = new Set([
+  "the",
+  "official",
+  "shop",
+  "store",
+  "duka",
+  "market",
+  "marketplace",
+  "agent",
+  "support",
+  "team",
+  "help",
+  "admin",
+  "hq",
+  "platform",
+  "app",
+  "ai",
+  "ltd",
+  "limited",
+  "inc",
+  "kenya",
+  "ke"
+]);
+
+/**
+ * Whether a shop display name would pass for Grogoni Shop, the marketplace's own shop: "Grogoni",
+ * "Grogoni Shop", "The Official GROGONI Store", "Gr0g0ni Shop", "Grоgoni" with a Cyrillic о, or
+ * "Grogoni-Shop". Names that only contain the word among others ("Grogoni Rice") stay allowed.
+ */
+export function impersonatesMarketplaceShopName(name: string): boolean {
+  const folded = [...name.normalize("NFKC").toLowerCase()]
+    .map((character) => confusableLetters[character] ?? character)
+    .join("")
+    .normalize("NFKD")
+    .replace(/\p{Mark}+/gu, "")
+    .replace(/['’`]/gu, "");
+  const meaningful = folded
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word !== "" && !marketplaceNameDecorations.has(word));
+  const joined = meaningful.join("");
+  return joined === "grogoni" || joined === "grogonishop";
 }

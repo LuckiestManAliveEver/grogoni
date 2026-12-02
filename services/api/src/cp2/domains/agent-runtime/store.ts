@@ -1095,6 +1095,10 @@ export class AgentRuntimeDomain {
     return this.agentProfiles.has(businessId);
   }
 
+  storedAgentProfileRole(businessId: string): string | undefined {
+    return this.agentProfiles.get(businessId)?.role;
+  }
+
   private applyAgentProfile(input: {
     businessId: string;
     profile: BusinessAgentProfileInput;

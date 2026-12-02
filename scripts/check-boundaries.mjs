@@ -239,7 +239,8 @@ const lineBudgets = new Map([
   // Bumped for the offline human-chat SMS fallback: passing the selected human recipient's
   // smsFallbackRecipient into useChatComposerState is cohesive with the surrounding composer
   // wiring (see docs/messaging/cross-device-sms.md), not worth splitting out on its own.
-  ["apps/web/src/ChatSurface.tsx", 1200],
+  // +1 (2026-12-02): the thread agent's names reach the voice call so "<name>, hang up" ends it.
+  ["apps/web/src/ChatSurface.tsx", 1201],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).
@@ -259,7 +260,9 @@ const lineBudgets = new Map([
   // audience decision it replaces, so the checks cannot be skipped by another entry point.
   // +5 (2026-12-01) for the conversational fast path: the decision lives in fast-path.ts; the turn
   // keeps only the call, the two places it narrows (tools, retrieved records) and its telemetry.
-  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4020],
+  // +4 (2026-12-02): storedAgentProfileRole, read by Grogoni Shop provisioning to replace an
+  // older profile of the marketplace agent.
+  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4024],
   ["services/api/src/cp2/domains/agent-runtime/domain-deps.ts", 325],
   ["services/api/src/cp2/domains/agent-runtime/runtime-context.ts", 300],
   ["services/api/src/cp2/domains/agent-runtime/runtime-model-routing.ts", 550],

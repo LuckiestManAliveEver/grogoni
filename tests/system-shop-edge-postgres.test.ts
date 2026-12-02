@@ -120,6 +120,44 @@ describe.skipIf(!databaseUrl)("Jane's Shop through the Edge runtime on PostgreSQ
         seedCatalogue.products.length
       );
 
+      // 2026-12-02 migration: a shop still under its old identity (Jane's Shop,
+      // grogoni.janes-shop, older agent role) is renamed in place by the next isolate.
+      await pool.query(
+        "update businesses set name = 'Jane''s Shop', grogoni_id = 'grogoni.janes-shop' where id = $1",
+        [systemShop.businessId]
+      );
+      await pool.query(
+        `update cp2_agent_profiles set record = jsonb_set(record, '{role}', '"Autonomous operator of Jane''s Shop"')
+         where entity_id = $1`,
+        [systemShop.businessId]
+      );
+      const migrating = await createEdgeDomainRoutes({
+        transaction,
+        approvalTransaction: transaction
+      });
+      expect((await migrating.ensureSystemShop())?.status).toBe("updated");
+      const migrated = await pool.query<{ name: string; grogoni_id: string }>(
+        "select name, grogoni_id from businesses where id = $1",
+        [systemShop.businessId]
+      );
+      expect(migrated.rows[0]).toEqual({ name: "Grogoni Shop", grogoni_id: "grogoni.grogoni" });
+      expect(
+        await count(
+          "cp2_grogoni_id_history where record->>'businessId' = $1 and record->>'grogoniId' = 'grogoni.janes-shop'"
+        )
+      ).toBe(1);
+      expect(
+        await count(
+          "cp2_agent_profiles where entity_id = $1 and record->>'role' = 'Grogoni Shop marketplace agent'"
+        )
+      ).toBe(1);
+      // Then complete: the next isolate only runs the read-only check.
+      const afterMigration = await createEdgeDomainRoutes({
+        transaction,
+        approvalTransaction: transaction
+      });
+      expect(await afterMigration.ensureSystemShop()).toBeNull();
+
       // The production list route (raw SQL in the Deno function), with a tiny limit.
       const publicRoutes = createPublicRoutes(transaction as unknown as Transaction, {
         ensureSystemShop: () => isolateC.ensureSystemShop()
@@ -130,8 +168,8 @@ describe.skipIf(!databaseUrl)("Jane's Shop through the Edge runtime on PostgreSQ
       ))!.json();
       expect(listed.storefronts).toHaveLength(1);
       expect(listed.storefronts[0]).toMatchObject({
-        businessName: "Jane's Shop",
-        commerceAddress: "janes-shop@grogoni.com",
+        businessName: "Grogoni Shop",
+        commerceAddress: "grogoni@grogoni.com",
         pinned: true,
         operatedBy: "marketplace_agent"
       });
@@ -143,7 +181,7 @@ describe.skipIf(!databaseUrl)("Jane's Shop through the Edge runtime on PostgreSQ
         "/buy/search"
       );
       const feed = (await searchResponse!.json()) as { results: Array<{ sourceLabel: string }> };
-      expect(feed.results.some((result) => result.sourceLabel === "Jane's Shop")).toBe(true);
+      expect(feed.results.some((result) => result.sourceLabel === "Grogoni Shop")).toBe(true);
 
       // A buyer checks out through the Edge dispatcher; the shop completes it in that request.
       const store = createCp2Store();
@@ -163,7 +201,7 @@ describe.skipIf(!databaseUrl)("Jane's Shop through the Edge runtime on PostgreSQ
           {
             sourceKind: "catalogue",
             sourceId: systemShop.grogoniId,
-            sourceLabel: "Jane's Shop",
+            sourceLabel: "Grogoni Shop",
             title: "Nuvita Wafers",
             quantity: 95,
             agentId: systemShop.grogoniId,
@@ -186,7 +224,7 @@ describe.skipIf(!databaseUrl)("Jane's Shop through the Edge runtime on PostgreSQ
       expect(response?.status, await response?.clone().text()).toBe(200);
       const checkout = (await response!.json()) as UnifiedCheckoutSummary;
       expect(checkout.handoffs).toEqual([
-        expect.objectContaining({ sourceLabel: "Jane's Shop", status: "completed" })
+        expect.objectContaining({ sourceLabel: "Grogoni Shop", status: "completed" })
       ]);
       const stock = await pool.query<{ quantity: string }>(
         "select quantity from products where id = $1",

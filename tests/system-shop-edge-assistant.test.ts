@@ -140,7 +140,7 @@ describe("Jane's Shop through the Edge buyer assistant", () => {
             {
               sourceKind: "catalogue",
               sourceId: systemShop.grogoniId,
-              sourceLabel: "Jane's Shop",
+              sourceLabel: "Grogoni Shop",
               title: "Nuvita Wafers",
               quantity: 2,
               agentId: systemShop.grogoniId,
@@ -156,7 +156,7 @@ describe("Jane's Shop through the Edge buyer assistant", () => {
     const review = await send("Buy two Nuvita Wafers from Jane's Shop");
     expect(review.status, JSON.stringify(review.body)).toBe(200);
     expect(review.body.pendingCheckout).toBe(true);
-    expect(review.body.reply).toContain("Jane's Shop");
+    expect(review.body.reply).toContain("Grogoni Shop");
     // Nothing plan-derived reached storage: Jane's real rows are untouched.
     expect(realWafers().quantity).toBe(stockBefore);
     for (const saved of state.saves) {
@@ -170,7 +170,7 @@ describe("Jane's Shop through the Edge buyer assistant", () => {
       (c) => c.id === confirmed.body.checkoutId
     );
     expect(checkout?.handoffs).toEqual([
-      expect.objectContaining({ sourceLabel: "Jane's Shop", status: "completed" })
+      expect.objectContaining({ sourceLabel: "Grogoni Shop", status: "completed" })
     ]);
     expect(realWafers().quantity).toBe(stockBefore - 2);
     expect(stockBefore - 2).toBeGreaterThan(systemShopStockPolicy.restockThreshold);
