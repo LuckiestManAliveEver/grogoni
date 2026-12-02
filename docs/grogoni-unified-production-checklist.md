@@ -14,7 +14,8 @@ deployed or verified in production yet: that needs the owner actions at the end.
 - PostgreSQL lane (`pnpm test:postgres`, serial, as in CI), at `fe02d3d` on a freshly migrated
   database: 65 files, 538 passed, 3 skipped, 0 failed. Unit suite at `a0b1581` (before the
   onboarding commit, whose 9 new non-PG tests pass on their own): 5013 passed,
-  only the Chromium test above failing. On a long-reused local database, `tests/cp2-postgres-store.test.ts` fails 24 tests
+  only the Chromium test above failing.
+- On a long-reused local database, `tests/cp2-postgres-store.test.ts` fails 24 tests
   because leftover rows from other runs push its own product out of a capped buy feed; on a fresh
   database it passes 60/60. CI always starts from a fresh database.
 - Production path: Vercel PWA → Supabase Edge function (`supabase/functions/api`, bundling
