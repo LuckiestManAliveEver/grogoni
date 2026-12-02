@@ -9747,3 +9747,23 @@ body {
   padding: 0 12px;
   text-decoration: underline;
 }
+
+.standing-delegations-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.standing-delegations-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.standing-delegations-empty,
+.standing-delegations-hint {
+  color: var(--muted, #667085);
+}
