@@ -58,6 +58,13 @@ export interface EdgeDaemonConfig {
    * =false restores the takeover delay without a deploy.
    */
   immediateChatReplies: boolean;
+  /**
+   * With `waitUntil` available, an immediate chat reply is claimed by the server in the isolate
+   * that accepted it once this grace has passed and no tab has claimed it, instead of waiting for
+   * the next per-minute cron wake (which, with the model call, made replies take 60-90 s).
+   * DAEMON_CHAT_REPLY_GRACE_MS (0-30000, default 3000). The open tab still gets first chance.
+   */
+  chatReplyGraceMs: number;
 }
 
 export function readEdgeDaemonConfig(environment: NodeJS.ProcessEnv): EdgeDaemonConfig {
@@ -99,7 +106,8 @@ export function readEdgeDaemonConfig(environment: NodeJS.ProcessEnv): EdgeDaemon
       environment
     ),
     modelId: environment.PLATFORM_DEFAULT_MODEL_ID?.trim() || null,
-    immediateChatReplies: readImmediateChatReplies(environment)
+    immediateChatReplies: readImmediateChatReplies(environment),
+    chatReplyGraceMs: integerFromEnv("DAEMON_CHAT_REPLY_GRACE_MS", 3_000, 0, 30_000, environment)
   };
 }
 
@@ -183,7 +191,14 @@ export interface EdgeDaemonDependencies {
   runMaintenance?: (job: string, signal: AbortSignal) => Promise<unknown>;
   /** Tests inject a fake model; production builds the OpenRouter executor. */
   execute?: DaemonExecutor;
-  report?: (event: DaemonEvent | { type: string; errorCode?: string }) => void;
+  report?: (
+    event: DaemonEvent | { type: string; errorCode?: string; [field: string]: unknown }
+  ) => void;
+  /**
+   * Keeps work alive after the response (Supabase's EdgeRuntime.waitUntil). When present, an
+   * immediate chat reply no tab claims within `chatReplyGraceMs` runs here at once.
+   */
+  waitUntil?: (work: Promise<unknown>) => void;
 }
 
 const userKeyPattern = /^[A-Za-z0-9._:-]{1,120}$/u;
@@ -526,9 +541,47 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
     if (created) {
       await lowerHintFor(task);
       await deliver(task);
+      if (task.server_immediate === true && dependencies.waitUntil !== undefined)
+        dependencies.waitUntil(dispatchImmediateReply(task.id).catch(() => undefined));
     }
     report({ type: created ? "user_task_created" : "user_task_replayed", taskId: task.id });
     return { created, task };
+  }
+
+  /**
+   * Runs one immediate chat reply on the server lane in this isolate after the grace period,
+   * unless a tab (or another lane) claimed it first: the claim is exclusive, so at most one lane
+   * runs it. The per-minute wake stays the fallback when this isolate stops early.
+   */
+  async function dispatchImmediateReply(id: string): Promise<void> {
+    if (config.chatReplyGraceMs > 0)
+      await new Promise((resolve) => setTimeout(resolve, config.chatReplyGraceMs));
+    let claimed = false;
+    const started = performance.now();
+    await runDaemonWorker({
+      store,
+      execute,
+      signal: new AbortController().signal,
+      leaseMs: 30_000,
+      taskTimeoutMs: config.taskTimeoutMs,
+      exitWhenIdle: true,
+      // One attempt at this one task: never drains other work from a user request's isolate.
+      claim: async (leaseMs) => {
+        if (claimed) return null;
+        claimed = true;
+        return store.claimServerImmediate(id, leaseMs);
+      },
+      report: (event) => report(event)
+    });
+    const settled = await store.get(id);
+    await lowerHintFor(settled);
+    report({
+      type: "chat_reply_dispatched",
+      taskId: id,
+      status: settled?.status ?? "missing",
+      lane: settled?.lane ?? null,
+      durationMs: Math.round(performance.now() - started)
+    });
   }
 
   async function executeOnServer(userId: string, id: string, body: Record<string, unknown>) {

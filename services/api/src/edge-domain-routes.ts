@@ -1663,6 +1663,7 @@ export async function createEdgeDomainRoutes(
         environment: process.env,
         // A queued maintenance task runs the same job in-process, under its own job lock.
         runMaintenance: maintenanceFromJobRunner(runJob),
+        ...(runtime.waitUntil === undefined ? {} : { waitUntil: runtime.waitUntil }),
         report: (event) => console.log(JSON.stringify({ event: "daemon", ...event }))
       });
     } catch (error) {

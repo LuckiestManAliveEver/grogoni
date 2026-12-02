@@ -63,11 +63,16 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
     ["session-a", "user-a"],
     ["session-b", "user-b"]
   ]);
+  const backgroundWork: Promise<unknown>[] = [];
+  let withWaitUntil = false;
   const build = (
     env: Record<string, string> = environment,
     withHint: boolean | ReturnType<typeof createPostgresWakeHint> = true
   ): EdgeDaemon =>
     createEdgeDaemon({
+      ...(withWaitUntil
+        ? { waitUntil: (work: Promise<unknown>) => void backgroundWork.push(work) }
+        : {}),
       queue: pool,
       hint: withHint === true ? createPostgresWakeHint(pool) : withHint === false ? null : withHint,
       authenticate: async (request) => {
@@ -679,6 +684,83 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
     );
   });
 
+  it("dispatches an unclaimed chat reply in the accepting isolate after the grace, with no cron wake", async () => {
+    // Before: an unclaimed reply waited for the next per-minute wake, then the model (60-90 s).
+    withWaitUntil = true;
+    try {
+      daemon = build({ ...environment, DAEMON_CHAT_REPLY_GRACE_MS: "50" });
+      backgroundWork.length = 0;
+      const started = Date.now();
+      const id = (
+        await call("session-a", "POST", "/v1/daemon/tasks", {
+          key: "chat:reply-dispatch",
+          message: "Bei ya sukari?",
+          conversation: {
+            id: "11111111-1111-4111-8111-111111111111",
+            clientMessageId: "reply-dispatch",
+            scope: "test",
+            kind: "reply"
+          }
+        })
+      ).json.task.id;
+      expect(backgroundWork).toHaveLength(1);
+      await Promise.all(backgroundWork);
+      expect(await daemon.store.get(id)).toMatchObject({
+        status: "completed",
+        lane: "server",
+        result: { executedBy: "server" }
+      });
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(await wakeCalls()).toBe(0);
+      expect(delivered).toContain(`${id}:completed`);
+      expect(reports).toContainEqual(
+        expect.objectContaining({ type: "chat_reply_dispatched", taskId: id, status: "completed" })
+      );
+      // Reminders are never dispatched this way.
+      backgroundWork.length = 0;
+      await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:reminder-dispatch",
+        message: "Remind me",
+        conversation: {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientMessageId: "reminder-dispatch",
+          scope: "test",
+          kind: "reminder"
+        }
+      });
+      expect(backgroundWork).toHaveLength(0);
+    } finally {
+      withWaitUntil = false;
+    }
+  });
+
+  it("a tab that claims the reply within the grace runs it alone; the dispatch takes nothing", async () => {
+    withWaitUntil = true;
+    try {
+      daemon = build({ ...environment, DAEMON_CHAT_REPLY_GRACE_MS: "300" });
+      backgroundWork.length = 0;
+      const id = (
+        await call("session-a", "POST", "/v1/daemon/tasks", {
+          key: "chat:reply-tab",
+          message: "Hello",
+          conversation: {
+            id: "11111111-1111-4111-8111-111111111111",
+            clientMessageId: "reply-tab",
+            scope: "test",
+            kind: "reply"
+          }
+        })
+      ).json.task.id;
+      const claim = (await call("session-a", "POST", "/v1/daemon/claims")).json.claim;
+      expect(claim.task.id).toBe(id);
+      await Promise.all(backgroundWork);
+      expect(calls).toEqual([]);
+      expect((await daemon.store.get(id))?.lane).toBe("browser");
+    } finally {
+      withWaitUntil = false;
+    }
+  });
+
   it("the open tab still claims an immediate chat reply first, and only one lane runs it", async () => {
     const id = (
       await call("session-a", "POST", "/v1/daemon/tasks", {
@@ -1215,7 +1297,8 @@ describe("daemon lane configuration", () => {
       maxActivePerUser: 20,
       minUserIntervalMs: 900_000,
       modelId: null,
-      immediateChatReplies: true
+      immediateChatReplies: true,
+      chatReplyGraceMs: 3_000
     });
     expect(
       readEdgeDaemonConfig({ DAEMON_CHAT_REPLY_SERVER_IMMEDIATE: "false" }).immediateChatReplies
