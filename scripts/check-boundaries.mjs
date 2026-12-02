@@ -251,7 +251,9 @@ const lineBudgets = new Map([
   // Bumped to match the existing size at this baseline (pre-existing, unrelated debt surfaced by the
   // CI gate); the runtime state hook has absorbed cohesive wiring over several PRs.
   // +7 (2026-11-20): accepted sends are recorded so a stale thread read cannot hide them.
-  ["apps/web/src/hooks/useChatRuntimeState.ts", 2190],
+  // +20 (2026-12-02): the onboarding conversation's gate and call (its logic lives in
+  // chat-onboarding-turn.ts and onboarding-chat.ts); the shop flow now shares afterChatBubble.
+  ["apps/web/src/hooks/useChatRuntimeState.ts", 2210],
   // Bumped for setAgentModelBillingMode (BYO Hugging Face credential billing mode) - cohesive with
   // the rest of the agent-model-binding activation logic already in this file, not worth splitting
   // out on its own.

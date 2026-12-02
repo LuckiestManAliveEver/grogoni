@@ -7,6 +7,7 @@ import { runtimeHandoffController, runtimeTransition } from "../runtime-handoff"
 import { readCurrentOwnerRoute } from "../browser-navigation";
 
 import { isShopRegistrationRequest } from "../shop-registration-chat";
+import { runOnboardingTurn } from "./chat-onboarding-turn";
 import {
   beginShopRegistration,
   pendingShopStep,
@@ -611,6 +612,29 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     const shopRegistration = pendingShopStep(shopScope);
     // A reminder changes the subject: a later "ok" answers it, not "create this shop?".
     if (shopRegistration === null || reminder !== null) rememberShopStep(shopScope, null);
+    const afterChatBubble = () => {
+      clearSentDraft();
+      setReplyToMessageId(null);
+    };
+    // Marketplace onboarding with Grogoni Shop, typed or in a call (chat-onboarding-turn.ts).
+    if (
+      shopRegistration === null &&
+      reminder === null &&
+      !explicitCapability &&
+      !hasHumanRecipient &&
+      attachments.length === 0 &&
+      (await runOnboardingTurn({
+        scope: shopScope,
+        message,
+        voiceCall: Boolean(options?.voiceCall),
+        thread: mode === "marketplace" ? activeConversationId : null,
+        chatMessages,
+        setChatMessages,
+        afterBubble: afterChatBubble,
+        beginShopRegistration: () => beginShopRegistration(shopScope)
+      }))
+    )
+      return;
     if (
       business === null &&
       !options?.voiceCall &&
@@ -628,10 +652,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         thread: mode === "marketplace" ? activeConversationId : null,
         chatMessages,
         setChatMessages,
-        afterBubble: () => {
-          clearSentDraft();
-          setReplyToMessageId(null);
-        },
+        afterBubble: afterChatBubble,
         register: registerShopFromChat,
         setStatusMessage
       });

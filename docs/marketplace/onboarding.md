@@ -1,7 +1,7 @@
 # Marketplace onboarding and handover (Phases 7–8)
 
-Status: implemented and tested (API, store, web card, Edge on PostgreSQL), 2026-12-02. Not
-deployed. Conversational and voice onboarding are partial; see "Not implemented".
+Status: implemented and tested (API, store, web card, conversation by text and voice, Edge on
+PostgreSQL), 2026-12-02. Not deployed.
 
 Grogoni Shop helps someone take part in the marketplace once, then steps back. A shop owner ends
 up with their shop's own agent as their business assistant. Grogoni Shop never gains access to
@@ -98,20 +98,57 @@ onboarding (Phase 8.3): products, photos, prices, relationships, workflows and m
 
 It hides itself when onboarding is complete or the server cannot be reached.
 
+## Conversation, typed or spoken
+
+The same steps run as a conversation with Grogoni Shop in the chat, and inside a voice call.
+
+Code:
+
+- `apps/web/src/onboarding-chat.ts` holds the rules.
+- `apps/web/src/hooks/chat-onboarding-turn.ts` runs a turn.
+- `useChatRuntimeState` calls it before shop registration.
+
+Like the existing shop registration conversation, it is written by the app, not the model:
+
+- Roles, consent and the handover are saved only from what the person said.
+- Every save needs a plain yes ("yes", "ndio", "sawa", "nakubali").
+- Before asking for that yes, the agent reads back the roles, the description and the consent.
+
+How it starts:
+
+- Only on a clear ask, such as "get started", "help me get started", "I'm new here", "continue
+  my setup", "nisaidie kuanza" or "nataka kujiunga".
+- A bare "start" never triggers it.
+- It begins wherever the server says onboarding stands, so it resumes on any device. When
+  onboarding is complete or the server is unreachable, the message goes on to the usual
+  assistant.
+
+How roles are heard:
+
+- In words, English and Kiswahili: "I run a duka and sell on Instagram", "nataka kununua".
+- Or by the numbers the question reads out: "1 and 4", "moja na tano".
+- Numbers count only when the reply is nothing but numbers.
+
+In a voice call:
+
+- Each reply is an ordinary agent message, so the call reads it aloud (tested through the call's
+  reply routing).
+- Every step works by voice, except the shop itself. A misheard name or phone number must not
+  become a permanent shop, so the caller is asked to type them after the call, or tap Set up my
+  shop. A typed conversation hands over directly to shop registration ("What is it called?").
+
+Cancelling and failures:
+
+- "cancel", "not now", "acha" or "baadaye" stops; progress already saved stays.
+- A failed save says what went wrong and starts over cleanly.
+
 ## Not implemented
 
-Conversational and voice onboarding inside Grogoni Shop's chat:
-
-- The API is ready for it.
-- The existing My Assistant chat can already create the shop (`viaAssistant`).
-- Nothing yet drives roles, consent, provisioning and handover from a conversation, by text or
-  voice.
-
-Per-role setup beyond the shop decision:
-
-- Representatives working for a supplier.
-- External agents connecting through MCP: the existing MCP token flow applies, and onboarding
-  only records the role.
+- Model-driven onboarding. A free-form question about joining, for example "what does it cost
+  to sell here?", goes to the usual assistant, which does not start this flow on its own.
+- Per-role setup beyond the shop decision:
+  - representatives working for a supplier;
+  - external agents connecting through MCP, where the existing MCP token flow applies.
 
 ## Deploy and rollback
 
