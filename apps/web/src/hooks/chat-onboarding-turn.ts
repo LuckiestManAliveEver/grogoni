@@ -48,6 +48,14 @@ export function rememberOnboardingStep(
 }
 
 /**
+ * Whether runOnboardingTurn would take this message, decided synchronously: an ordinary message
+ * must reach the send path (and its outbox) without waiting on anything here.
+ */
+export function onboardingTurnApplies(scope: OnboardingScope, message: string): boolean {
+  return pendingOnboardingStep(scope) !== null || isOnboardingRequest(message);
+}
+
+/**
  * Answers one message of the onboarding conversation on the device, without the model. Returns
  * false when there is nothing to onboard (already complete), so the message goes on as usual.
  * In a voice call the reply is read out like any other agent reply.

@@ -7,7 +7,7 @@ import { runtimeHandoffController, runtimeTransition } from "../runtime-handoff"
 import { readCurrentOwnerRoute } from "../browser-navigation";
 
 import { isShopRegistrationRequest } from "../shop-registration-chat";
-import { runOnboardingTurn } from "./chat-onboarding-turn";
+import { onboardingTurnApplies, runOnboardingTurn } from "./chat-onboarding-turn";
 import {
   beginShopRegistration,
   pendingShopStep,
@@ -623,6 +623,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       !explicitCapability &&
       !hasHumanRecipient &&
       attachments.length === 0 &&
+      onboardingTurnApplies(shopScope, message) &&
       (await runOnboardingTurn({
         scope: shopScope,
         message,
