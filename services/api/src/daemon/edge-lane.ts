@@ -188,6 +188,12 @@ export interface EdgeDaemonDependencies {
     message: string,
     signal: AbortSignal
   ) => Promise<unknown>;
+  /** A shop instruction sent to My Assistant, run by the owner's shop agent (business-skills.ts). */
+  runShopInstruction?: (
+    task: DaemonTask,
+    message: string,
+    signal: AbortSignal
+  ) => Promise<unknown | null>;
   runMaintenance?: (job: string, signal: AbortSignal) => Promise<unknown>;
   /** Tests inject a fake model; production builds the OpenRouter executor. */
   execute?: DaemonExecutor;
@@ -279,6 +285,9 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
     dependencies.execute ??
     createDaemonExecutor(environment, {
       ...(dependencies.runBusinessSkill ? { runBusinessSkill: dependencies.runBusinessSkill } : {}),
+      ...(dependencies.runShopInstruction
+        ? { runShopInstruction: dependencies.runShopInstruction }
+        : {}),
       ...(dependencies.runMaintenance ? { runMaintenance: dependencies.runMaintenance } : {}),
       ...(dependencies.loadConversationHistory
         ? { loadConversationHistory: dependencies.loadConversationHistory }

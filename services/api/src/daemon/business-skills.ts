@@ -1,18 +1,70 @@
+import { parseMerchantCommand } from "@grogoni/tool-core";
 import type { Cp2Snapshot } from "../cp2/store.js";
 import { createCp2Store } from "../cp2/store.js";
 import type { DaemonTask } from "./task-store.js";
 import { DaemonTaskError } from "./worker.js";
 
-/** Queue-owned identity is only a lookup key. The normal message route rechecks the live session
- * and business membership; no new principal, service-wide tool grant or execution engine is created. */
-export async function executeDaemonBusinessSkill(input: {
+type BridgeInput = {
   task: DaemonTask;
-  businessId: string;
-  message: string;
   signal: AbortSignal;
   load: () => Promise<Cp2Snapshot>;
   send: (request: Request) => Promise<Response | null>;
-}) {
+};
+
+/** Queue-owned identity is only a lookup key. The normal message route rechecks the live session
+ * and business membership; no new principal, service-wide tool grant or execution engine is created. */
+export async function executeDaemonBusinessSkill(
+  input: BridgeInput & { businessId: string; message: string }
+) {
+  const bridge = await openBridge(input);
+  const outcome = await postToShopAgent(input, bridge.sessionId, input.businessId, input.message);
+  if (outcome.kind === "rejected") throw new DaemonTaskError("BUSINESS_SKILL_REJECTED", false);
+  if (outcome.kind !== "answered") throw new DaemonTaskError("BUSINESS_SKILL_FAILED", false);
+  return respond(outcome.text);
+}
+
+/**
+ * A plain "My Assistant" message that is clearly a shop instruction (the shop runtime's own
+ * deterministic parser recognises it with high confidence: "add 10 bags of sugar", "record a
+ * payment of 5000 from Amina") goes to the owner's shop agent, which has the tools.
+ * It runs exactly as if the owner had typed it to that agent: the normal message route rechecks
+ * the live PIN-verified session, membership, role, confirmations and standing delegations.
+ *
+ * Returns null when it does not apply (not an instruction, no single owned shop, or the shop
+ * agent refused it), so My Assistant answers as usual.
+ */
+export async function forwardDaemonShopInstruction(input: BridgeInput & { message: string }) {
+  if (!isShopInstruction(input.message)) return null;
+  const { task } = input;
+  if (!task.owner_user_id || task.payload.kind !== "agent" || !task.payload.conversation)
+    return null;
+  const bridge = await openBridge(input).catch(() => null);
+  if (!bridge) return null;
+  const owned = bridge.snapshot.memberships.filter(
+    (membership) => membership.userId === task.owner_user_id && membership.role === "owner"
+  );
+  if (owned.length !== 1) return null;
+  const business = bridge.snapshot.businesses.find((item) => item.id === owned[0]!.businessId);
+  if (!business) return null;
+  const outcome = await postToShopAgent(input, bridge.sessionId, business.id, input.message);
+  if (outcome.kind === "answered") return respond(outcome.text);
+  // Accepted, and the shop agent's own reply follows in this conversation.
+  if (outcome.kind === "pending")
+    return respond(`${business.name}'s assistant is on it; its reply will appear here.`);
+  return null;
+}
+
+/** High confidence only, and not a how-to question ("how do I add a product?" is for My Assistant). */
+export function isShopInstruction(message: string): boolean {
+  const text = message.trim();
+  if (!text || text.startsWith("/") || text.startsWith("#")) return false;
+  if (/^(?:how|why|what\s+is|what's|explain|tell\s+me\s+about|can\s+you\s+explain)\b/iu.test(text))
+    return false;
+  const parsed = parseMerchantCommand(text);
+  return parsed.intent !== "unknown" && parsed.nextAction.type !== "clarify";
+}
+
+async function openBridge(input: BridgeInput) {
   const { task } = input;
   if (!task.owner_user_id || task.payload.kind !== "agent" || !task.payload.conversation)
     throw new DaemonTaskError("SKILL_OWNER_CONTEXT_REQUIRED", false);
@@ -32,11 +84,28 @@ export async function executeDaemonBusinessSkill(input: {
   );
   if (!session) throw new DaemonTaskError("SKILL_SESSION_REQUIRED", false);
   input.signal.throwIfAborted();
+  return { snapshot, sessionId: session.id };
+}
+
+async function postToShopAgent(
+  input: BridgeInput,
+  sessionId: string,
+  businessId: string,
+  message: string
+): Promise<
+  | { kind: "answered"; text: string }
+  | { kind: "pending" }
+  | { kind: "rejected" }
+  | { kind: "failed" }
+> {
+  const { task } = input;
+  if (task.payload.kind !== "agent" || !task.payload.conversation) return { kind: "rejected" };
+  const origin = task.payload.conversation;
   const response = await input.send(
     new Request("https://grogoni.com/v1/messages", {
       method: "POST",
       signal: input.signal,
-      headers: { cookie: `grogoni_session=${session.id}`, "content-type": "application/json" },
+      headers: { cookie: `grogoni_session=${sessionId}`, "content-type": "application/json" },
       body: JSON.stringify({
         conversationId: origin.id,
         clientMessageId:
@@ -44,23 +113,27 @@ export async function executeDaemonBusinessSkill(input: {
             ? `daemon-skill:${task.id}:${task.executions}`
             : origin.clientMessageId,
         content: { type: "text", text: task.payload.message },
-        agent: { businessId: input.businessId, message: input.message }
+        agent: { businessId, message }
       })
     })
   );
-  if (!response || !response.ok) throw new DaemonTaskError("BUSINESS_SKILL_REJECTED", false);
+  if (!response || !response.ok) return { kind: "rejected" };
   const result = (await response.json()) as {
     agentMessage?: { content?: { text?: string; prompt?: string } };
     processing?: { status?: string };
-    runtime?: unknown;
   };
+  if (result.processing?.status === "pending") return { kind: "pending" };
   const text = result.agentMessage?.content?.text ?? result.agentMessage?.content?.prompt;
-  if (!text || result.processing?.status !== "completed")
-    throw new DaemonTaskError("BUSINESS_SKILL_FAILED", false);
+  return text && result.processing?.status === "completed"
+    ? { kind: "answered", text }
+    : { kind: "failed" };
+}
+
+function respond(message: string) {
   return {
     completion: {
       status: "available",
-      outputText: JSON.stringify({ type: "response", message: text })
+      outputText: JSON.stringify({ type: "response", message })
     }
   };
 }

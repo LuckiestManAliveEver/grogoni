@@ -1,4 +1,7 @@
-import { executeDaemonBusinessSkill } from "./daemon/business-skills.js";
+import {
+  executeDaemonBusinessSkill,
+  forwardDaemonShopInstruction
+} from "./daemon/business-skills.js";
 import {
   daemonConversationRuntime,
   loadConversationTaskRuntime
@@ -126,7 +129,12 @@ import {
   type EdgeDaemon
 } from "./daemon/edge-lane.js";
 import { createPostgresWakeHint } from "./daemon/wake-hint.js";
-import { toPublicDaemonTask, type DaemonPool, type DaemonQueryable } from "./daemon/task-store.js";
+import {
+  toPublicDaemonTask,
+  type DaemonPool,
+  type DaemonQueryable,
+  type DaemonTask
+} from "./daemon/task-store.js";
 import {
   createEdgeGuestIntentRoutes,
   createGuestIntentService,
@@ -1542,6 +1550,28 @@ export async function createEdgeDomainRoutes(
   let daemonStartupError: string | null = null;
   const startDaemon = (): EdgeDaemon | null => {
     if (daemonDatabase === undefined) return null;
+    // Shared by /business skills and shop instructions sent to My Assistant.
+    const skillBridge = (task: DaemonTask, signal: AbortSignal) => ({
+      task,
+      signal,
+      load: () =>
+        edgeDatabase.transaction(async (client) => {
+          if (!task.owner_user_id || task.payload.kind !== "agent" || !task.payload.conversation)
+            throw new Error("Missing skill identity.");
+          const internal = new Request(
+            `https://grogoni.com/v1/conversations/${task.payload.conversation.id}`
+          );
+          const scope = await createEdgeSnapshotScope(
+            client,
+            internal,
+            new URL(internal.url).pathname,
+            undefined,
+            { daemonOwnerUserId: task.owner_user_id }
+          );
+          return prepareEdgeHydration(await loadTransactionalCp2Snapshot(client, scope));
+        }),
+      send: (request: Request) => routes(request, "/v1/messages")
+    });
     try {
       return createEdgeDaemon({
         queue: daemonDatabase.queue,
@@ -1597,33 +1627,9 @@ export async function createEdgeDomainRoutes(
           });
         },
         runBusinessSkill: (task, businessId, message, signal) =>
-          executeDaemonBusinessSkill({
-            task,
-            businessId,
-            message,
-            signal,
-            load: () =>
-              edgeDatabase.transaction(async (client) => {
-                if (
-                  !task.owner_user_id ||
-                  task.payload.kind !== "agent" ||
-                  !task.payload.conversation
-                )
-                  throw new Error("Missing skill identity.");
-                const internal = new Request(
-                  `https://grogoni.com/v1/conversations/${task.payload.conversation.id}`
-                );
-                const scope = await createEdgeSnapshotScope(
-                  client,
-                  internal,
-                  new URL(internal.url).pathname,
-                  undefined,
-                  { daemonOwnerUserId: task.owner_user_id }
-                );
-                return prepareEdgeHydration(await loadTransactionalCp2Snapshot(client, scope));
-              }),
-            send: (request) => routes(request, "/v1/messages")
-          }),
+          executeDaemonBusinessSkill({ ...skillBridge(task, signal), businessId, message }),
+        runShopInstruction: (task, message, signal) =>
+          forwardDaemonShopInstruction({ ...skillBridge(task, signal), message }),
         loadConversationHistory: (task) =>
           edgeDatabase.transaction((client) => loadDaemonConversationHistory(client, task)),
         authorizeConversation: async (request, conversationId) => {

@@ -99,6 +99,12 @@ export function createDaemonExecutor(
       message: string,
       signal: AbortSignal
     ) => Promise<unknown>;
+    /** A shop instruction sent to My Assistant, run by the owner's shop agent (business-skills.ts). */
+    runShopInstruction?: (
+      task: Parameters<DaemonExecutor>[0],
+      message: string,
+      signal: AbortSignal
+    ) => Promise<unknown | null>;
     runMaintenance?: (job: string, signal: AbortSignal) => Promise<unknown>;
     loadConversationHistory?: (
       task: Parameters<DaemonExecutor>[0]
@@ -197,6 +203,12 @@ export function createDaemonExecutor(
       if (!options.runBusinessSkill || !task.owner_user_id || !payload.conversation)
         throw new DaemonTaskError("SKILL_OWNER_CONTEXT_REQUIRED", false);
       return options.runBusinessSkill(task, businessSkill[1]!, businessSkill[2]!, signal);
+    }
+    // "Add 10 bags of sugar" sent to My Assistant is done by the owner's shop agent, which has
+    // the tools, under the owner's own authority; anything else is answered by the model below.
+    if (options.runShopInstruction && task.owner_user_id && payload.conversation) {
+      const forwarded = await options.runShopInstruction(task, payload.message, signal);
+      if (forwarded) return forwarded as Awaited<ReturnType<DaemonExecutor>>;
     }
     const modelId = "modelId" in payload ? payload.modelId : repositoryDefaultRuntimePolicy.modelId;
     const agentAdapterId =
