@@ -43,6 +43,8 @@ export function useConversationVoice(input: {
   /** Sends an utterance as a message, marked as spoken in this call (SendOptions). */
   send: (text: string, options: { voiceCall: true; voiceSessionId: string }) => void;
   stopOtherPlayback: () => void;
+  /** The thread agent's name and aliases: "<name>, hang up" ends the call on the device. */
+  agentNames?: ReadonlyArray<string | null | undefined>;
   /** Sends a record; the default posts it to the API. Injected by tests. */
   saveCall?: (path: string, body: Record<string, unknown>) => Promise<unknown>;
   /** Where unsent records wait; the default is this browser's storage. Injected by tests. */

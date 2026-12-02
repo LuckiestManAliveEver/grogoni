@@ -349,6 +349,7 @@ export function ChatSurface({
     busy: isSending || isBrowserGenerating,
     messages,
     send: (text, options) => onSend(text, "grogoni", undefined, undefined, options),
+    agentNames: [threadAgentName, agent.name],
     stopOtherPlayback: () => {
       if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
     }
