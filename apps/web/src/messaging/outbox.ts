@@ -1,5 +1,8 @@
 import { messagingOutboxStorage } from "./outbox-storage";
-import { flushMessagingOutbox as flushIndexedDbOutbox } from "./outbox-storage";
+import {
+  flushMessagingOutbox as flushIndexedDbOutbox,
+  rescueUnsavedOutbox
+} from "./outbox-storage";
 export { hydrateMessagingOutbox, messagingOutboxAdoptedEvent } from "./outbox-storage";
 import { clearDeviceOnlyMessages } from "../chat-device-only-messages";
 
@@ -226,6 +229,16 @@ export const liveTabGraceMs = 5 * 60_000;
 
 /** Pages open right now, refreshed before each page-load pass; null without Web Locks. */
 let livePages: ReadonlySet<string> | null = null;
+
+/** Whether another open page (tab) holds `pageId`, as of the last refreshLiveOutboxPages. */
+export function outboxPageIsLive(pageId: string): boolean {
+  return pageId !== outboxPageId && livePages?.has(pageId) === true;
+}
+
+/** Whether open pages can be told apart at all (false without Web Locks). */
+export function outboxLivePagesKnown(): boolean {
+  return livePages !== null;
+}
 export async function refreshLiveOutboxPages(): Promise<void> {
   const locks = pageLocks();
   if (locks === null) return;
@@ -619,6 +632,8 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
         /* Storage blocked or full: nothing more can be done while the page goes away. */
       }
     }
+    // Then what the device database has not committed, including the writes just above.
+    rescueUnsavedOutbox();
   });
 
 function announceOutboxChange(): void {

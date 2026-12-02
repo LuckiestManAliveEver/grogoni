@@ -173,4 +173,6 @@ export interface SendOptions {
   voiceCall?: boolean;
   /** The call's id: the message is marked as spoken (content.interaction voice_live). */
   voiceSessionId?: string;
+  /** Leave the composer as it is (a send replayed after a reload, not typed now). */
+  keepDraft?: boolean;
 }

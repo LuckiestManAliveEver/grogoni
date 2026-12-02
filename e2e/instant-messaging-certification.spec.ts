@@ -58,7 +58,9 @@ async function installFixture(page: Page) {
     dropSends: false,
     ackDelayMs: 50,
     /** Extra wait before the server answers a thread read (GET /v1/conversations/:id). */
-    threadDelayMs: 0
+    threadDelayMs: 0,
+    /** Extra wait before the server creates an agent runtime session. */
+    runtimeSessionDelayMs: 0
   };
   // On the browser context, so a second tab (a cold app start) talks to the same fixture.
   await page.context().route("http://127.0.0.1:4000/**", async (route) => {
@@ -100,7 +102,9 @@ async function installFixture(page: Page) {
       });
     }
     if (opened) return json({ conversation: opened });
-    if (path.endsWith("/runtime/sessions"))
+    if (path.endsWith("/runtime/sessions")) {
+      if (request.method() === "POST" && state.runtimeSessionDelayMs > 0)
+        await new Promise((resolve) => setTimeout(resolve, state.runtimeSessionDelayMs));
       return json(
         request.method() === "POST"
           ? {
@@ -112,6 +116,7 @@ async function installFixture(page: Page) {
             }
           : []
       );
+    }
     if (path === "/v1/messages") {
       if (state.dropSends) return route.abort("connectionfailed");
       const payload = request.postDataJSON();
@@ -224,6 +229,38 @@ test("a reload reopens the same agent session with its messages", async ({ page 
   expect(new Set(fixture.state.submitted.map((item) => item.clientMessageId)).size).toBe(1);
   expect(fixture.messages.get("cert-chat-b")).toHaveLength(1);
   expect(fixture.messages.get("cert-chat-a")).toHaveLength(0);
+});
+
+test("a page left before the send reached the outbox sends it when its chat reopens", async ({
+  page
+}) => {
+  test.setTimeout(60_000);
+  const fixture = await installFixture(page);
+  // The send waits on the agent's runtime session, before it is queued: leave the page then.
+  fixture.state.runtimeSessionDelayMs = 10_000;
+  await openSession(page, "cert-chat-a");
+  await send(page, "Count the sugar again");
+  await openSession(page, "cert-chat-b");
+  expect(fixture.state.submitted).toHaveLength(0); // nothing reached the server
+  await expect(page.locator(".message-list")).not.toContainText("Count the sugar again");
+  fixture.state.runtimeSessionDelayMs = 0;
+  await openSession(page, "cert-chat-a");
+  await expect(page.locator(".message-list")).toContainText("Count the sugar again");
+  await expect
+    .poll(() =>
+      fixture.messages
+        .get("cert-chat-a")
+        ?.map((item) => (item as { content: { text: string } }).content.text)
+    )
+    .toEqual(["Count the sugar again"]);
+  // Taken once: another load does not send it again.
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible({
+    timeout: 25_000
+  });
+  await page.waitForTimeout(1_500);
+  expect(fixture.messages.get("cert-chat-a")).toHaveLength(1);
+  expect(fixture.messages.get("cert-chat-b")).toHaveLength(0);
 });
 
 test("switching sessions keeps each session's messages in its own thread", async ({ page }) => {

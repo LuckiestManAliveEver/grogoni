@@ -24,7 +24,10 @@ let superseded = false;
 export const messagingOutboxAdoptedEvent = "grogoni:messaging-outbox-adopted";
 let channel: BroadcastChannel | null = null;
 const changed = () => window.dispatchEvent(new Event("grogoni:messaging-outbox-change"));
+/** Values given to the device database whose write has not committed yet (null: a removal). */
+const unsaved = new Map<string, string | null>();
 function persist(key: string, value: string | null) {
+  unsaved.set(key, value);
   writes = writes
     .then(async () => {
       // The device database was closed under us (see useLocalStorageFromNow): local storage.
@@ -34,6 +37,7 @@ function persist(key: string, value: string | null) {
         return;
       }
       await repository.writeMessagingOutbox(key, value);
+      if (unsaved.get(key) === value) unsaved.delete(key);
       channel?.postMessage({ key, value });
     })
     .catch((error: unknown) => {
@@ -81,6 +85,27 @@ function useLocalStorageFromNow() {
   }
   values.clear();
   changed();
+}
+// A device-database write commits after an await, so a page closed or reloaded just after a send
+// lost the queued message. On pagehide (called by outbox.ts after it flushes writes still waiting
+// for their lock) what has not committed goes to local storage, synchronously;
+// the next load migrates it into the device database (adopt, in hydrateMessagingOutbox). A removal
+// that has not committed is left: at worst a message sends again, which the server dedupes by its
+// clientMessageId.
+export function rescueUnsavedOutbox(storage?: Pick<Storage, "setItem">): number {
+  let rescued = 0;
+  if (repository === null || unsaved.size === 0) return rescued;
+  const target = storage ?? localStorage;
+  for (const [key, value] of unsaved) {
+    if (value === null) continue;
+    try {
+      target.setItem(key, value);
+      rescued += 1;
+    } catch {
+      // Storage full or blocked: nothing more can be done while the page goes away.
+    }
+  }
+  return rescued;
 }
 /** Synchronous reads use a hydrated device cache; network sends await the IDB transaction. */
 export function messagingOutboxStorage(): Storage | typeof cache {
