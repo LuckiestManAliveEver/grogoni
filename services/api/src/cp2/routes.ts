@@ -1821,6 +1821,51 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
     }
   );
 
+  // Initial marketplace onboarding and handover (docs/marketplace/onboarding.md).
+  app.get("/v1/onboarding", async (request, reply) => {
+    try {
+      return store.getMarketplaceOnboarding({
+        sessionId: readSessionCookie(request.headers.cookie)
+      });
+    } catch (error) {
+      return sendCp2Error(reply, error);
+    }
+  });
+  app.put(
+    "/v1/onboarding",
+    async (request: FastifyRequest<{ Body: Record<string, unknown> | null }>, reply) => {
+      try {
+        const body = request.body ?? {};
+        return store.updateMarketplaceOnboarding({
+          sessionId: readSessionCookie(request.headers.cookie),
+          participantRoles: body.participantRoles,
+          acceptTerms: body.acceptTerms,
+          businessDescription: body.businessDescription
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.post("/v1/onboarding/provision", async (request, reply) => {
+    try {
+      return store.provisionMarketplaceOnboarding({
+        sessionId: readSessionCookie(request.headers.cookie)
+      });
+    } catch (error) {
+      return sendCp2Error(reply, error);
+    }
+  });
+  app.post("/v1/onboarding/handover", async (request, reply) => {
+    try {
+      return store.completeMarketplaceOnboardingHandover({
+        sessionId: readSessionCookie(request.headers.cookie)
+      });
+    } catch (error) {
+      return sendCp2Error(reply, error);
+    }
+  });
+
   registerAgentSkillsRoutes(app, store);
   registerAgentRuntimeRoutes(app, store);
   registerBusinessTaskRoutes(

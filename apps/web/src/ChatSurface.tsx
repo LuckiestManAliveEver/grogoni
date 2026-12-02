@@ -3,7 +3,7 @@ import { DiscussionMembersButton } from "./DiscussionMembersButton";
 import { RegenerateMenuItem, ReplyVersionRow, useReplyVersions } from "./features/reply-versions";
 import { useMobileChatNavigation } from "./hooks/useMobileChatNavigation";
 import { HomeSuggestionChips } from "./HomeSuggestionChips";
-import { MarketplaceAdsStrip } from "./MarketplaceAdsStrip";
+import { HomeMarketplace } from "./MarketplaceOnboardingCard";
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CountryCode } from "libphonenumber-js";
 import type { Scope } from "@grogoni/offline-runtime";
@@ -1124,7 +1124,11 @@ export function ChatSurface({
         !isHumanConversation &&
         visibleMessages.filter((message) => message.id !== "welcome").length === 0 ? (
           <>
-            <MarketplaceAdsStrip />
+            <HomeMarketplace
+              signedIn={isAuthenticated}
+              hasBusiness={hasBusiness}
+              onCreateShop={() => onModeChange("seller")}
+            />
             <HomeSuggestionChips onSelect={commitDraft} seller={mode === "seller" && hasBusiness} />
           </>
         ) : null}

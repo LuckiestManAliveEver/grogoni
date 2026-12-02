@@ -299,3 +299,38 @@
   color: var(--grogoni-ink-faint);
   font-size: 12px;
 }
+
+/* Marketplace onboarding from Grogoni Shop (MarketplaceOnboardingCard.tsx). */
+.marketplace-onboarding {
+  margin: 0 auto 12px;
+  max-width: 560px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.12));
+  border-radius: 12px;
+  display: grid;
+  gap: 8px;
+}
+.marketplace-onboarding-from {
+  font-size: 12px;
+  opacity: 0.7;
+  margin: 0;
+}
+.marketplace-onboarding form {
+  display: grid;
+  gap: 8px;
+}
+.marketplace-onboarding-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.marketplace-onboarding-roles button[aria-pressed="true"] {
+  font-weight: 600;
+  outline: 2px solid currentColor;
+}
+.marketplace-onboarding-consent {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+}

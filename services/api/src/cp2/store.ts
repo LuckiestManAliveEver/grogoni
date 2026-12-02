@@ -262,6 +262,7 @@ import { SalesDomain } from "./domains/sales/store.js";
 import { type ProductMediaRecord } from "./domains/sales/shared.js";
 import { CatalogueSharingDomain } from "./domains/catalogue-sharing/store.js";
 import { SystemShopDomain, type SystemShopProvisionReport } from "./domains/system-shop/store.js";
+import { OnboardingDomain } from "./domains/onboarding/store.js";
 import {
   isSystemShopBusinessId,
   systemShop,
@@ -2431,6 +2432,62 @@ export class Cp2Store {
       },
       recordAuditEvent: (input) => this.recordAuditEvent(input)
     });
+    this.onboardingDomain = new OnboardingDomain({
+      session: (sessionId, now) => {
+        const session = this.requireAnySession(sessionId, now);
+        let verified = true;
+        try {
+          this.requirePinVerifiedSession(sessionId, now);
+        } catch {
+          verified = false;
+        }
+        return { accountId: session.account.id, userId: session.user.id, verified };
+      },
+      requireVerifiedSession: (sessionId, now) => {
+        const session = this.requirePinVerifiedSession(sessionId, now);
+        return { accountId: session.account.id, userId: session.user.id };
+      },
+      readRecord: (accountId) =>
+        this.marketplaceIntroStates.get(marketplaceIntroStateKey(accountId, null)),
+      writeRecord: (record) =>
+        this.marketplaceIntroStates.set(marketplaceIntroStateKey(record.accountId, null), record),
+      ownedBusiness: (userId) => {
+        const membership = [...this.memberships.values()].find(
+          (candidate) => candidate.userId === userId && candidate.role === "owner"
+        );
+        return membership ? (this.businesses.get(membership.businessId) ?? null) : null;
+      },
+      hasAgentProfile: (businessId) => this.agentRuntimeDomain.hasStoredAgentProfile(businessId),
+      agentIdentity: (sessionId, businessId) => {
+        const profile = this.agentRuntimeDomain.getAgentProfile({ sessionId, businessId });
+        return { agentId: profile.agentId, name: profile.name };
+      },
+      installAgentProfile: ({ sessionId, businessId, knowledge, now }) => {
+        const profile = this.agentRuntimeDomain.getAgentProfile({ sessionId, businessId, now });
+        const merged =
+          knowledge === null || profile.knowledge.includes(knowledge)
+            ? profile.knowledge
+            : [profile.knowledge.trim(), knowledge].filter(Boolean).join("\n\n").slice(0, 4000);
+        this.agentRuntimeDomain.updateAgentProfile({
+          sessionId,
+          businessId,
+          profile: { ...profile, knowledge: merged },
+          now
+        });
+      },
+      presenceStatus: (businessId) => this.shopPresences.get(businessId)?.status ?? "online",
+      revokeAssistantStorePermission: (accountId, actorId, now) =>
+        this.revokeAssistantStorePermission(accountId, actorId, now),
+      audit: ({ type, accountId, actorId, now, payload }) =>
+        this.recordAuditEvent({
+          type,
+          aggregateType: "marketplace_onboarding",
+          aggregateId: accountId,
+          actorId,
+          occurredAt: now.toISOString(),
+          payload
+        })
+    });
     this.systemShopDomain = new SystemShopDomain({
       businesses: this.businesses,
       products: this.salesDomain.productsMap,
@@ -2708,6 +2765,7 @@ export class Cp2Store {
   // creation back to salesDomain.createProduct - it persists nothing of its own.
   private readonly catalogueSharing: CatalogueSharingDomain;
   private readonly systemShopDomain: SystemShopDomain;
+  private readonly onboardingDomain: OnboardingDomain;
   private readonly staffDomain: StaffDomain;
   // productCaptureJobs/statusBroadcasts/buyOrders/statusOrders/unifiedCheckouts now live inside
   // `commerce` (services/api/src/cp2/domains/commerce/store.ts) - accessed via its map getters for
@@ -7600,6 +7658,55 @@ export class Cp2Store {
     return assistantToolAllowed(this.accountAssistantPermissions(actor.account.id), tool)
       ? []
       : [`Assistant permission denied for ${tool}. Review My Assistant details.`];
+  }
+
+  /**
+   * Marketplace onboarding handover: the account assistant's temporary "Set up a store" permission
+   * ends. The owner can turn it on again in My Assistant details. True when it was on.
+   */
+  private revokeAssistantStorePermission(accountId: string, actorId: string, now: Date): boolean {
+    const permissions = this.accountAssistantPermissions(accountId);
+    if (!permissions.store) return false;
+    const id = `account-${accountId}-agent`;
+    const existingAgent = this.nativeRuntimeBindings.agentsMap.get(id);
+    const base =
+      existingAgent ??
+      this.nativeRuntimeBindings.agentsMap.get(repositoryDefaultRuntimePolicy.agentId)!;
+    const next = { ...permissions, store: false };
+    this.nativeRuntimeBindings.agentsMap.set(id, {
+      ...base,
+      id,
+      accountId,
+      businessId: existingAgent?.businessId ?? null,
+      configuration: {
+        ...base.configuration,
+        assistantPermissions: { ...next, version: assistantPermissionsVersion }
+      },
+      updatedAt: now.toISOString()
+    });
+    this.recordAuditEvent({
+      type: "assistant.permissions_updated",
+      aggregateType: "account",
+      aggregateId: accountId,
+      actorId,
+      occurredAt: now.toISOString(),
+      payload: { permissions: next, reason: "marketplace_onboarding_handover" }
+    });
+    return true;
+  }
+
+  // Marketplace onboarding (domains/onboarding/store.ts, docs/marketplace/onboarding.md).
+  getMarketplaceOnboarding(...args: Parameters<OnboardingDomain["get"]>) {
+    return this.onboardingDomain.get(...args);
+  }
+  updateMarketplaceOnboarding(...args: Parameters<OnboardingDomain["update"]>) {
+    return this.onboardingDomain.update(...args);
+  }
+  provisionMarketplaceOnboarding(...args: Parameters<OnboardingDomain["provision"]>) {
+    return this.onboardingDomain.provision(...args);
+  }
+  completeMarketplaceOnboardingHandover(...args: Parameters<OnboardingDomain["handover"]>) {
+    return this.onboardingDomain.handover(...args);
   }
 
   getAssistantPermissions(

@@ -1129,6 +1129,60 @@ export interface MarketplaceIntroStateSummary {
   businessId: string | null;
   completedAt: string | null;
   updatedAt: string;
+  /** Initial marketplace onboarding (the account's marketplace-level record only). */
+  onboarding?: MarketplaceOnboardingRecord;
+}
+
+/**
+ * How someone takes part in the marketplace (docs/marketplace/onboarding.md). A person may hold
+ * several; only the seller roles lead to a shop of their own.
+ */
+export const marketplaceParticipantRoles = [
+  "customer",
+  "photo_seller",
+  "sales_representative",
+  "small_business",
+  "reseller",
+  "online_business",
+  "external_agent"
+] as const;
+export type MarketplaceParticipantRole = (typeof marketplaceParticipantRoles)[number];
+
+/** What the account has chosen; everything else in the onboarding view is derived from records. */
+export interface MarketplaceOnboardingRecord {
+  version: 1;
+  participantRoles: MarketplaceParticipantRole[];
+  /** When the person accepted how marketplace discovery, permissions and privacy work. */
+  consentAcceptedAt: string | null;
+  /** A few words about the business, handed to the shop agent at handover. */
+  businessDescription: string | null;
+  handover: { businessId: string; agentId: string; completedAt: string } | null;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export type OnboardingStepStatus = "not_needed" | "pending" | "done";
+export type OnboardingNextStep =
+  "choose_roles" | "accept_terms" | "create_shop" | "provision_agent" | "handover" | null;
+
+export interface MarketplaceOnboardingView {
+  participantRoles: MarketplaceParticipantRole[];
+  needsShop: boolean;
+  steps: {
+    account: OnboardingStepStatus;
+    consent: OnboardingStepStatus;
+    shop: OnboardingStepStatus;
+    agent: OnboardingStepStatus;
+    marketplace: OnboardingStepStatus;
+    handover: OnboardingStepStatus;
+  };
+  nextStep: OnboardingNextStep;
+  businessId: string | null;
+  businessDescription: string | null;
+  status: "in_progress" | "completed";
+  completedAt: string | null;
+  /** After handover: the shop's own agent, now the owner's primary business assistant. */
+  introduction: { agentId: string; agentName: string; businessId: string; message: string } | null;
 }
 
 /** Stable provider-registry key. Providers are runtime extensions, not a closed platform enum. */
