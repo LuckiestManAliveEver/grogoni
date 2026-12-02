@@ -9767,3 +9767,10 @@ body {
 .standing-delegations-hint {
   color: var(--muted, #667085);
 }
+
+.marketplace-onboarding-guidance {
+  margin: 8px 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}

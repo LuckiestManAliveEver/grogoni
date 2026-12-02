@@ -97,7 +97,10 @@ describe("marketplace onboarding card", () => {
     expect(submit.disabled).toBe(false);
     await click("Continue");
     expect(api.calls).toEqual([["update", { participantRoles: ["customer"], acceptTerms: true }]]);
-    // Completed: the card goes away.
+    // Completed: one look at what to do next for the chosen role, then the card goes away.
+    expect(host.textContent).toContain("I search every shop on Grogoni for you");
+    expect(host.textContent).not.toContain("invite you as staff");
+    await click("Done");
     expect(host.querySelector(".marketplace-onboarding")).toBeNull();
   });
 

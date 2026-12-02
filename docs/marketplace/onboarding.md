@@ -142,13 +142,28 @@ Cancelling and failures:
 - "cancel", "not now", "acha" or "baadaye" stops; progress already saved stays.
 - A failed save says what went wrong and starts over cleanly.
 
+## What to do next, by role
+
+When onboarding completes, the card (once, right after finishing) and the chat reply list one
+next step per chosen role (`apps/web/src/onboarding-guidance.ts`). These are pointers to features
+that already exist and grant nothing:
+
+- customer: ask My Assistant for anything; it searches every shop;
+- photo seller: send the shop's assistant a photo or receipt;
+- small business: tell the shop's assistant about stock, sales and payments;
+- reseller: browse shared catalogues while adding products;
+- online business: share the storefront link;
+- sales representative: ask a shop owner for a staff invitation;
+- external agent: the owner creates an MCP access token under Agent model settings.
+
 ## Not implemented
 
 - Model-driven onboarding. A free-form question about joining, for example "what does it cost
   to sell here?", goes to the usual assistant, which does not start this flow on its own.
-- Per-role setup beyond the shop decision:
-  - representatives working for a supplier;
-  - external agents connecting through MCP, where the existing MCP token flow applies.
+- Per-role setup beyond the shop decision and the pointers above (for example, a representative
+  linked to a supplier rather than a shop).
+- A hint in My Assistant's model prompt. Its prompt is shared with every agent runtime, so the
+  home card and the "get started" chat trigger invite people instead.
 
 ## Deploy and rollback
 

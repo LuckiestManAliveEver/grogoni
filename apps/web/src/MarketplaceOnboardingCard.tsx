@@ -1,3 +1,4 @@
+import { onboardingRoleGuidance } from "./onboarding-guidance";
 import { useEffect, useState } from "react";
 import type { MarketplaceOnboardingView, MarketplaceParticipantRole } from "@grogoni/shared-types";
 import { getJson, postJson, putJson } from "./api-helpers";
@@ -56,6 +57,8 @@ export function MarketplaceOnboardingCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  // Role pointers are shown once, right after this person finishes; never on later visits.
+  const [justCompleted, setJustCompleted] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -78,7 +81,9 @@ export function MarketplaceOnboardingCard({
     setBusy(true);
     setError(null);
     try {
-      setView(await step());
+      const next = await step();
+      setView(next);
+      if (next.status === "completed") setJustCompleted(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "That did not work. Try again.");
     } finally {
@@ -87,7 +92,14 @@ export function MarketplaceOnboardingCard({
   }
 
   if (view === null || dismissed) return null;
-  if (view.status === "completed" && view.introduction === null) return null;
+  if (view.status === "completed" && view.introduction === null && !justCompleted) return null;
+  const guidance = justCompleted ? (
+    <ul className="marketplace-onboarding-guidance">
+      {onboardingRoleGuidance(view.participantRoles).map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  ) : null;
 
   return (
     <section className="marketplace-onboarding" aria-label="Getting started on Grogoni">
@@ -95,8 +107,17 @@ export function MarketplaceOnboardingCard({
       {view.introduction ? (
         <>
           <p>{view.introduction.message}</p>
+          {guidance}
           <button type="button" onClick={() => setDismissed(true)}>
             Meet {view.introduction.agentName}
+          </button>
+        </>
+      ) : view.status === "completed" ? (
+        <>
+          <p>You're all set.</p>
+          {guidance}
+          <button type="button" onClick={() => setDismissed(true)}>
+            Done
           </button>
         </>
       ) : view.nextStep === "choose_roles" || view.nextStep === "accept_terms" ? (

@@ -1,3 +1,4 @@
+import { onboardingRoleGuidance } from "./onboarding-guidance";
 import type { MarketplaceOnboardingView, MarketplaceParticipantRole } from "@grogoni/shared-types";
 
 /**
@@ -257,8 +258,7 @@ export function afterOnboardingSave(
   if (view.status === "completed")
     return {
       kind: "done",
-      reply:
-        "You're all set. Ask me to find anything on Grogoni, and I'll search every shop for you."
+      reply: ["You're all set.", ...onboardingRoleGuidance(view.participantRoles)].join(" ")
     };
   return startOnboardingChat(view, options) ?? { kind: "done", reply: "You're all set." };
 }

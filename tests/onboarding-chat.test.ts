@@ -296,3 +296,14 @@ describe("onboarding conversation on the device", () => {
     expect(pendingOnboardingStep(scope)).toBeNull();
   });
 });
+
+describe("onboarding role guidance", () => {
+  it("points each chosen role at its next step, in a stable order, and never grants access", async () => {
+    const { onboardingRoleGuidance } = await import("../apps/web/src/onboarding-guidance");
+    const lines = onboardingRoleGuidance(["external_agent", "sales_representative"]);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("ask its owner to invite you as staff");
+    expect(lines[1]).toContain("access token");
+    expect(onboardingRoleGuidance([])[0]).toContain("search every shop");
+  });
+});
