@@ -8,6 +8,8 @@ import { readCurrentOwnerRoute } from "../browser-navigation";
 
 import { isShopRegistrationRequest } from "../shop-registration-chat";
 import { onboardingTurnApplies, runOnboardingTurn } from "./chat-onboarding-turn";
+import { notePagePreparingSend, settlePagePreparingSend } from "../messaging/preparing-sends";
+import { usePreparingSendReplay } from "../messaging/usePreparingSendReplay";
 import {
   beginShopRegistration,
   pendingShopStep,
@@ -314,8 +316,19 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     performance.mark(`message.send.${optimistic.id}.start`);
     setVisibleChatMessages((messages) => [...messages, optimistic]);
     // Before the thread is selected (still opening) it goes to the conversation the URL names.
-    notePendingSend(activeConversationId ?? readCurrentOwnerRoute()?.conversationId, optimistic);
-    setChatDraft("");
+    const sendConversationId = activeConversationId ?? readCurrentOwnerRoute()?.conversationId;
+    notePendingSend(sendConversationId, optimistic);
+    // Kept until its first side effect, so a reload before then sends it again (preparing-sends.ts).
+    if (session && sendConversationId && text && !pendingAttachments.length && !options?.voiceCall)
+      notePagePreparingSend(session.account.id, {
+        clientMessageId: optimistic.id,
+        conversationId: sendConversationId,
+        text,
+        ...(preferredProvider === undefined ? {} : { preferredProvider }),
+        ...(emailSubject === undefined ? {} : { emailSubject }),
+        ...(emailInvoiceId === undefined ? {} : { emailInvoiceId })
+      });
+    if (!options?.keepDraft) setChatDraft("");
     setPendingAttachments([]);
     setReplyToMessageId(null);
     performance.mark(`message.send.${optimistic.id}.accepted`);
@@ -353,12 +366,22 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       })
       .finally(() => {
         release();
+        settlePagePreparingSend(optimistic.id);
         if (acceptanceTails.current.get(key) === tail) acceptanceTails.current.delete(key);
       });
     return Promise.resolve();
   }
 
   latestSend.current = sendChatDraftOnRuntime;
+
+  usePreparingSendReplay({
+    accountId: session?.account.id ?? null,
+    activeConversationId,
+    loadedConversationId: activeConversation?.conversation?.id,
+    currentConversationId: () => currentConversationRef.current,
+    send: (text, provider, subject, invoice, options) =>
+      sendChatDraft(text, provider, subject, invoice, options)
+  });
 
   async function sendChatDraftOnRuntime(
     draftOverride?: string,
@@ -468,6 +491,10 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     // What the person typed (empty for an attachment-only send, whose `message` is generated):
     // the text a failed send gives back to the box.
     const typedText = (draftOverride ?? chatDraft).trim();
+    // Called right before this send's first side effect: from then on a reload must not resend it.
+    const handOff = () => {
+      if (optimistic) settlePagePreparingSend(optimistic.id);
+    };
     // Clear the box only if it still holds what was sent: a retried send (draftOverride) must not
     // wipe something typed while it waited.
     // Give a failed send's text back, unless something else was typed while it waited.
@@ -493,6 +520,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     }
 
     if (currentConversation?.conversation?.helpTopic) {
+      handOff();
       try {
         const { runHelpQuestion } = await loadLazyModuleWithRecovery(
           "help-agent-chat",
@@ -554,6 +582,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       }
     }
     if (receiptDrafts.length && business && mode === "seller") {
+      handOff();
       const createdAt = new Date().toISOString();
       const id = createClientMessageId("message");
       const body = `Luna filled ${receiptDrafts.length === 1 ? "the receipt fields" : `${receiptDrafts.length} receipt drafts`}, including the wholesaler, sales agent and delivered products where readable. Review the fields, then confirm to receive the stock and link the document to those records.`;
@@ -624,6 +653,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       !hasHumanRecipient &&
       attachments.length === 0 &&
       onboardingTurnApplies(shopScope, message) &&
+      (handOff(), true) &&
       (await runOnboardingTurn({
         scope: shopScope,
         message,
@@ -645,6 +675,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       reminder === null &&
       (shopRegistration !== null || isShopRegistrationRequest(message))
     ) {
+      handOff();
       await runShopRegistrationTurn({
         scope: shopScope,
         step: shopRegistration,
@@ -688,6 +719,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       !tracking &&
       !continuingGuestConversation
     ) {
+      handOff();
       await sendGuestMessage({
         message,
         accountId: activeSession.account.id,
@@ -749,6 +781,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       // its words back to be sent again: that would duplicate it.
       let accepted: { id?: unknown } | null = null;
       try {
+        handOff();
         if (activeConversationId)
           accepted = await postJson<{ id?: unknown }>("/v1/messages", {
             conversationId: activeConversationId,
@@ -936,6 +969,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         }
       ]);
       clearSentDraft();
+      handOff();
       setStatusMessage("Thinking on this device…");
       try {
         const reply = await (
@@ -1034,6 +1068,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         );
         return;
       }
+      handOff();
       try {
         const sent = await postJson<{
           message: ConversationMessageSummary;
@@ -1272,6 +1307,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     // Kept on this device (across refreshes, thread switches and reloads) until the outbox sends
     // it; the outbox itself holds the payload (ciphertext for an encrypted message).
     const keepInOutbox = (queuedPayload: Record<string, unknown>, status: "failed" | "queued") => {
+      handOff();
       queueMessagingOutbox({
         accountId: activeSession.account.id,
         clientMessageId,
@@ -1315,6 +1351,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             waited += 50;
           }
           if (currentConversationRef.current === routed) {
+            handOff(); // The retry is a send of its own.
             await latestSend.current(message, preferredProvider, emailSubject, emailInvoiceId);
             return;
           }
@@ -1343,6 +1380,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         );
         return;
       }
+      handOff();
       queueMessagingOutbox({
         accountId: activeSession.account.id,
         clientMessageId,

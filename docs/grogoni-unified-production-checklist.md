@@ -61,15 +61,27 @@ deployed or verified in production yet: that needs the owner actions at the end.
 4. **Identity drift.** The agent did not treat its own name in a transcript as being addressed,
    and nothing told it that its identity cannot be overwritten. Both are now identity rules.
 
-## Pre-existing issue found (not fixed here)
+## Message loss on reload (found here, fixed afterwards)
 
-- `e2e/instant-messaging-certification.spec.ts` "switching sessions keeps each session's messages
-  in its own thread" fails about 1 run in 5 locally, at the baseline (`08cda44`: 4 of 20) as on
-  this branch (5 of 20). Cause: in `useChatRuntimeState.ts` a sent message's bubble appears before
-  the awaits that open the runtime session, and its outbox entry is only written after them. A
-  full page load in that gap loses the message (it never reaches the server). CI retries the
-  suite, which hides it. Fix: write the outbox entry, or a recoverable draft, as soon as the
-  bubble shows.
+- Symptom: `e2e/instant-messaging-certification.spec.ts` "switching sessions keeps each session's
+  messages in its own thread" failed about 1 run in 5 locally (baseline `08cda44`: 4 of 20). CI
+  retries hid it. A message sent right before a reload never reached the server.
+- Causes, both fixed:
+  1. The bubble shows before the send's awaits (session, runtime session, encryption), and the
+     outbox entry was written only after them. Now each plain-text send is recorded in
+     `messaging/preparing-sends.ts` when its bubble shows and handed off right before its first
+     side effect. A record a closed page left is sent again, through the whole send pipeline,
+     when its conversation is next open (`messaging/usePreparingSendReplay.ts`). It is sent only
+     in the thread the URL names; another open tab gets a grace period.
+  2. The outbox commits to IndexedDB asynchronously, so a write started just before unload could
+     be lost. On `pagehide`, after its flush, the outbox copies writes the database has not yet
+     committed to localStorage (`rescueUnsavedOutbox`), and the next load adopts them.
+- Verified locally: that test 30 of 30. A new e2e, "a page left before the send reached the outbox
+  sends it when its chat reopens", passes 10 of 10 and fails with the replay disabled.
+  `tests/outbox-reload-race.test.ts` adds unit coverage.
+- Bundle: the home screen's marketplace row now loads lazily (`HomeMarketplaceSlot.tsx`) to keep
+  the owner route under its 190 KiB budget (188.74 KiB). A failed load, for example offline,
+  shows nothing, and the row tries again the next time it shows.
 
 ## Deploy (owner action; requires authorization)
 

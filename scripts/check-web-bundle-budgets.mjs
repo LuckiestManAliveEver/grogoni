@@ -17,6 +17,8 @@ const budgets = {
   // Raised to 190 KiB (approved 2026-11-18): instant messaging measured 173.54 KiB before and
   // 188.66 KiB after; the growth is the send/outbox/sync path every chat runs. CatalogueNestedCard
   // was then deferred (2026-11-21, 190.08 -> 184.50 KiB) for the messaging fixes that followed.
+  // HomeMarketplace (onboarding card and ads strip) deferred 2026-12-02 (190.13 -> 188.74 KiB) for
+  // the reload safety net (messaging/preparing-sends.ts).
   ownerRouteGzip: 190 * 1024
 };
 const failures = Object.entries(budgets).flatMap(([name, budget]) =>

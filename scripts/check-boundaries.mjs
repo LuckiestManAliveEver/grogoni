@@ -254,7 +254,10 @@ const lineBudgets = new Map([
   // +20 (2026-12-02): the onboarding conversation's gate and call (its logic lives in
   // chat-onboarding-turn.ts and onboarding-chat.ts); the shop flow now shares afterChatBubble.
   // +1: a synchronous onboardingTurnApplies gate, so ordinary sends take no extra await.
-  ["apps/web/src/hooks/useChatRuntimeState.ts", 2211],
+  // +37: the reload safety net (messaging/preparing-sends.ts): a send is recorded when its bubble
+  // shows and handed off right before each of its side effects, which are inline in this function.
+  // The replay lives in messaging/usePreparingSendReplay.ts.
+  ["apps/web/src/hooks/useChatRuntimeState.ts", 2249],
   // Bumped for setAgentModelBillingMode (BYO Hugging Face credential billing mode) - cohesive with
   // the rest of the agent-model-binding activation logic already in this file, not worth splitting
   // out on its own.
