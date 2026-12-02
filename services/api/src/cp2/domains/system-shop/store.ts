@@ -45,6 +45,19 @@ export interface SystemShopDomainDeps {
   storedShopPresence: (businessId: string) => ShopPresenceSummary | undefined;
   setShopPresence: (presence: ShopPresenceSummary) => void;
   hasAgentProfile: (businessId: string) => boolean;
+  /** The stored agent profile's role, to tell an older profile from the current one. */
+  agentProfileRole: (businessId: string) => string | undefined;
+  /**
+   * Renames the shop in place (same business ID) and moves its previous Grogoni ID into history,
+   * where it keeps resolving as a redirect to the new one.
+   */
+  migrateIdentity: (input: {
+    businessId: string;
+    name: string;
+    grogoniId: string;
+    actorId: string;
+    now: Date;
+  }) => void;
   installAgentProfile: (input: { businessId: string; actorId: string; now: Date }) => void;
   confirmInvoice: (input: {
     businessId: string;
@@ -107,6 +120,38 @@ export class SystemShopDomain {
   constructor(private readonly deps: SystemShopDomainDeps) {}
 
   /**
+   * Moves an already provisioned shop to the current identity (2026-12-02: Jane's Shop became
+   * Grogoni Shop, `@grogoni`). Same business, products, conversations and orders; only the name
+   * and Grogoni ID change, and the old ID redirects. When another shop already holds the new
+   * Grogoni ID, nothing is taken from it: the name still changes, the ID stays, and the conflict
+   * is logged for an operator to resolve (docs: system-shop README, "Identity migration").
+   */
+  private migrateIdentity(now: Date): boolean {
+    const business = this.deps.businesses.get(systemShop.businessId);
+    if (business === undefined) return false;
+    const idCurrent = business.grogoniId === systemShop.grogoniId;
+    if (business.name === systemShop.name && idCurrent) return false;
+    const idFree = idCurrent || !this.deps.grogoniIdTakenByAnotherShop(systemShop.grogoniId);
+    if (!idFree)
+      console.error(
+        JSON.stringify({
+          event: "system_shop.identity_conflict",
+          reason: "grogoni_id_taken",
+          grogoniId: systemShop.grogoniId,
+          keeping: business.grogoniId
+        })
+      );
+    this.deps.migrateIdentity({
+      businessId: systemShop.businessId,
+      name: systemShop.name,
+      grogoniId: idFree ? systemShop.grogoniId : business.grogoniId,
+      actorId: systemShop.userId,
+      now
+    });
+    return true;
+  }
+
+  /**
    * Idempotent. Creates the operator, the shop, its presence, its agent profile and any catalogue
    * product it does not have yet. Synchronizes planned names and demo prices, and replenishes
    * stock at or below the restock threshold; ordinary repeat runs preserve other stock levels.
@@ -158,6 +203,8 @@ export class SystemShopDomain {
       changed = true;
     }
 
+    if (exists) changed = this.migrateIdentity(now) || changed;
+
     const presence = this.deps.storedShopPresence(systemShop.businessId);
     if (
       presence?.status !== "online" ||
@@ -176,7 +223,10 @@ export class SystemShopDomain {
       changed = true;
     }
 
-    if (!this.deps.hasAgentProfile(systemShop.businessId)) {
+    if (
+      !this.deps.hasAgentProfile(systemShop.businessId) ||
+      this.deps.agentProfileRole(systemShop.businessId) !== systemShop.agentRole
+    ) {
       try {
         this.deps.installAgentProfile({
           businessId: systemShop.businessId,

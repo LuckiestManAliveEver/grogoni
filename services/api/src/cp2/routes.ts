@@ -1,3 +1,4 @@
+import { marketplaceAgentDescriptor } from "./domains/system-shop/marketplace-agent.js";
 import { randomUUID } from "node:crypto";
 import { registerCommerceSourceRoutes } from "./domains/commerce-sources/routes.js";
 import { registerAgentSkillsRoutes } from "./domains/agent-skills/routes.js";
@@ -265,6 +266,7 @@ interface ShopDirectoryListingBody {
 interface ShopPresenceBody {
   status?: string;
   catalogueShareable?: boolean;
+  marketplacePromotion?: boolean;
 }
 
 interface NetworkInviteContactBody {
@@ -1820,6 +1822,51 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
     }
   );
 
+  // Initial marketplace onboarding and handover (docs/marketplace/onboarding.md).
+  app.get("/v1/onboarding", async (request, reply) => {
+    try {
+      return store.getMarketplaceOnboarding({
+        sessionId: readSessionCookie(request.headers.cookie)
+      });
+    } catch (error) {
+      return sendCp2Error(reply, error);
+    }
+  });
+  app.put(
+    "/v1/onboarding",
+    async (request: FastifyRequest<{ Body: Record<string, unknown> | null }>, reply) => {
+      try {
+        const body = request.body ?? {};
+        return store.updateMarketplaceOnboarding({
+          sessionId: readSessionCookie(request.headers.cookie),
+          participantRoles: body.participantRoles,
+          acceptTerms: body.acceptTerms,
+          businessDescription: body.businessDescription
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.post("/v1/onboarding/provision", async (request, reply) => {
+    try {
+      return store.provisionMarketplaceOnboarding({
+        sessionId: readSessionCookie(request.headers.cookie)
+      });
+    } catch (error) {
+      return sendCp2Error(reply, error);
+    }
+  });
+  app.post("/v1/onboarding/handover", async (request, reply) => {
+    try {
+      return store.completeMarketplaceOnboardingHandover({
+        sessionId: readSessionCookie(request.headers.cookie)
+      });
+    } catch (error) {
+      return sendCp2Error(reply, error);
+    }
+  });
+
   registerAgentSkillsRoutes(app, store);
   registerAgentRuntimeRoutes(app, store);
   registerBusinessTaskRoutes(
@@ -2061,6 +2108,9 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
     }
   });
 
+  // Machine-readable identity of the marketplace's own agent (domains/system-shop).
+  app.get("/public/marketplace-agent", async () => marketplaceAgentDescriptor);
+
   app.get(
     "/public/storefronts",
     async (request: FastifyRequest<{ Querystring: PublicStorefrontSearchQuery }>, reply) => {
@@ -2159,11 +2209,16 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
           request.body.catalogueShareable === undefined
             ? undefined
             : parseBoolean(request.body.catalogueShareable, "catalogueShareable");
+        const marketplacePromotion =
+          request.body.marketplacePromotion === undefined
+            ? undefined
+            : parseBoolean(request.body.marketplacePromotion, "marketplacePromotion");
         return store.setShopPresence({
           sessionId: readSessionCookie(request.headers.cookie),
           businessId: request.params.businessId,
           status: parseShopPresenceStatus(request.body.status),
-          ...(catalogueShareable === undefined ? {} : { catalogueShareable })
+          ...(catalogueShareable === undefined ? {} : { catalogueShareable }),
+          ...(marketplacePromotion === undefined ? {} : { marketplacePromotion })
         });
       } catch (error) {
         return sendCp2Error(reply, error);

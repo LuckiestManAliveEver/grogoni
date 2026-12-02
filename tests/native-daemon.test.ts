@@ -330,6 +330,7 @@ function fakeStore(): DaemonTaskStore {
     cancel: vi.fn(async () => true),
     expireExhausted: vi.fn(async () => []),
     claim: vi.fn(async () => task),
+    claimServerImmediate: vi.fn(async () => null),
     claimOwned: vi.fn(async () => null),
     getOwned: vi.fn(async () => null),
     listOwned: vi.fn(async () => []),

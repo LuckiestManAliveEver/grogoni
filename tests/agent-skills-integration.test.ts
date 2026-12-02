@@ -1,4 +1,8 @@
-import { executeDaemonBusinessSkill } from "../services/api/src/daemon/business-skills.js";
+import {
+  executeDaemonBusinessSkill,
+  forwardDaemonShopInstruction,
+  isShopInstruction
+} from "../services/api/src/daemon/business-skills.js";
 import type { DaemonTask } from "../services/api/src/daemon/task-store.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { RuntimeModelPrompt } from "@grogoni/shared-types";
@@ -273,6 +277,90 @@ describe("skills through existing authenticated runtime", () => {
         send
       })
     ).rejects.toThrow();
+  });
+  it("forwards a confident shop instruction from My Assistant to the owner's shop agent", async () => {
+    expect(isShopInstruction("add 10 bags of sugar at 2000")).toBe(true);
+    expect(isShopInstruction("how do I add a product?")).toBe(false);
+    expect(isShopInstruction("hello")).toBe(false);
+    const sessionId = readSessionCookie(cookie)!;
+    const actor = store.getSession(sessionId)!;
+    const conversationId = store.getGrogoniSessionContext({ sessionId }).conversationId;
+    const text = "record a payment of 5000 from Amina";
+    store.createConversationMessage({
+      sessionId,
+      conversationId,
+      clientMessageId: "forwarded-shop-instruction",
+      content: { type: "text", text }
+    });
+    const task = {
+      id: "forward-shop-task",
+      owner_user_id: actor.user.id,
+      created_at: new Date(),
+      payload: {
+        kind: "agent",
+        modelId: "gpt-6-luna",
+        agentAdapterId: "grogoni",
+        message: text,
+        conversation: {
+          id: conversationId,
+          clientMessageId: "forwarded-shop-instruction",
+          scope: "test",
+          kind: "reply"
+        }
+      }
+    } as DaemonTask;
+    const sent: unknown[] = [];
+    const send = async (req: Request) => {
+      const body = await req.text();
+      sent.push(JSON.parse(body));
+      const reply = await app.inject({
+        method: "POST",
+        url: "/v1/messages",
+        headers: Object.fromEntries(req.headers),
+        payload: body
+      });
+      return new Response(reply.body, {
+        status: reply.statusCode,
+        headers: { "content-type": "application/json" }
+      });
+    };
+    const base = {
+      task,
+      signal: new AbortController().signal,
+      load: async () => store.snapshot(),
+      send
+    };
+    // Not an instruction: nothing is sent and My Assistant answers as usual.
+    expect(await forwardDaemonShopInstruction({ ...base, message: "hello there" })).toBeNull();
+    expect(sent).toHaveLength(0);
+    const forwarded = await forwardDaemonShopInstruction({ ...base, message: text });
+    expect(sent).toHaveLength(1);
+    expect((sent[0] as { agent: { businessId: string } }).agent.businessId).toBe(businessId);
+    expect(forwarded?.completion.outputText).toBeTruthy();
+    // Another account owns no shop here: never forwarded under someone else's authority.
+    sent.length = 0;
+    expect(
+      await forwardDaemonShopInstruction({
+        ...base,
+        task: { ...task, owner_user_id: "different-owner" },
+        message: text
+      })
+    ).toBeNull();
+    expect(sent).toHaveLength(0);
+    // The executor runs it before the model, and falls through to the model when it declines.
+    const calls: string[] = [];
+    const executor = createDaemonExecutor(
+      {},
+      {
+        runShopInstruction: async (_task, message) => {
+          calls.push(message);
+          return { completion: { status: "available", outputText: "shop" } };
+        }
+      }
+    );
+    const result = await executor(task, new AbortController().signal);
+    expect(calls).toEqual([text]);
+    expect(JSON.stringify(result)).toContain("shop");
   });
   it("reports unavailable stock from actual inventory results", async () => {
     const product = store.snapshot().products.find((p) => p.businessId === businessId)!;

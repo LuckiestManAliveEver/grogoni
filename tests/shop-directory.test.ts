@@ -55,7 +55,7 @@ describe("shop directory listing", () => {
       store
         .listPublicStorefronts(input)
         .map((storefront) => storefront.businessName)
-        .filter((name) => name !== "Jane's Shop");
+        .filter((name) => name !== "Grogoni Shop");
 
     expect(names({ category: "pharmacy" })).toEqual(["Duka la Dawa"]);
     expect(names({ place: "westlands" })).toEqual(["Mama Mboga"]);

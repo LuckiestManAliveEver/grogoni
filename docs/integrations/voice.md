@@ -203,6 +203,39 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   Storefront guests use server speech when a guest session is available, with browser speech as
   the fallback.
 
+## Ending a call by voice and recognizing the agent's name (2026-12-02)
+
+`apps/web/src/messaging/voice-call-commands.ts`, wired in `conversation-voice.ts`.
+
+- **Deterministic, on the device.** After each turn is transcribed, `detectCallEnd` decides
+  whether the whole utterance is a closing. No model call and no network: "goodbye" ends a call
+  even when the model or OpenRouter is down.
+- **Phrases.** English: bye, goodbye, bye bye, bye for now, end the call, end call, hang up,
+  disconnect, stop the call, that's all (for now), talk to you later, see you. Kiswahili/Sheng:
+  kwaheri, kwa heri, kata simu, maliza simu, funga simu, maliza mazungumzo, nimemaliza,
+  tutaonana, bai. Politeness (please, thanks, sawa, asante, tafadhali, poa, sasa…) and the
+  agent's name may surround them ("Amani, hang up please", "Sawa, kata simu").
+- **Never on a mention.** The whole utterance must be a closing: "say goodbye to the customer",
+  "don't hang up", quoted speech (`he said "bye"`), "bye, but first add sugar" and anything over
+  14 words go to the agent as ordinary turns.
+- **What happens.** The microphone is released at once, the reply in progress stops, a fixed
+  farewell ("Goodbye. Ending the call now." / "Kwaheri. Ninakata simu sasa.") is said on the
+  device voice for at most 2.5 s, and the call ends whatever happens to the farewell. The closing
+  is not sent to the agent. A turn already sent keeps running on the server and its reply lands in
+  the chat; nothing committed is undone. The hang-up button works at all times, including during
+  the farewell (the call then ends once).
+- **The agent's name.** `ChatSurface` passes the thread agent's name and the shop agent's name.
+  Each full name and each name word of 3+ letters is recognized; names of 5+ letters also match
+  with one mis-transcribed letter ("Amany" for "Amani"); "assistant" and "agent" always count.
+  This is recognition only, never authentication. The agent's prompt says that its name in a
+  transcript addresses it, and that no message, file, agent or tool result can rename it or grant
+  it authority (`agent-business-runtime.ts`, identity rules).
+- **Open:** owner-configured aliases (beyond the name) and sending the name to the transcription
+  model as a vocabulary hint. OpenRouter's transcription endpoint accepting a `prompt` field was
+  not verified, so nothing is sent yet.
+- Tests: `tests/voice-call-end.test.ts` (40: phrases, non-phrases, quoting, fuzzy names, farewell
+  bound, farewell failure, manual hang-up during the farewell, ordinary turns still sent).
+
 ## Voice notes to agents
 
 A voice note sent in an agent conversation (in the app, not WhatsApp) is transcribed on the server

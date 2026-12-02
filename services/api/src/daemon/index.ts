@@ -1,4 +1,5 @@
-import { executeDaemonBusinessSkill } from "./business-skills.js";
+import { executeDaemonBusinessSkill, forwardDaemonShopInstruction } from "./business-skills.js";
+import type { DaemonTask } from "./task-store.js";
 import { loadTransactionalCp2Snapshot } from "../cp2/postgres-store.js";
 import { createEdgeSnapshotScope, prepareEdgeHydration } from "../cp2/edge-snapshot-scope.js";
 import { hostedEndpoint } from "../inference/hosted-http.js";
@@ -63,55 +64,58 @@ let app: ReturnType<typeof buildDaemonGateway> | undefined;
 function report(event: DaemonEvent) {
   console.log(JSON.stringify(event));
 }
+function skillBridge(task: DaemonTask, signal: AbortSignal) {
+  return {
+    task,
+    signal,
+    load: async () => {
+      if (!task.owner_user_id || task.payload.kind !== "agent" || !task.payload.conversation)
+        throw new Error("Missing skill identity.");
+      const client = await pool.connect();
+      try {
+        await client.query("begin read only");
+        const request = new Request(
+          `https://grogoni.com/v1/conversations/${task.payload.conversation.id}`
+        );
+        const scope = await createEdgeSnapshotScope(
+          client,
+          request,
+          new URL(request.url).pathname,
+          undefined,
+          { daemonOwnerUserId: task.owner_user_id }
+        );
+        const snapshot = prepareEdgeHydration(await loadTransactionalCp2Snapshot(client, scope));
+        await client.query("commit");
+        return snapshot;
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+    send: async (request: Request) => {
+      if (!process.env.GROGONI_API_URL)
+        throw new Error("GROGONI_API_URL is required for business skills.");
+      const base = hostedEndpoint(
+        process.env.GROGONI_API_URL,
+        process.env.DAEMON_ALLOW_LOCAL_API === "true"
+      );
+      const target = new URL(`${base.pathname.replace(/\/$/, "")}/v1/messages`, base);
+      return fetch(target, {
+        method: request.method,
+        headers: request.headers,
+        body: await request.arrayBuffer(),
+        signal: request.signal
+      });
+    }
+  };
+}
 const execute = createDaemonExecutor(process.env, {
   runBusinessSkill: (task, businessId, message, signal) =>
-    executeDaemonBusinessSkill({
-      task,
-      businessId,
-      message,
-      signal,
-      load: async () => {
-        if (!task.owner_user_id || task.payload.kind !== "agent" || !task.payload.conversation)
-          throw new Error("Missing skill identity.");
-        const client = await pool.connect();
-        try {
-          await client.query("begin read only");
-          const request = new Request(
-            `https://grogoni.com/v1/conversations/${task.payload.conversation.id}`
-          );
-          const scope = await createEdgeSnapshotScope(
-            client,
-            request,
-            new URL(request.url).pathname,
-            undefined,
-            { daemonOwnerUserId: task.owner_user_id }
-          );
-          const snapshot = prepareEdgeHydration(await loadTransactionalCp2Snapshot(client, scope));
-          await client.query("commit");
-          return snapshot;
-        } catch (error) {
-          await client.query("rollback");
-          throw error;
-        } finally {
-          client.release();
-        }
-      },
-      send: async (request) => {
-        if (!process.env.GROGONI_API_URL)
-          throw new Error("GROGONI_API_URL is required for business skills.");
-        const base = hostedEndpoint(
-          process.env.GROGONI_API_URL,
-          process.env.DAEMON_ALLOW_LOCAL_API === "true"
-        );
-        const target = new URL(`${base.pathname.replace(/\/$/, "")}/v1/messages`, base);
-        return fetch(target, {
-          method: request.method,
-          headers: request.headers,
-          body: await request.arrayBuffer(),
-          signal: request.signal
-        });
-      }
-    }),
+    executeDaemonBusinessSkill({ ...skillBridge(task, signal), businessId, message }),
+  runShopInstruction: (task, message, signal) =>
+    forwardDaemonShopInstruction({ ...skillBridge(task, signal), message }),
   loadConversationHistory: async (task) => {
     const client = await pool.connect();
     try {

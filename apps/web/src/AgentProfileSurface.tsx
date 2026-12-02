@@ -15,6 +15,7 @@ import type {
 import { copyTextToClipboard } from "./misc-browser-utils";
 import { SettingsGroup } from "./SettingsGroup";
 import { SalesPricingEscalationPanel, VoiceAndCarePanel } from "./AgentPolicyPanels";
+import { StandingDelegationsPanel } from "./StandingDelegationsPanel";
 import { AgentIdentityPanel } from "./AgentIdentityPanel";
 import { AgentReadinessPanel } from "./AgentReadinessPanel";
 import { AgentRetentionPanel } from "./AgentRetentionPanel";
@@ -503,6 +504,12 @@ export function AgentProfileSurface({
           />
 
           <SalesPricingEscalationPanel
+            draftAgent={draftAgent}
+            isEditing={isEditing}
+            updateAgent={updateAgent}
+          />
+
+          <StandingDelegationsPanel
             draftAgent={draftAgent}
             isEditing={isEditing}
             updateAgent={updateAgent}

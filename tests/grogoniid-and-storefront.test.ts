@@ -3,7 +3,7 @@ import { isGrogoniId, normalizeGrogoniId } from "../apps/web/src/grogoniid-and-s
 
 describe("readable Grogoni storefront IDs", () => {
   it("accepts and canonicalizes readable IDs", () => {
-    expect(isGrogoniId("grogoni.janes-shop")).toBe(true);
+    expect(isGrogoniId("grogoni.grogoni")).toBe(true);
     expect(isGrogoniId(" GROGONI.JANES-SHOP ")).toBe(true);
     expect(normalizeGrogoniId(" GROGONI.JANES-SHOP ")).toBe("grogoni.janes-shop");
     expect(isGrogoniId("grogoni.-janes-shop")).toBe(false);

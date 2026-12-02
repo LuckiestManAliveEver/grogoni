@@ -104,6 +104,15 @@ content_type_invalid` (not `application/json`).
    the reply is submitted and almost always claims it first; the claim is exclusive, so only one
    lane ever runs it. Reminders and other background tasks keep the 10-minute takeover.
    `DAEMON_CHAT_REPLY_SERVER_IMMEDIATE=false` turns this off.
+   - **Immediate dispatch (2026-12-02).** Waiting for "the next minute's wake" still put a cron
+     tick (up to 60 s), a cold start and the model call between message and reply, which matched
+     the reported ~90-second replies. Now the isolate that accepted the reply keeps a
+     `waitUntil` job: after `DAEMON_CHAT_REPLY_GRACE_MS` (default 3 s) it tries an exclusive
+     server claim of **that one task** (`claimServerImmediate`). If a tab claimed it first the
+     claim returns nothing and nothing runs; otherwise the server answers at once. The cron wake
+     stays the fallback if the isolate stops early. Each dispatch logs `chat_reply_dispatched`
+     with its status, lane and duration. The app also checks a fresh reply every 1.5 s for its
+     first 20 s instead of every 5 s.
 4. **Settled.** Success completes the task, or re-queues it at `now + intervalMs` for recurring
    work. A retryable failure backs off and retries (3 attempts). User results have one shape:
    `{ text, modelId, executedBy: "device" | "server" }`, and `lane` records who claimed it. A
@@ -212,6 +221,7 @@ with the reason. Every other route keeps working.
 | `DAEMON_SERVICE_TOKEN`                            | none     | Enables `/internal/daemon/*` (at least 32 characters). Without it those routes answer 404.                                                                                                                                                                                                                         |
 | `DAEMON_USER_TAKEOVER_MS`                         | `600000` | How long a user's due task waits for their browser (60000 to 86400000). The Node daemon reads it too.                                                                                                                                                                                                              |
 | `DAEMON_CHAT_REPLY_SERVER_IMMEDIATE`              | `true`   | `true` or `false`. Chat replies (conversation tasks of kind `reply`, not recurring) are due for the server at once instead of after the takeover delay. `false` gives them the takeover delay again. Applies to tasks created after the change.                                                                    |
+| `DAEMON_CHAT_REPLY_GRACE_MS`                      | `3000`   | 0-30000. How long the accepting isolate lets an open tab claim an immediate chat reply before it claims and runs that reply itself. Needs `EdgeRuntime.waitUntil`; without it the per-minute wake is the only server path.                                                                                         |
 | `DAEMON_EDGE_RUN_BUDGET_MS`                       | `120000` | Longest server-lane run (10000 to 140000).                                                                                                                                                                                                                                                                         |
 | `DAEMON_EDGE_TASK_TIMEOUT_MS`                     | `60000`  | One task's model call, server lane and `/execute` (5000 to the smaller of budget minus 5000 and 120000).                                                                                                                                                                                                           |
 | `DAEMON_BROWSER_LEASE_MS`                         | `60000`  | A browser claim's lease (15000 to 300000).                                                                                                                                                                                                                                                                         |

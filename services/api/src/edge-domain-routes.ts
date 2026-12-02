@@ -1,4 +1,7 @@
-import { executeDaemonBusinessSkill } from "./daemon/business-skills.js";
+import {
+  executeDaemonBusinessSkill,
+  forwardDaemonShopInstruction
+} from "./daemon/business-skills.js";
 import {
   daemonConversationRuntime,
   loadConversationTaskRuntime
@@ -126,7 +129,12 @@ import {
   type EdgeDaemon
 } from "./daemon/edge-lane.js";
 import { createPostgresWakeHint } from "./daemon/wake-hint.js";
-import { toPublicDaemonTask, type DaemonPool, type DaemonQueryable } from "./daemon/task-store.js";
+import {
+  toPublicDaemonTask,
+  type DaemonPool,
+  type DaemonQueryable,
+  type DaemonTask
+} from "./daemon/task-store.js";
 import {
   createEdgeGuestIntentRoutes,
   createGuestIntentService,
@@ -1421,14 +1429,18 @@ export async function createEdgeDomainRoutes(
              exists (select 1 from cp2_shop_presences where entity_id = $1
                and record->>'status' = 'online' and record->>'catalogueShareable' = 'true'
                and record->>'category' = $4)
-             and exists (select 1 from cp2_agent_profiles where entity_id = $1)
+             and exists (select 1 from cp2_agent_profiles where entity_id = $1
+               and record->>'role' = $6)
+             and exists (select 1 from businesses where id = $1::uuid and name = $5)
              and exists (select 1 from business_memberships where business_id = $1::uuid
                and user_id = $2::uuid and role = 'owner') as ready`,
         [
           systemShop.businessId,
           systemShop.userId,
           seedCatalogue.version,
-          systemShop.directoryCategory
+          systemShop.directoryCategory,
+          systemShop.name,
+          systemShop.agentRole
         ]
       );
       const row = result.rows[0];
@@ -1538,6 +1550,28 @@ export async function createEdgeDomainRoutes(
   let daemonStartupError: string | null = null;
   const startDaemon = (): EdgeDaemon | null => {
     if (daemonDatabase === undefined) return null;
+    // Shared by /business skills and shop instructions sent to My Assistant.
+    const skillBridge = (task: DaemonTask, signal: AbortSignal) => ({
+      task,
+      signal,
+      load: () =>
+        edgeDatabase.transaction(async (client) => {
+          if (!task.owner_user_id || task.payload.kind !== "agent" || !task.payload.conversation)
+            throw new Error("Missing skill identity.");
+          const internal = new Request(
+            `https://grogoni.com/v1/conversations/${task.payload.conversation.id}`
+          );
+          const scope = await createEdgeSnapshotScope(
+            client,
+            internal,
+            new URL(internal.url).pathname,
+            undefined,
+            { daemonOwnerUserId: task.owner_user_id }
+          );
+          return prepareEdgeHydration(await loadTransactionalCp2Snapshot(client, scope));
+        }),
+      send: (request: Request) => routes(request, "/v1/messages")
+    });
     try {
       return createEdgeDaemon({
         queue: daemonDatabase.queue,
@@ -1593,33 +1627,9 @@ export async function createEdgeDomainRoutes(
           });
         },
         runBusinessSkill: (task, businessId, message, signal) =>
-          executeDaemonBusinessSkill({
-            task,
-            businessId,
-            message,
-            signal,
-            load: () =>
-              edgeDatabase.transaction(async (client) => {
-                if (
-                  !task.owner_user_id ||
-                  task.payload.kind !== "agent" ||
-                  !task.payload.conversation
-                )
-                  throw new Error("Missing skill identity.");
-                const internal = new Request(
-                  `https://grogoni.com/v1/conversations/${task.payload.conversation.id}`
-                );
-                const scope = await createEdgeSnapshotScope(
-                  client,
-                  internal,
-                  new URL(internal.url).pathname,
-                  undefined,
-                  { daemonOwnerUserId: task.owner_user_id }
-                );
-                return prepareEdgeHydration(await loadTransactionalCp2Snapshot(client, scope));
-              }),
-            send: (request) => routes(request, "/v1/messages")
-          }),
+          executeDaemonBusinessSkill({ ...skillBridge(task, signal), businessId, message }),
+        runShopInstruction: (task, message, signal) =>
+          forwardDaemonShopInstruction({ ...skillBridge(task, signal), message }),
         loadConversationHistory: (task) =>
           edgeDatabase.transaction((client) => loadDaemonConversationHistory(client, task)),
         authorizeConversation: async (request, conversationId) => {
@@ -1663,6 +1673,7 @@ export async function createEdgeDomainRoutes(
         environment: process.env,
         // A queued maintenance task runs the same job in-process, under its own job lock.
         runMaintenance: maintenanceFromJobRunner(runJob),
+        ...(runtime.waitUntil === undefined ? {} : { waitUntil: runtime.waitUntil }),
         report: (event) => console.log(JSON.stringify({ event: "daemon", ...event }))
       });
     } catch (error) {

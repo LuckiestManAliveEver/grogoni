@@ -43,6 +43,20 @@ export default function CatalogueShareSettingsCard(props: { businessId: string }
     );
   }
 
+  async function togglePromotion(nextValue: boolean) {
+    if (presence === null) return;
+    const updated = await patchJson<ShopPresenceSummary>(presencePath, {
+      status: presence.status,
+      marketplacePromotion: nextValue
+    });
+    setPresence(updated);
+    setMessage(
+      nextValue
+        ? "Your products can appear in marketplace ads."
+        : "Your products will no longer appear in marketplace ads."
+    );
+  }
+
   if (presence === null) {
     return (
       <section className="record-form catalogue-share-settings-card" aria-label="Catalogue sharing">
@@ -78,6 +92,23 @@ export default function CatalogueShareSettingsCard(props: { businessId: string }
           }
         />
         Allow other shops to duplicate my catalogue
+      </label>
+      <label className="toggle-field">
+        <input
+          type="checkbox"
+          checked={presence.marketplacePromotion !== false}
+          disabled={owner === false || isPending("marketplace-promotion-toggle")}
+          onChange={(event) =>
+            void runAction("marketplace-promotion-toggle", async () => {
+              try {
+                await togglePromotion(event.target.checked);
+              } catch (error) {
+                setMessage(getUserFacingErrorMessage(error));
+              }
+            })
+          }
+        />
+        Feature my in-stock products in marketplace ads
       </label>
       {owner === false ? <p className="shell-note">Only the shop owner can change this.</p> : null}
       {message.length > 0 ? <p className="shell-note">{message}</p> : null}

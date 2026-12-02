@@ -1,14 +1,49 @@
 import { createClientTimingsRoute } from "./client-timings.ts";
+import { createMarketplaceAdsRoute } from "./marketplace-ads.ts";
 import { sessionCookie, type Transaction } from "./session-routes.ts";
 
 type RecordView = Record<string, unknown>;
 
 /**
- * Jane's Shop, the marketplace demo shop the Marketplace Agent runs. Pinned first in the list.
+ * Grogoni Shop (formerly Jane's Shop), the marketplace's own shop the Marketplace Agent runs.
+ * Pinned first in the list.
  * Mirrors services/api/src/cp2/domains/system-shop/catalogue.ts (`systemShop.businessId`), which
  * tests/system-shop.test.ts keeps in sync.
  */
 export const pinnedSystemShopBusinessId = "e1c4bf59-faaf-5051-8ccd-2131d4a460f9";
+
+/**
+ * `GET /public/marketplace-agent`: mirrors marketplaceAgentDescriptor in
+ * services/api/src/cp2/domains/system-shop/marketplace-agent.ts (Edge files import no workspace
+ * package); tests/system-shop.test.ts keeps the two identical.
+ */
+export const marketplaceAgentDescriptor = {
+  kind: "grogoni.marketplace_agent",
+  version: 1,
+  shop: {
+    businessId: pinnedSystemShopBusinessId,
+    name: "Grogoni Shop",
+    handle: "@grogoni",
+    grogoniId: "grogoni.grogoni",
+    commerceAddress: "grogoni@grogoni.com",
+    storefrontPath: "/s/grogoni.grogoni",
+    legacyGrogoniIds: ["grogoni.janes-shop"],
+    verified: true,
+    ownership: "platform"
+  },
+  agent: {
+    name: "Grogoni Marketplace Agent",
+    role: "Grogoni Shop marketplace agent",
+    level: "marketplace"
+  },
+  capabilities: [
+    "marketplace.discovery",
+    "marketplace.shared_catalogue",
+    "marketplace.onboarding",
+    "marketplace.advertising"
+  ],
+  restrictions: ["no_shop_management", "no_private_shop_records", "not_a_transaction_intermediary"]
+} as const;
 
 /**
  * Shop directory categories and the longest place, mirrored from packages/shared-types
@@ -38,11 +73,17 @@ export const shopPlaceMaxLength = 80;
 export function createPublicRoutes(
   transaction: Transaction,
   options: {
-    /** Provisions Jane's Shop if it is missing; resolves (never rejects) before listing. */
+    /** Provisions Grogoni Shop if it is missing; resolves (never rejects) before listing. */
     ensureSystemShop?: () => Promise<unknown>;
+    /** Clock for the advertising cycle; tests inject one. */
+    now?: () => Date;
   } = {}
 ) {
   const clientTimings = createClientTimingsRoute();
+  const marketplaceAds = createMarketplaceAdsRoute(transaction, {
+    systemShopBusinessId: pinnedSystemShopBusinessId,
+    ...(options.now ? { now: options.now } : {})
+  });
   return async (request: Request, path: string): Promise<Response | null> => {
     // Send and reply timings from the web app: logged, never stored, no database.
     if (request.method === "POST" && path === "/v1/client-timings")
@@ -52,6 +93,12 @@ export function createPublicRoutes(
       (path === "/auth/oauth/providers" || path === "/api/auth/oauth/providers")
     )
       return Response.json({ providers: [] });
+    // Marketplace advertising statuses for homepage feeds (marketplace-ads.ts).
+    if (request.method === "GET" && path === "/public/marketplace-ads") return marketplaceAds();
+    if (request.method === "GET" && path === "/public/marketplace-agent")
+      return Response.json(marketplaceAgentDescriptor, {
+        headers: { "cache-control": "public, max-age=300" }
+      });
     if (request.method === "GET" && path === "/public/storefronts") {
       const url = new URL(request.url);
       const rawLimit = url.searchParams.get("limit") ?? "24";

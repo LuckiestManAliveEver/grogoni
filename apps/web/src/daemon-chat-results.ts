@@ -101,7 +101,9 @@ export function useDaemonChatResults(
             delay = Math.min(delay, dueIn);
             continue;
           }
-          delay = 5000;
+          // A reply someone just asked for is usually ready within seconds (the server dispatches
+          // it at once when no tab claims it), so look sooner while it is fresh; then back off.
+          delay = Math.min(delay, entry.kind === "reply" && -dueIn < 20_000 ? 1500 : 5000);
           try {
             const task =
               recovered.get(entry.taskId) ??

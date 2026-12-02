@@ -1,5 +1,5 @@
 /**
- * Jane's Shop: the marketplace's built-in demo shop. Everything in this file is pure and
+ * Grogoni Shop (formerly Jane's Shop): the marketplace's own reserved, platform-owned shop. Everything in this file is pure and
  * deterministic (same seed catalogue in, same records out), so provisioning can run on every
  * Node boot and on every Edge marketplace request without ever producing a second copy, and a
  * concurrent first provisioning on two Edge isolates writes byte-identical rows.
@@ -12,7 +12,10 @@
 import { createHash } from "node:crypto";
 import { seedCatalogue } from "../catalogue-sharing/seed-catalogue.js";
 
-/** Stable namespace for every deterministic ID below. Changing it would orphan provisioned rows. */
+/**
+ * Stable namespace for every deterministic ID below. Changing it would orphan provisioned rows, so
+ * it keeps the shop's original name: the 2026-12-02 rename to Grogoni Shop kept every ID.
+ */
 const systemShopIdNamespace = "grogoni.system-shop.janes-shop.v1";
 
 /** RFC 4122 version-5-shaped UUID from a SHA-256 of the namespaced name (valid for `uuid` columns). */
@@ -29,9 +32,18 @@ export const systemShop = {
   accountId: systemShopEntityId("account"),
   userId: systemShopEntityId("user"),
   membershipId: systemShopEntityId("owner-membership"),
-  name: "Jane's Shop",
-  /** Reserved in `reservedGrogoniHandles`, so no merchant can claim it first. */
-  grogoniId: "grogoni.janes-shop",
+  name: "Grogoni Shop",
+  /** `@grogoni`. Reserved in `reservedGrogoniHandles`, so no merchant can claim it first. */
+  grogoniId: "grogoni.grogoni",
+  handle: "grogoni",
+  /**
+   * Earlier identities of this same shop. Provisioning moves the shop off them into Grogoni ID
+   * history (so old links resolve as a redirect), and their handles stay reserved for good.
+   */
+  legacyGrogoniIds: ["grogoni.janes-shop"] as readonly string[],
+  legacyNames: ["Jane's Shop"] as readonly string[],
+  /** Bumped when the shop's identity or its agent's role changes; the readiness check compares. */
+  agentRole: "Grogoni Shop marketplace agent",
   language: "en" as const,
   operatorDisplayName: "Grogoni Marketplace Agent",
   /**
@@ -146,7 +158,8 @@ export function isSystemShopBusinessId(businessId: string): boolean {
 }
 
 export const systemShopAgentIntroduction =
-  "Welcome to Jane's Shop, the Grogoni marketplace demo shop. The Grogoni Marketplace Agent runs " +
-  "this shop on its own: it answers questions, accepts and completes every order, and restocks " +
-  "automatically. Prices are demo prices and no money changes hands. Any shop can copy this " +
-  "catalogue from Shared catalogues.";
+  "Welcome to Grogoni Shop (@grogoni), the marketplace's own shop. Its agent helps you find " +
+  "products, shops and their agents across Grogoni, explains how the marketplace works and helps " +
+  "you set up your own shop and agent. It carries the shared marketplace catalogue, which any " +
+  "shop can copy from Shared catalogues. Prices here are demo prices and no money changes hands. " +
+  "Grogoni Shop never manages another shop: each shop's own agent runs that shop for its owner.";

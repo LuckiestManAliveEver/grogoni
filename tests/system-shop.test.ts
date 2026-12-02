@@ -117,7 +117,7 @@ describe("Jane's Shop provisioning", () => {
     expect(first).toEqual({
       status: "provisioned",
       businessId: systemShop.businessId,
-      grogoniId: "grogoni.janes-shop",
+      grogoniId: "grogoni.grogoni",
       productsCreated: seedCatalogue.products.length,
       productCount: seedCatalogue.products.length
     });
@@ -127,9 +127,9 @@ describe("Jane's Shop provisioning", () => {
     expect(snapshot.businesses.filter((b) => b.id === systemShop.businessId)).toEqual([
       {
         id: systemShop.businessId,
-        name: "Jane's Shop",
+        name: "Grogoni Shop",
         language: "en",
-        grogoniId: "grogoni.janes-shop"
+        grogoniId: "grogoni.grogoni"
       }
     ]);
     expect(snapshot.memberships).toEqual([
@@ -262,13 +262,13 @@ describe("Jane's Shop provisioning", () => {
       id: "11111111-1111-4111-8111-111111111111",
       name: "Squatter",
       language: "en",
-      grogoniId: "grogoni.janes-shop"
+      grogoniId: "grogoni.grogoni"
     });
     store.hydrateSnapshot(snapshot);
     expect(store.provisionSystemShop()).toEqual({
       status: "blocked",
       reason: "grogoni_id_taken",
-      grogoniId: "grogoni.janes-shop"
+      grogoniId: "grogoni.grogoni"
     });
     expect(store.snapshot().products).toEqual([]);
     expect(store.snapshot().accounts).toEqual([]);
@@ -326,11 +326,11 @@ describe("Jane's Shop in the marketplace", () => {
       app,
       "/public/storefronts?limit=24"
     );
-    expect(storefronts.map((s) => s.businessName)).toEqual(["Jane's Shop", "Aardvark Supplies"]);
+    expect(storefronts.map((s) => s.businessName)).toEqual(["Grogoni Shop", "Aardvark Supplies"]);
     expect(storefronts[0]).toMatchObject({
       pinned: true,
       operatedBy: "marketplace_agent",
-      commerceAddress: expect.stringContaining("janes-shop"),
+      commerceAddress: expect.stringContaining("grogoni@grogoni"),
       presence: { status: "online" }
     });
     expect(storefronts[0]!.products).toHaveLength(seedCatalogue.products.length);
@@ -340,11 +340,11 @@ describe("Jane's Shop in the marketplace", () => {
       app,
       "/public/storefronts?limit=1"
     );
-    expect(single.storefronts.map((s) => s.businessName)).toEqual(["Jane's Shop"]);
+    expect(single.storefronts.map((s) => s.businessName)).toEqual(["Grogoni Shop"]);
 
     const feed = await getJson<BuyFeedSummary>(app, "/buy/search?query=nuvita");
     expect(feed.results.map((r) => r.sourceLabel)).toEqual(
-      expect.arrayContaining(["Jane's Shop", "Aardvark Supplies"])
+      expect.arrayContaining(["Grogoni Shop", "Aardvark Supplies"])
     );
     expect(store.provisionSystemShop().status).toBe("unchanged");
     await app.close();
@@ -354,7 +354,7 @@ describe("Jane's Shop in the marketplace", () => {
     const { app, store } = setup();
     const buyer = await createOwnerBusiness(app, "254700009102", "Buyer Kiosk");
     const feed = await getJson<BuyFeedSummary>(app, "/buy/search?query=nuvita", buyer.cookie);
-    const wafers = feed.results.find((r) => r.sourceLabel === "Jane's Shop")!;
+    const wafers = feed.results.find((r) => r.sourceLabel === "Grogoni Shop")!;
     const price = wafers.price!;
     expect(price).toBeGreaterThan(0);
 
@@ -380,7 +380,7 @@ describe("Jane's Shop in the marketplace", () => {
     expect(checkout.handoffs).toEqual([
       expect.objectContaining({
         kind: "catalogue",
-        sourceLabel: "Jane's Shop",
+        sourceLabel: "Grogoni Shop",
         status: "completed"
       })
     ]);
@@ -422,7 +422,7 @@ describe("Jane's Shop in the marketplace", () => {
     );
     const buyer = await createOwnerBusiness(app, "254700009104", "Second Buyer");
     const feed = await getJson<BuyFeedSummary>(app, "/buy/search?query=", buyer.cookie);
-    const jane = feed.results.find((r) => r.sourceLabel === "Jane's Shop")!;
+    const jane = feed.results.find((r) => r.sourceLabel === "Grogoni Shop")!;
     const pens = feed.results.find((r) => r.title === "Zebra pens")!;
     const checkout = await postJson<UnifiedCheckoutSummary>(
       app,
@@ -441,7 +441,7 @@ describe("Jane's Shop in the marketplace", () => {
       buyer.cookie
     );
     const statuses = Object.fromEntries(checkout.handoffs.map((h) => [h.sourceLabel, h.status]));
-    expect(statuses).toEqual({ "Jane's Shop": "completed", "Ordinary Shop": "requested" });
+    expect(statuses).toEqual({ "Grogoni Shop": "completed", "Ordinary Shop": "requested" });
     expect(store.snapshot().products.find((p) => p.id === jane.productId)!.quantity).toBe(98);
     await app.close();
   });
@@ -466,12 +466,12 @@ describe("Jane's Shop in the marketplace", () => {
     const app = buildApi({ cp2: { store } });
     const session = await postJson<{ conversationId: string; capabilityToken: string }>(
       app,
-      "/public/storefronts/grogoni.janes-shop/sessions",
+      "/public/storefronts/grogoni.grogoni/sessions",
       { visitorId: "visitor-jane-1" }
     );
     const message = await postJson<{ agentReply: { author: string; body: string } | null }>(
       app,
-      "/public/storefronts/grogoni.janes-shop/messages",
+      "/public/storefronts/grogoni.grogoni/messages",
       { capabilityToken: session.capabilityToken, body: "Do you have wafers?", attachmentNames: [] }
     );
     expect(message.agentReply).toMatchObject({ author: "agent" });
@@ -479,7 +479,7 @@ describe("Jane's Shop in the marketplace", () => {
     const productId = systemShopProductId("nuvita-wafers");
     const order = await postJson<{ status: string; invoiceId: string }>(
       app,
-      "/public/storefronts/grogoni.janes-shop/orders",
+      "/public/storefronts/grogoni.grogoni/orders",
       {
         capabilityToken: session.capabilityToken,
         customerName: "Visitor",
@@ -504,7 +504,7 @@ describe("copying Jane's Shop catalogue", () => {
     const shops = await getJson<ShareableCatalogueSummary[]>(app, base, owner.cookie);
     expect(shops[0]).toMatchObject({
       businessId: systemShop.businessId,
-      businessName: "Jane's Shop",
+      businessName: "Grogoni Shop",
       pinned: true,
       operatedBy: "marketplace_agent",
       productCount: seedCatalogue.products.length
@@ -759,7 +759,7 @@ describe("Jane's Shop on stores that did not load it (Edge)", () => {
     );
     // Search works on the plan too, and a loaded real shop is never listed twice.
     expect(virtual.listPublicStorefronts({ search: "nuvita" })[0]?.businessName).toBe(
-      "Jane's Shop"
+      "Grogoni Shop"
     );
     const both = createCp2Store({ systemShopProvisioned: true });
     both.provisionSystemShop();
@@ -771,7 +771,7 @@ describe("Jane's Shop on stores that did not load it (Edge)", () => {
     const app = buildApi({ cp2: { store } });
     const buyer = await createOwnerBusiness(app, "254700009113", "Plan Buyer");
     const feed = await getJson<BuyFeedSummary>(app, "/buy/search?query=nuvita", buyer.cookie);
-    const wafers = feed.results.find((r) => r.sourceLabel === "Jane's Shop")!;
+    const wafers = feed.results.find((r) => r.sourceLabel === "Grogoni Shop")!;
     expect(wafers).toMatchObject({
       agentId: systemShop.grogoniId,
       productId: systemShopProductId("nuvita-wafers")
@@ -852,7 +852,7 @@ describe("Jane's Shop daily demo order cap", () => {
           {
             sourceKind: "catalogue",
             sourceId: systemShop.grogoniId,
-            sourceLabel: "Jane's Shop",
+            sourceLabel: "Grogoni Shop",
             title: "Nuvita Wafers",
             quantity: 1,
             agentId: systemShop.grogoniId,
@@ -923,7 +923,7 @@ describe("Jane's Shop daily demo order cap", () => {
         .map((planned) => ({
           sourceKind: "catalogue" as const,
           sourceId: systemShop.grogoniId,
-          sourceLabel: "Jane's Shop",
+          sourceLabel: "Grogoni Shop",
           title: planned.name,
           quantity: 1,
           agentId: systemShop.grogoniId,
@@ -939,13 +939,13 @@ describe("Jane's Shop daily demo order cap", () => {
     const { app } = setup();
     const session = await postJson<{ capabilityToken: string }>(
       app,
-      "/public/storefronts/grogoni.janes-shop/sessions",
+      "/public/storefronts/grogoni.grogoni/sessions",
       { visitorId: "visitor-cap" }
     );
     const place = () =>
       app.inject({
         method: "POST",
-        url: "/public/storefronts/grogoni.janes-shop/orders",
+        url: "/public/storefronts/grogoni.grogoni/orders",
         headers: { "content-type": "application/json" },
         payload: JSON.stringify({
           capabilityToken: session.capabilityToken,
@@ -1030,7 +1030,7 @@ describe("Jane's Shop history retention", () => {
           {
             sourceKind: "catalogue",
             sourceId: systemShop.grogoniId,
-            sourceLabel: "Jane's Shop",
+            sourceLabel: "Grogoni Shop",
             title: "Nuvita Wafers",
             quantity,
             agentId: systemShop.grogoniId,
@@ -1206,3 +1206,183 @@ async function getJson<T>(
   expect(response.statusCode, response.body).toBe(200);
   return response.json<T>();
 }
+
+describe("Grogoni Shop identity migration (formerly Jane's Shop)", () => {
+  /** A store as production holds it before 2026-12-02: the shop under its old identity. */
+  function legacyStore() {
+    const seeded = createCp2Store();
+    seeded.provisionSystemShop();
+    const snapshot = structuredClone(seeded.snapshot());
+    const business = snapshot.businesses.find((b) => b.id === systemShop.businessId)!;
+    business.name = "Jane's Shop";
+    business.grogoniId = "grogoni.janes-shop";
+    const profile = snapshot.agentProfiles!.find((p) => p.businessId === systemShop.businessId)!;
+    profile.role = "Autonomous operator of Jane's Shop";
+    const store = createCp2Store();
+    store.hydrateSnapshot(snapshot);
+    return store;
+  }
+
+  it("is the reserved @grogoni marketplace shop", () => {
+    expect(systemShop).toMatchObject({
+      name: "Grogoni Shop",
+      grogoniId: "grogoni.grogoni",
+      handle: "grogoni"
+    });
+  });
+
+  it("renames the existing shop in place: same IDs, products and agent, old ID redirects", () => {
+    const store = legacyStore();
+    const productsBefore = store
+      .snapshot()
+      .products.filter((p) => p.businessId === systemShop.businessId)
+      .map((p) => p.id)
+      .sort();
+    expect(store.provisionSystemShop().status).toBe("updated");
+    const after = store.snapshot();
+    expect(after.businesses.find((b) => b.id === systemShop.businessId)).toMatchObject({
+      name: "Grogoni Shop",
+      grogoniId: "grogoni.grogoni"
+    });
+    expect(
+      after.products
+        .filter((p) => p.businessId === systemShop.businessId)
+        .map((p) => p.id)
+        .sort()
+    ).toEqual(productsBefore);
+    expect(after.agentProfiles!.find((p) => p.businessId === systemShop.businessId)).toMatchObject({
+      name: "Grogoni Marketplace Agent",
+      role: systemShop.agentRole
+    });
+    // Old links and references keep working, as a redirect to the new ID.
+    expect(store.resolveBusinessByGrogoniId("grogoni.janes-shop")).toMatchObject({
+      status: "stale",
+      redirectTo: "grogoni.grogoni"
+    });
+    expect(store.resolveBusinessByGrogoniId("grogoni.grogoni")).toMatchObject({
+      status: "active"
+    });
+    expect(after.auditEvents.some((event) => event.type === "system_shop.identity_migrated")).toBe(
+      true
+    );
+    // Exactly once: provisioning again changes nothing.
+    expect(store.provisionSystemShop().status).toBe("unchanged");
+    expect(store.snapshot().businesses.filter((b) => b.name === "Grogoni Shop")).toHaveLength(1);
+  });
+
+  it("never takes the new ID from a shop that already holds it, and still renames", () => {
+    const store = legacyStore();
+    const snapshot = structuredClone(store.snapshot());
+    snapshot.businesses.push({
+      id: "22222222-2222-4222-8222-222222222222",
+      name: "Early Claimant",
+      language: "en",
+      grogoniId: "grogoni.grogoni"
+    });
+    store.hydrateSnapshot(snapshot);
+    store.provisionSystemShop();
+    const businesses = store.snapshot().businesses;
+    expect(businesses.find((b) => b.id === systemShop.businessId)).toMatchObject({
+      name: "Grogoni Shop",
+      grogoniId: "grogoni.janes-shop"
+    });
+    expect(businesses.find((b) => b.name === "Early Claimant")?.grogoniId).toBe("grogoni.grogoni");
+  });
+
+  it.each([
+    "Grogoni",
+    "Grogoni Shop",
+    "grogoni-shop",
+    "The Official GROGONI Store",
+    "Gr0g0ni Shop",
+    "Grоgoni Shop" // Cyrillic о
+  ])("refuses an ordinary shop named %j", async (name) => {
+    const app = buildApi({ cp2: { store: createCp2Store() } });
+    const signup = await app.inject({
+      method: "POST",
+      url: "/auth/pin/signup",
+      headers: { "content-type": "application/json" },
+      payload: JSON.stringify({ method: "phone", contact: "254700009188", pin: "3927" })
+    });
+    const header = signup.headers["set-cookie"];
+    const cookie = String(Array.isArray(header) ? header[0] : header).split(";")[0] ?? "";
+    const response = await app.inject({
+      method: "POST",
+      url: "/businesses",
+      headers: { "content-type": "application/json", cookie },
+      payload: JSON.stringify({ name, language: "en" })
+    });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ code: "business_name_reserved" });
+    await app.close();
+  });
+
+  it("still lets a shop use the word among others, and keeps @grogoni reserved", async () => {
+    const app = buildApi({ cp2: { store: createCp2Store() } });
+    const owner = await createOwnerBusiness(app, "254700009189", "Grogoni Rice Traders");
+    expect(owner.business.grogoniId).not.toBe("grogoni.grogoni");
+    const rename = await app.inject({
+      method: "PUT",
+      url: `/businesses/${owner.business.id}/grogoni-id`,
+      headers: { "content-type": "application/json", cookie: owner.cookie },
+      payload: JSON.stringify({ handle: "grogoni" })
+    });
+    expect(rename.statusCode, rename.body).toBe(409);
+    expect(rename.json()).toMatchObject({ code: "grogoni_id_reserved" });
+    await app.close();
+  });
+});
+
+describe("discovering the marketplace agent", () => {
+  it("serves one fixed descriptor on Node and Edge, identical in both", async () => {
+    const { marketplaceAgentDescriptor } =
+      await import("../services/api/src/cp2/domains/system-shop/marketplace-agent");
+    const edge = await import("../supabase/functions/api/public-routes");
+    expect(JSON.parse(JSON.stringify(edge.marketplaceAgentDescriptor))).toEqual(
+      JSON.parse(JSON.stringify(marketplaceAgentDescriptor))
+    );
+    const app = buildApi({ cp2: { store: createCp2Store() } });
+    const node = await app.inject({ method: "GET", url: "/public/marketplace-agent" });
+    expect(node.statusCode).toBe(200);
+    expect(node.json()).toMatchObject({
+      shop: { name: "Grogoni Shop", handle: "@grogoni", grogoniId: "grogoni.grogoni" },
+      restrictions: expect.arrayContaining(["no_shop_management"])
+    });
+    await app.close();
+    const response = await edge.createPublicRoutes((async () => {
+      throw new Error("no database needed");
+    }) as never)(
+      new Request("https://grogoni.com/public/marketplace-agent"),
+      "/public/marketplace-agent"
+    );
+    expect(await response!.json()).toEqual(JSON.parse(JSON.stringify(marketplaceAgentDescriptor)));
+  });
+
+  it("every ordinary shop agent's identity names the marketplace agent; its own does not", async () => {
+    const runtimeModule = await import("../services/api/src/cp2/agent-business-runtime");
+    const runtimeFor = (shopId: string) =>
+      ({
+        tenantId: shopId,
+        shopId,
+        identity: {
+          agentName: "Amani",
+          role: "shop assistant",
+          shopName: "Amani Duka",
+          supportedLanguages: ["en"]
+        },
+        personality: runtimeModule.defaultAgentPersonality("en"),
+        instructions: runtimeModule.defaultAgentInstructions()
+      }) as never;
+    const ordinary = runtimeModule.compileAgentInstructions({
+      runtime: runtimeFor("33333333-3333-4333-8333-333333333333"),
+      intent: "general" as never
+    });
+    expect(ordinary.identityRules.join(" ")).toContain("Grogoni Shop (@grogoni");
+    expect(ordinary.identityRules.join(" ")).toContain("no authority over this shop");
+    const own = runtimeModule.compileAgentInstructions({
+      runtime: runtimeFor(systemShop.businessId),
+      intent: "general" as never
+    });
+    expect(own.identityRules.join(" ")).not.toContain("@grogoni");
+  });
+});

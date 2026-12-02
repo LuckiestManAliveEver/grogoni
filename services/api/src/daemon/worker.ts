@@ -45,6 +45,8 @@ export async function runDaemonWorker(input: {
   runUntil?: number;
   /** Return when the queue has nothing due instead of polling (an Edge job's run ends). */
   exitWhenIdle?: boolean;
+  /** Replaces `store.claim` (e.g. one specific task); defaults to the server claim. */
+  claim?: (leaseMs: number) => Promise<DaemonTask | null>;
   report?: (event: DaemonEvent) => void;
 }): Promise<void> {
   const leaseMs = input.leaseMs ?? 30_000;
@@ -58,7 +60,7 @@ export async function runDaemonWorker(input: {
     try {
       for (const taskId of await input.store.expireExhausted())
         input.report?.({ type: "lease_exhausted", taskId, errorCode: "LEASE_EXHAUSTED" });
-      task = await input.store.claim(leaseMs);
+      task = await (input.claim ?? ((ms: number) => input.store.claim(ms)))(leaseMs);
     } catch {
       input.report?.({ type: "queue_unavailable" });
       if (input.exitWhenIdle) return;

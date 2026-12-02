@@ -1,3 +1,9 @@
+import {
+  callFarewellText,
+  callFarewellTimeoutMs,
+  detectCallEnd,
+  type CallEndLanguage
+} from "./voice-call-commands";
 import type { ChatMessage } from "../app-shell";
 import type * as Self from "./conversation-voice";
 import { agentPreviewIdPrefix } from "../inference/agent-turn-preview";
@@ -95,6 +101,13 @@ export interface ConversationVoiceDependencies {
   onOnline?(listener: () => void): () => void;
   /** How long a lost connection may last before the call ends. Default 2 minutes. */
   reconnectTimeoutMs?: number;
+  /**
+   * Whether a transcribed utterance asks to end the call (voice-call-commands.ts), decided on the
+   * device with no model call. Returns the closing's language, or null for an ordinary turn.
+   */
+  endsCall?(text: string): CallEndLanguage | null;
+  /** Called once when the call ended because the person asked it to (after the farewell). */
+  endedByRequest?(): void;
 }
 
 /** A transcription failure that retrying cannot fix (voice off, offline, quota): ends the call. */
@@ -548,6 +561,8 @@ export class ConversationVoice {
         this.announce("not_understood");
         return void this.openCapture(false);
       }
+      const closing = this.deps.endsCall?.(text) ?? null;
+      if (closing !== null) return void this.hangUpOnRequest(closing);
       this.pendingText = text;
       this.setState("queued");
       this.readyToSend();
@@ -646,6 +661,34 @@ export class ConversationVoice {
     this.timeout = null;
     this.recording?.cancel();
     this.recording = null;
+  }
+
+  /**
+   * The person said goodbye or asked to hang up: the microphone is released at once, a short
+   * fixed farewell is said (at most callFarewellTimeoutMs, skipped when it cannot play), and the
+   * call ends whatever happens. Nothing is sent to the agent and no committed work is undone.
+   */
+  private async hangUpOnRequest(language: CallEndLanguage): Promise<void> {
+    const session = this.generation;
+    this.clearCapture();
+    this.clearReplyTimer();
+    this.clearProgress();
+    this.reply?.stop();
+    this.reply = null;
+    this.deps.release?.();
+    const say = this.deps.speech.say;
+    if (say) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([
+        say.call(this.deps.speech, callFarewellText[language], true).catch(() => false),
+        new Promise((resolve) => (timer = setTimeout(resolve, callFarewellTimeoutMs)))
+      ]);
+      clearTimeout(timer);
+    }
+    // Hung up by hand during the farewell: already stopped.
+    if (session !== this.generation) return;
+    this.stop();
+    this.deps.endedByRequest?.();
   }
 
   private fail(message: string): void {
@@ -994,7 +1037,10 @@ export const newCallId = () =>
 
 /** A call wired to this browser's microphone, voice-activity detection and transcription. */
 export function createCallVoice(
-  deps: Pick<ConversationVoiceDependencies, "send" | "speech" | "changed">
+  deps: Pick<ConversationVoiceDependencies, "send" | "speech" | "changed" | "endedByRequest"> & {
+    /** The agent's name and aliases, so "Amani, hang up" is recognized as a closing. */
+    agentNames?: () => ReadonlyArray<string | null | undefined>;
+  }
 ): ConversationVoice {
   // The Silero detector (silero-activity.ts) loads while the call starts, never on data saver;
   // until it is here a turn uses the loudness detector, which raises its bar while the agent speaks.
@@ -1006,8 +1052,13 @@ export function createCallVoice(
         return module.preloadSilero();
       })
       .catch(() => {});
+  const { agentNames, ...rest } = deps;
   const voice: ConversationVoice = new ConversationVoice({
-    ...deps,
+    ...rest,
+    endsCall: (text) => {
+      const decision = detectCallEnd(text, agentNames?.() ?? []);
+      return decision.end ? decision.language : null;
+    },
     record: () => startConversationRecording(),
     release: () => releaseConversationMicrophone(),
     fullDuplex: () => conversationEchoCancelled() !== false,
@@ -1068,6 +1119,8 @@ export interface CallHost {
     available: boolean;
     busy: boolean;
     send(text: string, options: { voiceCall: true; voiceSessionId: string }): void;
+    /** The agent's name and aliases for this thread. */
+    agentNames?: ReadonlyArray<string | null | undefined>;
   };
   speech: ConversationVoiceDependencies["speech"];
   changed(state: ConversationVoiceState, notice?: string): void;
@@ -1108,9 +1161,12 @@ export function beginCall(host: CallHost, module: typeof Self): void {
       return true;
     },
     speech: host.speech,
+    agentNames: () => host.chat().agentNames ?? [],
     changed: (next, reason) => {
       host.changed(next, reason);
-      if (next === "failed" && host.controller.current === instance) {
+      // "failed", or "off" when the person ended the call by voice (hanging up by hand clears
+      // the controller first, so this never closes a call twice).
+      if ((next === "failed" || next === "off") && host.controller.current === instance) {
         host.controller.current = null;
         if (host.call.current === activeCall) host.closeCall();
       }

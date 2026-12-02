@@ -1,6 +1,11 @@
-# System shop: Jane's Shop
+# System shop: Grogoni Shop (`@grogoni`, formerly Jane's Shop)
 
-Jane's Shop is the marketplace's built-in demo shop. It is pinned to the top of the marketplace,
+Grogoni Shop is the marketplace's own reserved, platform-owned shop (until 2026-12-02 it was
+called Jane's Shop; see "Identity migration" below). It works at the **marketplace level only**:
+discovery, the shared catalogue, first-time onboarding and marketplace advertising. It never
+manages, changes or speaks for another shop.
+
+Like before, it It is pinned to the top of the marketplace,
 carries every product in the bundled marketplace catalogue (`kenyan-commerce-v1`, 713 products),
 lets any shop copy that catalogue, and is run end to end by the **Grogoni Marketplace Agent**
 with no human owner or staff.
@@ -22,11 +27,11 @@ The PostgreSQL lanes need `CP2_POSTGRES_TEST_DATABASE_URL`. Run them one file at
 
 ## Identity
 
-| Record           | Value                                                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Business         | `systemShopEntityId("business")`, name `Jane's Shop`, Grogoni ID `grogoni.janes-shop` (`janes-shop@grogoni.com`) |
-| Operator account | `marketplace-agent@system.grogoni.invalid`, status `suspended`                                                   |
-| Operator user    | `Grogoni Marketplace Agent`, owner membership of the shop                                                        |
+| Record           | Value                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Business         | `systemShopEntityId("business")`, name `Grogoni Shop`, Grogoni ID `grogoni.grogoni` (`@grogoni`, `grogoni@grogoni.com`) |
+| Operator account | `marketplace-agent@system.grogoni.invalid`, status `suspended`                                                          |
+| Operator user    | `Grogoni Marketplace Agent`, owner membership of the shop                                                               |
 
 Every ID is a version-5-shaped UUID from SHA-256 of a fixed namespace, so every runtime and every
 concurrent first provisioning produces identical rows. The handle `janes-shop` is reserved. A
@@ -37,6 +42,41 @@ Nobody can sign in as the operator. The address uses the RFC 2606 `.invalid` dom
 receive OTP or recovery mail. Every sign-in path refuses a `suspended` account
 (`requireAccountAuthenticationAllowed`; on Edge, the `status = 'active'` checks). The only owner
 is the operator, so no human can change the shop's presence, catalogue or agent.
+
+## Identity migration (2026-12-02)
+
+The shop was renamed **in place**: the deterministic IDs (business, operator, products) keep the
+`janes-shop` namespace, so every conversation, order, product and reference keeps working.
+
+- **Provisioning migrates.** `SystemShopDomain.migrateIdentity` renames an existing shop to
+  `Grogoni Shop` and `grogoni.grogoni`, moves `grogoni.janes-shop` into Grogoni ID history (old
+  links resolve as a redirect to the new ID), records `system_shop.identity_migrated`, and
+  reinstalls the agent profile when its role is not the current `systemShop.agentRole`.
+- **Edge readiness** now also checks the business name and the agent profile's role, so the first
+  isolate after a deploy runs the dedicated provisioning transaction once; later ones only read.
+- **Conflict.** If another shop already holds `grogoni.grogoni`, nothing is taken from it: the name
+  still changes, the old ID stays, and `system_shop.identity_conflict` is logged for an operator.
+  (`grogoni` was not reserved before this change.) Before deploying, run:
+  `select id, name from businesses where grogoni_id = 'grogoni.grogoni';` — it should return none.
+- **Reserved.** Handles `grogoni`, `grogoni-shop`, `grogonishop`, `grogoni-official`,
+  `grogoni-marketplace` and the old `janes-shop` are reserved. Ordinary shops whose display name
+  would pass for the marketplace's (`Grogoni`, `Grogoni Shop`, `The Official GROGONI Store`,
+  `Gr0g0ni Shop`, Cyrillic look-alikes) are refused with `409 business_name_reserved`
+  (`impersonatesMarketplaceShopName`); names that use the word among others stay allowed.
+- **Rollback.** Redeploy the previous build: its readiness check does not look at the name, so it
+  leaves the renamed shop as it is (it would show as Grogoni Shop). To restore the old identity,
+  set `name` and `grogoni_id` back in `businesses` for `systemShop.businessId`.
+
+## Discovery
+
+- `GET /public/marketplace-agent` (Node and Edge, no session, cached 5 minutes) returns a fixed,
+  versioned descriptor: the shop's IDs and handle, the agent, its marketplace-level capabilities
+  and its restrictions (`no_shop_management`, `no_private_shop_records`,
+  `not_a_transaction_intermediary`). `marketplace-agent.ts` is the source; the Edge copy is kept
+  identical by `tests/system-shop.test.ts`.
+- Every other shop agent's identity rules carry one fixed line naming Grogoni Shop and saying it
+  has no authority over that shop (`marketplaceAgentIdentityLine`), so no agent needs a contact
+  import or model memory to point to it.
 
 ## What the Marketplace Agent does
 

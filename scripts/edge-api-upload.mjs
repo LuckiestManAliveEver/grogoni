@@ -18,6 +18,7 @@ export const edgeApiUploadFiles = Object.freeze([
   "message-events.ts",
   "public-routes.ts",
   "client-timings.ts",
+  "marketplace-ads.ts",
   "rate-limit.ts",
   "job-transaction.ts",
   "store-coordination.ts",

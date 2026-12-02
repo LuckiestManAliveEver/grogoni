@@ -3,6 +3,7 @@ import { DiscussionMembersButton } from "./DiscussionMembersButton";
 import { RegenerateMenuItem, ReplyVersionRow, useReplyVersions } from "./features/reply-versions";
 import { useMobileChatNavigation } from "./hooks/useMobileChatNavigation";
 import { HomeSuggestionChips } from "./HomeSuggestionChips";
+import { HomeMarketplace } from "./MarketplaceOnboardingCard";
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CountryCode } from "libphonenumber-js";
 import type { Scope } from "@grogoni/offline-runtime";
@@ -349,6 +350,7 @@ export function ChatSurface({
     busy: isSending || isBrowserGenerating,
     messages,
     send: (text, options) => onSend(text, "grogoni", undefined, undefined, options),
+    agentNames: [threadAgentName, agent.name],
     stopOtherPlayback: () => {
       if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
     }
@@ -1121,7 +1123,14 @@ export function ChatSurface({
         {activeModuleView === null &&
         !isHumanConversation &&
         visibleMessages.filter((message) => message.id !== "welcome").length === 0 ? (
-          <HomeSuggestionChips onSelect={commitDraft} seller={mode === "seller" && hasBusiness} />
+          <>
+            <HomeMarketplace
+              signedIn={isAuthenticated}
+              hasBusiness={hasBusiness}
+              onCreateShop={() => onModeChange("seller")}
+            />
+            <HomeSuggestionChips onSelect={commitDraft} seller={mode === "seller" && hasBusiness} />
+          </>
         ) : null}
         {assistantDetailsId !== null ? (
           <DeferredPanels.AssistantDetailsPanel

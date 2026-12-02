@@ -133,6 +133,11 @@ import {
   type BusinessTaskPlanStep
 } from "@grogoni/tool-core";
 import * as regeneration from "./regeneration.js";
+import {
+  coveringStandingDelegation,
+  intrinsicConfirmationOnly,
+  resolveProfileStandingDelegations
+} from "./standing-delegations.js";
 import { fastPathForTurn, fastPathTelemetry } from "./fast-path.js";
 import * as voiceTurn from "./voice-evidence-turn.js";
 import { queryCatalogueProducts, roleCan, type BusinessPermission } from "@grogoni/business-core";
@@ -1095,6 +1100,10 @@ export class AgentRuntimeDomain {
     return this.agentProfiles.has(businessId);
   }
 
+  storedAgentProfileRole(businessId: string): string | undefined {
+    return this.agentProfiles.get(businessId)?.role;
+  }
+
   private applyAgentProfile(input: {
     businessId: string;
     profile: BusinessAgentProfileInput;
@@ -1126,6 +1135,14 @@ export class AgentRuntimeDomain {
     ) {
       throw new Cp2Error(400, "ai_model_unavailable", "The selected AI model is unavailable.");
     }
+    // Standing delegations: validated, server-stamped, kept when the update omits them.
+    const delegations = resolveProfileStandingDelegations({
+      requested: input.profile.instructionPolicy,
+      previous: current.instructionPolicy.standingDelegations ?? [],
+      actorId: input.actorId,
+      now
+    });
+    if (delegations.saved.length) profile.instructionPolicy.standingDelegations = delegations.saved;
     const updated: BusinessAgentProfileSummary = {
       businessId: input.businessId,
       tenantId: input.businessId,
@@ -1159,6 +1176,15 @@ export class AgentRuntimeDomain {
         status: updated.status
       }
     });
+    if (delegations.auditPayload)
+      this.deps.recordAuditEvent({
+        type: "agent_profile.standing_delegations_changed",
+        aggregateType: "business",
+        aggregateId: input.businessId,
+        actorId: session.user.id,
+        occurredAt: updated.updatedAt,
+        payload: delegations.auditPayload
+      });
 
     return cloneBusinessAgentProfile(updated);
   }
@@ -2830,13 +2856,18 @@ export class AgentRuntimeDomain {
     const skillBinding = shopRuntime.skills.find(
       (binding) => binding.skillId === proposal.toolName
     );
-    const runtimeRequiresConfirmation =
+    const gatedRequiresConfirmation =
       regeneration.assertRegenerationApproval({
         ...input,
         definition,
         ownerApprovalRequiredFor: shopRuntime.instructions.ownerApprovalRequiredFor,
         skillBinding
       }) || voiceTurn.liveVoiceRequiresConfirmation(input.liveVoice, definition);
+    // An owner's standing delegation lifts the tool's own gate, never a stricter one.
+    const standingDelegation = intrinsicConfirmationOnly({ ...input, definition, skillBinding })
+      ? coveringStandingDelegation(shopRuntime.instructions, proposal.toolName, proposal.input, now)
+      : null;
+    const runtimeRequiresConfirmation = gatedRequiresConfirmation && standingDelegation === null;
     const proposalAllowed = proposal.validation.ok && policyErrors.length === 0;
     const confirmationToken =
       proposalAllowed && roleAllowed && runtimeRequiresConfirmation ? randomUUID() : null;
@@ -2852,6 +2883,14 @@ export class AgentRuntimeDomain {
         : "clarification_required"
     });
     if (input.channelDelegation) plan.channelDelegation = input.channelDelegation;
+    if (standingDelegation && proposalAllowed && roleAllowed) {
+      plan.standingDelegationId = standingDelegation.id;
+      appendTelemetry("plan.created", plan.status, plan.toolName, plan.risk, {
+        authorization: "standing_delegation",
+        delegationId: standingDelegation.id,
+        grantedBy: standingDelegation.grantedBy
+      });
+    }
     if (input.portableSkill) {
       plan.portableSkill = {
         id: input.portableSkill.id,

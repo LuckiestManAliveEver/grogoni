@@ -92,7 +92,7 @@ describe.skipIf(!databaseUrl)("Jane's Shop on PostgreSQL (Edge scoping)", () => 
       second.hydrateSnapshot(prepareEdgeHydration(reloaded));
       expect(second.provisionSystemShop().status).toBe("unchanged");
       expect(second.listPublicStorefronts({ limit: 24 })[0]).toMatchObject({
-        businessName: "Jane's Shop",
+        businessName: "Grogoni Shop",
         pinned: true
       });
 
@@ -142,7 +142,7 @@ describe.skipIf(!databaseUrl)("Jane's Shop on PostgreSQL (Edge scoping)", () => 
           {
             sourceKind: "catalogue",
             sourceId: systemShop.grogoniId,
-            sourceLabel: "Jane's Shop",
+            sourceLabel: "Grogoni Shop",
             title: "Nuvita Wafers",
             quantity: 95,
             agentId: systemShop.grogoniId,
@@ -190,7 +190,7 @@ describe.skipIf(!databaseUrl)("Jane's Shop on PostgreSQL (Edge scoping)", () => 
           {
             sourceKind: "catalogue",
             sourceId: systemShop.grogoniId,
-            sourceLabel: "Jane's Shop",
+            sourceLabel: "Grogoni Shop",
             title: "Nuvita Wafers",
             quantity: 1,
             agentId: systemShop.grogoniId,

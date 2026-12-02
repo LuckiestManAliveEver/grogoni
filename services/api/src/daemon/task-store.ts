@@ -116,6 +116,12 @@ export interface DaemonTaskStore {
    * past the takeover delay (their browser had first chance). Records lane 'server'.
    */
   claim(leaseMs: number): Promise<DaemonTask | null>;
+  /**
+   * Server claim of one specific `server_immediate` task that is queued and due (an interactive
+   * chat reply no tab has claimed yet). Records lane 'server'. Null when it is already claimed,
+   * finished, cancelled or not immediate: the claim stays exclusive with every other lane.
+   */
+  claimServerImmediate(id: string, leaseMs: number): Promise<DaemonTask | null>;
   /** Browser claim: one due task of this owner, no takeover delay. Records lane 'browser'. */
   claimOwned(ownerUserId: string, leaseMs: number): Promise<DaemonTask | null>;
   getOwned(ownerUserId: string, id: string): Promise<DaemonTask | null>;
@@ -337,6 +343,14 @@ export function createPostgresDaemonTaskStore(
           or (status='running' and lease_until <= now()-case when owner_user_id is null or server_immediate
              then interval '0' else $4::bigint*interval '1 millisecond' end))`,
         [takeoverMs],
+        "server",
+        leaseMs
+      );
+    },
+    async claimServerImmediate(id, leaseMs) {
+      return claimWhere(
+        `id=$4 and server_immediate and status='queued' and run_at <= now()`,
+        [id],
         "server",
         leaseMs
       );

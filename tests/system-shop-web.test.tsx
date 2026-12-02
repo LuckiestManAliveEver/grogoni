@@ -22,8 +22,8 @@ const { MarketplaceModeCard } = await import("../apps/web/src/MarketplaceModeCar
 
 const jane: ShareableCatalogueSummary = {
   businessId: "jane",
-  grogoniId: "grogoni.janes-shop",
-  businessName: "Jane's Shop",
+  grogoniId: "grogoni.grogoni",
+  businessName: "Grogoni Shop",
   productCount: 120,
   updatedAt: new Date(0).toISOString(),
   pinned: true,
@@ -83,7 +83,7 @@ describe("Jane's Shop in the web app", () => {
     await flush();
     expect(host.textContent).toContain("Pinned");
     expect(host.textContent).toContain("Run by the Marketplace Agent");
-    act(() => buttonByText(host, "Jane's Shop").click());
+    act(() => buttonByText(host, "Grogoni Shop").click());
     await flush();
 
     act(() => buttonByText(host, "Copy whole catalogue (120 products)").click());
@@ -95,7 +95,7 @@ describe("Jane's Shop in the web app", () => {
       "/businesses/mine/catalogue-marketplace/shops/jane/duplicate"
     );
     expect(onDuplicated).toHaveBeenCalledWith(expect.arrayContaining([{ id: "copy-p-119" }]));
-    expect(host.textContent).toContain("All 120 products from Jane's Shop are in your catalogue");
+    expect(host.textContent).toContain("All 120 products from Grogoni Shop are in your catalogue");
   });
 
   it("shows no copy-all button for an ordinary shared shop", async () => {
@@ -122,10 +122,10 @@ describe("Jane's Shop in the web app", () => {
 
   it("labels Jane's Shop as a pinned demo shop in the marketplace directory", () => {
     const storefront: PublicStorefrontSummary = {
-      agentId: "grogoni.janes-shop",
-      grogoniId: "grogoni.janes-shop",
+      agentId: "grogoni.grogoni",
+      grogoniId: "grogoni.grogoni",
       commerceAddress: "janes-shop@grogoni.com",
-      businessName: "Jane's Shop",
+      businessName: "Grogoni Shop",
       pinned: true,
       operatedBy: "marketplace_agent",
       presence: { status: "online", updatedAt: new Date(0).toISOString() },

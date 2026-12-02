@@ -1129,6 +1129,60 @@ export interface MarketplaceIntroStateSummary {
   businessId: string | null;
   completedAt: string | null;
   updatedAt: string;
+  /** Initial marketplace onboarding (the account's marketplace-level record only). */
+  onboarding?: MarketplaceOnboardingRecord;
+}
+
+/**
+ * How someone takes part in the marketplace (docs/marketplace/onboarding.md). A person may hold
+ * several; only the seller roles lead to a shop of their own.
+ */
+export const marketplaceParticipantRoles = [
+  "customer",
+  "photo_seller",
+  "sales_representative",
+  "small_business",
+  "reseller",
+  "online_business",
+  "external_agent"
+] as const;
+export type MarketplaceParticipantRole = (typeof marketplaceParticipantRoles)[number];
+
+/** What the account has chosen; everything else in the onboarding view is derived from records. */
+export interface MarketplaceOnboardingRecord {
+  version: 1;
+  participantRoles: MarketplaceParticipantRole[];
+  /** When the person accepted how marketplace discovery, permissions and privacy work. */
+  consentAcceptedAt: string | null;
+  /** A few words about the business, handed to the shop agent at handover. */
+  businessDescription: string | null;
+  handover: { businessId: string; agentId: string; completedAt: string } | null;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export type OnboardingStepStatus = "not_needed" | "pending" | "done";
+export type OnboardingNextStep =
+  "choose_roles" | "accept_terms" | "create_shop" | "provision_agent" | "handover" | null;
+
+export interface MarketplaceOnboardingView {
+  participantRoles: MarketplaceParticipantRole[];
+  needsShop: boolean;
+  steps: {
+    account: OnboardingStepStatus;
+    consent: OnboardingStepStatus;
+    shop: OnboardingStepStatus;
+    agent: OnboardingStepStatus;
+    marketplace: OnboardingStepStatus;
+    handover: OnboardingStepStatus;
+  };
+  nextStep: OnboardingNextStep;
+  businessId: string | null;
+  businessDescription: string | null;
+  status: "in_progress" | "completed";
+  completedAt: string | null;
+  /** After handover: the shop's own agent, now the owner's primary business assistant. */
+  introduction: { agentId: string; agentName: string; businessId: string; message: string } | null;
 }
 
 /** Stable provider-registry key. Providers are runtime extensions, not a closed platform enum. */
@@ -3129,6 +3183,11 @@ export interface ShopPresenceSummary {
   status: ShopPresenceStatus;
   /** Owner opt-in: when true, other shops can browse and duplicate this shop's catalogue. */
   catalogueShareable: boolean;
+  /**
+   * Owner opt-out from marketplace advertising (docs/marketplace/advertising.md): false keeps the
+   * shop's products out of the ads strip. Absent means the shop takes part.
+   */
+  marketplacePromotion?: boolean;
   /** Shop directory listing: what the shop sells. Absent or null until the owner sets it. */
   category?: ShopCategory | null;
   /** Shop directory listing: where it is, as the owner writes it ("Westlands, Nairobi"). */
@@ -4542,6 +4601,8 @@ export interface RuntimeChannelDelegation {
 }
 export interface RuntimePlannedAction {
   channelDelegation?: RuntimeChannelDelegation;
+  /** Set when an owner's standing delegation authorized this action without a confirmation. */
+  standingDelegationId?: string;
   portableSkill?: { id: string; version: number; digest: string };
   id: string;
   toolName: RuntimeToolName;
@@ -4815,6 +4876,25 @@ export interface AgentInstructions {
   customerDataRecommendationsAllowed: boolean;
   catalogueModificationAllowed: boolean;
   externalMessagingAllowed: boolean;
+  /**
+   * Owner-granted standing authority: the agent may run these confirmation-gated tools without
+   * asking each time, within limits and until expiry. Enforced by the API planner
+   * (services/api/src/cp2/domains/agent-runtime/standing-delegations.ts).
+   */
+  standingDelegations?: AgentStandingDelegation[];
+}
+
+export interface AgentStandingDelegation {
+  id: string;
+  toolName: RuntimeToolName;
+  /** Largest price, amount, total or cost allowed in one call; null means no amount limit. */
+  maxAmount: number | null;
+  /** Largest quantity allowed in one call; null means no quantity limit. */
+  maxQuantity: number | null;
+  expiresAt: string;
+  /** Server-stamped: the user who saved the grant, and when. */
+  grantedBy: string;
+  grantedAt: string;
 }
 
 export interface AgentContextAccessRules {

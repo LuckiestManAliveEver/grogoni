@@ -46,8 +46,8 @@ describe("Edge public routes", () => {
           {
             business: {
               id: pinnedSystemShopBusinessId,
-              grogoniId: "grogoni.janes-shop",
-              name: "Jane's Shop"
+              grogoniId: "grogoni.grogoni",
+              name: "Grogoni Shop"
             },
             presence: { status: "online" },
             products: []
@@ -73,8 +73,8 @@ describe("Edge public routes", () => {
     const body = await response!.json();
     expect(order).toEqual(["ensure", "query"]);
     expect(body.storefronts[0]).toMatchObject({
-      businessName: "Jane's Shop",
-      commerceAddress: "janes-shop@grogoni.com",
+      businessName: "Grogoni Shop",
+      commerceAddress: "grogoni@grogoni.com",
       pinned: true,
       operatedBy: "marketplace_agent"
     });

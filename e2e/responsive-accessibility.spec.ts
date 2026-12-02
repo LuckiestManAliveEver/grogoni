@@ -2093,3 +2093,86 @@ function formatViolations(
     )
     .join("\n");
 }
+
+test("home onboarding finishes with role pointers, and marketplace ads link to the seller", async ({
+  page
+}) => {
+  const steps = {
+    account: "done",
+    consent: "pending",
+    shop: "not_needed",
+    agent: "not_needed",
+    marketplace: "not_needed",
+    handover: "not_needed"
+  };
+  const onboarding = {
+    participantRoles: [] as string[],
+    needsShop: false,
+    steps,
+    nextStep: "choose_roles" as string | null,
+    businessId: null,
+    businessDescription: null,
+    status: "in_progress",
+    completedAt: null,
+    introduction: null
+  };
+  const updates: unknown[] = [];
+  await page.route("http://127.0.0.1:4000/v1/onboarding", async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { participantRoles: string[] };
+      updates.push(body);
+      Object.assign(onboarding, {
+        participantRoles: body.participantRoles,
+        steps: { ...steps, consent: "done" },
+        nextStep: null,
+        status: "completed",
+        completedAt: "2026-12-01T00:00:00.000Z"
+      });
+    }
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify(onboarding) });
+  });
+  await page.route("http://127.0.0.1:4000/public/marketplace-ads", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        cycleId: "ads-v1-1",
+        startsAt: "2026-12-01T00:00:00.000Z",
+        endsAt: "2026-12-01T12:00:00.000Z",
+        distributedBy: { name: "Grogoni Shop", handle: "@grogoni", label: "Marketplace ad" },
+        ads: [
+          {
+            placementId: "ads-v1-1:p1",
+            productId: "p1",
+            productName: "Maize flour",
+            unit: "kg",
+            price: 120,
+            currency: "KES",
+            seller: {
+              businessId: "b1",
+              name: "Amani Cereals",
+              grogoniId: "grogoni.amani",
+              commerceAddress: "amani@grogoni.com"
+            }
+          }
+        ]
+      })
+    })
+  );
+  await page.goto("/");
+  const ads = page.getByRole("region", { name: "Marketplace ads from Grogoni Shop" });
+  await expect(ads).toBeVisible({ timeout: 15_000 });
+  await expect(ads.getByText("Maize flour")).toBeVisible();
+  await expect(ads.getByRole("link", { name: "Sold by Amani Cereals" })).toBeVisible();
+
+  const card = page.getByRole("region", { name: "Getting started on Grogoni" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "I'm a sales rep" }).click();
+  const proceed = card.getByRole("button", { name: "Continue" });
+  await expect(proceed).toBeDisabled(); // nothing is saved before the terms are accepted
+  await card.getByRole("checkbox").check();
+  await proceed.click();
+  await expect(card.getByText("ask its owner to invite you as staff")).toBeVisible();
+  expect(updates).toEqual([{ participantRoles: ["sales_representative"], acceptTerms: true }]);
+  await card.getByRole("button", { name: "Done" }).click();
+  await expect(card).toHaveCount(0);
+});

@@ -63,6 +63,7 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "PATCH /businesses/:businessId/suppliers/:supplierId",
   "PATCH /businesses/:businessId/suppliers/:supplierId/sales-agents/:salesAgentId",
   "PATCH /network/privacy",
+  "PUT /v1/onboarding",
   "PUT /v1/broadcast-preferences/:businessId",
   "PATCH /v1/conversations/:conversationId",
   "PATCH /v1/conversations/:conversationId/messages/:messageId",
@@ -233,6 +234,9 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /v1/guest/intent",
   "POST /v1/help",
   "POST /v1/marketplace-intro/complete",
+  // Onboarding (domains/onboarding): own choices, own shop's agent; handover only removes access.
+  "POST /v1/onboarding/handover",
+  "POST /v1/onboarding/provision",
   "POST /v1/message-handoffs",
   "POST /v1/messages",
   "POST /v1/model-artifacts",
