@@ -266,6 +266,7 @@ interface ShopDirectoryListingBody {
 interface ShopPresenceBody {
   status?: string;
   catalogueShareable?: boolean;
+  marketplacePromotion?: boolean;
 }
 
 interface NetworkInviteContactBody {
@@ -2208,11 +2209,16 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
           request.body.catalogueShareable === undefined
             ? undefined
             : parseBoolean(request.body.catalogueShareable, "catalogueShareable");
+        const marketplacePromotion =
+          request.body.marketplacePromotion === undefined
+            ? undefined
+            : parseBoolean(request.body.marketplacePromotion, "marketplacePromotion");
         return store.setShopPresence({
           sessionId: readSessionCookie(request.headers.cookie),
           businessId: request.params.businessId,
           status: parseShopPresenceStatus(request.body.status),
-          ...(catalogueShareable === undefined ? {} : { catalogueShareable })
+          ...(catalogueShareable === undefined ? {} : { catalogueShareable }),
+          ...(marketplacePromotion === undefined ? {} : { marketplacePromotion })
         });
       } catch (error) {
         return sendCp2Error(reply, error);

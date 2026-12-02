@@ -37,12 +37,18 @@ its seller and opening that seller's own shop. Free, no ranking, no targeting, n
   Product text is rendered as plain text and never reaches an agent's instructions.
 - **Caching.** `cache-control: public, max-age=60`, so a withdrawal shows within a minute anywhere.
 
+## Seller opt-out
+
+The shop owner turns ads off or on in the catalogue settings card ("Feature my in-stock products in
+marketplace ads"). It saves `marketplacePromotion` through the owner-only
+`PATCH /businesses/:businessId/presence`, is audited with `shop.presence_updated`, and is kept by
+other presence saves. Absent means the shop takes part.
+
 ## Open
 
-- A seller-facing switch for `marketplacePromotion` (the server honours the flag; no UI sets it yet).
 - Aggregate analytics (impressions, opens, seller visits, fairness). Not implemented.
-- The Node API has no `/public/marketplace-ads` (production runs the Edge API); the strip shows
-  nothing there.
+- The Node API has no `/public/marketplace-ads`, by decision: it is the local and test server since
+  the Render retirement, and production runs the Edge API. The strip shows nothing there.
 - Product images: none, by design for low-end devices, until authorized product images exist.
 
 ## Deploy and rollback

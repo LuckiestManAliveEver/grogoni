@@ -8917,6 +8917,7 @@ export class Cp2Store {
     businessId: string;
     status: ShopPresenceStatus;
     catalogueShareable?: boolean;
+    marketplacePromotion?: boolean;
     now?: Date;
   }): ShopPresenceSummary {
     const now = input.now ?? new Date();
@@ -8934,6 +8935,9 @@ export class Cp2Store {
       businessId: input.businessId,
       status: input.status,
       catalogueShareable,
+      ...(input.marketplacePromotion === undefined
+        ? {}
+        : { marketplacePromotion: input.marketplacePromotion }),
       updatedBy: session.user.id,
       updatedAt: now.toISOString()
     };
@@ -8944,7 +8948,11 @@ export class Cp2Store {
       aggregateId: input.businessId,
       actorId: session.user.id,
       occurredAt: now.toISOString(),
-      payload: { status: input.status, catalogueShareable }
+      payload: {
+        status: input.status,
+        catalogueShareable,
+        marketplacePromotion: presence.marketplacePromotion !== false
+      }
     });
     return presence;
   }

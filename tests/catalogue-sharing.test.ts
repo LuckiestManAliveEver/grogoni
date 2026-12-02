@@ -287,6 +287,54 @@ describe("catalogue sharing", () => {
     await app.close();
   });
 
+  it("lets the owner opt the shop out of marketplace ads and keeps the choice across other saves", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    const owner = await createOwnerBusiness(app, "254700000701", "Ads shop");
+    const outsider = await createOwnerBusiness(app, "254700000702", "Other shop");
+    const path = `/businesses/${owner.business.id}/presence`;
+    const initial = await getJson<{ marketplacePromotion?: boolean }>(
+      app,
+      path,
+      owner.sessionCookie
+    );
+    expect(initial.marketplacePromotion).toBeUndefined(); // absent means taking part
+    const optedOut = await patchJson<{ marketplacePromotion?: boolean }>(
+      app,
+      path,
+      { status: "online", marketplacePromotion: false },
+      owner.sessionCookie
+    );
+    expect(optedOut.marketplacePromotion).toBe(false);
+    // The Edge ads query reads this field from the stored record.
+    expect(
+      store.snapshot().shopPresences?.find((item) => item.businessId === owner.business.id)
+        ?.marketplacePromotion
+    ).toBe(false);
+    const unrelated = await patchJson<{ marketplacePromotion?: boolean }>(
+      app,
+      path,
+      { status: "offline" },
+      owner.sessionCookie
+    );
+    expect(unrelated.marketplacePromotion).toBe(false);
+    const invalid = await app.inject({
+      method: "PATCH",
+      url: path,
+      headers: { "content-type": "application/json", cookie: owner.sessionCookie },
+      payload: JSON.stringify({ status: "online", marketplacePromotion: "no" })
+    });
+    expect(invalid.statusCode).toBe(400);
+    const forbidden = await app.inject({
+      method: "PATCH",
+      url: path,
+      headers: { "content-type": "application/json", cookie: outsider.sessionCookie },
+      payload: JSON.stringify({ status: "online", marketplacePromotion: true })
+    });
+    expect(forbidden.statusCode).toBe(403);
+    await app.close();
+  });
+
   it("rejects toggling catalogue sharing for a caller with no membership on that shop", async () => {
     const store = createCp2Store();
     const app = buildApi({ cp2: { store } });

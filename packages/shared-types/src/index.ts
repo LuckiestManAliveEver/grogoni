@@ -3183,6 +3183,11 @@ export interface ShopPresenceSummary {
   status: ShopPresenceStatus;
   /** Owner opt-in: when true, other shops can browse and duplicate this shop's catalogue. */
   catalogueShareable: boolean;
+  /**
+   * Owner opt-out from marketplace advertising (docs/marketplace/advertising.md): false keeps the
+   * shop's products out of the ads strip. Absent means the shop takes part.
+   */
+  marketplacePromotion?: boolean;
   /** Shop directory listing: what the shop sells. Absent or null until the owner sets it. */
   category?: ShopCategory | null;
   /** Shop directory listing: where it is, as the owner writes it ("Westlands, Nairobi"). */
