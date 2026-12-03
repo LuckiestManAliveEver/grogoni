@@ -200,13 +200,24 @@ export function joinVoiceTurns(input: LogRow[]): VoiceTurnReport {
         else replyFrom = created.at;
       }
     }
-    const spoken = firstAfter(
-      replyFrom,
-      stageWindowMs.spoken,
-      (row) => row.event === "voice.spoken" && !usedSpoken.has(row)
+    // A reply may be synthesized in several requests, two at once (a short lead and the rest), so
+    // the line logged first is not always the lead: the lead is the request that started first
+    // (logged time minus its duration). All of this turn's speech lines are its own.
+    const speech = rows.filter(
+      (row) =>
+        row.event === "voice.spoken" &&
+        !usedSpoken.has(row) &&
+        row.at >= replyFrom &&
+        row.at - replyFrom <= stageWindowMs.spoken &&
+        row.at < next
     );
-    if (spoken && spoken.at < next) {
-      usedSpoken.add(spoken);
+    const startOf = (row: LogRow) => row.at - (num(row.fields.ms) ?? 0);
+    const spoken = speech.reduce<LogRow | null>(
+      (best, row) => (best === null || startOf(row) < startOf(best) ? row : best),
+      null
+    );
+    if (spoken) {
+      for (const row of speech) usedSpoken.add(row);
       turn.speakServerMs = num(spoken.fields.ms);
       turn.speakChars = num(spoken.fields.textChars);
       turn.toFirstAudioMs = spoken.at - start.at;

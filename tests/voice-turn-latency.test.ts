@@ -149,6 +149,33 @@ describe("voice turn latency report", () => {
     expect(edge.toFirstAudioMs).toBe(6000);
   });
 
+  it("takes the lead request as first audio when two speech requests overlap", () => {
+    const turn = joinVoiceTurns([
+      json(0, { event: "voice.transcribed", ms: 900 }),
+      json(1.5, {
+        event: "message_accepted",
+        conversationId: "shop",
+        agentTurn: true,
+        serverMs: 400
+      }),
+      json(4, {
+        event: "agent_turn_completed",
+        conversationId: "shop",
+        firstTextMs: 900,
+        durationMs: 2500
+      }),
+      // The lead (60 characters) and the rest were requested together at about 4.2 s; this time
+      // the rest came back first, so the first line logged is not the lead.
+      json(4.95, { event: "voice.spoken", textChars: 300, ms: 700 }),
+      json(5.5, { event: "voice.spoken", textChars: 60, ms: 1300 }),
+      json(9, { event: "voice.transcribed", ms: 700 }),
+      json(20, { event: "voice.spoken", textChars: 10, ms: 300 })
+    ]).turns;
+    expect(turn[0]).toMatchObject({ speakChars: 60, speakServerMs: 1300, toFirstAudioMs: 5500 });
+    // The next turn gets its own reply, never the first turn's other request.
+    expect(turn[1]).toMatchObject({ speakChars: 10 });
+  });
+
   it("renders a table without identifiers", () => {
     const table = renderVoiceTurnReport(report);
     expect(table).toContain("| 12-03T08:44:49 |");
