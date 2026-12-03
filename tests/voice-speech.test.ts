@@ -163,6 +163,13 @@ function speechGaps(lengths: number[]): number[] {
 }
 
 describe("splitForSpeech with a lead (the first request of a reply)", () => {
+  it("avoids a premature lead when the following indivisible word exceeds the safe growth cap", () => {
+    const reply = `Your order is ready and waiting for collection. ${"x".repeat(200)}.`;
+    const chunks = splitForSpeech(reply, speechChunkMaxCharacters, { lead: true });
+    expect(chunks).toEqual([reply]);
+    expect(speechGaps(chunks.map((chunk) => chunk.length))).toEqual([]);
+  });
+
   it("shows the gap the round-1 split left: a lead with the whole rest after it", () => {
     // Lead 66 characters (ends at 3,234 + 4,400 ms), rest of 400 in one request (ready at
     // 19,600 ms): 12 s of silence after the lead. The grown split leaves none.

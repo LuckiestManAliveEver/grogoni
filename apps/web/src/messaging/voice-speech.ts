@@ -28,7 +28,8 @@ export const speechLeadMaxCharacters = 120;
 export const speechLeadMinCharacters = 40;
 /**
  * After the lead, each request may grow only as much as can be synthesized while the ones before
- * it play, so the reply never pauses between parts. The model, from production: synthesis takes
+ * it play under the timing model below. Real synthesis and playback speeds can vary. The model
+ * from production: synthesis takes
  * about 49 ms per character (7,720 ms for 156 characters), and speech plays at about 15 characters
  * a second (67 ms per character). speakReply keeps at most two parts ahead: the lead and part two
  * are requested together, and part k+2 when part k starts playing.
@@ -125,7 +126,13 @@ export function splitForSpeech(
     .map((part) => part.trim())
     .filter(Boolean);
   const lead = options.lead ? takeLead(sentences, Math.min(max, speechLeadMaxCharacters)) : null;
-  if (lead) return [lead, ...growChunks(sentences, lead.length, max)];
+  if (lead) {
+    const grown = growChunks(sentences, lead.length, max);
+    if (grown) return [lead, ...grown];
+    // An indivisible word or amount exceeds the safe growth limit. Use the original packing:
+    // a short reply then has only one request and cannot pause after a premature lead.
+    return splitForSpeech(clean, max);
+  }
   const pieces: string[] = [];
   for (const sentence of sentences) {
     if (sentence.length <= max) pieces.push(sentence);
@@ -155,7 +162,7 @@ const chunkFullEnough = 0.75;
  * space away from any number) when the chunk is still under chunkFullEnough of its cap, so a short
  * chunk does not hold back the growth of the ones after it. Words are never dropped or reordered.
  */
-function growChunks(sentences: string[], leadLength: number, max: number): string[] {
+function growChunks(sentences: string[], leadLength: number, max: number): string[] | null {
   const chunks: string[] = [];
   let previous = leadLength;
   const rest = [...sentences];
@@ -174,22 +181,9 @@ function growChunks(sentences: string[], leadLength: number, max: number): strin
       // Nearly full: the next sentence starts the next chunk whole.
       if (current.length >= cap * chunkFullEnough) break;
       const room = current ? cap - current.length - 1 : cap;
-      let cut = room > 0 ? leadCut(sentence, room) : 0;
-      // Nothing in the chunk and nowhere to cut in reach (a long word or number): the first
-      // space past the cap away from any number, or the hard split at `max`; such a chunk may
-      // exceed its cap.
-      if (cut <= 0 && !current) {
-        let space = sentence.indexOf(" ", cap);
-        while (
-          space > 0 &&
-          (/\d/u.test(sentence[space - 1]!) || /\d/u.test(sentence[space + 1] ?? ""))
-        )
-          space = sentence.indexOf(" ", space + 1);
-        const first = hardSplit(sentence, max)[0]!;
-        if (space > 0 && space <= max) cut = space;
-        else if (sentence.length <= max) cut = sentence.length;
-        else cut = sentence.startsWith(first) ? first.length : max;
-      }
+      const cut = room > 0 ? leadCut(sentence, room) : 0;
+      // Do not create a slow oversized part or split a word or amount just to fit the model.
+      if (cut <= 0 && !current) return null;
       if (cut > 0) {
         const piece = sentence.slice(0, cut).trim();
         current = current ? `${current} ${piece}` : piece;
@@ -533,7 +527,7 @@ export function silentWav(): Blob {
  * chunk. The first chunk is a short lead (splitForSpeech), so the first words are heard after
  * one small request; the second chunk is fetched at the same time, and chunk k+2 when chunk k
  * starts playing. Chunks grow only as fast as they can be synthesized while the previous one
- * plays, so the reply does not pause between parts. Uses server speech until it
+ * plays under the timing model; real provider and playback speeds can vary. Uses server speech until it
  * answers voice_unavailable, and the browser's speech synthesis from the chunk where server
  * speech failed for any reason, or where playback was refused or broke.
  * When it ends, for any reason, the pending fetch is aborted and every blob URL is revoked.
