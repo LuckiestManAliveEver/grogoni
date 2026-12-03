@@ -137,13 +137,14 @@ function categoryOf(error: unknown): VoiceFailureCategory {
 /**
  * One spoken turn: its correlation id, when its recording finished (`endedAt`), when the person's
  * voice last went quiet (`spokeUntil`, null when the detector did not say: a 60 s cap, a tap, or
- * a recording held while offline) and whether its reply has been heard.
+ * a recording held while offline), and whether its reply has been requested and heard.
  */
 interface VoiceTurn {
   id: string;
   endedAt: number;
   spokeUntil: number | null;
   firstAudio: boolean;
+  firstHeard: boolean;
 }
 
 /** One explicitly enabled hands-free session. It owns all recording and playback resources. */
@@ -416,6 +417,12 @@ export class ConversationVoice {
           this.announcing = null;
         }
         const turn = this.turn;
+        // voice.first_audio_ms keeps its meaning since it was added: the reply's first speech is
+        // requested (the speech request itself is not included). voice.first_heard_ms below adds it.
+        if (turn && !turn.firstAudio) {
+          turn.firstAudio = true;
+          markVoiceTiming("voice.first_audio_ms", turn.id, this.now() - turn.endedAt);
+        }
         this.setState("speaking");
         // Listen during the reply for a spoken interruption, unless this device's microphone
         // would hear the agent too (no echo cancellation): then the call is half-duplex and
@@ -425,9 +432,8 @@ export class ConversationVoice {
         const playback = options
           ? this.deps.speech.speak(text, options)
           : this.deps.speech.speak(text);
-        // Measured when the reply is heard, not when it is requested: the speech request is part
-        // of the wait. Before 2026-12-03 first audio was marked here, before the request.
-        void playback.started?.then(() => this.markFirstAudio(turn));
+        // Heard: playback started, so the speech request is part of the wait.
+        void playback.started?.then(() => this.markFirstHeard(turn));
         return playback;
       },
       (failed) => {
@@ -448,12 +454,12 @@ export class ConversationVoice {
     return reply;
   }
 
-  /** The turn's first reply audio: from its recording's end, and from the end of its speech. */
-  private markFirstAudio(turn: VoiceTurn | null): void {
-    if (!turn || turn.firstAudio) return;
-    turn.firstAudio = true;
+  /** The turn's reply first heard: from its recording's end, and from the end of its speech. */
+  private markFirstHeard(turn: VoiceTurn | null): void {
+    if (!turn || turn.firstHeard) return;
+    turn.firstHeard = true;
     const now = this.now();
-    markVoiceTiming("voice.first_audio_ms", turn.id, now - turn.endedAt);
+    markVoiceTiming("voice.first_heard_ms", turn.id, now - turn.endedAt);
     if (turn.spokeUntil !== null)
       markVoiceTiming("voice.full_turn_ms", turn.id, now - turn.spokeUntil);
   }
@@ -560,7 +566,13 @@ export class ConversationVoice {
     session: number,
     spokeUntil: number | null = null
   ): Promise<void> {
-    const turn = { id: newVoiceTurnId(), endedAt: this.now(), spokeUntil, firstAudio: false };
+    const turn = {
+      id: newVoiceTurnId(),
+      endedAt: this.now(),
+      spokeUntil,
+      firstAudio: false,
+      firstHeard: false
+    };
     this.turn = turn;
     // End of turn: the pause that tells the person has finished, plus stopping the recorder.
     if (spokeUntil !== null)

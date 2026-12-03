@@ -42,7 +42,8 @@ and both the relayed stream and the in-isolate stream ended with `done`.
 | `response.rendered`                     | `agent.turn.reply_ms` (client beacon)                                                               | -                                      |
 | `tool.started` / `tool.completed`       | Not separated from the attempt                                                                      | Open                                   |
 | Voice: end of turn                      | `voice.end_of_turn_ms` **(new client beacon)**: voice went quiet → recording finished               | -                                      |
-| Voice: transcription, first audio       | `voice.transcribe_ms`, `voice.first_audio_ms`, `voice.turn_failed` (client beacons)                 | -                                      |
+| Voice: transcription, first audio       | `voice.transcribe_ms`, `voice.first_audio_ms` (requested), `voice.turn_failed` (client beacons)     | -                                      |
+| Voice: first heard                      | `voice.first_heard_ms` **(new client beacon)**: recording finished → reply first heard              | -                                      |
 | Voice: full turn                        | `voice.full_turn_ms` **(new client beacon)**: voice went quiet → reply first heard                  | -                                      |
 
 Percentiles come from the Supabase log explorer over `client_timing` and `agent_turn_completed`
@@ -83,17 +84,26 @@ client packed sentences into requests of up to 900 characters, so the reply's fi
 request was the whole reply and nothing played until all of it was synthesized. Now the first
 request is a short lead (the first sentence, 40 to 120 characters, `splitForSpeech` in
 `apps/web/src/messaging/voice-speech.ts`), requested together with the part after it. For that
-reply the first request is 66 characters instead of 156, and the reply costs 2 speech requests
-instead of 1; no reply costs more than one extra request (checked over 400 generated replies in
-`tests/voice-speech.test.ts`).
+reply the first request is 66 characters instead of 156 (about 3.2 s of synthesis instead of
+7.7 s at 49 ms a character), and the reply costs 2 speech requests instead of 1.
+
+Later parts grow from the lead only as fast as they can be synthesized while the parts before
+them play: at most 2.3 times the lead, then 1.9 times the part before, up to 900 characters
+(model: 49 ms of synthesis a character against 67 ms of playback a character; the derivation is
+in `docs/integrations/voice.md` and at `speechSecondChunkGrowth` in `voice-speech.ts`). A first
+version requested the lead and the whole rest together, which left up to 12 s of silence after
+the lead for a 400-character rest; timing simulations in `tests/voice-speech.test.ts` now hold
+every part to start the moment the one before it ends. The price is requests: one more for
+nearly all replies up to 200 characters, one or two more for most of 200 to 400, two or three
+for 400 to 900, at most five more in 2,000 generated replies.
 
 No production measurement after the change was taken in this session (no deployment). To see
-the effect, compare p50 and p95 of `voice.first_audio_ms` and `voice.full_turn_ms`, and the
-server's `voice.spoken` `ms` against `textChars`, before and after the deploy. Note that
-`voice.first_audio_ms` before 2026-12-03 stopped when the reply was requested, not heard, so it
-did not include the speech request at all; use the server's `voice.spoken` lines for the
-before figure. `voice.end_of_turn_ms` is mostly the adaptive end-of-turn pause (0.7 to 1.4 s,
-`voice-turn-taking.ts`) plus stopping the recorder.
+the effect, compare p50 and p95 of `voice.first_heard_ms` and `voice.full_turn_ms` after the
+deploy against `voice.first_audio_ms` plus the server's first `voice.spoken` `ms` before it.
+`voice.first_audio_ms` keeps its old meaning (the reply is requested, the speech request is left
+out), so the 21.3 s p50 above stays comparable across the deploy, and `pnpm measure:voice-turns`
+lists the new beacon next to it. `voice.end_of_turn_ms` is mostly the adaptive end-of-turn pause
+(0.7 to 1.4 s, `voice-turn-taking.ts`) plus stopping the recorder.
 
 Not changed: in a streamed reply each later block of sentences is requested only when the one
 before it has finished playing, so a pause the length of one speech request can fall between

@@ -20,12 +20,31 @@ export const localSpeechMaxCharacters = 200;
  * A reply's first speech request is a short lead, so its audio comes back first: server speech
  * returns a whole MP3 per request, and its time grows with the text (production 2026-12-02: one
  * 156-character reply sent as a single request took 7,720 ms on the server before any sound). The
- * lead is the first sentence, joined by the next ones while it is under the minimum (so "Sure."
- * alone is not a request whose audio ends before the next part arrives), and never over the
- * maximum: about 8 s of speech, which is the time the second request has to arrive in.
+ * lead is the first sentence, joined by the next ones (or the start of the next one, cut at a
+ * comma or space) while it is under the minimum, so "Sure." alone is not a request whose audio
+ * ends before the next part arrives, and never over the maximum.
  */
 export const speechLeadMaxCharacters = 120;
 export const speechLeadMinCharacters = 40;
+/**
+ * After the lead, each request may grow only as much as can be synthesized while the ones before
+ * it play, so the reply never pauses between parts. The model, from production: synthesis takes
+ * about 49 ms per character (7,720 ms for 156 characters), and speech plays at about 15 characters
+ * a second (67 ms per character). speakReply keeps at most two parts ahead: the lead and part two
+ * are requested together, and part k+2 when part k starts playing.
+ *
+ * - Part two is ready at 49·c2 ms; the lead ends at 49·c1 + 67·c1 = 116·c1 ms. So c2 <= 2.36·c1,
+ *   and 2.3 leaves a margin.
+ * - Part k+2 has parts k and k+1 playing to be synthesized in: 49·c(k+2) <= 67·(c(k) + c(k+1)).
+ *   Growing by g each time, 49·g² <= 67·(1 + g), so g <= 2.03, and 1.9 leaves a margin. Any mix
+ *   of full and short parts holds (timing simulations in tests/voice-speech.test.ts).
+ *
+ * Cost: a reply up to 3.3 times its lead costs one request more than packing it into 900
+ * characters, as do nearly all replies up to 200 characters; longer replies cost 2 to 5 more
+ * (docs/integrations/voice.md).
+ */
+export const speechSecondChunkGrowth = 2.3;
+export const speechLaterChunkGrowth = 1.9;
 
 const entities: Readonly<Record<string, string>> = {
   "&amp;": "&",
@@ -88,8 +107,9 @@ const speakable = /[\p{L}\p{N}]/u;
  * piece with nothing to say (only punctuation) joins its neighbour or is dropped, so no request
  * is spent on silence. Words are never dropped or repeated.
  *
- * `lead` (speakReply's default): the first chunk is a short lead (speechLeadMaxCharacters) and the
- * rest is packed as before, so a reply costs at most one request more than without it.
+ * `lead` (speakReply's default): the first chunk is a short lead (speechLeadMaxCharacters) and each
+ * chunk after it is at most speechSecondChunkGrowth, then speechLaterChunkGrowth, times the one
+ * before it (up to `max`), so each can be synthesized while the one before it plays.
  */
 export function splitForSpeech(
   text: string,
@@ -105,6 +125,7 @@ export function splitForSpeech(
     .map((part) => part.trim())
     .filter(Boolean);
   const lead = options.lead ? takeLead(sentences, Math.min(max, speechLeadMaxCharacters)) : null;
+  if (lead) return [lead, ...growChunks(sentences, lead.length, max)];
   const pieces: string[] = [];
   for (const sentence of sentences) {
     if (sentence.length <= max) pieces.push(sentence);
@@ -121,7 +142,69 @@ export function splitForSpeech(
     }
   }
   if (current) chunks.push(current);
-  if (lead) chunks.unshift(lead);
+  return chunks.filter((chunk) => speakable.test(chunk));
+}
+
+/** A grown chunk this full ends at a sentence end rather than cutting the next sentence. */
+const chunkFullEnough = 0.75;
+
+/**
+ * Packs the sentences after a lead into chunks that grow from the lead's length: each at most
+ * speechSecondChunkGrowth (the first) or speechLaterChunkGrowth times the length of the chunk
+ * before it, and never over `max`. A sentence that does not fit is cut (leadCut: at a comma, or a
+ * space away from any number) when the chunk is still under chunkFullEnough of its cap, so a short
+ * chunk does not hold back the growth of the ones after it. Words are never dropped or reordered.
+ */
+function growChunks(sentences: string[], leadLength: number, max: number): string[] {
+  const chunks: string[] = [];
+  let previous = leadLength;
+  const rest = [...sentences];
+  while (rest.length > 0) {
+    const growth = chunks.length === 0 ? speechSecondChunkGrowth : speechLaterChunkGrowth;
+    const cap = Math.max(1, Math.min(max, Math.floor(previous * growth)));
+    let current = "";
+    while (rest.length > 0) {
+      const sentence = rest[0]!;
+      const joined = current ? `${current} ${sentence}` : sentence;
+      if (joined.length <= cap) {
+        current = joined;
+        rest.shift();
+        continue;
+      }
+      // Nearly full: the next sentence starts the next chunk whole.
+      if (current.length >= cap * chunkFullEnough) break;
+      const room = current ? cap - current.length - 1 : cap;
+      let cut = room > 0 ? leadCut(sentence, room) : 0;
+      // Nothing in the chunk and nowhere to cut in reach (a long word or number): the first
+      // space past the cap away from any number, or the hard split at `max`; such a chunk may
+      // exceed its cap.
+      if (cut <= 0 && !current) {
+        let space = sentence.indexOf(" ", cap);
+        while (
+          space > 0 &&
+          (/\d/u.test(sentence[space - 1]!) || /\d/u.test(sentence[space + 1] ?? ""))
+        )
+          space = sentence.indexOf(" ", space + 1);
+        const first = hardSplit(sentence, max)[0]!;
+        if (space > 0 && space <= max) cut = space;
+        else if (sentence.length <= max) cut = sentence.length;
+        else cut = sentence.startsWith(first) ? first.length : max;
+      }
+      if (cut > 0) {
+        const piece = sentence.slice(0, cut).trim();
+        current = current ? `${current} ${piece}` : piece;
+        rest[0] = sentence.slice(cut).trim();
+        if (!rest[0]) rest.shift();
+      }
+      break;
+    }
+    // A part with nothing to say rides on the one before it rather than costing a request.
+    const last = chunks.length - 1;
+    if (!speakable.test(current) && last >= 0 && chunks[last]!.length + 1 + current.length <= max)
+      chunks[last] += ` ${current}`;
+    else chunks.push(current);
+    if (speakable.test(current)) previous = current.length;
+  }
   return chunks.filter((chunk) => speakable.test(chunk));
 }
 
@@ -142,6 +225,15 @@ function takeLead(sentences: string[], max: number): string | null {
       lead.length + 1 + sentences[0]!.length <= max
     )
       lead = `${lead} ${sentences.shift()!}`;
+    // Still too short ("Sure." before a long sentence): the start of the next sentence joins it.
+    const next = sentences[0];
+    if (lead.length < speechLeadMinCharacters && next !== undefined) {
+      const cut = leadCut(next, max - lead.length - 1);
+      if (cut > 0) {
+        lead = `${lead} ${next.slice(0, cut).trim()}`;
+        sentences[0] = next.slice(cut).trim();
+      }
+    }
   } else {
     const cut = leadCut(first, max);
     // One long run with no place to cut in reach (a long word or number): no lead.
@@ -167,7 +259,8 @@ function leadCut(sentence: string, max: number): number {
   const comma = Math.max(window.lastIndexOf(", "), window.lastIndexOf("; "));
   if (comma > max / 3 && speakable.test(window.slice(0, comma))) return comma + 1;
   for (let index = window.lastIndexOf(" "); index > 0; index = window.lastIndexOf(" ", index - 1)) {
-    if (/\d/u.test(window[index - 1]!) || /\d/u.test(window[index + 1] ?? "")) continue;
+    // The character after the space is read from the sentence: at the window's edge it is past it.
+    if (/\d/u.test(sentence[index - 1]!) || /\d/u.test(sentence[index + 1] ?? "")) continue;
     if (speakable.test(window.slice(0, index))) return index;
   }
   return 0;
@@ -438,8 +531,9 @@ export function silentWav(): Blob {
  * moment of silence right away, while the tap still counts as a user gesture (iOS Safari only lets
  * an element play later if it first played inside a gesture), then reuses that element for every
  * chunk. The first chunk is a short lead (splitForSpeech), so the first words are heard after
- * one small request; the second chunk is fetched at the same time, and each later chunk while
- * the previous one plays, so the reply does not pause between parts. Uses server speech until it
+ * one small request; the second chunk is fetched at the same time, and chunk k+2 when chunk k
+ * starts playing. Chunks grow only as fast as they can be synthesized while the previous one
+ * plays, so the reply does not pause between parts. Uses server speech until it
  * answers voice_unavailable, and the browser's speech synthesis from the chunk where server
  * speech failed for any reason, or where playback was refused or broke.
  * When it ends, for any reason, the pending fetch is aborted and every blob URL is revoked.
@@ -555,17 +649,23 @@ export function speakReply(
       // The device's voice could not say anything: server speech reads the reply.
     }
     const player = audio;
-    // The lead and the part after it are requested together: the lead is short, so its audio
-    // can end before a request started only once it arrived would be back.
+    // The lead and the part after it are requested together, and part k+2 when part k starts
+    // playing: each part has the playing time before it to be synthesized in (chunk sizes:
+    // speechSecondChunkGrowth, speechLaterChunkGrowth), and at most two parts wait in memory.
     const fetches = chunks.slice(0, 2).map(fetchChunk);
+    // The device's voice takes over: requests still running would be paid for and never played.
+    const fallBack = (from: number) => {
+      controller.abort();
+      return speakLocally(from);
+    };
     for (let index = 0; index < chunks.length; index += 1) {
       const url = await fetches[index]!;
       if (stopped) return "stopped";
       // Server speech failed for this part (provider error, timeout, voice off): the device's own
       // voice reads the rest, so a failing speech service never silences the reply. Before
       // 2026-12-01 only voice_unavailable fell back; any other failure ended playback silently.
-      if (url === null) return speakLocally(index);
-      if (index + 1 < chunks.length) fetches[index + 1] ??= fetchChunk(chunks[index + 1]!);
+      if (url === null) return fallBack(index);
+      if (index + 2 < chunks.length) fetches[index + 2] ??= fetchChunk(chunks[index + 2]!);
       const played = await playUrl(player, url);
       // Played parts are let go at once: a long reply never holds every part in memory.
       const at = urls.indexOf(url);
@@ -575,7 +675,7 @@ export function speakReply(
       }
       if (stopped) return "stopped";
       // The browser would not play (autoplay policy): its own speech still can.
-      if (played === "refused" || played === "error") return speakLocally(index);
+      if (played === "refused" || played === "error") return fallBack(index);
     }
     return "finished";
   };

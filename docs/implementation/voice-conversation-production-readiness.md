@@ -146,9 +146,10 @@ Not done: a penetration test, and a review of Kiswahili prompts by native speake
      transcription failures should stay under 2% of `voice.transcribed`;
    - `client_timing` lines named `voice.turn_failed` by `category`, and the p50/p95 of
      `voice.transcribe_ms` and `voice.first_audio_ms` (targets: transcription under 3 s and
-     first audio under 5 s at p50), plus `voice.end_of_turn_ms` and `voice.full_turn_ms` (end of
-     speech to the reply first heard; added 2026-12-03, when `voice.first_audio_ms` also moved
-     from "reply requested" to "reply heard");
+     first audio under 5 s at p50), plus `voice.end_of_turn_ms`, `voice.first_heard_ms`
+     (recording finished to the reply first heard) and `voice.full_turn_ms` (end of speech to the
+     reply first heard), added 2026-12-03; `voice.first_audio_ms` keeps its "reply requested"
+     meaning;
    - `voice.speak_failed`, daily voice usage (the `voice_usage` table), and call length and spoken messages from
      `conversation.voice_call_recorded` audit events.
 4. **General availability:** `VOICE_CALL_ROLLOUT=on` (or unset), only once step 2's device and

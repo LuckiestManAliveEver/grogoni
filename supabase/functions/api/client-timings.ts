@@ -18,6 +18,7 @@ export const clientTimingNames = [
   "voice.end_of_turn_ms",
   "voice.transcribe_ms",
   "voice.first_audio_ms",
+  "voice.first_heard_ms",
   "voice.full_turn_ms",
   "voice.turn_failed"
 ] as const;

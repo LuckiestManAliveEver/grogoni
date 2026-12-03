@@ -464,7 +464,7 @@ describe("a call turn's latency measures", () => {
     };
   }
 
-  it("measures end of turn, first audio when the reply is heard, and the full turn", async () => {
+  it("measures end of turn, first audio when requested, first heard and the full turn", async () => {
     const call = timedCall();
     try {
       call.controller.start();
@@ -481,10 +481,11 @@ describe("a call turn's latency measures", () => {
       expect(call.speak).toHaveBeenCalledWith(
         "Your order is ready. It ships today from the Kisumu depot."
       );
-      // Requested is not heard: no first-audio measure until the audio starts.
-      expect(call.measures.map((entry) => entry.name)).toEqual([
-        "voice.end_of_turn_ms",
-        "voice.transcribe_ms"
+      // Requested is not heard: first_audio keeps its meaning (requested), first_heard waits.
+      expect(call.measures.map(({ name, ms }) => [name, ms])).toEqual([
+        ["voice.end_of_turn_ms", 1_050],
+        ["voice.transcribe_ms", 0],
+        ["voice.first_audio_ms", 3_500]
       ]);
       // A second message of the same turn arrives while the first is still being fetched.
       call.controller.final("Anything else?");
@@ -494,20 +495,21 @@ describe("a call turn's latency measures", () => {
       expect(call.measures.map(({ name, ms }) => [name, ms])).toEqual([
         ["voice.end_of_turn_ms", 1_050],
         ["voice.transcribe_ms", 0],
+        ["voice.first_audio_ms", 3_500],
         // From the recording's end: answer 3.5 s plus speech request 1.2 s.
-        ["voice.first_audio_ms", 4_700],
+        ["voice.first_heard_ms", 4_700],
         // From the end of speech: the 1,050 ms end of turn on top.
         ["voice.full_turn_ms", 5_750]
       ]);
       const ids = new Set(call.measures.map((entry) => entry.id));
       expect(ids.size).toBe(1);
       expect([...ids][0]).toMatch(/^voice-[0-9a-z]+$/u);
-      // The second message is packed (no lead) and, heard later, is not a second first audio.
+      // The second message is packed (no lead) and, heard later, is not a second first heard.
       expect(call.speak).toHaveBeenLastCalledWith("Anything else?", { lead: false });
       call.advance(5_000);
       call.heard(1);
       await flush();
-      expect(call.measures).toHaveLength(4);
+      expect(call.measures).toHaveLength(5);
       call.controller.stop();
     } finally {
       call.restore();
@@ -530,7 +532,8 @@ describe("a call turn's latency measures", () => {
       await flush();
       expect(call.measures.map((entry) => entry.name)).toEqual([
         "voice.transcribe_ms",
-        "voice.first_audio_ms"
+        "voice.first_audio_ms",
+        "voice.first_heard_ms"
       ]);
       call.controller.stop();
     } finally {

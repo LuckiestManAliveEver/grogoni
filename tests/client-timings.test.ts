@@ -248,8 +248,8 @@ describe("voice turn measures", () => {
     ]);
   });
 
-  it("carries the end-of-turn and full-turn measures from the web app to the log, and nothing else", () => {
-    for (const name of ["voice.end_of_turn_ms", "voice.full_turn_ms"]) {
+  it("carries the end-of-turn, first-heard and full-turn measures from the web app to the log, and nothing else", () => {
+    for (const name of ["voice.end_of_turn_ms", "voice.first_heard_ms", "voice.full_turn_ms"]) {
       expect(reportedTimingNames.has(name)).toBe(true);
       expect(clientTimingNames).toContain(name);
     }
