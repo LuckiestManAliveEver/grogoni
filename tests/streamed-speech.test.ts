@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { StreamedSpeech } from "../apps/web/src/messaging/streamed-speech";
-import type { SpeechPlayback } from "../apps/web/src/messaging/voice-speech";
+import type { SpeakOptions, SpeechPlayback } from "../apps/web/src/messaging/voice-speech";
 
 describe("streamed speech", () => {
   it("plays complete sentences while streaming and never repeats them on the final reply", async () => {
@@ -61,5 +61,24 @@ describe("streamed speech", () => {
     stream.preview("First. Next");
     await Promise.resolve();
     expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("leads only the reply's first text; later sentences and messages are packed", async () => {
+    const pending: Array<(outcome: "finished") => void> = [];
+    const speak = vi.fn<(text: string, options?: SpeakOptions) => SpeechPlayback>(() => ({
+      done: new Promise((resolve) => pending.push(resolve)),
+      stop: vi.fn()
+    }));
+    const stream = new StreamedSpeech(speak);
+    stream.final("First sentence of a reply nobody previewed. Second sentence.");
+    stream.more("A card's text.");
+    pending.shift()!("finished");
+    await Promise.resolve();
+    // speakReply's default (a short lead) for the first text; { lead: false } after it, so a
+    // reply costs at most one speech request more than packing alone.
+    expect(speak.mock.calls).toEqual([
+      ["First sentence of a reply nobody previewed. Second sentence."],
+      ["A card's text.", { lead: false }]
+    ]);
   });
 });

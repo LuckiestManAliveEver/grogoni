@@ -164,6 +164,10 @@ describe("a call turn's speech detection", () => {
     expect(turn.heard()).toEqual(["speech"]);
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(turn.heard()).toEqual(["speech", "silence"]);
+    // With how long ago speech ended: Silero's 600 ms plus the rest of the pause.
+    const quietMs = turn.activity.mock.calls[1]![1] as number;
+    expect(quietMs).toBeGreaterThanOrEqual(600);
+    expect(quietMs).toBeLessThan(2_000);
     turn.stop();
     expect(fake.vad.destroy).toHaveBeenCalledOnce();
     expect(fake.context.close).toHaveBeenCalled();
@@ -174,8 +178,10 @@ describe("a call turn's speech detection", () => {
     const fake = fakeVad();
     const turn = watch(fake);
     loud.emit!("speech");
-    loud.emit!("silence");
+    (loud.emit as (activity: "silence", quietMs: number) => void)("silence", 820);
     expect(turn.heard()).toEqual(["speech", "silence"]);
+    // The loudness detector's quiet time is passed on as it is.
+    expect(turn.activity).toHaveBeenLastCalledWith("silence", 820);
   });
 
   it("does not take over in the middle of an utterance the loudness detector is following", async () => {

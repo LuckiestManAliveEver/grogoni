@@ -42,6 +42,16 @@ describe("voice activity detection", () => {
     expect(end[0]![0]).toBeLessThan(due + 20);
   });
 
+  it("says how long the voice had been quiet when it reports the end of a turn", () => {
+    const detector = new VoiceActivityDetector();
+    feed(detector, 0.1, 0, 500);
+    const [[at]] = feed(detector, 0, 500, 4000) as [[number, string]];
+    // The last loud sample was at 480 ms.
+    expect(detector.quietMs).toBe(at - 480);
+    expect(detector.quietMs).toBeGreaterThanOrEqual(endOfTurnSilenceMs(480));
+    expect(detector.quietMs).toBeLessThan(endOfTurnSilenceMs(480) + 20);
+  });
+
   it("a short answer ends quickly, a long request allows a longer thinking pause", () => {
     const short = new VoiceActivityDetector();
     feed(short, 0.1, 0, 300); // "Yes"

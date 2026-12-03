@@ -41,7 +41,9 @@ and both the relayed stream and the in-isolate stream ended with `done`.
 | `model.completed`, `response.persisted` | `agent_turn_completed.durationMs`, `lockedAttempts`, `liveModelCalls`                               | -                                      |
 | `response.rendered`                     | `agent.turn.reply_ms` (client beacon)                                                               | -                                      |
 | `tool.started` / `tool.completed`       | Not separated from the attempt                                                                      | Open                                   |
-| Voice: transcription, first audio       | `voice.transcribe_ms`, `voice.first_audio_ms`, `voice.turn_failed` (client beacons)                 | End-of-turn detection not beaconed     |
+| Voice: end of turn                      | `voice.end_of_turn_ms` **(new client beacon)**: voice went quiet → recording finished               | -                                      |
+| Voice: transcription, first audio       | `voice.transcribe_ms`, `voice.first_audio_ms`, `voice.turn_failed` (client beacons)                 | -                                      |
+| Voice: full turn                        | `voice.full_turn_ms` **(new client beacon)**: voice went quiet → reply first heard                  | -                                      |
 
 Percentiles come from the Supabase log explorer over `client_timing` and `agent_turn_completed`
 lines. Group by `name` and `network`, and join on `clientMessageId` where present. No line carries
@@ -73,3 +75,26 @@ Load signals in the same windows: 153 and 275 `GET /v1/daemon/tasks/:id` reads (
 poller re-reading finished tasks), 546 worker-limit answers on `/v1/daemon/tasks/:id`,
 `/v1/daemon/claims` and `/v1/voice/speak`, and 7-8 `CPU Time exceeded`. Every first turn of a call
 (2 of 2) stalled for a lease.
+
+## Voice: time to the first spoken word (2026-12-03)
+
+Production on 2026-12-02 logged `voice.spoken ms=7720` for one 156-character reply. The web
+client packed sentences into requests of up to 900 characters, so the reply's first speech
+request was the whole reply and nothing played until all of it was synthesized. Now the first
+request is a short lead (the first sentence, 40 to 120 characters, `splitForSpeech` in
+`apps/web/src/messaging/voice-speech.ts`), requested together with the part after it. For that
+reply the first request is 66 characters instead of 156, and the reply costs 2 speech requests
+instead of 1; no reply costs more than one extra request (checked over 400 generated replies in
+`tests/voice-speech.test.ts`).
+
+No production measurement after the change was taken in this session (no deployment). To see
+the effect, compare p50 and p95 of `voice.first_audio_ms` and `voice.full_turn_ms`, and the
+server's `voice.spoken` `ms` against `textChars`, before and after the deploy. Note that
+`voice.first_audio_ms` before 2026-12-03 stopped when the reply was requested, not heard, so it
+did not include the speech request at all; use the server's `voice.spoken` lines for the
+before figure. `voice.end_of_turn_ms` is mostly the adaptive end-of-turn pause (0.7 to 1.4 s,
+`voice-turn-taking.ts`) plus stopping the recorder.
+
+Not changed: in a streamed reply each later block of sentences is requested only when the one
+before it has finished playing, so a pause the length of one speech request can fall between
+blocks. Prefetching across blocks is the follow-up.

@@ -11,6 +11,8 @@ import {
   speakableText,
   speakReply,
   speechChunkMaxCharacters,
+  speechLeadMaxCharacters,
+  speechLeadMinCharacters,
   splitForSpeech,
   transcribeRecording,
   type AudioLike,
@@ -102,6 +104,117 @@ describe("splitForSpeech", () => {
     ]);
     const word = "x".repeat(250);
     expect(splitForSpeech(word, 100)).toEqual(["x".repeat(100), "x".repeat(100), "x".repeat(50)]);
+  });
+});
+
+/** Production repro (2026-12-02): this reply was one request, voice.spoken ms=7720 before any sound. */
+const productionReply =
+  "I have added 2 bags of sugar to your order, KES 1,250.50 in total. Delivery from grogoni.com is tomorrow at 9 am, and you can pay with cash when it arrives.";
+
+/** Deterministic pseudo-random replies (mulberry32), so a failure always reproduces. */
+function randomReplies(count: number, seed = 20261203): string[] {
+  let state = seed;
+  const random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pick = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
+  const words = ["sugar", "maize", "flour", "order", "delivery", "today", "shop", "stock_level"];
+  const tokens = ["KES 1,250.50", "2.5 kg", "grogoni.com", "3.14", "Ok", "Habari"];
+  const ends = [".", "!", "?", "…", '."', ".)"];
+  const replies: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const sentences: string[] = [];
+    const sentenceCount = 1 + Math.floor(random() * 12);
+    for (let sentence = 0; sentence < sentenceCount; sentence += 1) {
+      const length = 1 + Math.floor(random() * (random() < 0.15 ? 60 : 18));
+      const parts = Array.from({ length }, () =>
+        random() < 0.2 ? pick(tokens) : `${pick(words)}${random() < 0.15 ? "," : ""}`
+      );
+      sentences.push(`${parts.join(" ")}${random() < 0.9 ? pick(ends) : ""}`);
+    }
+    replies.push(sentences.join(" "));
+  }
+  return replies;
+}
+
+describe("splitForSpeech with a lead (the first request of a reply)", () => {
+  it("makes the first sentence its own request for the production repro, one request more", () => {
+    expect(productionReply).toHaveLength(156);
+    // Before 2026-12-03 the whole reply was the first request.
+    expect(splitForSpeech(productionReply)).toEqual([productionReply]);
+    expect(splitForSpeech(productionReply, speechChunkMaxCharacters, { lead: true })).toEqual([
+      "I have added 2 bags of sugar to your order, KES 1,250.50 in total.",
+      "Delivery from grogoni.com is tomorrow at 9 am, and you can pay with cash when it arrives."
+    ]);
+  });
+
+  it("adds no request to a reply that is one short sentence, or short sentences that fit the lead", () => {
+    const lead = (text: string) => splitForSpeech(text, speechChunkMaxCharacters, { lead: true });
+    expect(lead("Habari. Your order is ready!")).toEqual(["Habari. Your order is ready!"]);
+    expect(lead("Your order of 2.5 kg rice is ready.")).toEqual([
+      "Your order of 2.5 kg rice is ready."
+    ]);
+    expect(lead("   ")).toEqual([]);
+    expect(lead("... !!! ???")).toEqual([]);
+  });
+
+  it("joins a very short first sentence to the next, so the lead is not over before part two arrives", () => {
+    const text =
+      "Sure. Done. I have added 2.5 kg of rice to your basket. It comes to KES 1,250.50 with delivery to your shop tomorrow morning.";
+    const [first, ...rest] = splitForSpeech(text, speechChunkMaxCharacters, { lead: true });
+    expect(first).toBe("Sure. Done. I have added 2.5 kg of rice to your basket.");
+    expect(first!.length).toBeGreaterThanOrEqual(speechLeadMinCharacters);
+    expect(rest).toEqual(["It comes to KES 1,250.50 with delivery to your shop tomorrow morning."]);
+  });
+
+  it("cuts a long first sentence at a comma, or a space away from any number, within the cap", () => {
+    const commas =
+      "Your order has 4 items, sugar and flour and maize and cooking oil from the Kisumu depot, and the driver will call when he is close to the shop with everything you asked for. Thanks.";
+    const [lead, ...rest] = splitForSpeech(commas, speechChunkMaxCharacters, { lead: true });
+    expect(lead).toBe(
+      "Your order has 4 items, sugar and flour and maize and cooking oil from the Kisumu depot,"
+    );
+    expect([lead, ...rest].join(" ")).toBe(commas);
+
+    // No comma in reach: the last space in reach that has no digit on either side.
+    const amounts =
+      "The total for the rice and the beans and the flour that you asked about this morning is KES 1,250.50 for 2.5 kg of each one of them delivered.";
+    const chunks = splitForSpeech(amounts, speechChunkMaxCharacters, { lead: true });
+    expect(chunks[0]!.length).toBeLessThanOrEqual(speechLeadMaxCharacters);
+    expect(chunks.join(" ")).toBe(amounts);
+    expect(chunks.some((chunk) => chunk.includes("KES 1,250.50 for 2.5 kg"))).toBe(true);
+
+    // One long run with nowhere to cut: no lead rather than a cut inside it.
+    const run = `${"x".repeat(300)}. Next sentence here.`;
+    expect(splitForSpeech(run, speechChunkMaxCharacters, { lead: true })).toEqual([run]);
+  });
+
+  it("never drops, repeats or reorders words, keeps amounts whole, and costs at most one request", () => {
+    const replies = randomReplies(400);
+    let extra = 0;
+    for (const reply of replies) {
+      const clean = reply.replace(/\s+/gu, " ").trim();
+      const packed = splitForSpeech(reply);
+      const led = splitForSpeech(reply, speechChunkMaxCharacters, { lead: true });
+      expect(led.join(" ")).toBe(packed.join(" "));
+      expect(led.join(" ")).toBe(clean);
+      expect(led.length).toBeLessThanOrEqual(packed.length + 1);
+      extra += led.length - packed.length;
+      if (led.length > packed.length) {
+        expect(led[0]!.length).toBeLessThanOrEqual(speechLeadMaxCharacters);
+      }
+      for (const chunk of led) expect(chunk.length).toBeLessThanOrEqual(speechChunkMaxCharacters);
+      // An amount or domain is never split between two requests.
+      const seams = led.slice(1).map((_, index) => `${led[index]} | ${led[index + 1]}`);
+      for (const seam of seams)
+        expect(seam).not.toMatch(/KES \| 1,250\.50|KES 1,250\.50 \| |2\.5 \| kg|grogoni \| \.com/u);
+    }
+    // Most multi-sentence replies gain exactly the lead; single-sentence ones gain nothing.
+    expect(extra).toBeGreaterThan(100);
+    expect(extra).toBeLessThanOrEqual(replies.length);
   });
 });
 
@@ -296,12 +409,13 @@ describe("speakReply", () => {
 
   it("prefetches the next chunk while the current one plays, on the same element, then frees every URL", async () => {
     const { environment, events, players } = fakeEnvironment();
-    expect(splitForSpeech(twoChunks)).toHaveLength(2);
-    const playback = speakReply(environment, twoChunks);
+    const text = `Habari, here is your order summary. ${"Second part here. ".repeat(10)}`;
+    expect(splitForSpeech(text)).toHaveLength(1);
+    const playback = speakReply(environment, text);
     await flush();
     expect(events).toEqual([
       "play:blob:1",
-      "fetch:First part o",
+      "fetch:Habari, here",
       "fetch:Second part ",
       "play:blob:2"
     ]);
@@ -399,9 +513,11 @@ describe("speakReply", () => {
       splitForSpeech(twoChunks.trim(), 200).length
     );
     // The next reply goes straight to browser speech: no server call, no audio element.
+    // The lead and the part after it were asked for together; both answered 503 at no cost.
+    expect(post).toHaveBeenCalledTimes(2);
     const again = fakeEnvironment({ post, synthesis: true });
     await expect(speakReply(again.environment, "Short reply.").done).resolves.toBe("finished");
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledTimes(2);
     expect(again.players).toHaveLength(0);
   });
 
@@ -478,5 +594,125 @@ describe("speakReply", () => {
     const { environment, events } = fakeEnvironment();
     await expect(speakReply(environment, "```\ncode only\n```").done).resolves.toBe("finished");
     expect(events).toEqual([]);
+  });
+});
+
+/** A speech endpoint whose answers the test releases one by one, recording every request. */
+function heldPost() {
+  const requests: { text: string; answer: () => Promise<void> }[] = [];
+  const post = vi.fn(
+    (_path: string, body: Record<string, unknown>, options: { signal?: AbortSignal }) =>
+      new Promise((resolve, reject) => {
+        // Like the real client: an aborted request rejects.
+        options.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        requests.push({
+          text: String(body.text),
+          answer: async () => {
+            resolve({ audioBase64: Buffer.from("ID3").toString("base64") });
+            await flush();
+          }
+        });
+      })
+  ) as unknown as VoicePost;
+  return { post, requests };
+}
+
+describe("speakReply: time to the first spoken word", () => {
+  const longTail = (label: string) =>
+    Array.from({ length: 40 }, (_, index) => `${label} sentence ${index} about stock.`).join(" ");
+
+  it("asks for the lead first, with the next part at the same time, and plays the lead as soon as it is back", async () => {
+    const { post, requests } = heldPost();
+    const { environment, events, players } = fakeEnvironment({ post });
+    const text = `${productionReply} ${longTail("More")}`;
+    const chunks = splitForSpeech(speakableText(text), speechChunkMaxCharacters, { lead: true });
+    expect(chunks).toHaveLength(3);
+    const playback = speakReply(environment, text);
+    let heard = false;
+    void playback.started!.then(() => (heard = true));
+    await flush();
+    // Two requests in flight: the short lead and the part after it. The third waits.
+    expect(requests.map((request) => request.text)).toEqual([chunks[0], chunks[1]]);
+    expect(requests[0]!.text).toBe(
+      "I have added 2 bags of sugar to your order, KES 1,250.50 in total."
+    );
+    // The tap's 50 ms of silence is not the reply being heard.
+    expect(heard).toBe(false);
+    await requests[0]!.answer();
+    expect(events.at(-1)).toBe("play:blob:2");
+    expect(heard).toBe(true);
+    expect(requests).toHaveLength(2);
+    await requests[1]!.answer();
+    // Part two is ready while the lead still plays: no gap when the lead ends.
+    players[0]!.end();
+    await flush();
+    expect(events.at(-1)).toBe("play:blob:3");
+    // The third part is asked for while the second plays.
+    expect(requests.map((request) => request.text)).toEqual(chunks);
+    await requests[2]!.answer();
+    players[0]!.end();
+    await flush();
+    players[0]!.end();
+    await expect(playback.done).resolves.toBe("finished");
+    expect(post).toHaveBeenCalledTimes(3);
+  });
+
+  it("plays the parts in order when the second answers before the lead", async () => {
+    const { post, requests } = heldPost();
+    const { environment, events, players } = fakeEnvironment({ post });
+    const playback = speakReply(environment, productionReply);
+    await flush();
+    await requests[1]!.answer();
+    expect(events.filter((event) => event.startsWith("play:"))).toEqual(["play:blob:1"]);
+    await requests[0]!.answer();
+    // blob:2 is part two's audio (created first), blob:3 the lead's: the lead plays first.
+    expect(events.at(-1)).toBe("play:blob:3");
+    players[0]!.end();
+    await flush();
+    expect(events.at(-1)).toBe("play:blob:2");
+    players[0]!.end();
+    await expect(playback.done).resolves.toBe("finished");
+  });
+
+  it("packs instead with lead: false (a streamed reply's later text)", async () => {
+    const { post, requests } = heldPost();
+    const { environment } = fakeEnvironment({ post });
+    const session = createSpeechSession(environment);
+    const playback = session.speak(productionReply, { lead: false });
+    await flush();
+    expect(requests.map((request) => request.text)).toEqual([productionReply]);
+    playback.stop();
+    await expect(playback.done).resolves.toBe("stopped");
+    session.close();
+  });
+
+  it("speaks the same words with the device's voice whether or not there was a lead", async () => {
+    const said = async (lead: boolean) => {
+      resetServerVoiceAvailability();
+      const spoken: string[] = [];
+      const { environment } = fakeEnvironment({ refuseAfterUnlock: true, synthesis: true });
+      const speak = environment.synthesis!.speak;
+      environment.synthesis!.speak = (text, onEnd) => {
+        spoken.push(text);
+        speak(text, onEnd);
+      };
+      const session = createSpeechSession(environment);
+      await expect(session.speak(productionReply, { lead }).done).resolves.toBe("finished");
+      session.close();
+      return spoken;
+    };
+    const withLead = await said(true);
+    expect(withLead).toEqual(await said(false));
+    expect(withLead.join(" ")).toBe(productionReply);
+  });
+
+  it("is heard when the device's voice starts, on the browser speech path", async () => {
+    const post = vi.fn(async () => {
+      throw unavailable();
+    }) as unknown as VoicePost;
+    const { environment } = fakeEnvironment({ post, synthesis: true });
+    const playback = speakReply(environment, productionReply);
+    await expect(playback.started).resolves.toBeUndefined();
+    await expect(playback.done).resolves.toBe("finished");
   });
 });

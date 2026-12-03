@@ -410,3 +410,132 @@ describe("saving a finished call", () => {
     expect(post.mock.calls[1]![1]).not.toHaveProperty("allowPartial");
   });
 });
+
+describe("a call turn's latency measures", () => {
+  /** A call on a fake clock whose reply is heard when the test says so. */
+  function timedCall() {
+    let clock = 10_000;
+    let activity!: (value: "speech" | "silence", quietMs?: number) => void;
+    let stopRecording!: (file: File) => void;
+    const heard: Array<() => void> = [];
+    const measures: Array<{ name: string; ms: number; id: unknown }> = [];
+    const measure = vi.spyOn(performance, "measure").mockImplementation(((
+      name: string,
+      options: PerformanceMeasureOptions
+    ) => {
+      measures.push({
+        name,
+        ms: Math.round((options.end as number) - (options.start as number)),
+        id: (options.detail as { clientMessageId?: unknown }).clientMessageId
+      });
+      return undefined as unknown as PerformanceMeasure;
+    }) as typeof performance.measure);
+    vi.spyOn(performance, "now").mockImplementation(() => 1_000_000);
+    const speak = vi.fn((): SpeechPlayback => {
+      const started = new Promise<void>((resolve) => heard.push(() => resolve()));
+      // Each part "plays" instantly once heard.
+      return { done: started.then(() => "finished" as const), started, stop: vi.fn() };
+    });
+    const controller = new ConversationVoice({
+      record: async () => ({
+        startedAt: new Date(),
+        cancel: vi.fn(),
+        stop: () => new Promise<File>((resolve) => (stopRecording = resolve))
+      }),
+      watch: (_recording, callback) => {
+        activity = callback;
+        return vi.fn();
+      },
+      transcribe: async () => "send one crate",
+      send: () => true,
+      speech: { speak, close: vi.fn() },
+      changed: vi.fn(),
+      now: () => clock
+    });
+    return {
+      controller,
+      speak,
+      measures,
+      restore: () => measure.mockRestore(),
+      activity: (value: "speech" | "silence", quietMs?: number) => activity(value, quietMs),
+      stopRecording: () => stopRecording(new File(["sound"], "voice.webm")),
+      heard: (index = 0) => heard[index]!(),
+      advance: (ms: number) => (clock += ms)
+    };
+  }
+
+  it("measures end of turn, first audio when the reply is heard, and the full turn", async () => {
+    const call = timedCall();
+    try {
+      call.controller.start();
+      await flush();
+      call.activity("speech");
+      // The detector waited 900 ms of quiet before saying the turn ended.
+      call.activity("silence", 900);
+      call.advance(150); // stopping the recorder
+      call.stopRecording();
+      await flush();
+      call.advance(3_500); // the agent answers
+      call.controller.final("Your order is ready. It ships today from the Kisumu depot.");
+      await flush();
+      expect(call.speak).toHaveBeenCalledWith(
+        "Your order is ready. It ships today from the Kisumu depot."
+      );
+      // Requested is not heard: no first-audio measure until the audio starts.
+      expect(call.measures.map((entry) => entry.name)).toEqual([
+        "voice.end_of_turn_ms",
+        "voice.transcribe_ms"
+      ]);
+      // A second message of the same turn arrives while the first is still being fetched.
+      call.controller.final("Anything else?");
+      call.advance(1_200); // the speech request
+      call.heard();
+      await flush();
+      expect(call.measures.map(({ name, ms }) => [name, ms])).toEqual([
+        ["voice.end_of_turn_ms", 1_050],
+        ["voice.transcribe_ms", 0],
+        // From the recording's end: answer 3.5 s plus speech request 1.2 s.
+        ["voice.first_audio_ms", 4_700],
+        // From the end of speech: the 1,050 ms end of turn on top.
+        ["voice.full_turn_ms", 5_750]
+      ]);
+      const ids = new Set(call.measures.map((entry) => entry.id));
+      expect(ids.size).toBe(1);
+      expect([...ids][0]).toMatch(/^voice-[0-9a-z]+$/u);
+      // The second message is packed (no lead) and, heard later, is not a second first audio.
+      expect(call.speak).toHaveBeenLastCalledWith("Anything else?", { lead: false });
+      call.advance(5_000);
+      call.heard(1);
+      await flush();
+      expect(call.measures).toHaveLength(4);
+      call.controller.stop();
+    } finally {
+      call.restore();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("skips the end-of-speech measures when the detector did not say when speech ended", async () => {
+    const call = timedCall();
+    try {
+      call.controller.start();
+      await flush();
+      call.activity("speech");
+      call.activity("silence");
+      call.stopRecording();
+      await flush();
+      call.controller.final("Done.");
+      await flush();
+      call.heard();
+      await flush();
+      expect(call.measures.map((entry) => entry.name)).toEqual([
+        "voice.transcribe_ms",
+        "voice.first_audio_ms"
+      ]);
+      call.controller.stop();
+    } finally {
+      call.restore();
+      vi.restoreAllMocks();
+    }
+  });
+});

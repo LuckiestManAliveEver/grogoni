@@ -13,8 +13,12 @@ export const reportedTimingNames = new Set([
   "agent.turn.reply_ms",
   "agent.turn.first_text_ms",
   // Voice calls (voice-failure.ts): keyed by the random voice turn id, never words or audio.
+  // end_of_turn: voice went quiet -> recording finished; first_audio: recording finished -> reply
+  // heard; full_turn: voice went quiet -> reply heard.
+  "voice.end_of_turn_ms",
   "voice.transcribe_ms",
   "voice.first_audio_ms",
+  "voice.full_turn_ms",
   "voice.turn_failed"
 ]);
 /** A beacon goes when this many are waiting, or when the page is hidden. */

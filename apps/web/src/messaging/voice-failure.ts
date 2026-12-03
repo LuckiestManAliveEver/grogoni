@@ -152,7 +152,12 @@ export function newVoiceTurnId(): string {
  * unsupported.
  */
 export function markVoiceTiming(
-  name: "voice.transcribe_ms" | "voice.first_audio_ms" | "voice.turn_failed",
+  name:
+    | "voice.end_of_turn_ms"
+    | "voice.transcribe_ms"
+    | "voice.first_audio_ms"
+    | "voice.full_turn_ms"
+    | "voice.turn_failed",
   turnId: string,
   ms: number,
   category?: VoiceFailureCategory

@@ -1,5 +1,5 @@
 import { MicVAD } from "@ricky0123/vad-web/dist/real-time-vad";
-import { sileroAllowed, watchVoiceActivity, type VoiceActivity } from "./voice-activity";
+import { sileroAllowed, watchVoiceActivity, type VoiceActivityListener } from "./voice-activity";
 import { endOfTurnSilenceMs, minimumUtteranceMs } from "./voice-turn-taking";
 
 /**
@@ -72,7 +72,7 @@ export function resetSilero(): void {
  */
 export function watchSpeech(
   stream: MediaStream,
-  onActivity: (activity: VoiceActivity) => void,
+  onActivity: VoiceActivityListener,
   onFailure: () => void,
   options: { playing: () => boolean },
   create: typeof MicVAD.new = (vadOptions) => MicVAD.new(vadOptions),
@@ -85,9 +85,10 @@ export function watchSpeech(
     try {
       stopLoudness = watchVoiceActivity(
         stream,
-        (activity) => {
+        (activity, quietMs) => {
           loudUtterance = activity === "speech";
-          onActivity(activity);
+          if (quietMs === undefined) onActivity(activity);
+          else onActivity(activity, quietMs);
         },
         onFailure,
         options
@@ -164,7 +165,8 @@ export function watchSpeech(
     },
     onSpeechEnd: () => {
       if (!active || stopped || !counted) return;
-      const spokenMs = performance.now() - sileroRedemptionMs - (utteranceStartedAt ?? 0);
+      const speechEndedAt = performance.now() - sileroRedemptionMs;
+      const spokenMs = speechEndedAt - (utteranceStartedAt ?? 0);
       const rest = Math.max(0, endOfTurnSilenceMs(spokenMs) - sileroRedemptionMs);
       cancelEnding();
       ending = setTimeout(() => {
@@ -172,7 +174,7 @@ export function watchSpeech(
         if (!active || stopped || !counted) return;
         counted = false;
         utteranceStartedAt = null;
-        onActivity("silence");
+        onActivity("silence", performance.now() - speechEndedAt);
       }, rest);
     },
     onVADMisfire: () => {

@@ -177,13 +177,33 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   - **Tracing one turn.** Each turn has a random id (`voice-…`) sent as `x-request-id`. The
     server's `voice.transcribed` / `voice.transcribe_failed` lines carry it as `turnId`, with the
     audio's measured seconds, format, language and (for failures) `stage` (`auth`, `quota`,
-    `configuration`, `usage_store`, `input`, `provider`, `server`). The client beacons
-    `voice.transcribe_ms`, `voice.first_audio_ms` (end of speech to the reply's first audio) and
-    `voice.turn_failed` with its category to `/v1/client-timings` under the same id. Never audio,
-    words or an account.
-- **Listen.** Agent replies have a Listen button. Long replies are split at sentence ends
-  (900 characters per request). The next part is fetched while the current one plays, so a
-  long reply does not pause between parts. Stop ends playback. Only one reply plays at a time.
+    `configuration`, `usage_store`, `input`, `provider`, `server`). The client beacons these to
+    `/v1/client-timings` under the same id, durations only (never audio, words or an account):
+
+    | Measure                | From                       | To                         |
+    | ---------------------- | -------------------------- | -------------------------- |
+    | `voice.end_of_turn_ms` | the voice last went quiet  | the recording has finished |
+    | `voice.transcribe_ms`  | the recording has finished | the transcript is back     |
+    | `voice.first_audio_ms` | the recording has finished | the reply is first heard   |
+    | `voice.full_turn_ms`   | the voice last went quiet  | the reply is first heard   |
+    | `voice.turn_failed`    | (with its category)        |                            |
+
+    "The voice last went quiet" comes from the detector (loudness: its last loud sample; Silero:
+    its end of speech, 600 ms before it reports it). When the turn ended another way (the 60 s
+    cap, or a recording held while offline) the two measures that start there are not sent.
+    "First heard" is when the first part's audio starts playing, or the device's voice is given
+    its first part. Until 2026-12-03 `voice.first_audio_ms` stopped when the reply was requested,
+    so it left out the speech request; numbers from before that date are not comparable.
+- **Listen.** Agent replies have a Listen button. The first request of a reply is a short lead:
+  its first sentence, joined by the next ones while it is under 40 characters, at most 120
+  characters (a longer first sentence is cut at a comma, or at a space with no digit beside it).
+  The rest is split at sentence ends, 900 characters per request. Server speech sends back a
+  whole MP3 per request and takes longer the more text it is given (production 2026-12-02: one
+  156-character reply sent as a single request took 7,720 ms before any sound), so the lead is
+  heard after one small request. The lead and the part after it are requested together, and each
+  later part while the one before it plays, so the reply does not pause between parts. The lead
+  costs at most one request more per reply; a reply of one short sentence costs nothing more. In
+  a streamed reply only the first text spoken has a lead; sentences after it are packed. Stop ends playback. Only one reply plays at a time.
   The tap itself starts one audio element on 50 ms of silence, then that element plays every
   part: iOS Safari only lets audio play after a network call if the element first played inside
   the tap. If the browser still refuses to play, the rest is read with `speechSynthesis`.
