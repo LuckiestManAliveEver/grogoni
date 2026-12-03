@@ -15,8 +15,11 @@ export const clientTimingNames = [
   "message.send.ack_ms",
   "agent.turn.reply_ms",
   "agent.turn.first_text_ms",
+  "voice.end_of_turn_ms",
   "voice.transcribe_ms",
   "voice.first_audio_ms",
+  "voice.first_heard_ms",
+  "voice.full_turn_ms",
   "voice.turn_failed"
 ] as const;
 

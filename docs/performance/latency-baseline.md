@@ -41,8 +41,70 @@ and both the relayed stream and the in-isolate stream ended with `done`.
 | `model.completed`, `response.persisted` | `agent_turn_completed.durationMs`, `lockedAttempts`, `liveModelCalls`                               | -                                      |
 | `response.rendered`                     | `agent.turn.reply_ms` (client beacon)                                                               | -                                      |
 | `tool.started` / `tool.completed`       | Not separated from the attempt                                                                      | Open                                   |
-| Voice: transcription, first audio       | `voice.transcribe_ms`, `voice.first_audio_ms`, `voice.turn_failed` (client beacons)                 | End-of-turn detection not beaconed     |
+| Voice: end of turn                      | `voice.end_of_turn_ms` **(new client beacon)**: voice went quiet → recording finished               | -                                      |
+| Voice: transcription, first audio       | `voice.transcribe_ms`, `voice.first_audio_ms` (requested), `voice.turn_failed` (client beacons)     | -                                      |
+| Voice: first heard                      | `voice.first_heard_ms` **(new client beacon)**: recording finished → reply first heard              | -                                      |
+| Voice: full turn                        | `voice.full_turn_ms` **(new client beacon)**: voice went quiet → reply first heard                  | -                                      |
 
 Percentiles come from the Supabase log explorer over `client_timing` and `agent_turn_completed`
 lines. Group by `name` and `network`, and join on `clientMessageId` where present. No line carries
 message text, audio, an IP address or an account.
+
+## Voice call turns in production (measured 2026-12-03)
+
+`pnpm measure:voice-turns --from <ISO> --to <ISO>` splits each production call turn into stages
+from the Edge logs (read only, needs `SUPABASE_ACCESS_TOKEN` from `.env.local`; durations and
+counts only, no ids printed). It writes `report.md` and `report.json` under `--out` (default
+`/tmp/voice-turns`). The joining rules are pinned by `tests/voice-turn-latency.test.ts`.
+
+Two My Assistant calls (daemon reply path), 2026-12-02 05:29-05:43 UTC (11 turns) and
+2026-12-03 08:42-08:47 UTC (4 turns). "To first audio" runs from the server finishing the
+transcription to the first reply audio being synthesized, so the person's own speaking time,
+end-of-turn detection and the upload come on top (the phone's `voice.first_audio_ms` beacon:
+p50 21.3 s, p90 35.3 s).
+
+| Stage                                     | Median     | Worst seen | Cause                                                                                                       |
+| ----------------------------------------- | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| Transcription (server)                    | 0.8-1.4 s  | 11.2 s     | provider                                                                                                    |
+| Transcribed -> message accepted           | 2.6-4.0 s  | 13.6 s     | client send, plus 5.7 s waiting for account locks once                                                      |
+| Accepted -> daemon task created           | 2.0-2.2 s  | 7.2 s      | a second request after the first                                                                            |
+| Task created -> server starts the run     | 6.8-10.9 s | 82.6 s     | the tab claims, then asks the server to run it; a claim answered 546 after commit waited out the 60 s lease |
+| Speech synthesis of the first reply audio | 1.9-2.4 s  | 7.7 s      | the whole reply is the first request (156 characters took 7.7 s)                                            |
+| **Transcribed -> first reply audio**      | **24 s**   | **82 s+**  |                                                                                                             |
+
+Load signals in the same windows: 153 and 275 `GET /v1/daemon/tasks/:id` reads (the chat result
+poller re-reading finished tasks), 546 worker-limit answers on `/v1/daemon/tasks/:id`,
+`/v1/daemon/claims` and `/v1/voice/speak`, and 7-8 `CPU Time exceeded`. Every first turn of a call
+(2 of 2) stalled for a lease.
+
+## Voice: time to the first spoken word (2026-12-03)
+
+Production on 2026-12-02 logged `voice.spoken ms=7720` for one 156-character reply. The web
+client packed sentences into requests of up to 900 characters, so the reply's first speech
+request was the whole reply and nothing played until all of it was synthesized. Now the first
+request is a short lead (the first sentence, 40 to 120 characters, `splitForSpeech` in
+`apps/web/src/messaging/voice-speech.ts`), requested together with the part after it. For that
+reply the first request is 66 characters instead of 156 (about 3.2 s of synthesis instead of
+7.7 s at 49 ms a character), and the reply costs 2 speech requests instead of 1.
+
+Later parts grow from the lead only as fast as they can be synthesized while the parts before
+them play: at most 2.3 times the lead, then 1.9 times the part before, up to 900 characters
+(model: 49 ms of synthesis a character against 67 ms of playback a character; the derivation is
+in `docs/integrations/voice.md` and at `speechSecondChunkGrowth` in `voice-speech.ts`). A first
+version requested the lead and the whole rest together, which left up to 12 s of silence after
+the lead for a 400-character rest; timing simulations in `tests/voice-speech.test.ts` now hold
+every part to start the moment the one before it ends. The price is requests: one more for
+nearly all replies up to 200 characters, one or two more for most of 200 to 400, two or three
+for 400 to 900, at most five more in 2,000 generated replies.
+
+No production measurement after the change was taken in this session (no deployment). To see
+the effect, compare p50 and p95 of `voice.first_heard_ms` and `voice.full_turn_ms` after the
+deploy against `voice.first_audio_ms` plus the server's first `voice.spoken` `ms` before it.
+`voice.first_audio_ms` keeps its old meaning (the reply is requested, the speech request is left
+out), so the 21.3 s p50 above stays comparable across the deploy, and `pnpm measure:voice-turns`
+lists the new beacon next to it. `voice.end_of_turn_ms` is mostly the adaptive end-of-turn pause
+(0.7 to 1.4 s, `voice-turn-taking.ts`) plus stopping the recorder.
+
+Not changed: in a streamed reply each later block of sentences is requested only when the one
+before it has finished playing, so a pause the length of one speech request can fall between
+blocks. Prefetching across blocks is the follow-up.

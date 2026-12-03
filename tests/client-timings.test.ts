@@ -247,4 +247,42 @@ describe("voice turn measures", () => {
       }
     ]);
   });
+
+  it("carries the end-of-turn, first-heard and full-turn measures from the web app to the log, and nothing else", () => {
+    for (const name of ["voice.end_of_turn_ms", "voice.first_heard_ms", "voice.full_turn_ms"]) {
+      expect(reportedTimingNames.has(name)).toBe(true);
+      expect(clientTimingNames).toContain(name);
+    }
+    expect(
+      parseClientTimings({
+        timings: [
+          {
+            name: "voice.end_of_turn_ms",
+            ms: 1050.4,
+            clientMessageId: "voice-abc12345",
+            network: "4g",
+            // Anything else a sender adds is not logged.
+            text: "two bags of sugar",
+            category: "network"
+          },
+          { name: "voice.full_turn_ms", ms: 5750, clientMessageId: "two bags of sugar please" }
+        ]
+      })
+    ).toEqual([
+      {
+        event: "client_timing",
+        name: "voice.end_of_turn_ms",
+        ms: 1050,
+        clientMessageId: "voice-abc12345",
+        network: "4g"
+      },
+      {
+        event: "client_timing",
+        name: "voice.full_turn_ms",
+        ms: 5750,
+        clientMessageId: null,
+        network: null
+      }
+    ]);
+  });
 });

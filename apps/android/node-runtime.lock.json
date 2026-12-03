@@ -51,9 +51,9 @@
       },
       {
         "name": "ca-certificates",
-        "version": "1:2026.11.05-1",
-        "filename": "pool/main/c/ca-certificates/ca-certificates_1:2026.11.05-1_all.deb",
-        "sha256": "12fc350fc5ad638338b06b04835bce897615f8c93f96d30ac396cdb39b850c6b"
+        "version": "1:2026.12.03",
+        "filename": "pool/main/c/ca-certificates/ca-certificates_1:2026.12.03_all.deb",
+        "sha256": "88f0589eed0543064cf74b3c327e5dfe17a83dd00081e285c778872fddce7540"
       },
       {
         "name": "resolv-conf",
@@ -107,9 +107,9 @@
       },
       {
         "name": "ca-certificates",
-        "version": "1:2026.11.05-1",
-        "filename": "pool/main/c/ca-certificates/ca-certificates_1:2026.11.05-1_all.deb",
-        "sha256": "12fc350fc5ad638338b06b04835bce897615f8c93f96d30ac396cdb39b850c6b"
+        "version": "1:2026.12.03",
+        "filename": "pool/main/c/ca-certificates/ca-certificates_1:2026.12.03_all.deb",
+        "sha256": "88f0589eed0543064cf74b3c327e5dfe17a83dd00081e285c778872fddce7540"
       },
       {
         "name": "resolv-conf",

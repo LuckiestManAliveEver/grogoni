@@ -36,6 +36,7 @@
     "eval:reply-regeneration": "node --env-file-if-exists=.env --env-file-if-exists=.env.openrouter --import tsx scripts/eval-reply-regeneration.ts",
     "eval:voice": "node --env-file-if-exists=.env.openrouter --import tsx scripts/eval-voice.ts",
     "eval:voice:human": "node --env-file-if-exists=.env.openrouter --import tsx scripts/eval-voice-human.ts",
+    "measure:voice-turns": "node --env-file-if-exists=.env.local --import tsx scripts/measure-voice-turns.ts",
     "eval:guest-intent": "node --env-file-if-exists=.env --env-file-if-exists=.env.openrouter --import tsx scripts/eval-guest-intent.ts",
     "eval:system-shop": "node --env-file-if-exists=.env.openrouter --import tsx scripts/eval-system-shop.ts",
     "eval:inventory": "node --import tsx services/api/src/benchmarks/run-inventory-benchmark.ts",

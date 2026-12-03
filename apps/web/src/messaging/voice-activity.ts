@@ -31,6 +31,12 @@ export const speechOnsetMs = 120;
 export type VoiceActivity = "speech" | "silence" | "noise";
 
 /**
+ * A detector's report. With "silence", `quietMs` says how long ago the voice last went quiet, so
+ * the call can measure the delay from the end of speech to the end of its recording.
+ */
+export type VoiceActivityListener = (activity: VoiceActivity, quietMs?: number) => void;
+
+/**
  * Detects speech followed by a pause, by loudness. Adapts to the room: the background level is
  * tracked while nobody speaks (rising slowly, falling quickly), and speech must stand clear of it,
  * so a noisy shop does not count as talking while a quiet voice in a quiet room still does. The
@@ -44,11 +50,18 @@ export class VoiceActivityDetector {
   private voicedMs = 0;
   private lastSampleAt: number | null = null;
   private floor = initialNoiseFloor;
+  /** At the last "silence": how long the voice had been quiet. */
+  private quietForMs = 0;
 
   constructor(
     private readonly endOfTurn: (speechMs: number) => number = (speechMs) =>
       endOfTurnSilenceMs(speechMs)
   ) {}
+
+  /** How long the voice had been quiet when the last "silence" was reported. */
+  get quietMs(): number {
+    return this.quietForMs;
+  }
 
   /** The room's background level as currently estimated. */
   get noiseFloor(): number {
@@ -95,6 +108,7 @@ export class VoiceActivityDetector {
       now - this.lastLoud >= this.endOfTurn(this.lastLoud - this.speechStartedAt)
     ) {
       this.speaking = false;
+      this.quietForMs = now - this.lastLoud;
       return this.voicedMs < minimumUtteranceMs ? "noise" : "silence";
     }
     return null;
@@ -104,7 +118,7 @@ export class VoiceActivityDetector {
 /** Monitor the already-authorized microphone stream; the caller owns the stream and its tracks. */
 export function watchVoiceActivity(
   stream: MediaStream,
-  onActivity: (activity: VoiceActivity) => void,
+  onActivity: VoiceActivityListener,
   onFailure: () => void,
   options: { playing?: () => boolean } = {}
 ): () => void {
@@ -132,7 +146,8 @@ export function watchVoiceActivity(
       performance.now(),
       options.playing?.() === true
     );
-    if (activity) onActivity(activity);
+    if (activity === "silence") onActivity(activity, detector.quietMs);
+    else if (activity) onActivity(activity);
     if (!stopped) frame = requestAnimationFrame(tick);
   };
   void context

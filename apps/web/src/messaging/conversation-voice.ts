@@ -9,7 +9,7 @@ import type * as Self from "./conversation-voice";
 import { agentPreviewIdPrefix } from "../inference/agent-turn-preview";
 import { ApiRequestError } from "../lib/api";
 import type * as SileroModule from "./silero-activity";
-import { sileroAllowed, watchVoiceActivity, type VoiceActivity } from "./voice-activity";
+import { sileroAllowed, watchVoiceActivity, type VoiceActivityListener } from "./voice-activity";
 import { loadLazyModuleWithRecovery } from "../lazy-module-recovery";
 import { readVoiceLanguage, transcriptionLanguageHint } from "./voice-language";
 import {
@@ -40,7 +40,7 @@ import {
 } from "./voice-feedback";
 import { StreamedSpeech } from "./streamed-speech";
 import type { VoiceNoteRecording } from "./voice-note";
-import type { SpeechPlayback } from "./voice-speech";
+import type { SpeakOptions, SpeechPlayback } from "./voice-speech";
 
 /**
  * One call's states. "opening" is connecting the microphone; "listening" waits for speech and
@@ -68,14 +68,15 @@ export interface ConversationVoiceDependencies {
   record(): Promise<VoiceNoteRecording>;
   watch(
     recording: VoiceNoteRecording,
-    onActivity: (activity: VoiceActivity) => void,
+    /** "silence" comes with how long ago the voice went quiet (end-of-turn measure). */
+    onActivity: VoiceActivityListener,
     onFailure: () => void
   ): () => void;
   /** `turnId` correlates this turn's server log lines (sent as x-request-id). */
   transcribe(file: File, signal: AbortSignal, turnId?: string): Promise<string>;
   send(text: string): boolean;
   speech: {
-    speak(text: string): SpeechPlayback;
+    speak(text: string, options?: SpeakOptions): SpeechPlayback;
     close(): void;
     /** Says a fixed prompt (voice-feedback.ts); resolves when done. Absent: prompts are shown only. */
     say?(text: string, localOnly?: boolean): Promise<boolean>;
@@ -133,6 +134,19 @@ function categoryOf(error: unknown): VoiceFailureCategory {
   return classifyTranscriptionFailure(error);
 }
 
+/**
+ * One spoken turn: its correlation id, when its recording finished (`endedAt`), when the person's
+ * voice last went quiet (`spokeUntil`, null when the detector did not say: a 60 s cap, a tap, or
+ * a recording held while offline), and whether its reply has been requested and heard.
+ */
+interface VoiceTurn {
+  id: string;
+  endedAt: number;
+  spokeUntil: number | null;
+  firstAudio: boolean;
+  firstHeard: boolean;
+}
+
 /** One explicitly enabled hands-free session. It owns all recording and playback resources. */
 export class ConversationVoice {
   private state: ConversationVoiceState = "off";
@@ -152,8 +166,8 @@ export class ConversationVoice {
   private pausedFrom: ConversationVoiceState | null = null;
   /** A prompt being said: the microphone does not open until it ends (no self-hearing). */
   private announcing: Promise<void> | null = null;
-  /** The current turn's correlation id and when the person stopped speaking. */
-  private turn: { id: string; endedAt: number; firstAudio: boolean } | null = null;
+  /** The current turn: its correlation id and timings. */
+  private turn: VoiceTurn | null = null;
   /** While reconnecting: the recording the connection dropped, sent once it is back. */
   private heldRecording: File | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -396,13 +410,15 @@ export class ConversationVoice {
     this.clearProgress();
     if (this.reply) return this.reply;
     const reply = new StreamedSpeech(
-      (text) => {
+      (text, options) => {
         // A progress prompt still being said gives way to the real answer.
         if (this.announcing) {
           this.deps.speech.hush?.();
           this.announcing = null;
         }
         const turn = this.turn;
+        // voice.first_audio_ms keeps its meaning since it was added: the reply's first speech is
+        // requested (the speech request itself is not included). voice.first_heard_ms below adds it.
         if (turn && !turn.firstAudio) {
           turn.firstAudio = true;
           markVoiceTiming("voice.first_audio_ms", turn.id, this.now() - turn.endedAt);
@@ -413,7 +429,12 @@ export class ConversationVoice {
         // Interrupt is a tap.
         if (!this.recording && !this.opening && this.deps.fullDuplex?.() !== false)
           void this.openCapture(true);
-        return this.deps.speech.speak(text);
+        const playback = options
+          ? this.deps.speech.speak(text, options)
+          : this.deps.speech.speak(text);
+        // Heard: playback started, so the speech request is part of the wait.
+        void playback.started?.then(() => this.markFirstHeard(turn));
+        return playback;
       },
       (failed) => {
         if (this.reply !== reply) return;
@@ -431,6 +452,16 @@ export class ConversationVoice {
     );
     this.reply = reply;
     return reply;
+  }
+
+  /** The turn's reply first heard: from its recording's end, and from the end of its speech. */
+  private markFirstHeard(turn: VoiceTurn | null): void {
+    if (!turn || turn.firstHeard) return;
+    turn.firstHeard = true;
+    const now = this.now();
+    markVoiceTiming("voice.first_heard_ms", turn.id, now - turn.endedAt);
+    if (turn.spokeUntil !== null)
+      markVoiceTiming("voice.full_turn_ms", turn.id, now - turn.spokeUntil);
   }
 
   private async openCapture(duringPlayback: boolean): Promise<void> {
@@ -460,7 +491,7 @@ export class ConversationVoice {
       this.heardSpeech = false;
       this.unwatch = this.deps.watch(
         recording,
-        (activity) => {
+        (activity, quietMs) => {
           if (capture !== this.captureGeneration) return;
           if (activity === "speech") {
             this.heardSpeech = true;
@@ -471,7 +502,11 @@ export class ConversationVoice {
             this.heardSpeech = false;
             if (this.state === "user_speaking") this.setState("listening");
           } else if (this.hearing && this.heardSpeech) {
-            void this.finishCapture();
+            void this.finishCapture(
+              typeof quietMs === "number" && Number.isFinite(quietMs) && quietMs >= 0
+                ? this.now() - quietMs
+                : null
+            );
           }
         },
         () => {
@@ -507,7 +542,8 @@ export class ConversationVoice {
     }
   }
 
-  private async finishCapture(): Promise<void> {
+  /** `spokeUntil`: when the person's voice last went quiet, when the detector reported it. */
+  private async finishCapture(spokeUntil: number | null = null): Promise<void> {
     const recording = this.recording;
     if (!recording || !this.hearing) return;
     const session = this.generation;
@@ -521,13 +557,26 @@ export class ConversationVoice {
     const file = await recording.stop();
     if (session !== this.generation) return;
     if (!file || file.size === 0) return void this.openCapture(false);
-    await this.transcribeTurn(file, session);
+    await this.transcribeTurn(file, session, spokeUntil);
   }
 
   /** Transcribes one turn's recording and sends it (or says why not and listens again). */
-  private async transcribeTurn(file: File, session: number): Promise<void> {
-    const turn = { id: newVoiceTurnId(), endedAt: this.now(), firstAudio: false };
+  private async transcribeTurn(
+    file: File,
+    session: number,
+    spokeUntil: number | null = null
+  ): Promise<void> {
+    const turn = {
+      id: newVoiceTurnId(),
+      endedAt: this.now(),
+      spokeUntil,
+      firstAudio: false,
+      firstHeard: false
+    };
     this.turn = turn;
+    // End of turn: the pause that tells the person has finished, plus stopping the recorder.
+    if (spokeUntil !== null)
+      markVoiceTiming("voice.end_of_turn_ms", turn.id, Math.max(0, turn.endedAt - spokeUntil));
     this.setState("transcribing");
     this.armProgress("still_processing", "transcribing");
     try {

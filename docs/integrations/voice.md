@@ -177,13 +177,53 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
   - **Tracing one turn.** Each turn has a random id (`voice-…`) sent as `x-request-id`. The
     server's `voice.transcribed` / `voice.transcribe_failed` lines carry it as `turnId`, with the
     audio's measured seconds, format, language and (for failures) `stage` (`auth`, `quota`,
-    `configuration`, `usage_store`, `input`, `provider`, `server`). The client beacons
-    `voice.transcribe_ms`, `voice.first_audio_ms` (end of speech to the reply's first audio) and
-    `voice.turn_failed` with its category to `/v1/client-timings` under the same id. Never audio,
-    words or an account.
-- **Listen.** Agent replies have a Listen button. Long replies are split at sentence ends
-  (900 characters per request). The next part is fetched while the current one plays, so a
-  long reply does not pause between parts. Stop ends playback. Only one reply plays at a time.
+    `configuration`, `usage_store`, `input`, `provider`, `server`). The client beacons these to
+    `/v1/client-timings` under the same id, durations only (never audio, words or an account):
+
+    | Measure                | From                       | To                         |
+    | ---------------------- | -------------------------- | -------------------------- |
+    | `voice.end_of_turn_ms` | the voice last went quiet  | the recording has finished |
+    | `voice.transcribe_ms`  | the recording has finished | the transcript is back     |
+    | `voice.first_audio_ms` | the recording has finished | the reply is requested     |
+    | `voice.first_heard_ms` | the recording has finished | the reply is first heard   |
+    | `voice.full_turn_ms`   | the voice last went quiet  | the reply is first heard   |
+    | `voice.turn_failed`    | (with its category)        |                            |
+
+    "The voice last went quiet" comes from the detector (loudness: its last loud sample; Silero:
+    its end of speech, 600 ms before it reports it). When the turn ended another way (the 60 s
+    cap, or a recording held while offline) the two measures that start there are not sent.
+    "First heard" is when the first part's audio starts playing, or the device's voice is given
+    its first part. `voice.first_audio_ms` keeps its meaning from before 2026-12-03 (it leaves
+    out the speech request), so its history stays comparable; `voice.first_heard_ms` minus it is
+    the wait for the first speech request.
+- **Listen.** Agent replies have a Listen button. The first request of a reply is a short lead:
+  its first sentence, joined by the next ones while it is under 40 characters, at most 120
+  characters (a longer first sentence is cut at a comma, or at a space with no digit beside it).
+  A lone short first sentence ("Sure.") takes the start of the next one, so the lead is not over
+  before the next part arrives. Server speech sends back a whole MP3 per request and takes longer
+  the more text it is given (production 2026-12-02: one 156-character reply sent as a single
+  request took 7,720 ms before any sound, about 49 ms a character), so the lead is heard after
+  one small request. Each part after the lead may be at most 2.3 times the lead, then at most 1.9
+  times the part before it, up to 900 characters, cut at sentence ends where they fit and
+  otherwise at a comma or a space with no digit beside it. The lead and part two are requested
+  together, and part k+2 when part k starts playing, so at most two parts wait in memory. Why
+  those factors: speech plays at about 15 characters a second (67 ms a character), so part two
+  is ready before the lead ends when 49·c2 <= 116·c1 (c2 <= 2.36·c1), and part k+2 is ready
+  before part k+1 ends when 49·c(k+2) <= 67·(c(k) + c(k+1)), which growth up to 2.03 meets. Under
+  that model no reply pauses between parts (timing simulations over 2,000 generated replies and
+  through `speakReply` on a fake clock, `tests/voice-speech.test.ts`). The exception is a word
+  or number run with no place to cut within a part's limit: that part runs to the next space
+  away from a number, so it can exceed its limit and leave a short pause after it.
+  Cost in speech requests, compared with packing a reply into 900-character requests: none for a
+  one-sentence reply; one more for a reply up to 3.3 times its lead and for over 90% of replies up
+  to 200 characters (a typical spoken answer; the production repro, 156 characters, is 66 + 89);
+  one or two more for most replies of 200 to 400 characters, two or three for 400 to 900; at
+  most five more in 2,000 generated replies of up to 2,064 characters. Speech is charged by
+  characters, which do not change; the count matters for per-minute limits (see the guest note under the routes). In a streamed reply
+  only the first text spoken has a lead; sentences after it are packed. Stop ends playback. Only
+  one reply plays at a time. When a part fails (provider error, timeout, `voice_rate_limited`) the
+  device's voice reads the reply from that part, and requests still running are cancelled so no
+  unplayed speech is paid for.
   The tap itself starts one audio element on 50 ms of silence, then that element plays every
   part: iOS Safari only lets audio play after a network call if the element first played inside
   the tap. If the browser still refuses to play, the rest is read with `speechSynthesis`.
@@ -397,6 +437,14 @@ If any of these is invalid, the Node API stops at startup. The Edge API logs
 Apply migration `144_voice_usage.sql` before deploying the new API. A Node deployment without
 PostgreSQL cannot enable daily limits. Guest storefront calls retain their separate per-session
 minute limits and are not charged to an account's daily quota.
+
+A guest capability may make 10 speech requests a minute (`voice-routes.ts`). Since 2026-12-03 a
+spoken reply of more than one sentence is two or more requests (the lead, then growing parts),
+so a quick guest call reaches `voice_rate_limited` sooner than before: about five two-part
+replies a minute instead of ten one-part ones. When it does, the guest still hears the reply:
+the part that was refused, and the rest of that reply, are read by the device's own voice
+(`speechSynthesis`), and server speech is tried again on the next reply. Raise the guest limit
+if field data shows guests hitting it.
 
 ## Reliability, privacy and trust
 

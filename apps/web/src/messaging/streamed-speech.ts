@@ -1,15 +1,21 @@
-import type { SpeechPlayback } from "./voice-speech";
+import type { SpeakOptions, SpeechPlayback } from "./voice-speech";
 
-/** Queues completed preview sentences and reconciles the final reply without repeating them. */
+/**
+ * Queues completed preview sentences and reconciles the final reply without repeating them. The
+ * reply's first spoken text starts with a short lead (speakReply's default), so the first words
+ * are heard after one small speech request; later text is passed `{ lead: false }`, packed, so a
+ * reply costs at most one speech request more than it did before the lead.
+ */
 export class StreamedSpeech {
   private consumed = "";
   private queue: string[] = [];
   private active: SpeechPlayback | null = null;
   private stopped = false;
   private finished = false;
+  private spoken = false;
 
   constructor(
-    private readonly speak: (text: string) => SpeechPlayback,
+    private readonly speak: (text: string, options?: SpeakOptions) => SpeechPlayback,
     /** `failed`: playback stopped because no voice could play a part (not a stop or barge-in). */
     private readonly onDone: (failed: boolean) => void = () => {}
   ) {}
@@ -68,7 +74,9 @@ export class StreamedSpeech {
 
   private pump(): void {
     if (this.stopped || this.active || this.queue.length === 0) return;
-    const playback = this.speak(this.queue.shift()!);
+    const text = this.queue.shift()!;
+    const playback = this.spoken ? this.speak(text, { lead: false }) : this.speak(text);
+    this.spoken = true;
     this.active = playback;
     void playback.done.then((outcome) => {
       if (this.active !== playback) return;
