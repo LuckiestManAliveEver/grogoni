@@ -46,3 +46,30 @@ and both the relayed stream and the in-isolate stream ended with `done`.
 Percentiles come from the Supabase log explorer over `client_timing` and `agent_turn_completed`
 lines. Group by `name` and `network`, and join on `clientMessageId` where present. No line carries
 message text, audio, an IP address or an account.
+
+## Voice call turns in production (measured 2026-12-03)
+
+`pnpm measure:voice-turns --from <ISO> --to <ISO>` splits each production call turn into stages
+from the Edge logs (read only, needs `SUPABASE_ACCESS_TOKEN` from `.env.local`; durations and
+counts only, no ids printed). It writes `report.md` and `report.json` under `--out` (default
+`/tmp/voice-turns`). The joining rules are pinned by `tests/voice-turn-latency.test.ts`.
+
+Two My Assistant calls (daemon reply path), 2026-12-02 05:29-05:43 UTC (11 turns) and
+2026-12-03 08:42-08:47 UTC (4 turns). "To first audio" runs from the server finishing the
+transcription to the first reply audio being synthesized, so the person's own speaking time,
+end-of-turn detection and the upload come on top (the phone's `voice.first_audio_ms` beacon:
+p50 21.3 s, p90 35.3 s).
+
+| Stage                                     | Median     | Worst seen | Cause                                                                                                       |
+| ----------------------------------------- | ---------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
+| Transcription (server)                    | 0.8-1.4 s  | 11.2 s     | provider                                                                                                    |
+| Transcribed -> message accepted           | 2.6-4.0 s  | 13.6 s     | client send, plus 5.7 s waiting for account locks once                                                      |
+| Accepted -> daemon task created           | 2.0-2.2 s  | 7.2 s      | a second request after the first                                                                            |
+| Task created -> server starts the run     | 6.8-10.9 s | 82.6 s     | the tab claims, then asks the server to run it; a claim answered 546 after commit waited out the 60 s lease |
+| Speech synthesis of the first reply audio | 1.9-2.4 s  | 7.7 s      | the whole reply is the first request (156 characters took 7.7 s)                                            |
+| **Transcribed -> first reply audio**      | **24 s**   | **82 s+**  |                                                                                                             |
+
+Load signals in the same windows: 153 and 275 `GET /v1/daemon/tasks/:id` reads (the chat result
+poller re-reading finished tasks), 546 worker-limit answers on `/v1/daemon/tasks/:id`,
+`/v1/daemon/claims` and `/v1/voice/speak`, and 7-8 `CPU Time exceeded`. Every first turn of a call
+(2 of 2) stalled for a lease.
