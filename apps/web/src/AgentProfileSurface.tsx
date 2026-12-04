@@ -16,6 +16,7 @@ import { copyTextToClipboard } from "./misc-browser-utils";
 import { SettingsGroup } from "./SettingsGroup";
 import { SalesPricingEscalationPanel, VoiceAndCarePanel } from "./AgentPolicyPanels";
 import { StandingDelegationsPanel } from "./StandingDelegationsPanel";
+import { AgentsWorkingForYouPanel } from "./AgentsWorkingForYouPanel";
 import { AgentIdentityPanel } from "./AgentIdentityPanel";
 import { AgentReadinessPanel } from "./AgentReadinessPanel";
 import { AgentRetentionPanel } from "./AgentRetentionPanel";
@@ -478,6 +479,27 @@ export function AgentProfileSurface({
             pendingProfileAction={pendingProfileAction}
             runProfileAction={runProfileAction}
             rollbackAgentRuntime={rollbackAgentRuntime}
+          />
+        </SettingsGroup>
+
+        <SettingsGroup
+          id="settings-group-agents"
+          title="Agents working for you"
+          description="Your shop's agent, connected agents, and what each may do"
+        >
+          <AgentsWorkingForYouPanel
+            businessId={business.id}
+            businessName={business.name}
+            agentName={agent.name}
+            agentStatus={agent.status}
+            instructionPolicy={agent.instructionPolicy}
+            onEditAgent={() => {
+              const target = document.getElementById("settings-group-agent-behavior");
+              if (target instanceof HTMLDetailsElement) {
+                target.open = true;
+                target.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            }}
           />
         </SettingsGroup>
 

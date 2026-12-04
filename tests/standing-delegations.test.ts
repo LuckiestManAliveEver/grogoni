@@ -147,9 +147,15 @@ describe("standing delegations through the real API and runtime", () => {
         reason: "The owner asked to add a customer."
       })
     );
-    // No delegation: the tool's own gate holds and nothing is written.
+    // No delegation: the tool's own gate holds and nothing is written. The reply says why.
     await t.ask("deleg-ask-00001", "Add Amina Wanjiru as a customer");
-    expect(t.lastPlan()).toMatchObject({ status: "needs_confirmation" });
+    expect(t.lastPlan()).toMatchObject({
+      status: "needs_confirmation",
+      approvalReason: { kind: "no_standing_grant" }
+    });
+    expect(t.lastTurnResponse()).toContain(
+      "An owner or manager can let me do this without asking, in Agent settings."
+    );
     expect(t.customers()).toHaveLength(0);
 
     // The owner grants standing authority for adding customers.
@@ -165,6 +171,7 @@ describe("standing delegations through the real API and runtime", () => {
       standingDelegationId: "customers"
     });
     expect(t.lastPlan()?.executedAt).not.toBeNull();
+    expect(t.lastPlan()?.approvalReason).toBeUndefined();
     expect(t.customers().map((customer) => customer.name)).toContain("Amina Wanjiru");
 
     // An unrelated profile save keeps the grant; an explicit empty list revokes it.
@@ -292,6 +299,11 @@ async function setup(proposal: string) {
         .snapshot()
         .runtimeTurns.filter((turn) => turn.businessId === businessId)
         .at(-1)?.plan,
+    lastTurnResponse: () =>
+      store
+        .snapshot()
+        .runtimeTurns.filter((turn) => turn.businessId === businessId)
+        .at(-1)?.response,
     customers: () =>
       store.snapshot().customers.filter((customer) => customer.businessId === businessId),
     saveDelegations(standingDelegations: unknown[]) {

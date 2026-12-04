@@ -4600,10 +4600,28 @@ export interface RuntimeChannelDelegation {
   sourceMessageId: string;
   actorId: string;
 }
+/**
+ * Why an action waits for a person (docs/agents/delegated-authority.md, "Why it asks"):
+ * - `always_confirmed`: the tool can never be delegated (money, messages, deletions, suppliers);
+ * - `this_conversation`: a standing grant never applies here (live voice, a channel delegation,
+ *   a portable skill, a regeneration, or a skill that asks for the owner);
+ * - `no_standing_grant`: delegable, but no grant covers this tool;
+ * - `standing_grant_ended`: the grants for this tool have all expired;
+ * - `over_standing_limit`: a grant is in force, but this call is above its limits.
+ */
+export type RuntimeApprovalReason =
+  | { kind: "always_confirmed" }
+  | { kind: "this_conversation" }
+  | { kind: "no_standing_grant" }
+  | { kind: "standing_grant_ended"; endedAt: string }
+  | { kind: "over_standing_limit"; maxAmount: number | null; maxQuantity: number | null };
+
 export interface RuntimePlannedAction {
   channelDelegation?: RuntimeChannelDelegation;
   /** Set when an owner's standing delegation authorized this action without a confirmation. */
   standingDelegationId?: string;
+  /** Set when the action waits for a person: why it could not run on its own. */
+  approvalReason?: RuntimeApprovalReason;
   portableSkill?: { id: string; version: number; digest: string };
   id: string;
   toolName: RuntimeToolName;

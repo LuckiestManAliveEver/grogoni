@@ -19,7 +19,9 @@ const budgets = {
   // was then deferred (2026-11-21, 190.08 -> 184.50 KiB) for the messaging fixes that followed.
   // HomeMarketplace (onboarding card and ads strip) deferred 2026-12-02 (190.13 -> 188.74 KiB) for
   // the reload safety net (messaging/preparing-sends.ts).
-  ownerRouteGzip: 190 * 1024
+  // Raised to 210 KiB (approved by the owner 2026-12-04): main measured 189.37 KiB, leaving 0.6 KiB
+  // for the next feature. 20 KiB of headroom; deferring stays the first answer to growth.
+  ownerRouteGzip: 210 * 1024
 };
 const failures = Object.entries(budgets).flatMap(([name, budget]) =>
   measurements[name] > budget
