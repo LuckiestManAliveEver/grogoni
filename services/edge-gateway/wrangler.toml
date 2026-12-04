@@ -41,16 +41,38 @@ CLIENT_IP_SOURCE = "cf-connecting-ip"
 MAX_BODY_BYTES = "15000000"
 STALE_IF_ERROR_SECONDS = "300"
 
-# Production: attach a route only after the DNS decision in docs/deployment/edge-deployment.md.
+# Canary: the production origin behind a separate path on the real host, so it receives the real
+# first-party session cookies (host-only, Path=/) without carrying any user's traffic.
+#   pnpm bench:edge --base https://grogoni.com/api-edge --label canary
+[env.canary]
+name = "grogoni-edge-gateway-canary"
+routes = [{ pattern = "grogoni.com/api-edge/*", zone_name = "grogoni.com" }]
+[env.canary.vars]
+ORIGIN_URL = "https://gnmndzsughifhboqvsgd.supabase.co/functions/v1/api"
+ORIGIN_QUERY = "forceFunctionRegion=us-east-1"
+PATH_PREFIX = "/api-edge"
+WEB_ORIGINS = "https://grogoni.com,https://www.grogoni.com,https://grogoni-frontend.vercel.app"
+EDGE_GATEWAY_ENABLED = "true"
+PUBLIC_EDGE_CACHE_ENABLED = "true"
+EDGE_RATE_LIMIT_ENABLED = "false"
+CLIENT_IP_SOURCE = "cf-connecting-ip"
+MAX_BODY_BYTES = "15000000"
+STALE_IF_ERROR_SECONDS = "300"
+
+# Production: takes over grogoni.com/api/* from Vercel's rewrite. Requires the grogoni.com record
+# to be proxied (orange cloud) and SSL/TLS "Full (strict)". Set the route's failure mode to
+# "Fail open" in the dashboard: at the free plan's daily limit requests then go to Vercel, whose
+# /api rewrite (vercel.json) still reaches the same origin. Deploy first with
+# EDGE_GATEWAY_ENABLED = "false" (transparent), then "true". See docs/deployment/edge-deployment.md.
 [env.production]
 name = "grogoni-edge-gateway"
-# routes = [{ pattern = "api.grogoni.com/*", zone_name = "grogoni.com" }]
+routes = [{ pattern = "grogoni.com/api/*", zone_name = "grogoni.com" }]
 [env.production.vars]
 ORIGIN_URL = "https://gnmndzsughifhboqvsgd.supabase.co/functions/v1/api"
 ORIGIN_QUERY = "forceFunctionRegion=us-east-1"
 PATH_PREFIX = "/api"
 WEB_ORIGINS = "https://grogoni.com,https://www.grogoni.com,https://grogoni-frontend.vercel.app"
-EDGE_GATEWAY_ENABLED = "true"
+EDGE_GATEWAY_ENABLED = "false"
 PUBLIC_EDGE_CACHE_ENABLED = "true"
 EDGE_RATE_LIMIT_ENABLED = "false"
 CLIENT_IP_SOURCE = "cf-connecting-ip"

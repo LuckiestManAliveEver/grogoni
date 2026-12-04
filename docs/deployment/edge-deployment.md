@@ -15,52 +15,63 @@ Order: deploy the API first. A new browser talking to an old API still works: th
 the claim body, and a retry then claims the next due task (the old behaviour). An old browser
 talking to the new API sends `{}` and claims as before. No migration is needed.
 
-## 2. The edge gateway (needs owner decisions)
+## 2. The edge gateway on grogoni.com (option B)
 
-### Decisions required
+`grogoni.com` DNS is on Cloudflare (owner, 2026-12-04), so the gateway runs as a Worker route on
+the same host: `grogoni.com/api/*`. Session cookies are host-only with `Path=/`
+(`auth-routes.ts`), so they stay first-party and nothing changes for the frontend. Vercel's
+`/api` rewrite stays in `vercel.json` as the fallback path.
 
-1. **Cloudflare account** (free). Run `npx wrangler@4 login` or set `CLOUDFLARE_API_TOKEN`
-   (permission: Workers Scripts edit).
-2. **How traffic reaches it.** Pick one:
+### Preconditions (check in the Cloudflare dashboard)
 
-   | Option                                                               | What changes                                                                                             | Cookies                                                                          | Edge cache                                                                 | Notes                                                                                                                                                          |
-   | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | A. Vercel rewrite -> Worker on a Cloudflare custom domain            | `vercel.json` `/api/:path*` destination becomes the Worker's URL; set `CLIENT_IP_SOURCE=x-forwarded-for` | Unchanged (still first-party via Vercel)                                         | Works (needs a custom domain; the Cache API does nothing on `workers.dev`) | Adds a hop; TLS still ends at Vercel's edge                                                                                                                    |
-   | B. `grogoni.com` DNS on Cloudflare, Worker route `grogoni.com/api/*` | Nameservers move to Cloudflare; the rest of the site proxied to Vercel                                   | Unchanged (same host)                                                            | Works                                                                      | Largest benefit (TLS at the nearest Cloudflare location, including Nairobi where Cloudflare serves it); a DNS migration; follow Vercel's guidance for proxying |
-   | C. `api.grogoni.com` on Cloudflare                                   | Frontend `VITE_API_BASE_URL` points there                                                                | **Breaks host-only session cookies**; needs a cookie-domain change (auth change) | Works                                                                      | Not recommended without an authentication review                                                                                                               |
+1. **Proxy status of the `grogoni.com` record.** Worker routes run only on proxied (orange cloud)
+   hostnames. If the record is DNS only today, switching it to proxied puts the whole site
+   (Vercel static files too) behind Cloudflare. That is a change to all traffic: do it with
+   SSL/TLS mode **Full (strict)** (never Flexible, which loops with Vercel's HTTPS redirect) and
+   check that Vercel still shows the domain as valid. If the record is already proxied, nothing
+   changes for the site.
+2. **Plan.** Workers Free: 100,000 requests a day, then error 1027. In the dashboard, under
+   Workers Routes, set the production route's failure mode to **Fail open (proceed)**. At the limit,
+   requests then go to Vercel, whose rewrite reaches the same origin. Or approve Workers Paid.
+3. **Credentials.** `npx wrangler@4 login`, or `CLOUDFLARE_API_TOKEN` with Workers Scripts:Edit and
+   Workers Routes:Edit on the zone.
 
-3. **Plan.** Workers Free allows 100,000 requests a day and then fails requests with error 1027.
-   Every API call, poll and stream counts. Either confirm daily API volume stays well below that
-   (Supabase function invocation counts), configure the route's **fail-open** mode so requests
-   bypass the Worker at the limit (option B), or approve Workers Paid ($5/month at the time of
-   writing). See [infrastructure-costs.md](../operations/infrastructure-costs.md).
+### Canary (no user traffic)
 
-### Staging (no DNS, no cache)
+`grogoni.com/api-edge/*` runs the same gateway against the production origin with
+`PATH_PREFIX=/api-edge`. No client calls that path, so users are unaffected. It receives the real
+cookies, so a signed-in browser tab can test authenticated routes on the real host.
 
 ```bash
-cd services/edge-gateway
-npx --yes wrangler@4 deploy --env staging      # grogoni-edge-gateway-staging.<account>.workers.dev
-pnpm bench:edge --base https://grogoni-edge-gateway-staging.<account>.workers.dev/api --label staging-gateway
-pnpm bench:edge --base https://gnmndzsughifhboqvsgd.supabase.co/functions/v1/api-candidate --label staging-direct
+pnpm --filter @grogoni/edge-gateway deploy:canary
+curl -s https://grogoni.com/api-edge/edge/health        # {"service":"edge-gateway",...,"colo":"NBO"} from Nairobi
+pnpm bench:edge --base https://grogoni.com/api-edge --runs 50 --label <place>-canary --out canary.json
+pnpm bench:edge --base https://grogoni.com/api      --runs 50 --label <place>-vercel --out vercel.json
 ```
 
-Staging points at the `api-candidate` function. Check in the gateway output:
-`/api/edge/health` answers locally; `x-grogoni-route-class` matches the routing policy; responses
-are identical to the direct calls; SSE streams arrive incrementally (`curl -N .../v1/ai/turn-stream/<id>`).
-Browser login does not work against `workers.dev` from `grogoni.com` (cross-site cookies). That is
-expected; staging verifies forwarding, not sessions.
+Compare the two runs from the same phone network: `headers_ms` cold and warm, and
+`x-grogoni-edge-cache: HIT` on `/public/marketplace-ads` and `/public/marketplace-agent`. Check one
+authenticated read and an SSE stream through the canary from a signed-in browser console:
+`fetch("/api-edge/v1/conversations").then(r => r.status)` must be 200, the same as `/api`.
 
 ### Production
 
-1. Choose option A or B above and the plan.
-2. Uncomment the `routes` entry in `wrangler.toml` for the chosen hostname; for option A set
-   `CLIENT_IP_SOURCE = "x-forwarded-for"`.
-3. `npx --yes wrangler@4 deploy --env production` with `EDGE_GATEWAY_ENABLED = "false"` first
-   (transparent proxy). Switch the traffic path. Watch for an hour: status codes, `x-request-id`
-   joins, and `edge_request_timing` volume unchanged.
-4. Set `EDGE_GATEWAY_ENABLED = "true"` (refusals, cache), redeploy, run `pnpm bench:edge` from Kenya.
-5. Optional: enable the rate-limit binding (uncomment in `wrangler.toml`, set
-   `EDGE_RATE_LIMIT_ENABLED = "true"`) after verifying its availability on the plan.
+1. `pnpm --filter @grogoni/edge-gateway deploy:production`. It ships with
+   `EDGE_GATEWAY_ENABLED = "false"` (transparent proxy) and the route `grogoni.com/api/*`. From this
+   moment the route takes `/api` from Vercel's rewrite.
+2. Set the route's failure mode to Fail open. Watch for an hour: status-code mix and
+   `edge_request_timing` volume in Supabase unchanged, login, chat, a voice turn, and the browser lane
+   (`/v1/daemon/claims`) working.
+3. Set `EDGE_GATEWAY_ENABLED = "true"` in `[env.production.vars]`, deploy again, and repeat the
+   canary measurement on `/api`.
+4. Optional: the rate-limit binding (uncomment it, set `EDGE_RATE_LIMIT_ENABLED = "true"`) after
+   checking its availability on the plan.
+
+### Staging on workers.dev (forwarding only)
+
+`npx --yes wrangler@4 deploy --env staging` points at the `api-candidate` function. It has no
+cache (the Cache API does nothing on `workers.dev`) and no first-party cookies. Use it only to
+check forwarding before the canary.
 
 ## Environment template
 

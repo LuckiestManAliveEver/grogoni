@@ -146,6 +146,18 @@ describe("edge gateway: transparent forwarding", () => {
     expect((await reader.read()).done).toBe(true);
   });
 
+  it("serves the canary path on the same host to the same origin paths", async () => {
+    const gateway = setup(() => new Response("{}"), { PATH_PREFIX: "/api-edge" });
+    await gateway.call("/api-edge/v1/conversations?limit=5", {
+      headers: { cookie: "grogoni_session=abc" }
+    });
+    expect(gateway.seen[0]!.url).toBe(
+      `${ORIGIN}/v1/conversations?limit=5&forceFunctionRegion=us-east-1`
+    );
+    expect(gateway.seen[0]!.headers.get("cookie")).toBe("grogoni_session=abc");
+    expect(gateway.seen[0]!.headers.get("x-forwarded-host")).toBe("api.grogoni.com");
+  });
+
   it("answers its own health locally", async () => {
     const gateway = setup(() => {
       throw new Error("origin must not be called");
