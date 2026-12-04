@@ -93,7 +93,12 @@ import {
   type AssistantPermissionsView,
   type AssistantPermissions
 } from "@grogoni/shared-types";
-import { shopCategories, shopPlaceMaxLength } from "@grogoni/shared-types";
+import {
+  publicAgentMandate,
+  shopCategories,
+  shopPlaceMaxLength,
+  type PublicAgentMandate
+} from "@grogoni/shared-types";
 import type {
   BuyFeedSummary,
   BuyerShoppingSession,
@@ -522,7 +527,11 @@ import {
   createEmailMailboxProviderClient,
   type EmailMailboxProviderClient
 } from "../messaging/email-provider-client.js";
-import { assembleAgentInferenceMessage, retrieveAgentContext } from "./agent-business-runtime.js";
+import {
+  assembleAgentInferenceMessage,
+  defaultAgentInstructions,
+  retrieveAgentContext
+} from "./agent-business-runtime.js";
 import {
   createSyncQueueItem,
   markSyncProcessing,
@@ -644,6 +653,8 @@ export interface PublicStorefrontSummary {
   /** Shop directory listing, when the owner set one. */
   category?: ShopCategory;
   place?: string;
+  /** What the shop let its agent do, as booleans (docs/marketplace/agent-mandates.md). */
+  agentMandate: PublicAgentMandate;
   products: PublicStorefrontProductSummary[];
 }
 
@@ -16001,6 +16012,13 @@ export class Cp2Store {
       presence: { status: presence.status, updatedAt: presence.updatedAt },
       ...(presence.category ? { category: presence.category } : {}),
       ...(presence.place ? { place: presence.place } : {}),
+      // Read from the stored profile without hydrating it: the directory maps every shop.
+      // A shop that never saved a profile has the defaults, which allow none of the three.
+      agentMandate: publicAgentMandate(
+        this.agentRuntimeDomain.agentProfilesMap.get(business.id)?.instructionPolicy ??
+          defaultAgentInstructions(),
+        { staffed: !isSystemShopBusinessId(business.id) }
+      ),
       products: this.salesDomain
         .productsForBusiness(business.id)
         .filter((product) => product.quantity > 0)
@@ -18855,6 +18873,7 @@ function systemShopPlanStorefront(): PublicStorefrontSummary {
     operatedBy: "marketplace_agent",
     presence: { status: "online", updatedAt: new Date(0).toISOString() },
     category: systemShop.directoryCategory,
+    agentMandate: publicAgentMandate(defaultAgentInstructions(), { staffed: false }),
     products: systemShopProductPlan().map((product) => ({
       id: product.id,
       name: product.name,

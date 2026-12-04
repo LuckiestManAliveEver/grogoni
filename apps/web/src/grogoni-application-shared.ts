@@ -18,6 +18,7 @@ import type {
   ConversationMessageSummary,
   PasskeySummary,
   ProductFieldInputType,
+  PublicAgentMandate,
   RuntimeModelTrace
 } from "@grogoni/shared-types";
 
@@ -460,6 +461,8 @@ export interface PublicStorefrontSummary {
   /** Shop directory listing, when the owner set one. */
   category?: ShopCategory;
   place?: string;
+  /** What the shop let its agent do. Absent from servers older than this field. */
+  agentMandate?: PublicAgentMandate;
   products: PublicStorefrontProductSummary[];
 }
 

@@ -3232,6 +3232,10 @@ a.button-like {
   color: #c6d8ce;
 }
 
+.public-shop-card .public-shop-mandate {
+  color: #c6d8ce;
+}
+
 .public-shop-card:hover,
 .public-shop-card:focus-visible {
   border-color: #558767;
