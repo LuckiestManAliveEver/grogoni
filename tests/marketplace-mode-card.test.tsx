@@ -123,5 +123,38 @@ describe("MarketplaceModeCard", () => {
     // Shown on each listed card: category label and place.
     render([ownShop({ category: "fresh_produce", place: "Westlands" })]);
     expect(host.textContent).toContain("Fruit and vegetables · Westlands");
+    // What each shop let its agent do (docs/marketplace/agent-mandates.md).
+    const gates = ["payments", "messages_outside_shop", "deletions", "supplier_orders"] as const;
+    render([
+      {
+        ...otherShop,
+        agentMandate: {
+          negotiates: true,
+          offersCredit: false,
+          substitutesOutOfStock: false,
+          confirmedByShopStaff: gates
+        }
+      }
+    ]);
+    expect(host.textContent).toContain(
+      "Its agent can negotiate · A person at the shop confirms every payment"
+    );
+    // A server older than the field shows nothing; the demo shop keeps its own note.
+    render([otherShop]);
+    expect(host.textContent).not.toContain("Its agent");
+    render([
+      {
+        ...otherShop,
+        operatedBy: "marketplace_agent",
+        agentMandate: {
+          negotiates: false,
+          offersCredit: false,
+          substitutesOutOfStock: false,
+          confirmedByShopStaff: []
+        }
+      }
+    ]);
+    expect(host.textContent).not.toContain("Its agent");
+    expect(host.textContent).toContain("Demo shop run by the Marketplace Agent");
   });
 });

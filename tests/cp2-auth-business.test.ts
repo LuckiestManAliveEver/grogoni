@@ -840,6 +840,12 @@ describe("CP2 auth and business creation", () => {
       commerceAddress: "public-shop@grogoni.com",
       businessName,
       presence: { status: "online", updatedAt: "1970-01-01T00:00:00.000Z" },
+      agentMandate: {
+        negotiates: false,
+        offersCredit: false,
+        substitutesOutOfStock: false,
+        confirmedByShopStaff: ["payments", "messages_outside_shop", "deletions", "supplier_orders"]
+      },
       products: [
         {
           id: stockedProduct.id,

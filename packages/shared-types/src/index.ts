@@ -18,6 +18,7 @@ export * from "./guest-intent.js";
 export * from "./phone-number.js";
 export * from "./pin-strength.js";
 export * from "./portable-agent.js";
+export * from "./public-agent-mandate.js";
 export * from "./runtime-handoff.js";
 export * from "./runtime-registry.js";
 export * from "./staff.js";

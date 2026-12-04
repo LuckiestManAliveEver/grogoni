@@ -12,6 +12,7 @@ import { getUserFacingErrorMessage } from "./user-facing-error";
 import { ShopDirectoryFilters } from "./ShopDirectoryFilters";
 import { shopCategoryLabels, type ShopDirectoryFilter } from "./shop-directory";
 import { StatusResultCard } from "./StatusResultCard";
+import { agentMandateSummary, staffGateSentence } from "./agent-mandate";
 import { ShopSign } from "./ShopSign";
 
 import {
@@ -236,6 +237,16 @@ export function MarketplaceModeCard({
               {storefront.operatedBy === "marketplace_agent" ? (
                 <small className="pinned-shop-note">
                   Demo shop run by the Marketplace Agent · demo prices, no payment
+                </small>
+              ) : null}
+              {storefront.agentMandate && storefront.operatedBy !== "marketplace_agent" ? (
+                <small className="public-shop-mandate">
+                  {[
+                    agentMandateSummary(storefront.agentMandate),
+                    staffGateSentence(storefront.agentMandate)
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </small>
               ) : null}
               <p>

@@ -13,6 +13,23 @@ type RecordView = Record<string, unknown>;
 export const pinnedSystemShopBusinessId = "e1c4bf59-faaf-5051-8ccd-2131d4a460f9";
 
 /**
+ * The public part of a shop agent's authority. Mirrors `publicAgentMandate` in
+ * packages/shared-types/src/public-agent-mandate.ts (Edge files import no workspace package);
+ * tests/public-agent-mandate.test.ts keeps the two identical. Booleans only: discount ceilings,
+ * credit days and standing delegations stay private to the shop.
+ */
+export function edgePublicAgentMandate(policy: RecordView | null, staffed: boolean) {
+  return {
+    negotiates: policy?.negotiationAllowed === true,
+    offersCredit: policy?.creditSalesAllowed === true,
+    substitutesOutOfStock: policy?.substituteOutOfStockAllowed === true,
+    confirmedByShopStaff: staffed
+      ? ["payments", "messages_outside_shop", "deletions", "supplier_orders"]
+      : []
+  };
+}
+
+/**
  * `GET /public/marketplace-agent`: mirrors marketplaceAgentDescriptor in
  * services/api/src/cp2/domains/system-shop/marketplace-agent.ts (Edge files import no workspace
  * package); tests/system-shop.test.ts keeps the two identical.
@@ -122,12 +139,14 @@ export function createPublicRoutes(
         const result = await client.query(
           `
           select b.record as business, p.record as presence,
+            ap.record->'instructionPolicy' as policy,
             coalesce((select jsonb_agg(jsonb_build_object(
               'id', c.record->>'id', 'name', c.record->>'name', 'unit', c.record->>'unit',
               'available', true, 'sellingPrice', c.record->'sellingPrice', 'image', null))
               from cp2_products c where c.business_id = b.entity_id
               and (c.record->>'quantity')::numeric > 0), '[]'::jsonb) as products
           from cp2_businesses b left join cp2_shop_presences p on p.entity_id = b.entity_id
+          left join cp2_agent_profiles ap on ap.entity_id = b.entity_id
           where coalesce(p.record->>'status', 'online') <> 'private'
             and coalesce(b.record->>'quarantined', 'false') <> 'true'
             and ($4 = '' or p.record->>'category' = $4)
@@ -165,6 +184,10 @@ export function createPublicRoutes(
               ...(typeof presence?.place === "string" && presence.place
                 ? { place: presence.place }
                 : {}),
+              agentMandate: edgePublicAgentMandate(
+                (row.policy as RecordView | null) ?? null,
+                !pinned
+              ),
               products: row.products
             };
           })
