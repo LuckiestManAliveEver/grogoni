@@ -141,6 +141,43 @@ describe.skipIf(!url)("durable native daemon queue", () => {
     expect(await store.settle(next, { result: { fresh: true } })).toBe(true);
     expect((await store.get(next.id))!.result).toEqual({ fresh: true });
   });
+  it("returns a browser claim again for the same claim request id instead of leasing another task", async () => {
+    const ownerUserId = randomUUID();
+    const owned = (key: string) =>
+      store.enqueueOwned(
+        {
+          key,
+          payload: {
+            kind: "agent",
+            message: key,
+            modelId: "gpt-6-luna",
+            agentAdapterId: "grogoni"
+          },
+          runAt: new Date(),
+          maxAttempts: 3,
+          ownerUserId
+        },
+        20
+      );
+    await owned(randomUUID());
+    await owned(randomUUID());
+    const claimRequestId = randomUUID();
+    const first = (await store.claimOwned(ownerUserId, 60_000, claimRequestId))!;
+    expect(first.lease_token).toBe(claimRequestId);
+    // The answer was lost: the same id finds the same lease, without spending an attempt.
+    const recovered = (await store.heldOwnedClaim(ownerUserId, claimRequestId))!;
+    expect(recovered).toMatchObject({ id: first.id, attempts: first.attempts, status: "running" });
+    // Another user, or an expired lease, never recovers it.
+    expect(await store.heldOwnedClaim(randomUUID(), claimRequestId)).toBeNull();
+    await pool.query(
+      "update grogoni_daemon_tasks set lease_until=now()-interval '1 second' where id=$1",
+      [first.id]
+    );
+    expect(await store.heldOwnedClaim(ownerUserId, claimRequestId)).toBeNull();
+    // Without an id the store still generates its own token.
+    const other = (await store.claimOwned(ownerUserId, 60_000))!;
+    expect(other.lease_token).not.toBe(claimRequestId);
+  });
   it("stores a refreshed payload only for the claim that still holds the lease", async () => {
     await enqueue();
     const first = (await store.claim(30_000))!;

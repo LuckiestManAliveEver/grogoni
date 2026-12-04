@@ -497,7 +497,8 @@ describe("browser daemon lane: the loop", () => {
         return { claim: null, nextDueInMs: 0 };
       }
     });
-    const lane = loopWith(request, { isActive: () => active });
+    // Quick same-id claim retries are covered below; this pins the loop's own backoff.
+    const lane = loopWith(request, { isActive: () => active, claimRetryDelaysMs: [] });
     await vi.advanceTimersByTimeAsync(120_000);
     expect(claims).toBe(0);
     active = true;
@@ -634,5 +635,92 @@ describe("browser daemon lane: the loop", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(claims).toBe(2);
     await lane.stop();
+  });
+});
+
+describe("browser daemon lane: a claim whose answer is lost", () => {
+  it("asks again with the same claim request id and runs the recovered claim", async () => {
+    const bodies: unknown[] = [];
+    let attempts = 0;
+    const server = api({
+      "/claims": (body) => {
+        bodies.push(body);
+        attempts++;
+        // The first claim committed, but its answer never arrived (Supabase 546 worker limit).
+        if (attempts === 1) throw new HttpError(546);
+        return { claim: claimFor("lost-1"), nextDueInMs: null };
+      },
+      "/execute": done
+    });
+    const events: DaemonLaneEvent[] = [];
+    expect(
+      await runNextBrowserTask({
+        request: server.request,
+        device: () => null,
+        report: (event) => events.push(event),
+        claimRetryDelaysMs: [0, 0]
+      })
+    ).toEqual({ ran: true });
+    expect(bodies).toHaveLength(2);
+    const ids = bodies.map((body) => (body as { claimRequestId: string }).claimRequestId);
+    expect(ids[0]).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
+    );
+    expect(ids[1]).toBe(ids[0]);
+    expect(events.map((event) => event.type)).toEqual([
+      "claim_retry",
+      "claimed",
+      "server_completed"
+    ]);
+    expect(server.paths().at(-1)).toBe("/v1/daemon/claims/lost-1/execute");
+  });
+
+  it("retries a network failure without a status, but not a definite 4xx answer", async () => {
+    let networkAttempts = 0;
+    const flaky = api({
+      "/claims": () => {
+        networkAttempts++;
+        if (networkAttempts < 3) throw new TypeError("Failed to fetch");
+        return { claim: null, nextDueInMs: 1_000 };
+      }
+    });
+    expect(
+      await runNextBrowserTask({
+        request: flaky.request,
+        device: () => null,
+        claimRetryDelaysMs: [0, 0]
+      })
+    ).toEqual({ ran: false, nextDueInMs: 1_000 });
+    expect(networkAttempts).toBe(3);
+
+    let refusedAttempts = 0;
+    const refused = api({
+      "/claims": () => {
+        refusedAttempts++;
+        throw new HttpError(401);
+      }
+    });
+    await expect(
+      runNextBrowserTask({
+        request: refused.request,
+        device: () => null,
+        claimRetryDelaysMs: [0, 0]
+      })
+    ).rejects.toMatchObject({ status: 401 });
+    expect(refusedAttempts).toBe(1);
+  });
+
+  it("gives up after its retries so the lane's own backoff takes over", async () => {
+    let attempts = 0;
+    const down = api({
+      "/claims": () => {
+        attempts++;
+        throw new HttpError(503);
+      }
+    });
+    await expect(
+      runNextBrowserTask({ request: down.request, device: () => null, claimRetryDelaysMs: [0, 0] })
+    ).rejects.toMatchObject({ status: 503 });
+    expect(attempts).toBe(3);
   });
 });

@@ -839,13 +839,23 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
       throw new DaemonHttpError(405, "method_not_allowed", "Method not allowed.");
     if (id === undefined) {
       // Dead-lettering exhausted leases is the server lane's sweep, never a browser poll's.
-      const claimedTask = await store.claimOwned(userId, config.browserLeaseMs);
+      // A claim commits before it answers. When the answer is lost (a worker-limit 546, a mobile
+      // drop) the browser asks again with the same claimRequestId and gets the same lease back,
+      // instead of the task sitting leased to nobody for the whole lease (measured 60-82 s).
+      const claimRequestId = await readClaimRequestId(request);
+      const held =
+        claimRequestId === null ? null : await store.heldOwnedClaim(userId, claimRequestId);
+      const claimedTask =
+        held ??
+        (await store.claimOwned(userId, config.browserLeaseMs, claimRequestId ?? undefined));
       const task = claimedTask === null ? null : await withCurrentRuntime(claimedTask);
       if (task === null) {
         return json({ claim: null, nextDueInMs: await store.nextOwnedDueInMs(userId) });
       }
-      await deliver(task);
-      report({ type: "browser_claimed", taskId: task.id, attempt: task.attempts });
+      if (held === null) {
+        await deliver(task);
+        report({ type: "browser_claimed", taskId: task.id, attempt: task.attempts });
+      } else report({ type: "browser_claim_recovered", taskId: task.id, attempt: task.attempts });
       return json({
         claim: {
           task: toPublicDaemonTask(task),
@@ -1022,6 +1032,26 @@ async function readBounded(request: Request, max: number): Promise<Uint8Array> {
 /** PostgreSQL text and jsonb reject NUL, and a lone surrogate cannot be encoded at all. */
 function storableText(text: string): boolean {
   return !text.includes("\0") && !/\p{Cs}/u.test(text);
+}
+
+/**
+ * The optional `claimRequestId` of POST /v1/daemon/claims. Older clients send `{}` (or no body),
+ * so anything missing or malformed means "no id" rather than an error.
+ */
+async function readClaimRequestId(request: Request): Promise<string | null> {
+  if (
+    request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
+  )
+    return null;
+  try {
+    const parsed: unknown = JSON.parse(
+      Buffer.from(await readBounded(request, 4_000)).toString("utf8") || "{}"
+    );
+    const id = (parsed as { claimRequestId?: unknown } | null)?.claimRequestId;
+    return typeof id === "string" && uuidPattern.test(id) ? id.toLowerCase() : null;
+  } catch {
+    return null;
+  }
 }
 
 async function readJsonObject(request: Request): Promise<Record<string, unknown>> {

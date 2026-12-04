@@ -123,7 +123,14 @@ export interface DaemonTaskStore {
    */
   claimServerImmediate(id: string, leaseMs: number): Promise<DaemonTask | null>;
   /** Browser claim: one due task of this owner, no takeover delay. Records lane 'browser'. */
-  claimOwned(ownerUserId: string, leaseMs: number): Promise<DaemonTask | null>;
+  /**
+   * `leaseToken`, when given, is the browser's claim request id (a random UUID it chose). It
+   * becomes the claim's lease token, so a claim whose answer was lost can be recovered with
+   * `heldOwnedClaim` instead of sitting leased to nobody until the lease ends.
+   */
+  claimOwned(ownerUserId: string, leaseMs: number, leaseToken?: string): Promise<DaemonTask | null>;
+  /** The caller's running task still leased under `leaseToken`, or null. */
+  heldOwnedClaim(ownerUserId: string, leaseToken: string): Promise<DaemonTask | null>;
   getOwned(ownerUserId: string, id: string): Promise<DaemonTask | null>;
   listOwned(ownerUserId: string, limit: number): Promise<DaemonTask[]>;
   cancelOwned(ownerUserId: string, id: string): Promise<boolean>;
@@ -178,7 +185,13 @@ export function createPostgresDaemonTaskStore(
   const takeoverMs = options.userTakeoverMs ?? defaultUserTakeoverMs;
   if (!Number.isSafeInteger(takeoverMs) || takeoverMs < 0)
     throw new Error("userTakeoverMs must be a non-negative integer.");
-  const claimWhere = async (where: string, values: unknown[], lane: DaemonLane, leaseMs: number) =>
+  const claimWhere = async (
+    where: string,
+    values: unknown[],
+    lane: DaemonLane,
+    leaseMs: number,
+    leaseToken: string = randomUUID()
+  ) =>
     (
       await pool.query<DaemonTask>(
         `with candidate as (
@@ -188,7 +201,7 @@ export function createPostgresDaemonTaskStore(
          ) update grogoni_daemon_tasks t set status='running',attempts=t.attempts+1,lane=$3,
            lease_token=$1,lease_until=now()+$2::bigint*interval '1 millisecond',updated_at=now()
          from candidate where t.id=candidate.id returning t.*`,
-        [randomUUID(), leaseMs, lane, ...values]
+        [leaseToken, leaseMs, lane, ...values]
       )
     ).rows[0] ?? null;
   return {
@@ -355,13 +368,25 @@ export function createPostgresDaemonTaskStore(
         leaseMs
       );
     },
-    async claimOwned(ownerUserId, leaseMs) {
+    async claimOwned(ownerUserId, leaseMs, leaseToken) {
       return claimWhere(
         `owner_user_id=$4 and ((status='queued' and run_at <= now())
           or (status='running' and lease_until <= now()))`,
         [ownerUserId],
         "browser",
-        leaseMs
+        leaseMs,
+        leaseToken
+      );
+    },
+    async heldOwnedClaim(ownerUserId, leaseToken) {
+      return (
+        (
+          await pool.query<DaemonTask>(
+            `select * from grogoni_daemon_tasks where owner_user_id=$1 and lease_token=$2
+             and status='running' and lease_until > now() limit 1`,
+            [ownerUserId, leaseToken]
+          )
+        ).rows[0] ?? null
       );
     },
     async getOwned(ownerUserId, id) {

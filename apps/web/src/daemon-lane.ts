@@ -36,6 +36,7 @@ export interface DaemonLaneEvent {
     | "released"
     | "release_failed"
     | "lease_lost"
+    | "claim_retry"
     | "lane_error";
   taskId?: string;
   detail?: string;
@@ -46,6 +47,8 @@ export interface BrowserDaemonLaneDependencies {
   /** Looked up per task; null when this device cannot run a model (no WebGPU, none installed). */
   device: () => DaemonDeviceRunner | null;
   report?: (event: DaemonLaneEvent) => void;
+  /** Waits before re-sending a claim whose answer was lost; one retry per entry. */
+  claimRetryDelaysMs?: readonly number[];
 }
 
 export type BrowserTaskOutcome = { ran: true } | { ran: false; nextDueInMs: number | null };
@@ -65,14 +68,52 @@ export async function runNextBrowserTask(
   signal?: AbortSignal
 ): Promise<BrowserTaskOutcome> {
   // Not aborted by `signal`: a claim the server commits must come back, so it can be released.
-  const sentAt = performance.now();
-  const response = await dependencies.request<DaemonClaimResponse>("/v1/daemon/claims", {
-    method: "POST",
-    body: {}
-  });
+  // The server commits a claim before it answers. If the answer is lost (network drop, timeout,
+  // a 5xx such as Supabase's 546 worker limit) the task is leased to this tab without the tab
+  // knowing. Asking again with the same claimRequestId returns that same lease, so the task runs
+  // now instead of after the lease lapses. Measured before this: 60-82 s stalls (latency-baseline).
+  const claimRequestId = newClaimRequestId();
+  const retryDelays = dependencies.claimRetryDelaysMs ?? defaultClaimRetryDelaysMs;
+  let sentAt = performance.now();
+  let response: DaemonClaimResponse | undefined;
+  for (let attempt = 0; ; attempt++) {
+    sentAt = performance.now();
+    try {
+      response = await dependencies.request<DaemonClaimResponse>("/v1/daemon/claims", {
+        method: "POST",
+        body: { claimRequestId }
+      });
+      break;
+    } catch (error) {
+      if (attempt >= retryDelays.length || !ambiguousClaimFailure(error)) throw error;
+      dependencies.report?.({ type: "claim_retry", detail: `attempt ${attempt + 1}` });
+      await new Promise((resolve) => setTimeout(resolve, retryDelays[attempt]));
+    }
+  }
   if (response.claim === null) return { ran: false, nextDueInMs: response.nextDueInMs };
   await runClaim(dependencies, response.claim, sentAt, signal);
   return { ran: true };
+}
+
+const defaultClaimRetryDelaysMs = [500, 2_000];
+
+function newClaimRequestId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+    return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * True when the claim may have committed without the answer arriving: no HTTP status at all
+ * (network error, timeout) or a server-side failure. A 4xx is a definite answer and not retried.
+ */
+function ambiguousClaimFailure(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status !== "number" || status === 0 || status >= 500;
 }
 
 async function runClaim(
