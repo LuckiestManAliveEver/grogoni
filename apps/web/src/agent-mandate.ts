@@ -5,10 +5,10 @@ import type { PublicAgentMandate, PublicAgentStaffGate } from "@grogoni/shared-t
  * mandate is booleans only, so this copy never names a discount or a credit limit.
  */
 export const staffGateLabels: Record<PublicAgentStaffGate, string> = {
-  payments: "taking or recording a payment",
-  messages_outside_shop: "messaging anyone outside the shop",
-  deletions: "deleting a record",
-  supplier_orders: "ordering from a supplier"
+  payments: "Taking or recording a payment",
+  messages_outside_shop: "Messaging anyone outside the shop",
+  deletions: "Deleting a record",
+  supplier_orders: "Ordering from a supplier"
 };
 
 /** What the shop let its agent agree to, in a few words, for a directory card. */
