@@ -1,6 +1,7 @@
 # Delegated authority (standing delegations)
 
-Status: implemented and tested in the API runtime (2026-12-02). Not deployed. No settings UI yet.
+Status: implemented and tested in the API runtime (2026-12-02), with a settings panel
+(`StandingDelegationsPanel`). Not deployed.
 
 An owner or manager can authorize the shop agent **once** to carry out a confirmation-gated action
 without asking each time, within limits and until an expiry. The API planner enforces it; the
@@ -66,7 +67,6 @@ precedence until it expires or is revoked; then the list applies again.
 
 ## Not implemented
 
-- A settings screen for creating, viewing and revoking grants. Only the API exists today.
 - Conversational granting, where the agent offers a standing grant after a confirmation.
 - The "My Assistant" (Grogoni Daemon) chat cannot act on a shop. It runs the model with no tools.
   Business actions go through the shop agent's thread, or through
