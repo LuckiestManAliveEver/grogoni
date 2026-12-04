@@ -64,6 +64,25 @@ The owner's `ownerApprovalRequiredFor` list does not block a grant. By default t
 every gated tool. A grant is the owner's narrower, later decision for one tool, so it takes
 precedence until it expires or is revoked; then the list applies again.
 
+## Why it asks
+
+When an action waits for a person, the planner records why on the plan
+(`approvalReason`, `RuntimeApprovalReason` in shared-types) and the reply ends with one plain
+sentence, so the reason reaches every channel and voice call, not only the app:
+
+| `kind`                 | When                                                          | Sentence (abridged)                                      |
+| ---------------------- | ------------------------------------------------------------- | -------------------------------------------------------- |
+| `always_confirmed`     | The tool can never be delegated                               | "This kind of action always needs a person to confirm."  |
+| `this_conversation`    | Live voice, channel delegation, portable skill, regeneration… | "Here I always check first…"                             |
+| `no_standing_grant`    | Delegable, no grant for this tool                             | "An owner or manager can let me do this without asking…" |
+| `standing_grant_ended` | Every grant for this tool has expired                         | "The permission … ended on <date>."                      |
+| `over_standing_limit`  | A grant is in force, but this call is above its limits        | "This is above the limit … (an amount of 30,000)."       |
+
+For `over_standing_limit` with several grants for one tool, the most generous is named. The
+reason is computed only for calls that need confirmation (`runtimeApprovalReason` in
+`standing-delegations.ts`); an action that ran on its own has none. Payments and other
+never-delegable tools keep per-action confirmation: the reason explains, it never lifts a gate.
+
 ## Not implemented
 
 - A settings screen for creating, viewing and revoking grants. Only the API exists today.

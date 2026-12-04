@@ -136,6 +136,7 @@ import * as regeneration from "./regeneration.js";
 import {
   coveringStandingDelegation,
   intrinsicConfirmationOnly,
+  runtimeApprovalReason,
   resolveProfileStandingDelegations
 } from "./standing-delegations.js";
 import { fastPathForTurn, fastPathTelemetry } from "./fast-path.js";
@@ -2864,7 +2865,8 @@ export class AgentRuntimeDomain {
         skillBinding
       }) || voiceTurn.liveVoiceRequiresConfirmation(input.liveVoice, definition);
     // An owner's standing delegation lifts the tool's own gate, never a stricter one.
-    const standingDelegation = intrinsicConfirmationOnly({ ...input, definition, skillBinding })
+    const grantsCanApply = intrinsicConfirmationOnly({ ...input, definition, skillBinding });
+    const standingDelegation = grantsCanApply
       ? coveringStandingDelegation(shopRuntime.instructions, proposal.toolName, proposal.input, now)
       : null;
     const runtimeRequiresConfirmation = gatedRequiresConfirmation && standingDelegation === null;
@@ -2883,6 +2885,13 @@ export class AgentRuntimeDomain {
         : "clarification_required"
     });
     if (input.channelDelegation) plan.channelDelegation = input.channelDelegation;
+    if (plan.status === "needs_confirmation")
+      plan.approvalReason = runtimeApprovalReason(
+        shopRuntime.instructions,
+        proposal.toolName,
+        grantsCanApply,
+        now
+      );
     if (standingDelegation && proposalAllowed && roleAllowed) {
       plan.standingDelegationId = standingDelegation.id;
       appendTelemetry("plan.created", plan.status, plan.toolName, plan.risk, {
