@@ -1,0 +1,66 @@
+# Grogoni edge gateway (Cloudflare Workers). See docs/deployment/edge-deployment.md.
+# Nothing here is deployed by CI. Deploying needs a Cloudflare account, `wrangler login` (or
+# CLOUDFLARE_API_TOKEN) and, for the public cache, a custom domain on a Cloudflare zone:
+# the Workers Cache API does nothing on *.workers.dev.
+name = "grogoni-edge-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+# Smart Placement is deliberately OFF. It would move this Worker next to the origin (US East),
+# which removes the one thing an edge gateway buys a Kenyan phone: TLS ended and public answers
+# served from the nearest Cloudflare location. Re-evaluate only with measurements.
+# [placement]
+# mode = "smart"
+
+[vars]
+ORIGIN_URL = "https://gnmndzsughifhboqvsgd.supabase.co/functions/v1/api"
+ORIGIN_QUERY = "forceFunctionRegion=us-east-1"
+PATH_PREFIX = "/api"
+WEB_ORIGINS = "https://grogoni.com,https://www.grogoni.com,https://grogoni-frontend.vercel.app"
+EDGE_GATEWAY_ENABLED = "true"
+PUBLIC_EDGE_CACHE_ENABLED = "true"
+EDGE_RATE_LIMIT_ENABLED = "false"
+CLIENT_IP_SOURCE = "cf-connecting-ip"
+MAX_BODY_BYTES = "15000000"
+STALE_IF_ERROR_SECONDS = "300"
+
+# Staging: reachable on workers.dev for transparent-forwarding tests (no cache there).
+[env.staging]
+name = "grogoni-edge-gateway-staging"
+workers_dev = true
+[env.staging.vars]
+ORIGIN_URL = "https://gnmndzsughifhboqvsgd.supabase.co/functions/v1/api-candidate"
+ORIGIN_QUERY = "forceFunctionRegion=us-east-1"
+PATH_PREFIX = "/api"
+WEB_ORIGINS = "https://grogoni.com,https://www.grogoni.com,https://grogoni-frontend.vercel.app"
+EDGE_GATEWAY_ENABLED = "true"
+PUBLIC_EDGE_CACHE_ENABLED = "true"
+EDGE_RATE_LIMIT_ENABLED = "false"
+CLIENT_IP_SOURCE = "cf-connecting-ip"
+MAX_BODY_BYTES = "15000000"
+STALE_IF_ERROR_SECONDS = "300"
+
+# Production: attach a route only after the DNS decision in docs/deployment/edge-deployment.md.
+[env.production]
+name = "grogoni-edge-gateway"
+# routes = [{ pattern = "api.grogoni.com/*", zone_name = "grogoni.com" }]
+[env.production.vars]
+ORIGIN_URL = "https://gnmndzsughifhboqvsgd.supabase.co/functions/v1/api"
+ORIGIN_QUERY = "forceFunctionRegion=us-east-1"
+PATH_PREFIX = "/api"
+WEB_ORIGINS = "https://grogoni.com,https://www.grogoni.com,https://grogoni-frontend.vercel.app"
+EDGE_GATEWAY_ENABLED = "true"
+PUBLIC_EDGE_CACHE_ENABLED = "true"
+EDGE_RATE_LIMIT_ENABLED = "false"
+CLIENT_IP_SOURCE = "cf-connecting-ip"
+MAX_BODY_BYTES = "15000000"
+STALE_IF_ERROR_SECONDS = "300"
+
+# Optional edge rate limit (verify plan availability first). Enable with
+# EDGE_RATE_LIMIT_ENABLED = "true". The origin's own database-backed limit always applies.
+# [[env.production.unsafe.bindings]]
+# name = "RATE_LIMITER"
+# type = "ratelimit"
+# namespace_id = "1001"
+# simple = { limit = 600, period = 60 }

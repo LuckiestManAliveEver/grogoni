@@ -1,0 +1,9 @@
+# Copy to .dev.vars for `pnpm --filter @grogoni/edge-gateway dev`. No secrets are needed: the
+# gateway holds no database, session or provider credentials.
+ORIGIN_URL=http://127.0.0.1:8000/functions/v1/api
+ORIGIN_QUERY=
+WEB_ORIGINS=http://localhost:5173
+EDGE_GATEWAY_ENABLED=true
+PUBLIC_EDGE_CACHE_ENABLED=true
+EDGE_RATE_LIMIT_ENABLED=false
+CLIENT_IP_SOURCE=cf-connecting-ip
