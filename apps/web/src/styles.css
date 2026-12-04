@@ -4785,6 +4785,7 @@ details.nested-form-section summary {
   padding: 12px;
 }
 
+.storefront-agent-mandate,
 .storefront-product-card,
 .storefront-cart-summary,
 .storefront-crm-card,
@@ -4807,6 +4808,37 @@ details.nested-form-section summary {
 .storefront-crm-card > div:first-child {
   display: grid;
   gap: 2px;
+}
+
+.storefront-agent-mandate summary {
+  color: #85eec3;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.storefront-agent-mandate-groups {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.storefront-agent-mandate h4 {
+  color: #dee8e2;
+  font-size: 12px;
+  margin: 0 0 4px;
+}
+
+.storefront-agent-mandate ul {
+  color: #c6d8ce;
+  display: grid;
+  font-size: 12px;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
 }
 
 .storefront-card-header {

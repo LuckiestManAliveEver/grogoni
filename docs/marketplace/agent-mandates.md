@@ -46,6 +46,11 @@ negotiate · A person at the shop confirms every payment". Copy lives in
 `apps/web/src/agent-mandate.ts` and never names a limit. A server older than the field sends no
 `agentMandate`, and the card shows nothing.
 
+The shop's own page (`PublicStorefrontChat`) shows `StorefrontAgentMandate` under the welcome
+message: a collapsed "What this shop's agent can agree to" with three groups, "It can", "It
+cannot" and "A person at the shop confirms". Empty groups are left out, so Grogoni Shop shows no
+staff promise.
+
 ## Deploy and rollback
 
 No migration. Deploy the Edge function, then the web app. Rollback: redeploy the previous builds;

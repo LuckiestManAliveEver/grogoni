@@ -27,6 +27,7 @@ import {
 import { postJson, getJson } from "./api-helpers";
 import { formatMoney, formatCareRequestType } from "./formatters";
 import { createStorefrontUrl } from "./grogoniid-and-storefront";
+import { StorefrontAgentMandate } from "./StorefrontAgentMandate";
 
 import { findBestByName, hasUseVerb } from "./agent-command-engine";
 import { getErrorMessage } from "./chat-message-plumbing";
@@ -612,6 +613,12 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
                 return to this shop. Open Catalogue to browse without leaving the conversation.
               </p>
             </div>
+            {storefront.agentMandate ? (
+              <StorefrontAgentMandate
+                businessName={storefront.businessName}
+                mandate={storefront.agentMandate}
+              />
+            ) : null}
 
             {activeProduct !== null ? (
               <section className="storefront-product-card" aria-label="Product details">
