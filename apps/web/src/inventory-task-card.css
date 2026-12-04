@@ -1,12 +1,12 @@
 .inventory-task-card {
-  border: 1px solid var(--grogoni-line, #323a48);
+  border: 1px solid var(--grogoni-line, var(--gc-323a48));
   border-radius: 8px;
   padding: 16px;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  background: var(--grogoni-paper-dim, #1b202b);
-  color: var(--grogoni-ink, #f4f2ee);
+  background: var(--grogoni-paper-dim, var(--gc-1b202b));
+  color: var(--grogoni-ink, var(--gc-f4f2ee));
   overflow-wrap: anywhere;
 }
 .inventory-task-card header,
@@ -57,17 +57,17 @@
   gap: 12px;
   font-size: 13px;
   padding: 12px 0;
-  border-block: 1px solid var(--grogoni-line, #323a48);
+  border-block: 1px solid var(--grogoni-line, var(--gc-323a48));
 }
 .inventory-task-facts dt {
-  color: var(--grogoni-ink-soft, #c7cbd4);
+  color: var(--grogoni-ink-soft, var(--gc-c7cbd4));
 }
 .inventory-task-facts dd {
   margin: 4px 0 0;
   font-weight: 600;
 }
 .inventory-task-orders details {
-  border-top: 1px solid var(--grogoni-line, #323a48);
+  border-top: 1px solid var(--grogoni-line, var(--gc-323a48));
   padding: 12px 0;
 }
 .inventory-task-orders summary {
@@ -93,7 +93,7 @@
 .inventory-task-orders small {
   display: block;
   margin-top: 4px;
-  color: var(--grogoni-ink-soft, #c7cbd4);
+  color: var(--grogoni-ink-soft, var(--gc-c7cbd4));
 }
 .inventory-task-issues {
   padding-left: 18px;
@@ -101,7 +101,7 @@
   line-height: 1.5;
 }
 .inventory-task-outcome {
-  color: var(--grogoni-ink-soft, #c7cbd4);
+  color: var(--grogoni-ink-soft, var(--gc-c7cbd4));
 }
 .inventory-task-steps {
   font-size: 13px;

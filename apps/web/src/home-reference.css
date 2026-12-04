@@ -41,8 +41,8 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: linear-gradient(155deg, #e3a13c, #c97f1f);
-  color: #3a2707;
+  background: linear-gradient(155deg, var(--gc-e3a13c), var(--gc-c97f1f));
+  color: var(--gc-3a2707);
   font-family: var(--grogoni-display-font);
   font-size: 15px;
   font-weight: 700;
@@ -305,7 +305,7 @@
   margin: 0 auto 12px;
   max-width: 560px;
   padding: 12px 14px;
-  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.12));
+  border: 1px solid var(--border-subtle, var(--gc-000000-a12));
   border-radius: 12px;
   display: grid;
   gap: 8px;

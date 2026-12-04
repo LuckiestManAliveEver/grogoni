@@ -13,7 +13,7 @@
   border-radius: 1rem;
   background: var(--grogoni-paper);
   color: var(--grogoni-ink);
-  box-shadow: 0 8px 32px #0003;
+  box-shadow: 0 8px 32px var(--gc-000000-a20);
 }
 
 .trusted-device-requests {
