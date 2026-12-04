@@ -80,7 +80,7 @@ deployed or verified in production yet: that needs the owner actions at the end.
   sends it when its chat reopens", passes 10 of 10 and fails with the replay disabled.
   `tests/outbox-reload-race.test.ts` adds unit coverage.
 - Bundle: the home screen's marketplace row now loads lazily (`HomeMarketplaceSlot.tsx`) to keep
-  the owner route under its 190 KiB budget (188.74 KiB). A failed load, for example offline,
+  the owner route under its budget (188.74 KiB, when the budget was 190 KiB; 210 KiB since 2026-12-04). A failed load, for example offline,
   shows nothing, and the row tries again the next time it shows.
 
 ## Deploy (owner action; requires authorization)
