@@ -133,11 +133,7 @@ import {
   type BusinessTaskPlanStep
 } from "@grogoni/tool-core";
 import * as regeneration from "./regeneration.js";
-import {
-  coveringStandingDelegation,
-  intrinsicConfirmationOnly,
-  resolveProfileStandingDelegations
-} from "./standing-delegations.js";
+import * as standing from "./standing-delegations.js";
 import { fastPathForTurn, fastPathTelemetry } from "./fast-path.js";
 import * as voiceTurn from "./voice-evidence-turn.js";
 import { queryCatalogueProducts, roleCan, type BusinessPermission } from "@grogoni/business-core";
@@ -1136,7 +1132,7 @@ export class AgentRuntimeDomain {
       throw new Cp2Error(400, "ai_model_unavailable", "The selected AI model is unavailable.");
     }
     // Standing delegations: validated, server-stamped, kept when the update omits them.
-    const delegations = resolveProfileStandingDelegations({
+    const delegations = standing.resolveProfileStandingDelegations({
       requested: input.profile.instructionPolicy,
       previous: current.instructionPolicy.standingDelegations ?? [],
       actorId: input.actorId,
@@ -2864,8 +2860,14 @@ export class AgentRuntimeDomain {
         skillBinding
       }) || voiceTurn.liveVoiceRequiresConfirmation(input.liveVoice, definition);
     // An owner's standing delegation lifts the tool's own gate, never a stricter one.
-    const standingDelegation = intrinsicConfirmationOnly({ ...input, definition, skillBinding })
-      ? coveringStandingDelegation(shopRuntime.instructions, proposal.toolName, proposal.input, now)
+    const gate = { ...input, definition, skillBinding };
+    const standingDelegation = standing.intrinsicConfirmationOnly(gate)
+      ? standing.coveringStandingDelegation(
+          shopRuntime.instructions,
+          proposal.toolName,
+          proposal.input,
+          now
+        )
       : null;
     const runtimeRequiresConfirmation = gatedRequiresConfirmation && standingDelegation === null;
     const proposalAllowed = proposal.validation.ok && policyErrors.length === 0;
@@ -2883,6 +2885,7 @@ export class AgentRuntimeDomain {
         : "clarification_required"
     });
     if (input.channelDelegation) plan.channelDelegation = input.channelDelegation;
+    standing.explainApproval(plan, shopRuntime.instructions, gate, now);
     if (standingDelegation && proposalAllowed && roleAllowed) {
       plan.standingDelegationId = standingDelegation.id;
       appendTelemetry("plan.created", plan.status, plan.toolName, plan.risk, {

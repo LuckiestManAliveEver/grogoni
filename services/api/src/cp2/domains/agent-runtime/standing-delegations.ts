@@ -1,6 +1,8 @@
 import type {
   AgentInstructions,
   AgentStandingDelegation,
+  RuntimeApprovalReason,
+  RuntimePlannedAction,
   RuntimeToolName
 } from "@grogoni/shared-types";
 import { Cp2Error } from "../../cp2-error.js";
@@ -205,5 +207,91 @@ export function intrinsicConfirmationOnly(input: {
     // The default binding mirrors the tool's own gate ("explicit" exactly when the tool needs
     // confirmation; agent-business-runtime.ts), so only an "owner" level is a stricter rule.
     input.skillBinding?.requiredConfirmationLevel !== "owner"
+  );
+}
+
+/**
+ * Why a confirmation-gated call waits for a person, for the reply and the plan. Called only when
+ * the call needs confirmation, so it never explains an action that ran on its own.
+ * `grantsCanApply` is `intrinsicConfirmationOnly(...)` for this call.
+ */
+export function runtimeApprovalReason(
+  instructions: Pick<AgentInstructions, "standingDelegations">,
+  toolName: RuntimeToolName,
+  grantsCanApply: boolean,
+  now: Date
+): RuntimeApprovalReason {
+  if (!delegableRuntimeTools.includes(toolName)) return { kind: "always_confirmed" };
+  if (!grantsCanApply) return { kind: "this_conversation" };
+  const grants = (instructions.standingDelegations ?? []).filter(
+    (delegation) => delegation.toolName === toolName
+  );
+  if (grants.length === 0) return { kind: "no_standing_grant" };
+  const live = grants.filter(
+    (delegation) => new Date(delegation.expiresAt).getTime() > now.getTime()
+  );
+  if (live.length === 0)
+    return {
+      kind: "standing_grant_ended",
+      endedAt: grants
+        .map((delegation) => delegation.expiresAt)
+        .sort()
+        .at(-1)!
+    };
+  // Several grants for one tool: name the most generous, since the call was above even that.
+  const widest = (value: number | null) => (value === null ? Infinity : value);
+  const grant = [...live].sort(
+    (left, right) =>
+      widest(right.maxAmount) - widest(left.maxAmount) ||
+      widest(right.maxQuantity) - widest(left.maxQuantity)
+  )[0]!;
+  return {
+    kind: "over_standing_limit",
+    maxAmount: grant.maxAmount,
+    maxQuantity: grant.maxQuantity
+  };
+}
+
+const limitNumber = new Intl.NumberFormat("en-KE", { maximumFractionDigits: 2 });
+
+/** One plain sentence for the owner's chat, any channel or a voice call. */
+export function runtimeApprovalReasonSentence(reason: RuntimeApprovalReason): string {
+  switch (reason.kind) {
+    case "always_confirmed":
+      return "This kind of action always needs a person to confirm.";
+    case "this_conversation":
+      return "Here I always check first, whatever I may do on my own elsewhere.";
+    case "no_standing_grant":
+      return "An owner or manager can let me do this without asking, in Agent settings.";
+    case "standing_grant_ended":
+      return `The permission to do this without asking ended on ${reason.endedAt.slice(0, 10)}.`;
+    case "over_standing_limit": {
+      const limits = [
+        reason.maxAmount === null ? null : `an amount of ${limitNumber.format(reason.maxAmount)}`,
+        reason.maxQuantity === null
+          ? null
+          : `a quantity of ${limitNumber.format(reason.maxQuantity)}`
+      ].filter((item): item is string => item !== null);
+      return `This is above the limit for doing it without asking (${limits.join(" and ")}).`;
+    }
+  }
+}
+
+/**
+ * Records on a plan that waits for a person why it waits (`approvalReason`). `gate` is the same
+ * input the planner gives `intrinsicConfirmationOnly`. A plan that runs on its own is left as is.
+ */
+export function explainApproval(
+  plan: RuntimePlannedAction,
+  instructions: Pick<AgentInstructions, "standingDelegations">,
+  gate: Parameters<typeof intrinsicConfirmationOnly>[0],
+  now: Date
+): void {
+  if (plan.status !== "needs_confirmation") return;
+  plan.approvalReason = runtimeApprovalReason(
+    instructions,
+    plan.toolName,
+    intrinsicConfirmationOnly(gate),
+    now
   );
 }

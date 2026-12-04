@@ -109,6 +109,7 @@ import {
 } from "@grogoni/shared-types";
 import { runtimeToolRegistry, type parseRuntimeModelOutput } from "@grogoni/tool-core";
 import { Cp2Error } from "../../cp2-error.js";
+import { runtimeApprovalReasonSentence } from "./standing-delegations.js";
 import type { ModelRuntimeAdapter } from "../../../inference/model-runtime.js";
 import { isSupportedLanguage, normalizeRequiredBoundedText } from "../../text-normalization.js";
 import {
@@ -379,7 +380,10 @@ export function createRuntimeResponse(input: {
   }
 
   if (input.plan.status === "needs_confirmation") {
-    return `I prepared ${input.plan.toolName}. Confirm before I run it.`;
+    const prepared = `I prepared ${input.plan.toolName}. Confirm before I run it.`;
+    return input.plan.approvalReason === undefined
+      ? prepared
+      : `${prepared} ${runtimeApprovalReasonSentence(input.plan.approvalReason)}`;
   }
 
   if (input.plan.toolName === "products.list" && isCatalogueQueryResult(input.toolResult)) {
