@@ -101,6 +101,12 @@ describe("CP18 Grogoni Storefront ID", () => {
         status: "online",
         updatedAt: new Date(0).toISOString()
       },
+      agentMandate: {
+        negotiates: false,
+        offersCredit: false,
+        substitutesOutOfStock: false,
+        confirmedByShopStaff: ["payments", "messages_outside_shop", "deletions", "supplier_orders"]
+      },
       products: [
         {
           id: stockedProduct.id,
