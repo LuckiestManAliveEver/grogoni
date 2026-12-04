@@ -9810,3 +9810,66 @@ body {
   display: grid;
   gap: 4px;
 }
+
+/* Agents working for you (AgentsWorkingForYouPanel) */
+.agents-working-for-you .agent-mandate-card {
+  background: #24281f;
+  border: 1px solid #344636;
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.agents-working-for-you .agent-mandate-connected {
+  display: grid;
+  gap: 8px;
+}
+
+.agents-working-for-you h4 {
+  margin: 0;
+}
+
+.agent-mandate-card-heading {
+  align-items: start;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.agent-mandate-card-heading > div {
+  display: grid;
+  gap: 2px;
+}
+
+.agent-mandate-card-heading small {
+  color: #9daea4;
+  font-size: 12px;
+}
+
+.agent-mandate-status {
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 8px;
+  text-transform: uppercase;
+}
+
+.agent-mandate-status.active {
+  background: #1d3a2c;
+  color: #85eec3;
+}
+
+.agent-mandate-status.draft {
+  background: #3a3220;
+  color: #f2d08a;
+}
+
+.agent-mandate-facts {
+  color: #c6d8ce;
+  display: grid;
+  font-size: 13px;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
