@@ -3,6 +3,7 @@ import { parseAndroidRelease, defaultReleaseManifestUrl } from "./android-releas
 import androidReleaseManifest from "../public/android/release.json";
 import { isNativeDeviceHost } from "./device-messaging";
 import "./menu-download.css";
+import { AppearanceChoice } from "./AppearanceChoice";
 
 const androidRelease = parseAndroidRelease(androidReleaseManifest, defaultReleaseManifestUrl);
 
@@ -133,6 +134,8 @@ export function MenuDrawer({
           Set up your shop
         </button>
       )}
+      <div className="menu-divider" />
+      <AppearanceChoice />
       {/* Play forbids a store app updating outside Play, so the installed app never links the APK. */}
       {androidRelease.available && !isNativeDeviceHost() ? (
         <div className="menu-download-footer">

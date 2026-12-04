@@ -68,7 +68,7 @@
 }
 .supplier-offer-review {
   padding-block: 16px;
-  border-block: 1px solid var(--grogoni-line, #323a48);
+  border-block: 1px solid var(--grogoni-line, var(--gc-323a48));
 }
 .supplier-offer-review dd {
   margin: 4px 0 12px;
@@ -82,9 +82,9 @@
   gap: 4px;
   font-size: 13px;
   padding-block: 12px;
-  border-bottom: 1px solid var(--grogoni-line, #323a48);
+  border-bottom: 1px solid var(--grogoni-line, var(--gc-323a48));
 }
 
 .supplier-offer-review .row-actions button {
-  color: #fff;
+  color: var(--gc-ffffff);
 }

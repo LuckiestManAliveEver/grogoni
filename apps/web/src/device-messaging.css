@@ -2,8 +2,8 @@
   max-width: 760px;
   margin: 0 auto;
   padding: max(18px, env(safe-area-inset-top)) 18px max(28px, env(safe-area-inset-bottom));
-  color: #17352a;
-  background: #f6f8f4;
+  color: var(--gc-17352a);
+  background: var(--gc-f6f8f4);
   /* styles.css locks body scrolling for the app shell; this standalone route scrolls itself. */
   box-sizing: border-box;
   /* vh first: Android WebView before Chrome 108 drops dvh, which left the page unscrollable. */
@@ -22,7 +22,7 @@
 }
 .device-messenger-header a {
   font-weight: 800;
-  color: #176b57;
+  color: var(--gc-176b57);
   text-decoration: none;
 }
 .device-messenger h1 {
@@ -36,9 +36,9 @@
 .device-messenger-search {
   margin: 16px 0;
   padding: 16px;
-  background: white;
+  background: var(--gc-ffffff);
   border-radius: 16px;
-  border: 1px solid #d7e4dc;
+  border: 1px solid var(--gc-d7e4dc);
 }
 .device-messenger label {
   display: block;
@@ -52,10 +52,10 @@
   width: 100%;
   margin-top: 6px;
   padding: 12px;
-  border: 1px solid #b3c8bb;
+  border: 1px solid var(--gc-b3c8bb);
   border-radius: 10px;
-  background: white;
-  color: #17352a;
+  background: var(--gc-ffffff);
+  color: var(--gc-17352a);
   font: inherit;
   box-sizing: border-box;
 }
@@ -63,10 +63,10 @@
   min-height: 44px;
   padding: 10px 14px;
   margin: 4px;
-  border: 1px solid #aec9ba;
+  border: 1px solid var(--gc-aec9ba);
   border-radius: 10px;
-  background: #edf5ef;
-  color: #154e3a;
+  background: var(--gc-edf5ef);
+  color: var(--gc-154e3a);
   font: inherit;
   cursor: pointer;
 }
@@ -76,9 +76,9 @@
 }
 .device-messenger button[aria-pressed="true"],
 .device-messenger .device-messenger-send {
-  color: white;
-  background: #176b57;
-  border-color: #176b57;
+  color: var(--gc-ffffff);
+  background: var(--gc-176b57);
+  border-color: var(--gc-176b57);
 }
 .device-messenger p {
   white-space: pre-wrap;
@@ -92,7 +92,7 @@
   margin: 10px 0;
   padding: 16px;
   border-radius: 12px;
-  background: white;
+  background: var(--gc-ffffff);
 }
 .device-message p {
   display: -webkit-box;
@@ -103,7 +103,7 @@
 }
 .device-message small,
 .device-message time {
-  color: #51685a;
+  color: var(--gc-51685a);
   font-size: 12px;
 }
 .device-messenger .device-message-dialog {
@@ -113,22 +113,22 @@
   max-height: 84vh;
   overflow: auto;
   box-shadow:
-    0 0 0 100vmax #102b23aa,
-    0 10px 60px #102b2355;
+    0 0 0 100vmax var(--gc-102b23-a67),
+    0 10px 60px var(--gc-102b23-a33);
 }
 .device-messenger-notice {
   padding: 12px;
   border-radius: 10px;
-  background: #e0eee5;
+  background: var(--gc-e0eee5);
 }
 .device-permissions-progress {
   font-weight: 700;
-  color: #176b57;
+  color: var(--gc-176b57);
 }
 .device-messenger .device-permissions-primary {
-  color: white;
-  background: #176b57;
-  border-color: #176b57;
+  color: var(--gc-ffffff);
+  background: var(--gc-176b57);
+  border-color: var(--gc-176b57);
 }
 .device-permissions-list {
   list-style: none;
@@ -141,7 +141,7 @@
   gap: 12px;
   align-items: start;
   padding: 14px 0;
-  border-top: 1px solid #d7e4dc;
+  border-top: 1px solid var(--gc-d7e4dc);
 }
 .device-permissions-list h3 {
   font-size: 16px;
@@ -149,7 +149,7 @@
 }
 .device-permissions-tag {
   font-weight: 600;
-  color: #51685a;
+  color: var(--gc-51685a);
 }
 .device-permissions-list p {
   margin: 0;
@@ -160,21 +160,21 @@
   width: 24px;
   height: 24px;
   border-radius: 6px;
-  border: 2px solid #aec9ba;
-  color: white;
+  border: 2px solid var(--gc-aec9ba);
+  color: var(--gc-ffffff);
   font-weight: 800;
 }
 [data-status="granted"] .device-permissions-mark {
-  background: #176b57;
-  border-color: #176b57;
+  background: var(--gc-176b57);
+  border-color: var(--gc-176b57);
 }
 .device-permissions-state {
   font-size: 13px;
-  color: #51685a;
+  color: var(--gc-51685a);
 }
 [data-status="blocked"] .device-permissions-state,
 [data-status="denied"] .device-permissions-state {
-  color: #8a3b12;
+  color: var(--gc-8a3b12);
 }
 .device-permissions-actions {
   display: flex;
@@ -193,5 +193,5 @@
   text-align: left;
 }
 .device-contact-suggestions small {
-  color: #51685a;
+  color: var(--gc-51685a);
 }

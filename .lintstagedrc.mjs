@@ -23,6 +23,8 @@ function workspaceForFile(relativePath) {
 }
 
 export default {
+  // Stylesheets use theme tokens, never literal colours (docs/frontend/light-mode.md).
+  "apps/web/src/*.css": () => "node scripts/theme-tokens.mjs --check",
   "*.{ts,tsx}": (files) => {
     const relativeFiles = files.map((file) => path.relative(process.cwd(), file));
     const workspaces = new Set();

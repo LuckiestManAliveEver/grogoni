@@ -10,13 +10,19 @@ import { registerAppServiceWorker } from "./service-worker";
 import { browserTimingEnvironment, startClientTimings } from "./messaging/client-timings";
 import { readApiBaseUrl } from "./lib/api";
 import { captureJoinLink } from "./staff-join-link";
+import { applyTheme, followSystemTheme } from "./theme";
+import "./theme-tokens.css";
 import "./styles.css";
 import "./home-reference.css";
 // Install the native channel listener before Android's page-load handshake, even when the
 // carrier-message route itself is lazy loaded. This is the same bundle on every platform.
 import "./device-messaging";
 
+// Again here, for hosts that skip theme-boot.js (tests, an older cached index.html).
+applyTheme();
+
 function App() {
+  useEffect(() => followSystemTheme(), []);
   useEffect(() => {
     startPerformanceMonitoring();
     recordReadiness("app-shell");

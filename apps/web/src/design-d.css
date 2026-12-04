@@ -14,8 +14,8 @@
 }
 
 .shop-sign .shop-sign-string {
-  border-left: 1.5px solid var(--grogoni-ink-faint, #8b93a3);
-  border-top: 1.5px solid var(--grogoni-ink-faint, #8b93a3);
+  border-left: 1.5px solid var(--grogoni-ink-faint, var(--gc-8b93a3));
+  border-top: 1.5px solid var(--grogoni-ink-faint, var(--gc-8b93a3));
   display: block;
   height: 8px;
   margin-bottom: -1px;
@@ -40,18 +40,18 @@
 }
 
 .shop-sign .shop-sign-plate.online {
-  background: var(--grogoni-buy, #2f6b56);
-  color: var(--grogoni-ink, #f4f2ee);
+  background: var(--grogoni-buy, var(--gc-2f6b56));
+  color: var(--grogoni-ink, var(--gc-f4f2ee));
 }
 
 .shop-sign .shop-sign-plate.private {
-  background: var(--grogoni-accent, #e3a13c);
-  color: var(--grogoni-accent-ink, #3a2707);
+  background: var(--grogoni-accent, var(--gc-e3a13c));
+  color: var(--grogoni-accent-ink, var(--gc-3a2707));
 }
 
 .shop-sign .shop-sign-plate.offline {
-  background: var(--grogoni-line, #323a48);
-  color: var(--grogoni-ink-soft, #c7cbd4);
+  background: var(--grogoni-line, var(--gc-323a48));
+  color: var(--grogoni-ink-soft, var(--gc-c7cbd4));
 }
 
 .shop-sign.compact .shop-sign-string {
@@ -81,15 +81,15 @@
 }
 
 .shop-sign.interactive .shop-sign-button:focus-visible {
-  outline: 2px solid var(--grogoni-accent, #e3a13c);
+  outline: 2px solid var(--grogoni-accent, var(--gc-e3a13c));
   outline-offset: 2px;
 }
 
 .shop-sign .shop-sign-choices {
-  background: var(--grogoni-paper-dim, #1b202b);
-  border: 1px solid var(--grogoni-line-strong, #454e60);
+  background: var(--grogoni-paper-dim, var(--gc-1b202b));
+  border: 1px solid var(--grogoni-line-strong, var(--gc-454e60));
   border-radius: 12px;
-  box-shadow: 0 18px 40px rgb(5 6 10 / 45%);
+  box-shadow: 0 18px 40px var(--gc-05060a-a45);
   display: grid;
   gap: 4px;
   min-width: 220px;
@@ -105,7 +105,7 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: var(--grogoni-ink, #f4f2ee);
+  color: var(--grogoni-ink, var(--gc-f4f2ee));
   cursor: pointer;
   display: flex;
   gap: 10px;
@@ -115,7 +115,7 @@
 }
 
 .shop-sign .shop-sign-choice[aria-pressed="true"] {
-  border-color: var(--grogoni-accent, #e3a13c);
+  border-color: var(--grogoni-accent, var(--gc-e3a13c));
 }
 
 .shop-sign .shop-sign-choice .shop-sign-plate {
@@ -123,7 +123,7 @@
 }
 
 .shop-sign .shop-sign-choice small {
-  color: var(--grogoni-ink-soft, #c7cbd4);
+  color: var(--grogoni-ink-soft, var(--gc-c7cbd4));
   font-family: inherit;
   font-size: 12px;
 }
@@ -182,7 +182,7 @@
 }
 
 .fulfillment-route .fulfillment-route-road::before {
-  border-top: 2px dashed var(--grogoni-line-strong, #454e60);
+  border-top: 2px dashed var(--grogoni-line-strong, var(--gc-454e60));
   content: "";
   left: 0;
   position: absolute;
@@ -191,7 +191,7 @@
 }
 
 .fulfillment-route .fulfillment-route-travelled {
-  border-top: 2px solid var(--grogoni-accent, #e3a13c);
+  border-top: 2px solid var(--grogoni-accent, var(--gc-e3a13c));
   display: block;
   left: 0;
   position: absolute;
@@ -200,8 +200,8 @@
 }
 
 .fulfillment-route .fulfillment-route-pin {
-  background: var(--grogoni-paper, #12151c);
-  border: 2px solid var(--grogoni-line-strong, #454e60);
+  background: var(--grogoni-paper, var(--gc-12151c));
+  border: 2px solid var(--grogoni-line-strong, var(--gc-454e60));
   border-radius: 50%;
   box-sizing: border-box;
   display: block;
@@ -214,16 +214,16 @@
 }
 
 .fulfillment-route .fulfillment-route-pin.reached {
-  background: var(--grogoni-accent, #e3a13c);
-  border-color: var(--grogoni-accent, #e3a13c);
+  background: var(--grogoni-accent, var(--gc-e3a13c));
+  border-color: var(--grogoni-accent, var(--gc-e3a13c));
 }
 
 .fulfillment-route .fulfillment-route-pin.current {
-  box-shadow: 0 0 0 4px rgb(227 161 60 / 25%);
+  box-shadow: 0 0 0 4px var(--gc-e3a13c-a25);
 }
 
 .fulfillment-route .fulfillment-route-vehicle {
-  color: var(--grogoni-accent, #e3a13c);
+  color: var(--grogoni-accent, var(--gc-e3a13c));
   display: block;
   left: var(--route-position, 0%);
   line-height: 0;
@@ -242,18 +242,18 @@
 }
 
 .fulfillment-route .fulfillment-route-labels small {
-  color: var(--grogoni-ink-faint, #8b93a3);
+  color: var(--grogoni-ink-faint, var(--gc-8b93a3));
   font-family: var(--grogoni-mono-font, ui-monospace, monospace);
   font-size: 10px;
   font-weight: 500;
 }
 
 .fulfillment-route .fulfillment-route-labels small.current {
-  color: var(--grogoni-accent, #e3a13c);
+  color: var(--grogoni-accent, var(--gc-e3a13c));
 }
 
 .fulfillment-route.cancelled .fulfillment-route-vehicle {
-  color: var(--grogoni-ink-faint, #8b93a3);
+  color: var(--grogoni-ink-faint, var(--gc-8b93a3));
   opacity: 0.7;
 }
 
@@ -271,13 +271,13 @@
 
 .pool-lorry .pool-lorry-picture {
   align-items: flex-end;
-  color: var(--grogoni-ink-soft, #c7cbd4);
+  color: var(--grogoni-ink-soft, var(--gc-c7cbd4));
   display: flex;
 }
 
 .pool-lorry .pool-lorry-bed {
-  background: var(--grogoni-paper, #12151c);
-  border: 2px solid var(--grogoni-line-strong, #454e60);
+  background: var(--grogoni-paper, var(--gc-12151c));
+  border: 2px solid var(--grogoni-line-strong, var(--gc-454e60));
   border-radius: 4px 0 0 4px;
   border-right: 0;
   flex: 1;
@@ -290,8 +290,8 @@
   animation: lorry-load 0.8s ease-out both;
   background: repeating-linear-gradient(
     90deg,
-    var(--pool-crate, var(--grogoni-sell, #c2543f)) 0 22px,
-    var(--grogoni-paper, #12151c) 22px 24px
+    var(--pool-crate, var(--grogoni-sell, var(--gc-c2543f))) 0 22px,
+    var(--grogoni-paper, var(--gc-12151c)) 22px 24px
   );
   bottom: 0;
   left: 0;
@@ -302,16 +302,16 @@
 
 .pool-lorry[data-readiness="DISPATCH_READY"],
 .pool-lorry[data-readiness="DISPATCHABLE"] {
-  --pool-crate: #8fd8bd;
+  --pool-crate: var(--gc-8fd8bd);
 }
 
 .pool-lorry[data-readiness="APPROVAL_REQUIRED"] {
-  --pool-crate: var(--grogoni-accent, #e3a13c);
+  --pool-crate: var(--grogoni-accent, var(--gc-e3a13c));
 }
 
 .corridor-pool[data-readiness="DISPATCH_READY"] {
   animation: pool-ready 1.8s ease-in-out infinite;
-  border-color: var(--grogoni-buy, #2f6b56);
+  border-color: var(--grogoni-buy, var(--gc-2f6b56));
 }
 
 @keyframes lorry-load {
@@ -328,10 +328,10 @@
 @keyframes pool-ready {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(143 216 189 / 0%);
+    box-shadow: 0 0 0 0 var(--gc-8fd8bd-a00);
   }
   50% {
-    box-shadow: 0 0 0 6px rgb(143 216 189 / 18%);
+    box-shadow: 0 0 0 6px var(--gc-8fd8bd-a18);
   }
 }
 
@@ -343,7 +343,7 @@
 }
 
 .manifest-trip-strip i {
-  background: var(--grogoni-line, #323a48);
+  background: var(--grogoni-line, var(--gc-323a48));
   border-radius: 2px;
   display: block;
   flex: 1;
@@ -351,19 +351,19 @@
 }
 
 .manifest-trip-strip i[data-delivery-status="DELIVERED"] {
-  background: var(--grogoni-accent, #e3a13c);
+  background: var(--grogoni-accent, var(--gc-e3a13c));
 }
 
 .manifest-trip-strip i[data-delivery-status="FAILED"] {
-  background: var(--grogoni-sell, #c2543f);
+  background: var(--grogoni-sell, var(--gc-c2543f));
 }
 
 .manifest-trip-strip i[data-delivery-status="ARRIVED"] {
-  background: #8fd8bd;
+  background: var(--gc-8fd8bd);
 }
 
 .manifest-trip-strip i[data-delivery-status="SKIPPED"] {
-  background: var(--grogoni-ink-faint, #8b93a3);
+  background: var(--grogoni-ink-faint, var(--gc-8b93a3));
 }
 
 .manifest-stops.manifest-route {
@@ -382,7 +382,7 @@
 }
 
 .manifest-stops.manifest-route > li::before {
-  border-left: 2px dashed var(--grogoni-line-strong, #454e60);
+  border-left: 2px dashed var(--grogoni-line-strong, var(--gc-454e60));
   bottom: 0;
   content: "";
   left: 17px;
@@ -398,12 +398,12 @@
 .manifest-stops.manifest-route > li[data-delivery-status="DELIVERED"]::before,
 .manifest-stops.manifest-route > li[data-delivery-status="FAILED"]::before {
   border-left-style: solid;
-  border-left-color: var(--grogoni-accent, #e3a13c);
+  border-left-color: var(--grogoni-accent, var(--gc-e3a13c));
 }
 
 .manifest-stops.manifest-route .manifest-stop-marker {
-  background: var(--grogoni-paper, #12151c);
-  border: 2px solid var(--grogoni-line-strong, #454e60);
+  background: var(--grogoni-paper, var(--gc-12151c));
+  border: 2px solid var(--grogoni-line-strong, var(--gc-454e60));
   border-radius: 50%;
   box-sizing: border-box;
   display: block;
@@ -415,18 +415,18 @@
 }
 
 .manifest-stops.manifest-route > li[data-delivery-status="DELIVERED"] .manifest-stop-marker {
-  background: var(--grogoni-accent, #e3a13c);
-  border-color: var(--grogoni-accent, #e3a13c);
+  background: var(--grogoni-accent, var(--gc-e3a13c));
+  border-color: var(--grogoni-accent, var(--gc-e3a13c));
 }
 
 .manifest-stops.manifest-route > li[data-delivery-status="FAILED"] .manifest-stop-marker {
-  background: var(--grogoni-sell, #c2543f);
-  border-color: var(--grogoni-sell, #c2543f);
+  background: var(--grogoni-sell, var(--gc-c2543f));
+  border-color: var(--grogoni-sell, var(--gc-c2543f));
 }
 
 .manifest-stops.manifest-route > li[data-delivery-status="ARRIVED"] .manifest-stop-marker {
-  background: #8fd8bd;
-  border-color: #8fd8bd;
+  background: var(--gc-8fd8bd);
+  border-color: var(--gc-8fd8bd);
 }
 
 .manifest-stops.manifest-route > li[data-delivery-status="SKIPPED"],
@@ -437,9 +437,9 @@
 .manifest-stops.manifest-route .manifest-stop-marker.current {
   align-items: center;
   animation: matatu-bob 1.2s ease-in-out infinite;
-  background: var(--grogoni-accent, #e3a13c);
+  background: var(--grogoni-accent, var(--gc-e3a13c));
   border: 0;
-  color: var(--grogoni-accent-ink, #3a2707);
+  color: var(--grogoni-accent-ink, var(--gc-3a2707));
   display: flex;
   height: 36px;
   justify-content: center;
@@ -467,7 +467,7 @@
 
 .conversation-avatar.kanga-avatar,
 .thread-avatar.kanga-avatar {
-  background-color: var(--kanga-ground, #3a1f18);
+  background-color: var(--kanga-ground, var(--gc-3a1f18));
   border-radius: 11px;
   position: relative;
 }
@@ -509,9 +509,9 @@
 
 .kanga-avatar .kanga-avatar-plate {
   align-items: center;
-  background: var(--grogoni-paper, #12151c);
+  background: var(--grogoni-paper, var(--gc-12151c));
   border-radius: 5px;
-  color: var(--grogoni-ink, #f4f2ee);
+  color: var(--grogoni-ink, var(--gc-f4f2ee));
   display: inline-flex;
   font-family: var(--grogoni-display-font, inherit);
   font-size: 10px;

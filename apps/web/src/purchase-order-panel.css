@@ -1,7 +1,7 @@
 .purchase-order-panel {
   min-width: 0;
   padding-block: 1rem;
-  border-top: 1px solid #d4d4d4;
+  border-top: 1px solid var(--gc-d4d4d4);
 }
 .purchase-order-panel form {
   display: grid;
@@ -37,9 +37,9 @@
   overflow-wrap: anywhere;
 }
 .purchase-order-panel button {
-  color: #ffffff;
-  background: #176c4a;
-  border-color: #176c4a;
+  color: var(--gc-ffffff);
+  background: var(--gc-176c4a);
+  border-color: var(--gc-176c4a);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -54,11 +54,11 @@
 }
 .purchase-order-row {
   padding-block: 1rem;
-  border-bottom: 1px solid #d4d4d4;
+  border-bottom: 1px solid var(--gc-d4d4d4);
 }
 .purchase-order-approval {
   padding-block: 1rem;
-  border-block: 2px solid #26926a;
+  border-block: 2px solid var(--gc-26926a);
 }
 .purchase-order-panel .row-actions {
   display: flex;

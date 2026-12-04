@@ -26,3 +26,60 @@
 .menu-download-button:hover {
   background: var(--grogoni-paper-dim);
 }
+
+/* Appearance (AppearanceChoice): a three-way segmented choice in the menu. */
+.appearance-choice {
+  border: 0;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 4px 10px 12px;
+}
+
+.appearance-choice legend {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 0 8px;
+}
+
+.appearance-choice-options {
+  border: 1px solid var(--grogoni-line);
+  border-radius: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+.appearance-choice-options label {
+  align-items: center;
+  color: var(--grogoni-ink-soft);
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  justify-content: center;
+  min-height: 44px;
+  position: relative;
+}
+
+.appearance-choice-options label + label {
+  border-left: 1px solid var(--grogoni-line);
+}
+
+.appearance-choice-options input {
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+.appearance-choice-options label:has(input:checked) {
+  background: var(--grogoni-paper-dim);
+  color: var(--grogoni-ink);
+  font-weight: 600;
+}
+
+.appearance-choice-options label:has(input:focus-visible) {
+  outline: 2px solid var(--grogoni-accent);
+  outline-offset: -2px;
+}

@@ -9,11 +9,11 @@
   overflow: auto;
   margin-inline: auto;
   padding: 1rem;
-  border: 1px solid #117a4f;
+  border: 1px solid var(--gc-117a4f);
   border-radius: 1rem;
-  background: #fff;
-  color: #172b24;
-  box-shadow: 0 8px 32px #0003;
+  background: var(--gc-ffffff);
+  color: var(--gc-172b24);
+  box-shadow: 0 8px 32px var(--gc-000000-a20);
 }
 
 .android-update-notice p {
