@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  clientRequestId,
   currentRequestTiming,
   messageAcceptedLogLine,
   recordStage,
@@ -98,5 +99,18 @@ describe("message_accepted log line", () => {
     expect(messageAcceptedLogLine(body({ clientMessageId: 'x"}\n{"event' }), 200, 5)).toBeNull();
     expect(messageAcceptedLogLine(Buffer.from("not json"), 200, 5)).toBeNull();
     expect(messageAcceptedLogLine(undefined, 200, 5)).toBeNull();
+  });
+});
+
+describe("client request id", () => {
+  it("keeps a plain bounded token and drops anything else", () => {
+    expect(clientRequestId("0b9f0e8e-5c1b-4a4e-9f0f-0f5b8f7f2a11")).toBe(
+      "0b9f0e8e-5c1b-4a4e-9f0f-0f5b8f7f2a11"
+    );
+    expect(clientRequestId("short")).toBeNull();
+    expect(clientRequestId("a b c d e f g h")).toBeNull();
+    expect(clientRequestId("x".repeat(129))).toBeNull();
+    expect(clientRequestId(null)).toBeNull();
+    expect(clientRequestId(undefined)).toBeNull();
   });
 });

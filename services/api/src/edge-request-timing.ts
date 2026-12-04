@@ -39,6 +39,15 @@ export async function timeStage<T>(name: string, work: () => Promise<T> | T): Pr
   }
 }
 
+/**
+ * The caller's x-request-id when it is a plain, bounded token (the PWA sends a random UUID on
+ * every request), else null. The Edge handler echoes the same id on the response, so a slow
+ * request seen in the browser can be found in `edge_request_timing`.
+ */
+export function clientRequestId(value: string | null | undefined): string | null {
+  return typeof value === "string" && /^[A-Za-z0-9._:-]{8,128}$/u.test(value) ? value : null;
+}
+
 /** `Server-Timing` value: each stage, then `total` (whole request inside the domain routes). */
 export function serverTimingHeader(timing: RequestTiming, now = performance.now()): string {
   const entries = [...timing.stages].map(([name, ms]) => `${name};dur=${ms.toFixed(1)}`);

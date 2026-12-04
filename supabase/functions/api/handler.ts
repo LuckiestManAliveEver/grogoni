@@ -15,7 +15,15 @@ export function createHandler({
 }: Dependencies) {
   return async (request: Request): Promise<Response> => {
     const startedAt = performance.now();
-    const response = await handle(request);
+    // The client's own request id when it sent a well-formed one (the PWA always does), so a
+    // client beacon, this response and the server's log lines can be joined for one request.
+    const requestId = correlationRequestId(request.headers.get("x-request-id"));
+    const response = await handle(request, requestId);
+    try {
+      if (!response.headers.has("x-request-id")) response.headers.set("x-request-id", requestId);
+    } catch {
+      // Immutable headers: leave them as they are.
+    }
     // Whole-function time, so callers can tell server time from network time. Domain routes add
     // their own stages (services/api/src/edge-request-timing.ts) to the same header.
     try {
@@ -28,7 +36,7 @@ export function createHandler({
     }
     return response;
   };
-  async function handle(request: Request): Promise<Response> {
+  async function handle(request: Request, requestId: string): Promise<Response> {
     const headers = new Headers({
       "Content-Type": "application/json",
       "Cache-Control": "no-store"
@@ -99,14 +107,21 @@ export function createHandler({
       try {
         const result = await applicationRoutes(request, path);
         if (result) {
+          // A route's own Cache-Control stands only for public, cookie-free answers (marketplace
+          // ads, the marketplace agent descriptor, product media). Everything else is no-store,
+          // so no private answer can ever be kept by a browser or shared cache.
+          const keepCacheControl =
+            path.startsWith("/public/") &&
+            result.headers.has("cache-control") &&
+            !result.headers.has("set-cookie");
           for (const [name, value] of headers) {
             if (name === "content-type" && result.headers.has(name)) continue;
+            if (name === "cache-control" && keepCacheControl) continue;
             result.headers.set(name, value);
           }
           return result;
         }
       } catch (error) {
-        const requestId = crypto.randomUUID();
         console.error(
           JSON.stringify({
             event: "edge_route_failed",
@@ -140,4 +155,11 @@ export function createHandler({
     }
     return Response.json({ code: "route_not_found" }, { status: 404, headers });
   }
+}
+
+const requestIdPattern = /^[A-Za-z0-9._:-]{8,128}$/u;
+
+/** A caller's x-request-id when it is a plain, bounded token; otherwise a fresh random id. */
+export function correlationRequestId(value: string | null): string {
+  return value !== null && requestIdPattern.test(value) ? value : crypto.randomUUID();
 }
