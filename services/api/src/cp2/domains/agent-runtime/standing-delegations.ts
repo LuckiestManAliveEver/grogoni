@@ -2,6 +2,7 @@ import type {
   AgentInstructions,
   AgentStandingDelegation,
   RuntimeApprovalReason,
+  RuntimePlannedAction,
   RuntimeToolName
 } from "@grogoni/shared-types";
 import { Cp2Error } from "../../cp2-error.js";
@@ -274,4 +275,23 @@ export function runtimeApprovalReasonSentence(reason: RuntimeApprovalReason): st
       return `This is above the limit for doing it without asking (${limits.join(" and ")}).`;
     }
   }
+}
+
+/**
+ * Records on a plan that waits for a person why it waits (`approvalReason`). `gate` is the same
+ * input the planner gives `intrinsicConfirmationOnly`. A plan that runs on its own is left as is.
+ */
+export function explainApproval(
+  plan: RuntimePlannedAction,
+  instructions: Pick<AgentInstructions, "standingDelegations">,
+  gate: Parameters<typeof intrinsicConfirmationOnly>[0],
+  now: Date
+): void {
+  if (plan.status !== "needs_confirmation") return;
+  plan.approvalReason = runtimeApprovalReason(
+    instructions,
+    plan.toolName,
+    intrinsicConfirmationOnly(gate),
+    now
+  );
 }
