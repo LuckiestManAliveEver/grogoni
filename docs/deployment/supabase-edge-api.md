@@ -52,13 +52,25 @@ local environment. Do not substitute the deployment token for a browser API key.
 Verified live: `/health/live` returns 200, `/health/db` returns 200 with
 `database.provider=neon` and `database.ok=true`.
 
-With the Supabase access token and existing Neon `DATABASE_URL` in the ignored root environment
-files, run `pnpm deploy:api:supabase` to deploy and verify, or `pnpm health:api:supabase`
+With the Supabase access token, the existing Neon `DATABASE_URL` and a voice call rollout choice
+in the ignored root environment files, run `pnpm deploy:api:supabase` to deploy and verify, or `pnpm health:api:supabase`
 to repeat the live read-only health checks without deploying. Deployment uploads through the
 Supabase CLI (`supabase functions deploy --use-docker`), so it needs the CLI on `PATH` (or
 `SUPABASE_CLI=/path/to/supabase`) and a running Docker daemon; see "Upload size budget" below. Deployment sets the
 `DATABASE_URL` and `WEB_ORIGINS` secrets in the Supabase project. Both are project-wide
 secrets, so other functions should not use these names for unrelated configuration.
+
+**Required: who is offered voice calls.** Every deployment needs `VOICE_CALL_ROLLOUT` set to `off`,
+a percentage such as `5%`, or `on` (docs/integrations/voice.md, "Who is offered calls"). Without
+it the script stops before building or uploading anything, so a deployment never turns calls on
+(or off) for everyone by omission. The value is sent to the function as a secret, together with
+`VOICE_CALL_ACCOUNTS` (comma-separated test account ids) when that is set; an unset
+`VOICE_CALL_ACCOUNTS` keeps the function's existing value. The deployment log shows the choice
+and the number of test accounts, never their ids. For a first, staged release:
+
+```bash
+VOICE_CALL_ROLLOUT=off VOICE_CALL_ACCOUNTS=<test account ids> pnpm deploy:api:supabase
+```
 
 Native session routes: `GET /session`, `GET /auth/session`, `GET /api/auth/session`,
 and `POST /logout`, `POST /auth/logout`, `POST /api/auth/logout`.

@@ -4,6 +4,7 @@ import { Blob } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import { edgeApiUploadFiles } from "./edge-api-upload.mjs";
 import { deployWithSupabaseCli, readUploadMethod } from "./supabase-cli-deploy.mjs";
+import { describeVoiceCallRollout, voiceCallDeploySecrets } from "./voice-call-deploy-settings.mjs";
 
 const projectRef = "gnmndzsughifhboqvsgd";
 const slug = process.argv.find((arg) => arg.startsWith("--slug="))?.slice(7) ?? "api";
@@ -28,6 +29,9 @@ async function management(path, options = {}) {
 }
 
 if (process.argv.includes("--deploy")) {
+  // Required, explicit choices first: nothing is built, uploaded or changed until they are made.
+  const voiceCallSecrets = voiceCallDeploySecrets(process.env);
+  console.log(JSON.stringify(describeVoiceCallRollout(voiceCallSecrets)));
   execFileSync(process.execPath, ["scripts/build-supabase-domain.mjs"], { stdio: "inherit" });
   const databaseUrl = process.env.DATABASE_URL?.trim();
   if (!databaseUrl) throw new Error("DATABASE_URL is required.");
@@ -49,6 +53,7 @@ if (process.argv.includes("--deploy")) {
       { name: "WEB_PUBLIC_URL", value: "https://grogoni.com" },
       { name: "WEBAUTHN_RP_ID", value: "grogoni.com" },
       { name: "WEBAUTHN_EXPECTED_ORIGINS", value: "https://grogoni.com,https://www.grogoni.com" },
+      ...voiceCallSecrets,
       {
         name: "WEB_ORIGINS",
         value: [
