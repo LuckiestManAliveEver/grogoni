@@ -4,6 +4,35 @@ import type { EdgeRouteInventoryEntry } from "./edge-route-inventory.js";
 
 export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "POST", path: "/v1/chat/images/read", websocket: false },
+  { method: "GET", path: "/v1/sms-gateway/status", websocket: false },
+  { method: "HEAD", path: "/v1/sms-gateway/status", websocket: false },
+  { method: "POST", path: "/v1/sms-gateway/connections", websocket: false },
+  { method: "POST", path: "/v1/sms-gateway/pairings/:pairingId/poll", websocket: false },
+  { method: "POST", path: "/v1/sms-gateway/pairings/:pairingId/code", websocket: false },
+  { method: "PATCH", path: "/v1/sms-gateway/connection/preferences", websocket: false },
+  {
+    method: "PUT",
+    path: "/v1/sms-gateway/connection/devices/:deviceId/preferred",
+    websocket: false
+  },
+  {
+    method: "PUT",
+    path: "/v1/sms-gateway/connection/devices/:deviceId/sims/:simNumber",
+    websocket: false
+  },
+  { method: "POST", path: "/v1/sms-gateway/connection/rotate", websocket: false },
+  { method: "DELETE", path: "/v1/sms-gateway/connection", websocket: false },
+  { method: "POST", path: "/v1/sms-gateway/connection/agent-stop", websocket: false },
+  { method: "GET", path: "/v1/sms-gateway/agent-grants", websocket: false },
+  { method: "HEAD", path: "/v1/sms-gateway/agent-grants", websocket: false },
+  { method: "POST", path: "/v1/sms-gateway/agent-grants", websocket: false },
+  { method: "DELETE", path: "/v1/sms-gateway/agent-grants/:grantId", websocket: false },
+  { method: "POST", path: "/v1/sms-gateway/dispatches/:dispatchId/cancel", websocket: false },
+  { method: "POST", path: "/v1/sms-gateway/dispatches/:dispatchId/resolve", websocket: false },
+  { method: "GET", path: "/v1/sms-gateway/metrics", websocket: false },
+  { method: "HEAD", path: "/v1/sms-gateway/metrics", websocket: false },
+  { method: "GET", path: "/v1/sms-gateway/audit", websocket: false },
+  { method: "HEAD", path: "/v1/sms-gateway/audit", websocket: false },
   { method: "POST", path: "/v1/voice/transcribe", websocket: false },
   { method: "POST", path: "/v1/voice/speak", websocket: false },
   { method: "POST", path: "/v1/voice/status", websocket: false },
@@ -1521,5 +1550,6 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "HEAD", path: "/mcp", websocket: false },
   { method: "DELETE", path: "/mcp", websocket: false },
   { method: "POST", path: "/mcp", websocket: false },
+  { method: "POST", path: "/v1/sms-gateway/webhooks/:token", websocket: false },
   { method: "POST", path: "/v1/webhooks/channels/:provider", websocket: false }
 ];

@@ -363,8 +363,16 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
     });
   });
   registerChatImageRoutes(app, store);
-  const smsGateway = options.smsGateway ?? createSmsGatewayServiceFromEnvironment();
-  store.attachSmsCompanion(smsGateway);
+  // The Android SMS Gateway companion needs a long-lived process: a readiness cache, a
+  // Postgres outbox and interval dispatch/retention runners (services/api/src/index.ts). The
+  // Edge runtime (per-request stores, see attachmentCipherPerRequest) has none of these yet, so
+  // there the companion reports itself off and native_sms keeps using the Android device queue.
+  // Route registration must not touch the store on Edge: it is a proxy outside a request.
+  const smsCompanionServed = options.attachmentCipherPerRequest !== true;
+  const smsGateway = smsCompanionServed
+    ? (options.smsGateway ?? createSmsGatewayServiceFromEnvironment())
+    : createSmsGatewayServiceFromEnvironment({ environment: {} });
+  if (smsCompanionServed) store.attachSmsCompanion(smsGateway);
   registerSmsGatewayRoutes(app, store, smsGateway);
   // Read once at registration: invalid voice configuration stops the Node API at startup.
   const voiceServices = options.voiceServices ?? createVoiceServices(process.env);

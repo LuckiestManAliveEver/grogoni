@@ -286,11 +286,33 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "PUT /v1/platform/ai/policy",
   "PUT /v1/platform/model-catalog/:modelId",
   "PUT /v1/shop-system/catalogue",
-  "PUT /v1/skills/:skillId"
+  "PUT /v1/skills/:skillId",
+  // SMS companion: revoking an agent grant, stopping agent sends, cancelling a queued SMS and the gateway's signed
+  // (session-less) webhook only narrow what is sent.
+  "DELETE /v1/sms-gateway/agent-grants/:grantId",
+  "POST /v1/sms-gateway/connection/agent-stop",
+  "POST /v1/sms-gateway/dispatches/:dispatchId/cancel",
+  "POST /v1/sms-gateway/webhooks/:token"
 ]);
 
 /** Write routes refused during probation, and why. Kept so each refusal is a decision. */
 export const probationRefusedWrites: Readonly<Record<string, string>> = {
+  "POST /v1/sms-gateway/connections": "links a phone that sends SMS from the shop's SIM",
+  "POST /v1/sms-gateway/pairings/:pairingId/code":
+    "links a phone that sends SMS from the shop's SIM",
+  "POST /v1/sms-gateway/pairings/:pairingId/poll":
+    "links a phone that sends SMS from the shop's SIM",
+  "POST /v1/sms-gateway/connection/rotate": "replaces the SMS gateway credentials",
+  "DELETE /v1/sms-gateway/connection": "removes the shop's SMS phone",
+  "PATCH /v1/sms-gateway/connection/preferences":
+    "turns on incoming SMS sync or widens SMS sending",
+  "PUT /v1/sms-gateway/connection/devices/:deviceId/preferred":
+    "changes which phone sends the shop's SMS",
+  "PUT /v1/sms-gateway/connection/devices/:deviceId/sims/:simNumber":
+    "changes which SIM sends the shop's SMS",
+  "POST /v1/sms-gateway/agent-grants": "gives an agent authority to send SMS",
+  "POST /v1/sms-gateway/dispatches/:dispatchId/resolve":
+    "can resend an SMS that may already have gone out",
   "POST /v1/inference/owner-node/jobs": "routes the shop's inference to an owner node",
   "POST /v1/staff-invitations/:invitationId/accept": "joins this account to another business",
   "POST /network/routes/:routeId/approve": "lasting B2B access",

@@ -92,9 +92,8 @@ export function smsGatewayCardView(status: SmsGatewayStatusSummary | null): SmsG
     return {
       state: "unavailable",
       tone: "neutral",
-      title: "SMS from Grogoni is coming soon",
-      detail:
-        "Until then, “Send as SMS” opens your phone's own SMS app after you review the message.",
+      title: "SMS sending from Grogoni is off",
+      detail: "“Send as SMS” opens your phone's own SMS app after you review the message.",
       action: null
     };
   }
