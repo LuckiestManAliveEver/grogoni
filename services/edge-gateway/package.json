@@ -9,6 +9,7 @@
     "deploy:staging": "npx --yes wrangler@4 deploy --env staging",
     "deploy:canary": "npx --yes wrangler@4 deploy --env canary",
     "deploy:production": "npx --yes wrangler@4 deploy --env production",
-    "dev": "npx --yes wrangler@4 dev --env staging"
+    "dev": "npx --yes wrangler@4 dev --env staging",
+    "deploy:canary-edge": "npx --yes wrangler@4 deploy --env canary-edge"
   }
 }
