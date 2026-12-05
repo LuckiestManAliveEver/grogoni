@@ -229,6 +229,12 @@ import {
 } from "./domains/network/shared.js";
 import { MessagingDomain } from "./domains/messaging/store.js";
 import {
+  smsCompanionDeletionProcessorId,
+  smsErasureReference,
+  type SmsErasureResult,
+  type SmsGatewayService
+} from "../messaging/sms-gateway/service.js";
+import {
   requirePublicStorefrontBusiness,
   type ChannelIdentityLinkGrantRecord,
   type ConnectedMailboxOAuthSessionRecord,
@@ -1101,6 +1107,8 @@ export interface AccountDeletionSubject {
 
 export interface AccountDeletionProcessorInput {
   requestId: string;
+  /** For processors that hold data keyed by the Grogoni account, such as the SMS companion. */
+  accountId: string;
   subjects: AccountDeletionSubject[];
 }
 
@@ -5176,7 +5184,61 @@ export class Cp2Store {
   attachSmsCompanion(
     ...args: Parameters<MessagingDomain["attachSmsCompanion"]>
   ): ReturnType<MessagingDomain["attachSmsCompanion"]> {
+    this.smsCompanion = args[0];
     return this.messagingDomain.attachSmsCompanion(...args);
+  }
+
+  /** Held for purges: SMS companion rows live outside the CP2 snapshot and need their own erase. */
+  private smsCompanion: SmsGatewayService | undefined;
+
+  /**
+   * Configured processors plus the attached SMS companion. The companion runs as a processor so a
+   * failed erase leaves the request PARTIALLY_FAILED and is retried, and the deletion proof carries
+   * its receipt like any other data holder's.
+   */
+  private accountDeletionProcessorsInUse(now: Date): AccountDeletionProcessor[] {
+    const configured = this.options.accountDeletionProcessors ?? [];
+    const companion = this.smsCompanion;
+    if (companion === undefined) return configured;
+    return [
+      ...configured,
+      {
+        id: smsCompanionDeletionProcessorId,
+        // Throws SmsErasurePendingError while a gateway cannot be cleaned up yet, which keeps the
+        // request PARTIALLY_FAILED with all local data until a later run succeeds.
+        deleteAccount: async ({ accountId, requestId }) => {
+          const erased = await companion.eraseAccount(accountId, now, { tallyKey: requestId });
+          return { externalReference: smsErasureReference(erased) };
+        }
+      }
+    ];
+  }
+
+  /**
+   * Erases SMS companion data for every purged shop. A shop purge only changes the snapshot, so
+   * this runs after it and covers all PURGED shops each time: idempotent, and a run that failed
+   * is caught up by the next one. Returns null when no companion is attached.
+   */
+  /**
+   * Starts one purge run's shared time budget for SMS gateway calls (see
+   * SmsGatewayService.beginErasureRun), so the shop sweep and every account purge in the run
+   * together hold the store lock for a bounded time. Runners call it before purging.
+   */
+  beginSmsErasureRun(): void {
+    this.smsCompanion?.beginErasureRun();
+  }
+
+  endSmsErasureRun(): void {
+    this.smsCompanion?.endErasureRun();
+  }
+
+  async purgeSmsCompanionDataForPurgedShops(now = new Date()): Promise<SmsErasureResult | null> {
+    const companion = this.smsCompanion;
+    if (companion === undefined) return null;
+    const purged = [...this.accountDeletionRequests.values()]
+      .filter((request) => request.status === "PURGED")
+      .map((request) => request.businessId);
+    return companion.eraseBusinesses(purged, now);
   }
 
   /**
@@ -11094,18 +11156,28 @@ export class Cp2Store {
         (existingProof?.processorReceipts ?? []).map((receipt) => [receipt.processorId, receipt])
       );
 
-      for (const processor of this.options.accountDeletionProcessors ?? []) {
+      for (const processor of this.accountDeletionProcessorsInUse(now)) {
         const previous = receipts.get(processor.id);
-        if (previous?.status === "completed") continue;
+        const isSms = processor.id === smsCompanionDeletionProcessorId;
+        // The SMS companion runs on every attempt, even after a completed one: between attempts
+        // the account can sign in again and pair a new phone, whose rows must go too. It is
+        // idempotent and calls no gateway when nothing is left.
+        if (previous?.status === "completed" && !isSms) continue;
 
         try {
-          const result = await processor.deleteAccount({ requestId: request.id, subjects });
+          const result = await processor.deleteAccount({
+            requestId: request.id,
+            accountId: request.accountId,
+            subjects
+          });
           receipts.set(processor.id, {
             processorId: processor.id,
             status: "completed",
             attempts: (previous?.attempts ?? 0) + 1,
             lastAttemptedAt: now.toISOString(),
             completedAt: now.toISOString(),
+            // The SMS reference is already the running total across attempts (a durable tally
+            // kept with the deletes), so it never shows less than earlier attempts erased.
             externalReference: result.externalReference,
             errorCode: null
           });
@@ -11116,7 +11188,7 @@ export class Cp2Store {
             attempts: (previous?.attempts ?? 0) + 1,
             lastAttemptedAt: now.toISOString(),
             completedAt: null,
-            externalReference: null,
+            externalReference: isSms ? (previous?.externalReference ?? null) : null,
             errorCode: "processor_deletion_failed"
           });
         }

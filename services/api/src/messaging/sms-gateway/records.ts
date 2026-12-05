@@ -35,6 +35,14 @@ export interface SmsGatewayConnectionRecord {
   limits: SmsUsageLimits;
   agentDispatchStoppedAt: string | null;
   suspendedAt: string | null;
+  /**
+   * Set when an account or shop purge could not yet release this connection at the gateway. The
+   * connection is then suspended with a rotated webhook token, and kept (credentials included) so
+   * the next purge can retry the upstream cleanup until it succeeds or the give-up window passes.
+   */
+  erasurePendingSince?: string | null;
+  /** Set on revoke when the gateway cleanup did not complete; reported by a later purge. */
+  upstreamReleasePending?: boolean;
   createdByUserId: string;
   createdAt: string;
   updatedAt: string;

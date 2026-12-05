@@ -44,6 +44,7 @@ describe("CP27 complete account purge", () => {
     expect(calls).toEqual([
       {
         requestId: deletion.id,
+        accountId: seeded.accountId,
         subjects: [
           { provider: "primary_email", subject: "owner@example.test" },
           { provider: "google", subject: "google-owner-123" },
@@ -154,6 +155,7 @@ describe("CP27 complete account purge", () => {
     await expect(
       processor.deleteAccount({
         requestId: "request-123",
+        accountId: "account-1",
         subjects: [{ provider: "primary_phone", subject: "+254700000001" }]
       })
     ).resolves.toEqual({ externalReference: "identity-delete-456" });
@@ -272,6 +274,7 @@ describe("CP27 Brevo deletion processor", () => {
 
     const result = await processor.deleteAccount({
       requestId: "request-1",
+      accountId: "account-1",
       subjects: [
         { provider: "primary_email", subject: "Owner+Shop@Example.test" },
         { provider: "google", subject: "google-owner-123" }
@@ -303,6 +306,7 @@ describe("CP27 Brevo deletion processor", () => {
     await expect(
       processor.deleteAccount({
         requestId: "request-2",
+        accountId: "account-1",
         subjects: [{ provider: "primary_phone", subject: "+254700000001" }]
       })
     ).resolves.toEqual({ externalReference: "brevo:emails-0:logs-0:contacts-0" });
@@ -320,6 +324,7 @@ describe("CP27 Brevo deletion processor", () => {
     const processor = createBrevoDeletionProcessor({ id: "brevo", apiKey: "k" });
     const attempt = processor.deleteAccount({
       requestId: "request-3",
+      accountId: "account-1",
       subjects: [{ provider: "primary_email", subject: "owner@example.test" }]
     });
     await expect(attempt).rejects.toThrow(message);

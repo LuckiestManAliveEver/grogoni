@@ -71,10 +71,35 @@ export const edgeJobDefinitions: Record<string, EdgeJobDefinition> = {
     schedule: "0 3 * * *",
     enabled: (environment) => environment.ENABLE_ACCOUNT_DELETION_RUNNER === "true",
     needsStore: true,
-    run: async ({ store, now }) => ({
-      shopsPurged: store.purgeExpiredShopDeletions(now),
-      accounts: await store.purgeExpiredAccountDeletions(now)
-    })
+    run: async ({ store, client, now, environment }) => {
+      // SMS companion rows sit outside the snapshot. Erase them in this job's transaction, with a
+      // Postgres-backed service even while SMS is switched off: rows may predate the switch.
+      const { createEdgeSmsErasureService } = await import("./edge-store-dependencies.js");
+      store.attachSmsCompanion(createEdgeSmsErasureService(transactionPool(client), environment));
+      store.beginSmsErasureRun();
+      try {
+        const shopsPurged = store.purgeExpiredShopDeletions(now);
+        // The erasure runs in its own savepoint, so a failure leaves this transaction usable; it
+        // must not hold back account purges, and the next run catches it up.
+        let smsShopErasure:
+          Awaited<ReturnType<typeof store.purgeSmsCompanionDataForPurgedShops>> | "failed";
+        try {
+          smsShopErasure = await store.purgeSmsCompanionDataForPurgedShops(now);
+        } catch (error) {
+          smsShopErasure = "failed";
+          console.error("account_deletion_purge: SMS erasure for purged shops failed", {
+            error: error instanceof Error ? error.message : String(error)
+          });
+        }
+        return {
+          shopsPurged,
+          smsShopErasure,
+          accounts: await store.purgeExpiredAccountDeletions(now)
+        };
+      } finally {
+        store.endSmsErasureRun();
+      }
+    }
   },
   agent_owner_correction_retention: {
     schedule: "10 3 * * *",

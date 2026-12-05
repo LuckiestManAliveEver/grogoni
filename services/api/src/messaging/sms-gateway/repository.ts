@@ -18,6 +18,21 @@ export const claimableSmsStates: ReadonlySet<SmsDeliveryState> = new Set([
   "sent"
 ]);
 
+/**
+ * Whose SMS companion data to erase when an account or shop is purged. `accountId` covers every
+ * row the account owns; `businessIds` covers connections bound to those shops and any outbox,
+ * grant or audit row recorded for them, whichever account owns it.
+ */
+export type SmsErasureScope = { accountId: string } | { businessIds: string[] };
+
+/** Rows removed per table. Devices, pairings and delivery events go with their connection. */
+export interface SmsErasureCounts {
+  connections: number;
+  dispatches: number;
+  grants: number;
+  auditEvents: number;
+}
+
 export interface SmsDispatchCountFilter {
   accountId?: string;
   businessId?: string;
@@ -40,6 +55,26 @@ export interface SmsGatewayRepository {
   findActiveConnection(accountId: string): Promise<SmsGatewayConnectionRecord | null>;
   findConnectionByWebhookTokenHash(hash: string): Promise<SmsGatewayConnectionRecord | null>;
   listActiveConnections(): Promise<SmsGatewayConnectionRecord[]>;
+  /** Every connection inside an erasure scope, revoked ones included, for upstream cleanup. */
+  listConnectionsInScope(scope: SmsErasureScope): Promise<SmsGatewayConnectionRecord[]>;
+  /**
+   * Permanently deletes every companion row in the scope, revoked connections included, in one
+   * transaction, plus the delivery events of erased outbox rows. Idempotent: a second call finds
+   * nothing and returns zeros.
+   */
+  eraseScope(scope: SmsErasureScope): Promise<SmsErasureCounts>;
+  /**
+   * Runs `work` against a repository bound to one transaction (a savepoint inside an outer
+   * transaction, as on Edge), so a failing statement rolls back only this work instead of
+   * aborting the caller's transaction. In memory it simply runs `work`.
+   */
+  inTransaction<T>(work: (repository: SmsGatewayRepository) => Promise<T>): Promise<T>;
+  /**
+   * Adds `counts` to the running erasure tally kept under `key` (a deletion request id) and
+   * returns the new total. Called in the erasure's transaction, so the tally is durable exactly
+   * when the deletes are.
+   */
+  addErasureTally(key: string, counts: Record<string, number>): Promise<Record<string, number>>;
 
   replaceDevices(connectionId: string, devices: SmsGatewayDeviceRecord[]): Promise<void>;
   listDevices(connectionId: string): Promise<SmsGatewayDeviceRecord[]>;
@@ -93,7 +128,16 @@ export function createInMemorySmsGatewayRepository(): SmsGatewayRepository {
   const audit: SmsAuditRecord[] = [];
   const copy = <T>(value: T): T => structuredClone(value);
 
-  return {
+  const tallies = new Map<string, Record<string, number>>();
+  const repository: SmsGatewayRepository = {
+    async inTransaction(work) {
+      return work(repository);
+    },
+    async addErasureTally(key, counts) {
+      const total = addCounts(tallies.get(key) ?? {}, counts);
+      tallies.set(key, total);
+      return { ...total };
+    },
     async insertConnection(record) {
       if ([...connections.values()].some((c) => c.accountId === record.accountId && !c.revokedAt)) {
         throw new Error("sms_gateway_connection_exists");
@@ -121,6 +165,54 @@ export function createInMemorySmsGatewayRepository(): SmsGatewayRepository {
     },
     async listActiveConnections() {
       return [...connections.values()].filter((c) => c.revokedAt === null).map(copy);
+    },
+    async listConnectionsInScope(scope) {
+      return [...connections.values()].filter((c) => connectionInScope(c, scope)).map(copy);
+    },
+    async eraseScope(scope) {
+      const counts: SmsErasureCounts = { connections: 0, dispatches: 0, grants: 0, auditEvents: 0 };
+      const accountId = "accountId" in scope ? scope.accountId : null;
+      const businesses = "businessIds" in scope ? new Set(scope.businessIds) : null;
+      const owned = (row: { accountId: string; businessId: string | null }) =>
+        accountId !== null
+          ? row.accountId === accountId
+          : row.businessId !== null && businesses!.has(row.businessId);
+      const erased = new Set(
+        [...connections.values()].filter((c) => connectionInScope(c, scope)).map((c) => c.id)
+      );
+      for (const id of erased) {
+        connections.delete(id);
+        devices.delete(id);
+        counts.connections += 1;
+      }
+      for (const [id, row] of pairings)
+        if (erased.has(row.connectionId) || row.accountId === accountId) pairings.delete(id);
+      const erasedDispatches = new Set<string>();
+      for (const [id, row] of dispatches)
+        if (erased.has(row.connectionId) || owned(row)) {
+          dispatches.delete(id);
+          erasedDispatches.add(id);
+          counts.dispatches += 1;
+        }
+      for (const [id, row] of events)
+        if (
+          erased.has(row.connectionId) ||
+          (row.outboxId !== null && erasedDispatches.has(row.outboxId))
+        )
+          events.delete(id);
+      for (const [id, row] of grants)
+        if (erased.has(row.connectionId) || owned(row)) {
+          grants.delete(id);
+          counts.grants += 1;
+        }
+      for (let index = audit.length - 1; index >= 0; index -= 1) {
+        const row = audit[index]!;
+        if ((row.connectionId !== null && erased.has(row.connectionId)) || owned(row)) {
+          audit.splice(index, 1);
+          counts.auditEvents += 1;
+        }
+      }
+      return counts;
     },
     async replaceDevices(connectionId, records) {
       devices.set(connectionId, copy(records));
@@ -244,4 +336,25 @@ export function createInMemorySmsGatewayRepository(): SmsGatewayRepository {
         .map(copy);
     }
   };
+  return repository;
+}
+
+function connectionInScope(
+  connection: Pick<SmsGatewayConnectionRecord, "accountId" | "businessId">,
+  scope: SmsErasureScope
+): boolean {
+  return "accountId" in scope
+    ? connection.accountId === scope.accountId
+    : connection.businessId !== null && scope.businessIds.includes(connection.businessId);
+}
+
+/** Adds two count records key by key; a key on either side is kept. */
+export function addCounts(
+  left: Record<string, number>,
+  right: Record<string, number>
+): Record<string, number> {
+  const total: Record<string, number> = {};
+  for (const [key, value] of [...Object.entries(left), ...Object.entries(right)])
+    if (Number.isFinite(value)) total[key] = (total[key] ?? 0) + value;
+  return total;
 }

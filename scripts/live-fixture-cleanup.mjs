@@ -68,6 +68,32 @@ export async function deleteLiveFixtureAccounts(client, { accountIds, businessId
     ];
     deletions.push(`delete from ${table} where (${conditions.join(" or ")});`);
   }
+  // SMS companion tables (migration 147) are not cp2_* tables. Children first, then connections,
+  // whose devices and delivery events cascade. Skipped where the migration is absent.
+  deletions.push(`do $sms$ begin
+    if to_regclass('sms_gateway_connections') is not null then
+      delete from sms_delivery_events where outbox_id in (
+        select id::text from sms_dispatch_outbox
+        where account_id in (select id from grogoni_edge_smoke_ids where kind = 'account')
+          or business_id in (select id from grogoni_edge_smoke_ids where kind = 'business'));
+      ${[
+        "sms_dispatch_outbox",
+        "sms_agent_grants",
+        "sms_gateway_audit_events",
+        "sms_gateway_pairing_sessions",
+        "sms_gateway_connections"
+      ]
+        .map(
+          (table) =>
+            `delete from ${table} where account_id in (select id from grogoni_edge_smoke_ids where kind = 'account')${
+              table === "sms_gateway_pairing_sessions"
+                ? ""
+                : " or business_id in (select id from grogoni_edge_smoke_ids where kind = 'business')"
+            };`
+        )
+        .join("\n      ")}
+    end if;
+  end $sms$;`);
   for (const table of ["products", "customers", "business_memberships", "businesses"])
     deletions.push(
       `delete from ${table} where ${table === "businesses" ? "id" : "business_id"} in (select id::uuid from grogoni_edge_smoke_ids where kind = 'business');`

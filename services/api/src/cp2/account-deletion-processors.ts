@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { AccountDeletionProcessor, AccountDeletionSubject } from "./store.js";
+import { smsCompanionDeletionProcessorId } from "../messaging/sms-gateway/service.js";
 
 interface WebhookProcessorConfig {
   id: string;
@@ -182,6 +183,10 @@ function parseProcessorConfig(value: unknown, index: number): ProcessorConfig {
   const id = record.id;
   if (typeof id !== "string" || !/^[a-z][a-z0-9_-]{1,63}$/.test(id)) {
     throw new Error(`Deletion processor at index ${index} has an invalid id.`);
+  }
+  // A configured processor with this id would shadow the built-in SMS erasure's receipt.
+  if (id === smsCompanionDeletionProcessorId) {
+    throw new Error(`Deletion processor id ${id} is reserved for the SMS gateway companion.`);
   }
   if ("type" in record) {
     if (record.type !== "brevo") throw new Error(`Deletion processor ${id} has an unknown type.`);

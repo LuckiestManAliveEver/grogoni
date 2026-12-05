@@ -746,7 +746,9 @@ if (process.env.ENABLE_ACCOUNT_DELETION_RUNNER === "true") {
     store: cp2Store,
     timeScheduledJob: metrics.timeScheduledJob,
     onResult: (result) => app.log.info({ result }, "Account deletion purge completed."),
-    onError: (error) => app.log.error({ error }, "Account deletion purge failed.")
+    onError: (error) => app.log.error({ error }, "Account deletion purge failed."),
+    onSmsShopErasureError: (error) =>
+      app.log.error({ error }, "SMS erasure for purged shops failed; account purges still ran.")
   });
 }
 
