@@ -1,9 +1,34 @@
 # Android SMS Gateway companion: deployment
 
-Nothing here has been provisioned. The private gateway server and its database are new
+No private server has been provisioned. The private gateway server and its database are new
 infrastructure and need the owner's approval and a cost sign-off before anyone creates them.
 Neon and Supabase stay as they are. The gateway cannot use them, because it supports only
 MySQL/MariaDB.
+
+## Production state
+
+Since 2026-12-05, production (Supabase Edge) runs **cloud mode** at the owner's request. Migration
+147 is applied, and these Edge Function secrets are set:
+
+| Secret                                                                                                                                                                                 | Value                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `SMS_GATEWAY_ENABLED`, `SMS_GATEWAY_CLOUD_MODE_ENABLED`, `SMS_BACKGROUND_DISPATCH_ENABLED`, `SMS_INCOMING_SYNC_ENABLED`, `SMS_AGENT_DISPATCH_ENABLED`, `SMS_EXTERNAL_FALLBACK_ENABLED` | `true`                    |
+| `SMS_GATEWAY_PRIVATE_MODE_ENABLED`                                                                                                                                                     | `false`                   |
+| `SMS_GATEWAY_PUBLIC_API_URL`                                                                                                                                                           | `https://grogoni.com/api` |
+
+Gateway credentials and stored text are encrypted with a dedicated `SMS_GATEWAY_CREDENTIAL_KEY`,
+set as an Edge secret and as the GitHub Actions secret of the same name, which the scheduled
+purge jobs need to clean up at the gateway before erasing. It was introduced before any phone
+was connected, so nothing was ever sealed with the `AUTH_TOKEN_ENCRYPTION_KEY` fallback. Rotating
+it makes existing connections unreadable: owners would have to reconnect. Supabase Cron runs `sms_gateway_dispatch` every 15 s and
+`sms_gateway_retention` at :35.
+
+- **Changing these values.** `pnpm deploy:api:supabase` neither sets nor clears `SMS_*` secrets, so
+  change them through the Supabase secrets API or dashboard. A deploy keeps them as they are.
+- **Incoming sync and agent sending.** They were turned on before the physical-device tests in
+  [testing.md](testing.md) ran. That was the owner's decision, which departs from the rollout order
+  in [operations.md](operations.md). Each shop still opts in to incoming sync, and agents still
+  need a grant per shop.
 
 ## Modes
 
