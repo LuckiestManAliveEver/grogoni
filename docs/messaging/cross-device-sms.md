@@ -9,17 +9,32 @@ manual carrier sending, SIM selection, and runtime eligibility checks. The iOS s
 compiled, signed, or tested on a device. See `apps/ios/README.md` for its access and SMS-only limits.
 It does not import pre-existing Apple Messages history.
 
+## Sending inside Grogoni with a companion phone
+
+A shop can connect an Android phone running the open-source Android SMS Gateway app as a
+**native companion** (Settings → Native companions). Then "Send as SMS" in the PWA, on any
+device, goes through Grogoni's backend, and that phone sends it from its SIM in the background.
+The user never leaves Grogoni, delivery states come from the phone and carrier reports, and
+incoming SMS can be synced (off by default). See
+[android-sms-gateway/architecture.md](android-sms-gateway/architecture.md).
+
+The web app no longer opens the `sms:` handler on its own. When no integrated route can send,
+it **offers** "Use my phone's SMS app" and keeps the draft. The handoff below happens only when
+the person picks that offer or the manual SMS option. Carrier SMS is not end-to-end encrypted.
+
+## Without a companion
+
 For the person using Grogoni, the available experience depends on the operating system:
 
 | Device                                                  | Current implementation                                                                                                                               |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Android native app                                      | Local recent-message list, manual SIM sending/replying, and optional backend sync.                                                                   |
 | iPhone/iPad web app                                     | Open the system SMS handler with the recipient; keep the message available to copy. Cellular SMS availability depends on the device or linked phone. |
-| Other browsers, tablets, and computers                  | Attempt the standard `sms:` handler, including connected-phone handlers; retain the recipient and text for manual use if unavailable.                |
+| Other browsers, tablets, and computers                  | When chosen, open the standard `sms:` handler, including connected-phone handlers; retain the recipient and text for manual use if unavailable.      |
 | Feature phones without a compatible Grogoni browser/app | Use the built-in SMS app directly to text the business. No Grogoni client is installed by this implementation.                                       |
 
-Browser identity does not prove that a device has an SMS handler. The web helper therefore attempts
-dispatch without an Android/mobile/desktop allowlist. It records only a handoff request, never
+Browser identity does not prove that a device has an SMS handler. Once the person chooses the
+manual route, the web helper attempts the handoff without an Android/mobile/desktop allowlist. It records only a handoff request, never
 proof of sending or delivery. Standard handlers receive an encoded RFC 5724 body; Apple browser
 links use the documented recipient-only format, with a visible copy fallback for message text.
 
@@ -37,4 +52,5 @@ References:
 
 - [SMS URI standard](https://datatracker.ietf.org/doc/html/rfc5724)
 - [Apple SMS links](https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/SMSLinks/SMSLinks.html)
+- [Android SMS Gateway](https://github.com/capcom6/android-sms-gateway)
 - [Apple carrier messaging framework](https://developer.apple.com/documentation/telephonymessagingkit)

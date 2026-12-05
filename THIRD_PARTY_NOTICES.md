@@ -86,3 +86,16 @@ original source headers, the license and pinned provenance are included in that 
   No source code from that project is included in Grogoni: reply versions
   (`docs/architecture/conversation-reply-versions.md`) are an independent implementation with a
   different data model.
+
+## Android SMS Gateway
+
+Grogoni integrates over HTTP with [Android SMS Gateway](https://github.com/capcom6/android-sms-gateway)
+(app v1.79.5) and its [server](https://github.com/android-sms-gateway/server) (v1.54.0), both
+licensed under the Apache License, Version 2.0. Grogoni does not include or redistribute their
+code, APK or images. The request and webhook formats in `services/api/src/messaging/sms-gateway/`
+and `tests/fixtures/fake-android-sms-gateway.ts` follow their public API documentation.
+
+Copyright the Android SMS Gateway authors. Licensed under the Apache License, Version 2.0; you may
+not use their software except in compliance with the License. You may obtain a copy at
+<https://www.apache.org/licenses/LICENSE-2.0>. Their software is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
