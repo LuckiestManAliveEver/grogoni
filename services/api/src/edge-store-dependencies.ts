@@ -16,6 +16,13 @@ import {
 import type { Pool } from "pg";
 import { createChannelGatewayFromEnvironment } from "./messaging/channel-gateway.js";
 import { createEmailMailboxProviderClient } from "./messaging/email-provider-client.js";
+import {
+  SmsGatewayService,
+  createPostgresSmsGatewayRepository,
+  createSmsGatewayServiceFromEnvironment,
+  readSmsGatewayConfig,
+  smsGatewayDatabaseFromPool
+} from "./messaging/sms-gateway/index.js";
 
 /** Invalid provider settings disable inference only; inbox and human delivery still start. */
 export function createEdgeModelRuntime(environment: NodeJS.ProcessEnv) {
@@ -137,4 +144,22 @@ export function createEdgeFulfillmentService(
  */
 export function readFulfillmentRetentionHours(environment: NodeJS.ProcessEnv = process.env) {
   return positiveIntegerFromEnv("FULFILLMENT_IDEMPOTENCY_RETENTION_HOURS", 24, environment);
+}
+
+/**
+ * The Android SMS Gateway companion for one Edge request or job. Its repository runs in the
+ * caller's transaction (transactionPool), so an outbox row commits or rolls back with the
+ * request's snapshot. With SMS_GATEWAY_ENABLED off it is a disabled service that touches no
+ * database. Production refuses an enabled companion without Postgres, like the Node API.
+ */
+export function createEdgeSmsGatewayService(
+  pool: Pool,
+  environment: NodeJS.ProcessEnv = process.env
+): SmsGatewayService {
+  const config = readSmsGatewayConfig(environment);
+  if (!config.enabled) return createSmsGatewayServiceFromEnvironment({ config });
+  return new SmsGatewayService({
+    config,
+    repository: createPostgresSmsGatewayRepository(smsGatewayDatabaseFromPool(pool))
+  });
 }

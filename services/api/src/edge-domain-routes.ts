@@ -113,6 +113,7 @@ import {
 } from "./cp2/edge-snapshot-scope.js";
 import {
   createEdgeFulfillmentService,
+  createEdgeSmsGatewayService,
   createEdgeStoreDependencies,
   readFulfillmentRetentionHours
 } from "./edge-store-dependencies.js";
@@ -340,6 +341,7 @@ interface SharedRouteContext {
   businessTaskStore: NonNullable<Cp2RouteOptions["businessTaskStore"]>;
   emailProvider: NonNullable<Cp2RouteOptions["emailProvider"]>;
   fulfillmentService: NonNullable<Cp2RouteOptions["fulfillmentService"]>;
+  smsGateway: NonNullable<Cp2RouteOptions["smsGateway"]>;
 }
 const sharedRouteContext = new AsyncLocalStorage<SharedRouteContext>();
 /** Internal header naming a request's route context (set by the injector, never by clients). */
@@ -463,6 +465,7 @@ export async function createEdgeDomainRoutes(
     emailProvider: context.emailProvider,
     ...(runtime.waitUntil === undefined ? {} : { waitUntil: runtime.waitUntil }),
     fulfillmentService: context.fulfillmentService,
+    smsGateway: context.smsGateway,
     webPublicUrl: process.env.WEB_PUBLIC_URL ?? "https://grogoni.com",
     realtimeAllowedOrigins: (process.env.WEB_ORIGINS ?? "https://grogoni.com").split(","),
     oauthAllowedRedirectOrigins: (process.env.WEB_ORIGINS ?? "https://grogoni.com").split(",")
@@ -496,7 +499,8 @@ export async function createEdgeDomainRoutes(
               : perRequest("inventoryTaskController"),
           businessTaskStore: perRequest("businessTaskStore"),
           emailProvider: perRequest("emailProvider"),
-          fulfillmentService: perRequest("fulfillmentService")
+          fulfillmentService: perRequest("fulfillmentService"),
+          smsGateway: perRequest("smsGateway")
         }),
         // Shared across requests, every injected request would count as 127.0.0.1; the Edge API's
         // database-backed limiter (supabase/functions/api/rate-limit.ts) enforces auth rates.
@@ -783,6 +787,9 @@ export async function createEdgeDomainRoutes(
         accountAiAssetStore: createPostgresAccountAiAssetStore(pool)
       });
       registerLinkedAttachmentCipher(store);
+      // The SMS companion for this request only, in this request's transaction.
+      const smsGateway = createEdgeSmsGatewayService(pool);
+      store.attachSmsCompanion(smsGateway);
       const snapshot = await timeStage("load", () => loadTransactionalCp2Snapshot(client, scope));
       let baseline = snapshot;
       let independentlyCommitted = false;
@@ -810,6 +817,10 @@ export async function createEdgeDomainRoutes(
         )
       );
       recordStage("hydrate", performance.now() - hydrateStartedAt);
+      // native_sms readiness for the shops in scope, read now rather than cached per isolate.
+      await smsGateway.refreshAccounts(
+        snapshot.businesses.flatMap((business) => store.shopOwnerAccountId(business.id) ?? [])
+      );
       // Loading fills message defaults; that alone must not count as this request's change.
       baseline = rebaseLoadNormalizedCollections(snapshot, store.snapshot(), [
         "conversationMessages"
@@ -951,7 +962,8 @@ export async function createEdgeDomainRoutes(
           }),
           ledger
         ),
-        fulfillmentService: fulfillment
+        fulfillmentService: fulfillment,
+        smsGateway
       };
       // Non-MCP requests use this isolate's shared route app, resolving the per-request objects
       // above through sharedRouteContext. MCP routes capture per-request protocol state when they

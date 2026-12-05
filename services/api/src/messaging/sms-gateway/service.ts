@@ -170,6 +170,27 @@ export class SmsGatewayService {
     }
   }
 
+  /**
+   * Loads the readiness cache for these accounts only, straight from the repository. The Edge
+   * runtime builds one service per request and calls this with the shop owners in the request's
+   * scope, so readiness is never stale across isolates. Does nothing while the companion is off.
+   */
+  async refreshAccounts(accountIds: Iterable<string>): Promise<void> {
+    if (!this.deps.config.enabled) return;
+    for (const accountId of new Set(accountIds)) {
+      const connection = await this.deps.repository.findActiveConnection(accountId);
+      if (connection === null) {
+        this.cache.delete(accountId);
+        continue;
+      }
+      this.cache.set(accountId, connection);
+      this.devicesCache.set(connection.id, {
+        at: 0,
+        devices: await this.deps.repository.listDevices(connection.id)
+      });
+    }
+  }
+
   // ---------------------------------------------------------------------------------------------
   // Readiness for the native_sms channel adapter (synchronous, cache-backed).
   // ---------------------------------------------------------------------------------------------

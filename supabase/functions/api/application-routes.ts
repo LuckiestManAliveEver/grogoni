@@ -69,6 +69,8 @@ export const edgeBackgroundJobNames: ReadonlySet<string> = new Set([
   "grogoniid_cooldown",
   "notification_delivery",
   "runtime_experience_retention",
+  "sms_gateway_dispatch",
+  "sms_gateway_retention",
   "edge_rate_limit_retention",
   "agent_turn_recovery"
 ]);

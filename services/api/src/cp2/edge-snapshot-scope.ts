@@ -114,12 +114,32 @@ export async function createEdgeSnapshotScope(
   );
   const sqlList = (values: string[]) =>
     values.length ? values.map(escapeLiteral).join(",") : "null";
-  const webhookScope = inbound.length
+  let webhookScope = inbound.length
     ? `
       union select business_id from public.conversation_channels where record->>'provider' = ${escapeLiteral(webhookProvider!)} and record->>'externalConversationId' in (${sqlList(webhookThreads)})
       union select business_id from public.channel_identity_link_grants where record->>'provider' = ${escapeLiteral(webhookProvider!)} and record->>'tokenHash' in (${sqlList(webhookGrants)}) and (record->>'expiresAt')::timestamptz > now()
       union select id::text from public.businesses where id::text in (${sqlList(webhookBusinesses)})`
     : "";
+  // Android SMS Gateway webhooks carry no session either: the path token (stored hashed) names
+  // the connection, whose shop is loaded so delivery states reach its messages. The route itself
+  // still verifies the signature; an unknown token loads nothing. Only while the companion is on,
+  // so a deployment without its tables never queries them.
+  const smsWebhookToken =
+    request.method === "POST" && process.env.SMS_GATEWAY_ENABLED?.trim().match(/^(1|true|yes|on)$/i)
+      ? path.match(/^\/v1\/sms-gateway\/webhooks\/([A-Za-z0-9_-]{20,128})$/)?.[1]
+      : undefined;
+  // The shops of the connection the token names (business_id, or the owner's shops).
+  let smsWebhookBusinesses: string | null = null;
+  if (smsWebhookToken !== undefined) {
+    const tokenHash = escapeLiteral(createHash("sha256").update(smsWebhookToken).digest("hex"));
+    smsWebhookBusinesses = `select business_id from public.sms_gateway_connections where webhook_token_hash = ${tokenHash} and revoked_at is null and business_id is not null
+      union select membership.business_id::text from public.sms_gateway_connections sms_conn
+        join public.users sms_owner on sms_owner.account_id::text = sms_conn.account_id
+        join public.business_memberships membership on membership.user_id = sms_owner.id
+        where sms_conn.webhook_token_hash = ${tokenHash} and sms_conn.revoked_at is null and sms_conn.business_id is null`;
+    webhookScope += `
+      union ${smsWebhookBusinesses}`;
+  }
   const publicAgent = path.match(/^\/public\/storefronts\/([^/]+)/)?.[1];
   let recipient = typeof input.recipient === "string" ? input.recipient.trim() : "";
   if (recipient && !recipient.startsWith("network-node:")) {
@@ -350,7 +370,13 @@ export async function createEdgeSnapshotScope(
        or exists (select 1 from public.cp2_conversation_participants p
          where p.record->>'conversationId' = c.entity_id and p.account_id = ${actorAccount}
          and (c.record->>'kind' = 'personal' or c.account_id = ${actorAccount}
-           or coalesce(c.business_id,c.record->>'activeShopId') in (select business_id::text from public.business_memberships where user_id = nullif(${actorUser}, '')::uuid)))`
+           or coalesce(c.business_id,c.record->>'activeShopId') in (select business_id::text from public.business_memberships where user_id = nullif(${actorUser}, '')::uuid)))
+       ${
+         smsWebhookBusinesses === null
+           ? ""
+           : // Delivery reports and incoming SMS for the connected shop's conversations.
+             `or (c.record->>'kind' <> 'personal' and coalesce(c.business_id,c.record->>'activeShopId') in (${smsWebhookBusinesses}))`
+       }`
     ],
     [
       // A sync pull, the inbox listing and a thread open each mark received messages delivered
