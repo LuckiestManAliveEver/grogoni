@@ -26,6 +26,7 @@ import {
   type DevicePermissionChecklist as PermissionChecklist
 } from "./device-permissions";
 import "./device-messaging.css";
+import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen-wake-lock";
 
 export default function DeviceMessagingPage({
   adapter = deviceMessagingAdapter
@@ -58,6 +59,10 @@ export default function DeviceMessagingPage({
   // First launch shows the device access checklist before the inbox. Bridge failures never block it.
   const [permissionGate, setPermissionGate] = useState<"checking" | "ready">("checking");
   const [checklist, setChecklist] = useState<PermissionChecklist | null>(null);
+  // The carrier messenger is its own root, outside the owner shell: it counts as signed in once
+  // the native session store reports a linked Grogoni account (docs/frontend/screen-wake-lock.md).
+  useWakeLockAuthentication(Boolean(capabilities?.accountId));
+  useScreenWakeLock("messaging");
   const [checklistSupported, setChecklistSupported] = useState(false);
   useEffect(() => {
     let current = true;
