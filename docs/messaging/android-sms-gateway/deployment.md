@@ -93,6 +93,7 @@ reapplied against a local PostgreSQL 16.
 
 ## Runtime
 
-The companion runs in the long-lived Node API. The production API is a Supabase Edge Function,
-which reports the companion off. See [operations.md](operations.md#edge-runtime) for what Edge
-support needs.
+- Node API: the dispatch and retention runners start with the API when the flags are on.
+- Supabase Edge (production): set the same variables as Edge Function secrets, then run
+  `pnpm jobs:schedule:supabase` so Supabase Cron calls `sms_gateway_dispatch` (every 15 s) and
+  `sms_gateway_retention` (hourly). Both jobs report `disabled` while their flags are off.

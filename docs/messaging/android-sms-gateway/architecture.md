@@ -94,10 +94,20 @@ the `sms.*` tools, under the backend-enforced grants described in [agents.md](ag
 
 ## Deployment runtime
 
-The companion needs a long-lived process: the readiness cache, the dispatch and retention interval
-runners and the Postgres outbox pool. Today that is the Node API (`services/api/src/index.ts`).
-Production's API runs as a Supabase Edge Function. There, `registerCp2Routes` registers the
-routes with a disabled service: `/v1/sms-gateway/status` reports `enabled: false`, and
-`native_sms` keeps using the Android device queue. Serving the companion from Edge needs
-Postgres-backed readiness and Supabase Cron jobs for dispatch and retention. That work is not
-done; see [operations.md](operations.md#edge-runtime).
+The companion runs on both API runtimes:
+
+- **Node API** (`services/api/src/index.ts`): one long-lived service with a readiness cache,
+  plus dispatch (every `SMS_GATEWAY_DISPATCH_INTERVAL_MS`, default 2 s) and hourly retention
+  interval runners.
+- **Supabase Edge Function** (production): every request builds its own service whose
+  repository runs in the request's transaction (`createEdgeSmsGatewayService`), so an outbox
+  row commits or rolls back with the conversation message. Readiness is read from Postgres for
+  the shops in the request's scope (`refreshAccounts`), never cached across isolates. Dispatch
+  and retention are Edge jobs (`sms_gateway_dispatch` every 15 s with a cheap idle check,
+  `sms_gateway_retention` hourly), triggered by Supabase Cron. A webhook's path token scopes its
+  request to the connected shop and that shop's conversations (`edge-snapshot-scope.ts`).
+
+On Edge a queued SMS can wait up to the 15 s job interval before it is handed to the phone. If a
+dispatch run fails after the gateway accepted a message, its transaction rolls the row back to
+`queued`; the retry reuses the same upstream id, which the gateway answers with 409, so the SMS
+still goes out once.

@@ -10,7 +10,7 @@ Every flag defaults to off (`config.ts`). Suggested order, one step at a time, w
    `SMS_GATEWAY_PUBLIC_API_URL` and `SMS_GATEWAY_CREDENTIAL_KEY`.
 3. `SMS_GATEWAY_ENABLED=true`, `SMS_GATEWAY_PRIVATE_MODE_ENABLED=true`. Owners can pair phones;
    sends queue but stay put.
-4. `SMS_BACKGROUND_DISPATCH_ENABLED=true` for internal shops first, then everyone.
+4. `SMS_BACKGROUND_DISPATCH_ENABLED=true`, then `pnpm jobs:schedule:supabase` on Edge.
 5. `SMS_INCOMING_SYNC_ENABLED=true`, after the physical-device tests in [testing.md](testing.md)
    pass. Each shop still opts in.
 6. `SMS_AGENT_DISPATCH_ENABLED=true`, last. Agents still need a grant per shop.
@@ -29,7 +29,7 @@ Every flag defaults to off (`config.ts`). Suggested order, one step at a time, w
 
 | Symptom                                     | Check                                                                                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Card says "SMS sending from Grogoni is off" | `SMS_GATEWAY_ENABLED` and a mode flag; on the Edge API this is expected (below).                                                     |
+| Card says "SMS sending from Grogoni is off" | `SMS_GATEWAY_ENABLED` and a mode flag are set where the API runs (Node env or Edge Function secrets).                                |
 | Pairing never completes                     | The phone uses the server URL shown on the card, in Private server mode, with internet; the code is fresh (it changes every minute). |
 | "SMS phone is offline"                      | Open the app on the phone; turn off battery optimisation for it; check data. Sends wait in Grogoni.                                  |
 | Stuck at "Phone has it"                     | The phone took the message but has not reported sending: SIM credit, signal, SMS permission.                                         |
@@ -53,14 +53,9 @@ Logs carry event names (`sms_gateway.*`) and ids, never message text or credenti
 
 ## Edge runtime
 
-The production API runs as a Supabase Edge Function. There the companion is registered disabled,
-so `/v1/sms-gateway/status` answers `enabled: false` and no SMS goes through it. Serving it from
-Edge needs:
-
-1. Readiness read from Postgres per request instead of the in-process cache.
-2. `sms_gateway_dispatch` and `sms_gateway_retention` as Edge jobs in `edge-job-runner.ts`
-   (`needsStore: false` for retention, with dispatch updating canonical messages through the
-   store), scheduled with `pnpm jobs:schedule:supabase`.
-3. The service built with the Postgres repository in `edge-store-dependencies.ts`.
-
-Until then, run the companion only where the Node API serves traffic.
+The production API is a Supabase Edge Function, and the companion works there (see
+[architecture.md](architecture.md#deployment-runtime)). After changing flags, re-run
+`pnpm jobs:schedule:supabase` so the SMS jobs are scheduled. Queue waits on Edge include up to
+15 s for the next `sms_gateway_dispatch` run; `/v1/sms-gateway/metrics` reports measured
+`queue_wait` percentiles per isolate. Edge's latency figures cover only the requests that
+isolate served.
