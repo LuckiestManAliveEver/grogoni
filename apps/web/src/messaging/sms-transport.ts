@@ -82,3 +82,22 @@ export function smsSegmentHint(text: string): string | null {
   const sample = estimate.unicodeCharacters.slice(0, 3).join(" ");
   return `${count} · special characters${sample === "" ? "" : ` (${sample})`} shorten each SMS`;
 }
+
+/** Status line after the API accepted a channel message. Queued is never called delivered. */
+export function sentMessageStatusText(
+  message: {
+    provider?: string | null | undefined;
+    status?: string | undefined;
+    smsTransport?: unknown;
+  },
+  preferredProvider: string | null | undefined
+): string {
+  const provider = message.provider ?? preferredProvider ?? "connected channel";
+  if (message.provider === "native_sms" && message.smsTransport != null)
+    return "SMS queued — your SMS phone sends it in the background.";
+  if (message.provider === "native_sms" && message.status === "queued")
+    return "SMS queued — waiting for the linked Android device to send it.";
+  if (message.status === "queued")
+    return `Message queued with ${provider}. Delivery is not confirmed yet.`;
+  return `Sent via ${provider}.`;
+}

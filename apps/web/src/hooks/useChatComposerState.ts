@@ -9,11 +9,9 @@ import type {
   MessageHandoffStatus
 } from "@grogoni/shared-types";
 
-import type { SmsHandoffRequest } from "../messaging/SmsHandoffDialog";
-import { buildSmsHandoffRequest } from "../messaging/sms-handoff";
-import { chooseSmsRoute } from "../messaging/sms-transport";
 import { externalShareNoticeFor, shareMessageExternally } from "../messaging/platform-handoff";
 import { useBluetoothSendState } from "./bluetoothSendState";
+import { useSmsComposerRoute } from "./smsComposerRoute";
 
 interface ChatComposerStateInput {
   activeConversationId: string | null;
@@ -32,9 +30,6 @@ export function useChatComposerState(input: ChatComposerStateInput) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const sellerPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const draftSyncTimerRef = useRef<number | null>(null);
-  const [smsHandoffRequest, setSmsHandoffRequest] = useState<SmsHandoffRequest | null>(null);
-  // An offer to use the phone's SMS app. Grogoni never opens it on its own.
-  const [smsAppOffer, setSmsAppOffer] = useState<{ recipient: string; label: string } | null>(null);
   const [externalShareNotice, setExternalShareNotice] = useState<string | null>(null);
   const [liveDraft, setLiveDraft] = useState(input.chatDraft);
   const [emailSubject, setEmailSubject] = useState(input.initialEmailSubject);
@@ -42,6 +37,11 @@ export function useChatComposerState(input: ChatComposerStateInput) {
   const [selectedProvider, setSelectedProviderState] = useState<ChannelProvider | null>(null);
   const bluetooth = useBluetoothSendState(input.nearbyScope);
   const resetBluetooth = bluetooth.reset;
+  const sms = useSmsComposerRoute(input, liveDraft, () => {
+    flushDraft();
+    input.onSend(liveDraft, "native_sms");
+  });
+  const dismissSmsAppOffer = sms.dismissSmsAppOffer;
 
   const setSelectedProvider = useCallback(
     (provider: ChannelProvider | null) => {
@@ -77,12 +77,16 @@ export function useChatComposerState(input: ChatComposerStateInput) {
     input.onDraftChange(nextDraft);
   }
 
-  function sendLiveDraft() {
+  function flushDraft() {
     clearDraftSyncTimer();
     // A send within the 120 ms sync window would leave the parent's draft behind the composer.
     // Commit it first, so the send's own setChatDraft("") is a change that clears the composer,
     // and a send that keeps the draft ("Your draft is saved") keeps this text.
     if (input.chatDraft !== liveDraft) flushSync(() => input.onDraftChange(liveDraft));
+  }
+
+  function sendLiveDraft() {
+    flushDraft();
     if (bluetooth.selected) {
       bluetooth.send(liveDraft, () => {
         setLiveDraft("");
@@ -98,9 +102,8 @@ export function useChatComposerState(input: ChatComposerStateInput) {
         selectedProvider === "native_sms") &&
       liveDraft.trim().length > 0
     ) {
-      // Offline, Grogoni cannot hand the message to the shop's SMS phone. Offer the phone's own
-      // SMS app instead of opening it: the person decides. The draft stays intact.
-      setSmsAppOffer(input.smsFallbackRecipient);
+      // Offline: offer the phone's SMS app, never open it unasked. The draft stays intact.
+      sms.offerSmsApp(input.smsFallbackRecipient);
       return;
     }
     input.onSend(
@@ -108,38 +111,6 @@ export function useChatComposerState(input: ChatComposerStateInput) {
       selectedProvider ?? "grogoni",
       selectedProvider === "email" ? emailSubject : undefined,
       selectedProvider === "email" && emailInvoiceId !== "" ? emailInvoiceId : undefined
-    );
-  }
-
-  /**
-   * "Send as SMS": through Grogoni and the shop's connected SMS phone when that route exists;
-   * otherwise the review sheet for the phone's SMS app (an explicit, confirmed handoff).
-   */
-  function sendAsSms(recipient: string, label: string) {
-    if (liveDraft.trim().length === 0) return;
-    const route = chooseSmsRoute({
-      endpoints: input.channelEndpoints,
-      online: navigator.onLine !== false,
-      hasRecipient: recipient.trim().length > 0 || label.trim().length > 0
-    });
-    if (route === "integrated") {
-      clearDraftSyncTimer();
-      if (input.chatDraft !== liveDraft) flushSync(() => input.onDraftChange(liveDraft));
-      input.onSend(liveDraft, "native_sms");
-      return;
-    }
-    if (route === "manual_offer") openSmsHandoff(recipient, label);
-  }
-
-  function acceptSmsAppOffer() {
-    if (smsAppOffer === null) return;
-    openSmsHandoff(smsAppOffer.recipient, smsAppOffer.label);
-    setSmsAppOffer(null);
-  }
-
-  function openSmsHandoff(recipient: string, label: string) {
-    setSmsHandoffRequest(
-      buildSmsHandoffRequest(recipient, label, liveDraft, input.smsDefaultCountry)
     );
   }
 
@@ -164,8 +135,8 @@ export function useChatComposerState(input: ChatComposerStateInput) {
   useEffect(() => {
     resetBluetooth();
     setSelectedProviderState(null);
-    setSmsAppOffer(null);
-  }, [input.activeConversationId, resetBluetooth]);
+    dismissSmsAppOffer();
+  }, [input.activeConversationId, resetBluetooth, dismissSmsAppOffer]);
 
   useEffect(() => () => clearDraftSyncTimer(), []);
 
@@ -174,28 +145,22 @@ export function useChatComposerState(input: ChatComposerStateInput) {
     bluetoothBusy: bluetooth.busy,
     bluetoothError: bluetooth.error,
     bluetoothStatus: bluetooth.status,
-    acceptSmsAppOffer,
+    ...sms,
     commitDraft,
-    dismissSmsAppOffer: () => setSmsAppOffer(null),
     emailInvoiceId,
     emailSubject,
     externalShareNotice,
     fileInputRef,
     liveDraft,
     openPlatformHandoff,
-    openSmsHandoff,
     selectBluetooth,
     selectedProvider,
     sellerPhotoInputRef,
-    sendAsSms,
     sendLiveDraft,
     sendViaBluetooth: bluetooth.selected,
     setEmailInvoiceId,
     setEmailSubject,
     setSelectedProvider,
-    setSmsHandoffRequest,
-    smsAppOffer,
-    smsHandoffRequest,
     updateLiveDraft
   };
 }

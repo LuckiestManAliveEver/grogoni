@@ -8,6 +8,7 @@ import { readCurrentOwnerRoute } from "../browser-navigation";
 
 import { isShopRegistrationRequest } from "../shop-registration-chat";
 import { onboardingTurnApplies, runOnboardingTurn } from "./chat-onboarding-turn";
+import { sentMessageStatusText } from "../messaging/sms-transport";
 import { notePagePreparingSend, settlePagePreparingSend } from "../messaging/preparing-sends";
 import { usePreparingSendReplay } from "../messaging/usePreparingSendReplay";
 import {
@@ -1100,15 +1101,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
               : item
           )
         );
-        setStatusMessage(
-          sent.message.provider === "native_sms" && sent.message.smsTransport != null
-            ? "SMS queued — your SMS phone sends it in the background."
-            : sent.message.provider === "native_sms" && sent.message.status === "queued"
-              ? "SMS queued — waiting for the linked Android device to send it."
-              : sent.message.status === "queued"
-                ? `Message queued with ${sent.message.provider ?? preferredProvider ?? "connected channel"}. Delivery is not confirmed yet.`
-                : `Sent via ${sent.message.provider ?? preferredProvider ?? "connected channel"}.`
-        );
+        setStatusMessage(sentMessageStatusText(sent.message, preferredProvider));
         onAccepted?.();
         // The message went out; a failed refresh must not look like a failed send (resending
         // would use a new idempotency key and send the SMS or email twice).
