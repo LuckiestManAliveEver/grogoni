@@ -59,6 +59,26 @@ CLIENT_IP_SOURCE = "cf-connecting-ip"
 MAX_BODY_BYTES = "15000000"
 STALE_IF_ERROR_SECONDS = "300"
 
+# Canary on its own subdomain: the production origin behind edge.grogoni.com, a Workers Custom
+# Domain (Cloudflare creates its proxied DNS record and certificate). grogoni.com itself stays
+# DNS-only on Vercel, untouched. Host-only session cookies of grogoni.com are not sent here, so
+# this canary measures public and unauthenticated routes.
+#   pnpm bench:edge --base https://edge.grogoni.com/api-edge --label canary-edge
+[env.canary-edge]
+name = "grogoni-edge-gateway-canary"
+routes = [{ pattern = "edge.grogoni.com", custom_domain = true }]
+[env.canary-edge.vars]
+ORIGIN_URL = "https://gnmndzsughifhboqvsgd.supabase.co/functions/v1/api"
+ORIGIN_QUERY = "forceFunctionRegion=us-east-1"
+PATH_PREFIX = "/api-edge"
+WEB_ORIGINS = "https://grogoni.com,https://www.grogoni.com,https://grogoni-frontend.vercel.app"
+EDGE_GATEWAY_ENABLED = "true"
+PUBLIC_EDGE_CACHE_ENABLED = "true"
+EDGE_RATE_LIMIT_ENABLED = "false"
+CLIENT_IP_SOURCE = "cf-connecting-ip"
+MAX_BODY_BYTES = "15000000"
+STALE_IF_ERROR_SECONDS = "300"
+
 # Production: takes over grogoni.com/api/* from Vercel's rewrite. Requires the grogoni.com record
 # to be proxied (orange cloud) and SSL/TLS "Full (strict)". Set the route's failure mode to
 # "Fail open" in the dashboard: at the free plan's daily limit requests then go to Vercel, whose

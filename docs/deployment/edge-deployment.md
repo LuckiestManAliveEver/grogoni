@@ -54,6 +54,25 @@ Compare the two runs from the same phone network: `headers_ms` cold and warm, an
 authenticated read and an SSE stream through the canary from a signed-in browser console:
 `fetch("/api-edge/v1/conversations").then(r => r.status)` must be 200, the same as `/api`.
 
+### Canary on a subdomain (deployed 2026-12-05)
+
+The canary above needs `grogoni.com` proxied (orange cloud), which routes the whole site through
+Cloudflare in front of Vercel. Until that is decided, the deployed canary is
+`edge.grogoni.com`, a Workers Custom Domain (`[env.canary-edge]`): Cloudflare created its proxied
+`AAAA 100::` record and certificate, and `grogoni.com` stays DNS-only on Vercel with SSL "Full".
+It serves the same `/api-edge` prefix against the production origin. grogoni.com's host-only
+session cookies are not sent to it, so it measures public routes; the authenticated and SSE
+checks above still need the same-host canary.
+
+```bash
+pnpm --filter @grogoni/edge-gateway deploy:canary-edge
+curl -s https://edge.grogoni.com/api-edge/health/ready
+pnpm bench:edge --base https://edge.grogoni.com/api-edge --runs 50 --label <place>-canary-edge --out canary.json
+```
+
+Remove it with `npx --yes wrangler@4 delete --env canary-edge` (the custom domain and its DNS
+record go with the Worker).
+
 ### Production
 
 1. `pnpm --filter @grogoni/edge-gateway deploy:production`. It ships with
