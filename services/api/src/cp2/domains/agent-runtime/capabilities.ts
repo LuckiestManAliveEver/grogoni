@@ -72,6 +72,12 @@ export async function executeRuntimeCapability(
       values: input.action.input.values as Record<string, unknown>
     });
   if (input.action.toolName === "commerce.website.open") return openRetailerWebsite(deps, input);
+  if (input.action.toolName.startsWith("sms.")) {
+    if (!deps.executeSmsCapability)
+      throw new Cp2Error(503, "sms_gateway_unavailable", "SMS from Grogoni is unavailable.");
+    const { sessionId, businessId, action, now } = input;
+    return deps.executeSmsCapability({ sessionId, businessId, action, now });
+  }
   if (input.action.toolName.startsWith("computer.")) {
     if (deps.executeComputerCapability)
       return deps.executeComputerCapability({

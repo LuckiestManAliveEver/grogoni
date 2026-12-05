@@ -1822,6 +1822,53 @@ export class SmsGatewayService {
       : null;
   }
 
+  /** What an agent may know about the gateway: state and limits, never credentials or numbers. */
+  async agentGatewaySummary(
+    connection: SmsGatewayConnectionRecord,
+    agentId: string,
+    now = new Date()
+  ) {
+    const grants = (await this.deps.repository.listGrants(connection.accountId)).filter(
+      (grant) =>
+        grant.connectionId === connection.id &&
+        grant.agentId === agentId &&
+        grant.revokedAt === null &&
+        Date.parse(grant.expiresAt) > now.getTime()
+    );
+    return {
+      state: this.effectiveState(connection, now),
+      agentSmsEnabled: this.deps.config.agentDispatchEnabled,
+      agentSmsStoppedByOwner: connection.agentDispatchStoppedAt !== null,
+      outgoingEnabled: connection.outgoingEnabled,
+      grants: grants.map((grant) => ({
+        grantId: grant.id,
+        categories: grant.categories,
+        contacts: grant.contacts.length,
+        conversations: grant.conversationIds.length,
+        maxPerHour: grant.maxPerHour,
+        maxPerDay: grant.maxPerDay,
+        maxSegmentsPerMessage: grant.maxSegmentsPerMessage,
+        canReadConversations: grant.canReadConversations,
+        expiresAt: grant.expiresAt
+      }))
+    };
+  }
+
+  /** Live, unexpired grants of one agent on a connection. */
+  async liveAgentGrants(
+    connection: SmsGatewayConnectionRecord,
+    agentId: string,
+    now = new Date()
+  ): Promise<SmsAgentGrantRecord[]> {
+    return (await this.deps.repository.listGrants(connection.accountId)).filter(
+      (grant) =>
+        grant.connectionId === connection.id &&
+        grant.agentId === agentId &&
+        grant.revokedAt === null &&
+        Date.parse(grant.expiresAt) > now.getTime()
+    );
+  }
+
   async dispatchStatusForMessage(messageId: string): Promise<SmsDispatchOutboxRecord | null> {
     return this.deps.repository.getDispatchByMessageId(messageId);
   }

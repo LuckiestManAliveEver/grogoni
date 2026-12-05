@@ -2152,6 +2152,15 @@ export class Cp2Store {
       confirmProductImport: (input) => this.confirmProductImport(input),
       confirmSupplierImport: (input) => this.confirmSupplierImport(input),
       sendChannelMessage: (input) => this.sendChannelMessage(input),
+      executeSmsCapability: ({ sessionId, businessId, action, now }) =>
+        this.executeSmsAgentTool({
+          sessionId,
+          businessId,
+          actionId: action.id,
+          toolName: action.toolName,
+          args: action.input,
+          now
+        }),
       deliverWorkspaceFile: (input) => this.messagingDomain.deliverWorkspaceFile(input),
       products: this.salesDomain.productsMap,
       customers: this.salesDomain.customersMap,
@@ -7299,6 +7308,23 @@ export class Cp2Store {
     ...args: Parameters<MessagingDomain["ingestChannelWebhook"]>
   ): ReturnType<MessagingDomain["ingestChannelWebhook"]> {
     return this.messagingDomain.ingestChannelWebhook(...args);
+  }
+  /** Agent sms.* tools for the shop's own agent (grants name that agent explicitly). */
+  executeSmsAgentTool(input: {
+    sessionId: string | null;
+    businessId: string;
+    actionId: string;
+    toolName: string;
+    args: Record<string, unknown>;
+    now: Date;
+  }): Promise<unknown> {
+    return this.messagingDomain.executeSmsAgentTool({
+      ...input,
+      agentId: this.shopAgentId(input.businessId, input.now)
+    });
+  }
+  shopAgentId(businessId: string, now = new Date()): string {
+    return this.agentRuntimeDomain.currentAgentProfile(businessId, now).agentId;
   }
   sendChannelMessage(
     ...args: Parameters<MessagingDomain["sendChannelMessage"]>
