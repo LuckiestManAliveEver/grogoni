@@ -146,6 +146,7 @@ import {
 
 import ShellNotices from "./ShellNotices";
 import { permissionsForOpenShop } from "./active-shop-permissions";
+import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen-wake-lock";
 
 const AgentProfileSurface = lazy(() =>
   loadLazyModuleWithRecovery(
@@ -815,6 +816,11 @@ export function OwnerApp() {
   const showsSignInEntry = isSignedOut && business === null;
   const setupComplete = business !== null && !shouldShowAuth && !authBootstrapPending;
   const isAuthScreen = authBootstrapPending || shouldShowAuth || isAccountRestorationOpen;
+  // Keep the screen awake through signed-in foreground use, touch or no touch (docs/frontend/
+  // screen-wake-lock.md). Sign-out, expiry and revocation clear `session`, which releases it, so the
+  // sign-in screen and every authentication prompt keep the phone's normal screen timeout.
+  useWakeLockAuthentication(session !== null && !isAuthScreen);
+  useScreenWakeLock("app-foreground");
   const {
     businessName,
     setBusinessName,
