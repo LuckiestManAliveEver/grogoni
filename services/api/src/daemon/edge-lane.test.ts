@@ -166,6 +166,35 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
     await admin.end();
   });
 
+  it("hands a lost claim answer back to the same claim request id, and only to its owner", async () => {
+    await call("session-a", "POST", "/v1/daemon/tasks", { key: "lost-answer-1", message: "one" });
+    await call("session-a", "POST", "/v1/daemon/tasks", { key: "lost-answer-2", message: "two" });
+    const claimRequestId = "6f9619ff-8b86-4d01-b42d-00c04fc964ff";
+    const first = (await call("session-a", "POST", "/v1/daemon/claims", { claimRequestId })).json
+      .claim;
+    expect(first.leaseToken).toBe(claimRequestId);
+    // The answer above never reached the phone; it asks again with the same id.
+    const again = (await call("session-a", "POST", "/v1/daemon/claims", { claimRequestId })).json
+      .claim;
+    expect(again).toMatchObject({ leaseToken: claimRequestId, task: { id: first.task.id } });
+    expect((await daemon.store.get(first.task.id))?.attempts).toBe(1);
+    // Another user with the same id leases nothing of session-a's.
+    const stranger = (await call("session-b", "POST", "/v1/daemon/claims", { claimRequestId }))
+      .json;
+    expect(stranger.claim).toBeNull();
+    // A fresh id is a fresh claim: the other task.
+    const next = (
+      await call("session-a", "POST", "/v1/daemon/claims", {
+        claimRequestId: "7f9619ff-8b86-4d01-b42d-00c04fc964ff"
+      })
+    ).json.claim;
+    expect(next.task.id).not.toBe(first.task.id);
+    // Old clients (no body, or a malformed id) still claim as before.
+    expect(
+      (await call("session-a", "POST", "/v1/daemon/claims", { claimRequestId: "x" })).status
+    ).toBe(200);
+  });
+
   it("retries failed owned tasks idempotently and fences stale leases", async () => {
     const created = await call("session-a", "POST", "/v1/daemon/tasks", {
       key: "owned-retry",

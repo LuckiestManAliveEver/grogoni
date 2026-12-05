@@ -73,9 +73,13 @@ export function useDaemonChatResults(
             : await apiCloudFetch<{ tasks: PublicDaemonTask[] }>("/v1/daemon/tasks");
           if (!recoveredOnce) recoveredOnce = true;
           for (const task of tasks) {
-            recoveredIds.add(task.id);
             const origin = task.payload.kind === "agent" ? task.payload.conversation : undefined;
-            if (!origin || origin.scope !== scope) continue;
+            // Another scope's hook follows its own tasks; tracking them here only re-read them.
+            if (!origin || origin.scope !== scope) {
+              recoveredIds.delete(task.id);
+              continue;
+            }
+            recoveredIds.add(task.id);
             entries.set(task.id, {
               taskId: task.id,
               conversationId: origin.id,
@@ -116,6 +120,9 @@ export function useDaemonChatResults(
             if (["completed", "failed", "cancelled"].includes(task.status)) {
               await latest.current(entry, task);
               delivered.add(deliveryKey);
+              // A finished task never changes again: stop re-reading it on every later poll
+              // (production showed 153-275 such reads in one voice call, docs/performance).
+              recoveredIds.delete(entry.taskId);
               if (!stopped) forgetChatDaemonTask(accountId!, entry.taskId);
             }
           } catch {

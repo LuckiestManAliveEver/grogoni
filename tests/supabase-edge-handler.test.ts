@@ -24,6 +24,45 @@ describe("Supabase Edge migration entry point", () => {
     const health = await handler(new Request("https://example.com/api/health"));
     expect(health.headers.get("server-timing")).toMatch(/^edge;dur=\d+\.\d$/u);
   });
+  it("keeps a public route's own Cache-Control, and forces no-store everywhere else", async () => {
+    const handler = createHandler({
+      checkDatabase: vi.fn(),
+      allowedOrigins: [],
+      applicationRoutes: async (request) => {
+        const headers = new Headers({ "cache-control": "public, max-age=60" });
+        if (new URL(request.url).searchParams.has("cookie")) headers.set("set-cookie", "a=b");
+        return new Response("{}", { headers });
+      }
+    });
+    const header = async (path: string) =>
+      (await handler(new Request(`https://example.com/api${path}`))).headers.get("cache-control");
+    expect(await header("/public/marketplace-ads")).toBe("public, max-age=60");
+    // A private route can never opt itself into caching, nor can an answer that sets a cookie.
+    expect(await header("/v1/conversations")).toBe("no-store");
+    expect(await header("/public/marketplace-ads?cookie=1")).toBe("no-store");
+  });
+  it("echoes the client's request id on every response, and replaces an unsafe one", async () => {
+    const handler = createHandler({
+      checkDatabase: vi.fn(),
+      allowedOrigins: [],
+      applicationRoutes: async () => new Response("{}")
+    });
+    const id = "0b9f0e8e-5c1b-4a4e-9f0f-0f5b8f7f2a11";
+    const routed = await handler(
+      new Request("https://example.com/api/v1/conversations", { headers: { "x-request-id": id } })
+    );
+    expect(routed.headers.get("x-request-id")).toBe(id);
+    const health = await handler(
+      new Request("https://example.com/api/health", { headers: { "x-request-id": id } })
+    );
+    expect(health.headers.get("x-request-id")).toBe(id);
+    const unsafe = await handler(
+      new Request("https://example.com/api/health", {
+        headers: { "x-request-id": "<script>alert(1)</script>" }
+      })
+    );
+    expect(unsafe.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/u);
+  });
   it("logs route failures with a correlation ID without leaking exception messages", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {

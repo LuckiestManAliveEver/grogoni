@@ -6,10 +6,10 @@ import type { PublicDaemonTask } from "@grogoni/shared-types";
 import { useDaemonChatResults } from "../apps/web/src/daemon-chat-results";
 import { daemonChatScope, daemonTaskUpdatedEvent } from "../apps/web/src/daemon-chat";
 
-const state = vi.hoisted(() => ({ tasks: [] as PublicDaemonTask[] }));
+const state = vi.hoisted(() => ({ tasks: [] as PublicDaemonTask[], paths: [] as string[] }));
 vi.mock("../apps/web/src/lib/api", () => ({
   apiCloudFetch: async (path: string) =>
-    path === "/v1/daemon/tasks"
+    state.paths.push(path) && path === "/v1/daemon/tasks"
       ? { tasks: state.tasks }
       : { task: state.tasks.find((task) => path.endsWith(`/${task.id}`)) }
 }));
@@ -56,6 +56,7 @@ beforeEach(() => {
   root = createRoot(document.createElement("div"));
   localStorage.clear();
   state.tasks = [];
+  state.paths = [];
   deliver.mockClear();
   Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
   Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
@@ -94,4 +95,18 @@ it("retains a result when message persistence fails and retries delivery on wake
     window.dispatchEvent(new Event(daemonTaskUpdatedEvent));
   });
   await vi.waitFor(() => expect(deliver).toHaveBeenCalledTimes(2));
+});
+it("stops reading a task once it is delivered, and never reads another scope's tasks", async () => {
+  state.tasks = [
+    completed("one"),
+    completed("other", daemonChatScope("seller", "other-business", "daemon-b"))
+  ];
+  await act(async () => root.render(<Harness />));
+  expect(deliver).toHaveBeenCalledTimes(1);
+  for (let wake = 0; wake < 5; wake++)
+    await act(async () => {
+      window.dispatchEvent(new Event(daemonTaskUpdatedEvent));
+    });
+  // One list on mount; no per-task reads for a finished, delivered task or another scope's.
+  expect(state.paths).toEqual(["/v1/daemon/tasks"]);
 });

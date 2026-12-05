@@ -3,4 +3,5 @@ packages:
   - "services/api"
   - "services/computer-runtime"
   - "services/sync"
+  - "services/edge-gateway"
   - "packages/*"

@@ -1,0 +1,14 @@
+{
+  "name": "@grogoni/edge-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "deploy:staging": "npx --yes wrangler@4 deploy --env staging",
+    "deploy:canary": "npx --yes wrangler@4 deploy --env canary",
+    "deploy:production": "npx --yes wrangler@4 deploy --env production",
+    "dev": "npx --yes wrangler@4 dev --env staging"
+  }
+}

@@ -42,6 +42,7 @@ import { edgeRouteInventory } from "./edge-route-inventory.generated.js";
 import { isValidTurnId, turnContext, turnStreamHub } from "./inference/turn-stream.js";
 import { edgeTurnStreamResponse } from "./edge-turn-stream.js";
 import {
+  clientRequestId,
   currentRequestTiming,
   messageAcceptedLogLine,
   recordStage,
@@ -432,7 +433,9 @@ export async function createEdgeDomainRoutes(
     error: FastifyError
   ) => {
     if ((error.statusCode ?? 500) < 500) return;
-    const requestId = crypto.randomUUID();
+    const requestId =
+      clientRequestId(failedRequest.headers["x-request-id"] as string | undefined) ??
+      crypto.randomUUID();
     reply.header("x-request-id", requestId);
     console.error(
       JSON.stringify({
@@ -1255,6 +1258,7 @@ export async function createEdgeDomainRoutes(
         console.log(
           JSON.stringify({
             event: "edge_request_timing",
+            requestId: clientRequestId(request.headers.get("x-request-id")),
             method: request.method,
             route: routeTemplate(path),
             status: response.status,

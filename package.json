@@ -44,6 +44,7 @@
     "daemon:start": "pnpm --filter @grogoni/api daemon:start",
     "eval:daemon-live": "pnpm --filter @grogoni/api eval:daemon-live",
     "edge:local": "node --import tsx scripts/edge-local.mjs",
+    "bench:edge": "node scripts/benchmark-edge-latency.mjs",
     "eval:daemon-lanes:local": "EVAL_TARGET=local node --import tsx scripts/eval-daemon-lanes-live.ts",
     "eval:user-journey:local": "EVAL_TARGET=local node scripts/eval-user-journey.mjs",
     "eval:user-journey:production": "EVAL_TARGET=production node scripts/eval-user-journey.mjs",
