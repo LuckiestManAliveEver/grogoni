@@ -1,6 +1,21 @@
-import type { ConversationMessageDeliveryStatus } from "@grogoni/shared-types";
+import type { ConversationMessageDeliveryStatus, SmsDeliveryState } from "@grogoni/shared-types";
 
 import type { ChatMessage } from "./app-shell";
+import { smsDeliveryLabel } from "./messaging/sms-transport";
+
+/**
+ * Label for an SMS carried by the shop's SMS phone: only what the phone or carrier reported.
+ * "Delivered" needs a carrier delivery report; nothing ever shows "Read" for SMS.
+ */
+export function smsMessageDeliveryLabel(state: SmsDeliveryState): {
+  text: string;
+  failed: boolean;
+} {
+  return {
+    text: smsDeliveryLabel(state) ?? "Sending…",
+    failed: state === "failed" || state === "delivery_uncertain" || state === "expired"
+  };
+}
 
 /** What the sender sees under their own message. A failure says whether it is being retried. */
 export function messageDeliveryLabel(

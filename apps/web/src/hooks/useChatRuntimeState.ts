@@ -1101,11 +1101,13 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
           )
         );
         setStatusMessage(
-          sent.message.provider === "native_sms" && sent.message.status === "queued"
-            ? "SMS queued — waiting for the linked Android device to send it."
-            : sent.message.status === "queued"
-              ? `Message queued with ${sent.message.provider ?? preferredProvider ?? "connected channel"}. Delivery is not confirmed yet.`
-              : `Sent via ${sent.message.provider ?? preferredProvider ?? "connected channel"}.`
+          sent.message.provider === "native_sms" && sent.message.smsTransport != null
+            ? "SMS queued — your SMS phone sends it in the background."
+            : sent.message.provider === "native_sms" && sent.message.status === "queued"
+              ? "SMS queued — waiting for the linked Android device to send it."
+              : sent.message.status === "queued"
+                ? `Message queued with ${sent.message.provider ?? preferredProvider ?? "connected channel"}. Delivery is not confirmed yet.`
+                : `Sent via ${sent.message.provider ?? preferredProvider ?? "connected channel"}.`
         );
         onAccepted?.();
         // The message went out; a failed refresh must not look like a failed send (resending

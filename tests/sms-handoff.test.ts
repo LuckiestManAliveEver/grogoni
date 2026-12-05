@@ -5,8 +5,7 @@ import {
   isLongSmsBody,
   normalizeSmsRecipient,
   openSmsComposer,
-  selectMessageComposerChannel,
-  smsNativeSendingEnabled
+  selectMessageComposerChannel
 } from "../apps/web/src/messaging/sms-handoff";
 
 describe("external SMS composer handoff", () => {
@@ -129,10 +128,26 @@ describe("external SMS composer handoff", () => {
     expect(selectMessageComposerChannel({ isGrogoniRecipient: false, smsRequested: false })).toBe(
       "unsupported"
     );
+    // No integrated SMS route: the phone's SMS app is the only way, and only on request.
     expect(selectMessageComposerChannel({ isGrogoniRecipient: true, smsRequested: true })).toBe(
       "sms_external_app"
     );
-    expect(smsNativeSendingEnabled).toBe(false);
+    // A connected SMS phone sends inside Grogoni; the external app needs an explicit choice.
+    expect(
+      selectMessageComposerChannel({
+        isGrogoniRecipient: false,
+        smsRequested: true,
+        integratedSmsAvailable: true
+      })
+    ).toBe("sms_native");
+    expect(
+      selectMessageComposerChannel({
+        isGrogoniRecipient: false,
+        smsRequested: true,
+        integratedSmsAvailable: true,
+        manualSmsChosen: true
+      })
+    ).toBe("sms_external_app");
   });
 
   it("warns for content that may be split into multiple carrier messages", () => {

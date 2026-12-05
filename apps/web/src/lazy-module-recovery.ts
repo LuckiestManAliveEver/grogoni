@@ -15,7 +15,8 @@ export const agentProfileModuleKeys = {
   surface: "agent-profile",
   modelPanel: "agent-model-panel",
   identitySecurityPanel: "identity-security-panel",
-  aiProvidersPanel: "ai-providers-panel"
+  aiProvidersPanel: "ai-providers-panel",
+  androidSmsGatewayCard: "android-sms-gateway-card"
 } as const;
 
 /** Lazy panels and cards of the owner app (apps/web/src/grogoni-application-shared.ts). */

@@ -75,8 +75,11 @@ export function SmsHandoffDialog({
 
   async function continueToSmsApp() {
     if (
-      selectMessageComposerChannel({ isGrogoniRecipient: false, smsRequested: true }) !==
-      "sms_external_app"
+      selectMessageComposerChannel({
+        isGrogoniRecipient: false,
+        smsRequested: true,
+        manualSmsChosen: true
+      }) !== "sms_external_app"
     ) {
       return;
     }

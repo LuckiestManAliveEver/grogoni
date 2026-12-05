@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { runtimeHashtagCapabilities, runtimeHashtagQuery } from "@grogoni/tool-core";
 import { readCurrentOwnerRoute } from "./browser-navigation";
+import { smsSegmentHint } from "./messaging/sms-transport";
 import { chatAttachmentAccept } from "./grogoni-application-shared";
 import { chatModuleCommands } from "./chat-module-commands";
 import { useComposerVoiceInput } from "./hooks/useVoiceInput";
@@ -49,22 +50,25 @@ export function ChatComposer({
     bluetoothBusy,
     bluetoothError,
     bluetoothStatus,
+    acceptSmsAppOffer,
     commitDraft,
+    dismissSmsAppOffer,
     emailInvoiceId,
     emailSubject,
     externalShareNotice,
     fileInputRef,
     liveDraft,
     openPlatformHandoff,
-    openSmsHandoff,
     selectBluetooth,
     selectedProvider,
     sellerPhotoInputRef,
+    sendAsSms,
     sendLiveDraft,
     sendViaBluetooth,
     setEmailInvoiceId,
     setEmailSubject,
     setSelectedProvider,
+    smsAppOffer,
     updateLiveDraft
   } = composer;
   const [messageActionsOpen, setMessageActionsOpen] = useState(false);
@@ -295,6 +299,27 @@ export function ChatComposer({
             Sends as soon as this chat opens.
           </small>
         ) : null}
+        {selectedProvider === "native_sms" && smsSegmentHint(liveDraft) !== null ? (
+          <small className="sms-segment-hint" aria-live="polite">
+            {smsSegmentHint(liveDraft)}
+          </small>
+        ) : null}
+        {smsAppOffer !== null ? (
+          <div className="external-share-notice sms-app-offer" role="status">
+            <small>
+              You are offline, so Grogoni cannot pass this to your SMS phone. Your message is kept
+              here.
+            </small>
+            <span className="sms-app-offer-actions">
+              <button type="button" onClick={acceptSmsAppOffer}>
+                Use my phone&apos;s SMS app
+              </button>
+              <button type="button" onClick={dismissSmsAppOffer}>
+                Keep draft
+              </button>
+            </span>
+          </div>
+        ) : null}
         {externalShareNotice !== null ? (
           <small className="external-share-notice" role="status">
             {externalShareNotice}
@@ -324,10 +349,7 @@ export function ChatComposer({
             : {})}
           onSendSms={() =>
             runMessageAction(() =>
-              openSmsHandoff(
-                selectedConversationTitle,
-                selectedConversationTitle || "SMS recipient"
-              )
+              sendAsSms(selectedConversationTitle, selectedConversationTitle || "SMS recipient")
             )
           }
           onSendVia={() => runMessageAction(() => setChannelPickerOpen(true))}

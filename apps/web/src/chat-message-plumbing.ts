@@ -184,6 +184,9 @@ export function mapConversationMessage(
       : {}),
     createdAt: message.createdAt,
     status: message.status ?? "delivered",
+    ...(message.smsDeliveryState === undefined
+      ? {}
+      : { smsDeliveryState: message.smsDeliveryState }),
     editedAt: message.editedAt ?? null,
     deletedAt: message.deletedAt ?? null,
     replyToMessageId: message.replyToMessageId ?? null,

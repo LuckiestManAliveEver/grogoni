@@ -9877,3 +9877,42 @@ body {
   margin: 0;
   padding-left: 18px;
 }
+
+/* Android SMS Gateway companion (AndroidSmsGatewayCard, composer SMS hints). */
+.sms-app-offer {
+  display: grid;
+  gap: 6px;
+}
+
+.sms-app-offer-actions,
+.sms-gateway-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sms-segment-hint {
+  color: var(--grogoni-ink-soft);
+  grid-column: 1 / -1;
+}
+
+.sms-gateway-card {
+  display: grid;
+  gap: 10px;
+}
+
+.sms-gateway-card ul,
+.sms-gateway-card ol {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.sms-gateway-device {
+  border-top: 1px solid var(--gc-654f15);
+  padding-top: 8px;
+}
+
+.sms-gateway-code {
+  font-size: 1.4em;
+  letter-spacing: 0.15em;
+}

@@ -19,7 +19,7 @@ describe("explicit messaging routes", () => {
     { online: false, human: true, provider: "email" as const, sms: false },
     { online: false, human: true, provider: "native_sms" as const, sms: true }
   ])(
-    "reviews offline SMS without clearing the draft: %j",
+    "offers the phone's SMS app offline, never opens it unasked, and keeps the draft: %j",
     async ({ online, human, provider, sms }) => {
       const onlineSpy = vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
       const send = vi.fn();
@@ -45,15 +45,20 @@ describe("explicit messaging routes", () => {
         await act(async () => root.render(createElement(Harness)));
         await act(async () => hook!.setSelectedProvider(provider));
         await act(async () => hook!.sendLiveDraft());
-        expect(hook!.smsHandoffRequest).toEqual(
-          sms
-            ? {
-                recipient: "+254712345678",
-                label: "Jane",
-                body: "Keep my draft"
-              }
-            : null
+        // Nothing opens by itself: only an offer appears.
+        expect(hook!.smsHandoffRequest).toBeNull();
+        expect(hook!.smsAppOffer).toEqual(
+          sms ? { recipient: "+254712345678", label: "Jane" } : null
         );
+        if (sms) {
+          await act(async () => hook!.acceptSmsAppOffer());
+          expect(hook!.smsHandoffRequest).toEqual({
+            recipient: "+254712345678",
+            label: "Jane",
+            body: "Keep my draft"
+          });
+          expect(hook!.smsAppOffer).toBeNull();
+        }
         expect(send).toHaveBeenCalledTimes(sms ? 0 : 1);
         expect(hook!.liveDraft).toBe("Keep my draft");
         expect(draftChange).not.toHaveBeenCalled();

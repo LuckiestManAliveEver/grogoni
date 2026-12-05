@@ -6,7 +6,7 @@ import { getJson } from "./api-helpers";
 import type { ChatMessage } from "./app-shell";
 import { getErrorMessage } from "./chat-message-plumbing";
 import { formatMessageTime } from "./formatters";
-import { messageDeliveryLabel } from "./message-delivery-label";
+import { messageDeliveryLabel, smsMessageDeliveryLabel } from "./message-delivery-label";
 import { StopReplyButton } from "./StopReplyButton";
 
 export type DeliveryAttempts = ReturnType<typeof useDeliveryAttempts>;
@@ -55,9 +55,13 @@ export function MessageDeliveryMeta({
   onRetry?: () => void;
 }) {
   const label =
-    message.author === "merchant" && message.status
-      ? messageDeliveryLabel(message.status, message.outboxState)
-      : null;
+    message.author !== "merchant"
+      ? null
+      : message.smsDeliveryState !== undefined
+        ? smsMessageDeliveryLabel(message.smsDeliveryState)
+        : message.status
+          ? messageDeliveryLabel(message.status, message.outboxState)
+          : null;
   const recorded = attempts.byMessage[message.id];
   return (
     <>
