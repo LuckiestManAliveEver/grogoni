@@ -4,6 +4,7 @@ import { useAsyncActions } from "./hooks/useAsyncActions";
 import { apiFetch } from "./lib/api";
 import { invalidateApiCacheForMutation } from "./api-request-cache";
 import { getUserFacingErrorMessage } from "./user-facing-error";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 interface ProductSummary {
   id: string;
@@ -52,6 +53,8 @@ export default function ProductCapturePanel(props: {
   products: ProductSummary[];
   onPublished: () => Promise<void>;
 }) {
+  // Screen stays awake while open: product photos and on-device OCR (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("camera-ocr");
   const { isPending, runAction } = useAsyncActions();
   const [job, setJob] = useState<ProductCaptureJobSummary | null>(null);
   const [draft, setDraft] = useState<ProductCaptureDraft>(emptyProductCaptureDraft);

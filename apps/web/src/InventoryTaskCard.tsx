@@ -4,6 +4,7 @@ import type { BusinessExecutionTaskView } from "@grogoni/shared-types";
 import { fetchFreshJson, postJson } from "./api-helpers";
 import { getUserFacingErrorMessage } from "./user-facing-error";
 import "./inventory-task-card.css";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 const labels: Record<BusinessExecutionTaskView["status"], string> = {
   CREATED: "Queued",
@@ -30,6 +31,14 @@ const stepLabels: Record<string, string> = {
 const money = (minor: number, currency: string) =>
   new Intl.NumberFormat("en-KE", { style: "currency", currency }).format(minor / 100);
 
+const activeTaskStatuses: ReadonlySet<BusinessExecutionTaskView["status"]> = new Set([
+  "CREATED",
+  "READY",
+  "RUNNING",
+  "AWAITING_APPROVAL",
+  "VERIFYING"
+]);
+
 export default function InventoryTaskCard({
   businessId,
   taskId
@@ -43,6 +52,9 @@ export default function InventoryTaskCard({
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const generation = useRef(0);
+  // An agent task still in progress keeps the screen awake while its card is on screen. Approval is
+  // still asked for and authenticated as before; this only stops the display timing out.
+  useScreenWakeLock("agent-task", task !== null && activeTaskStatuses.has(task.status));
 
   useEffect(() => {
     const request = ++generation.current;

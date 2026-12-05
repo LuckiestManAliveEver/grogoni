@@ -8,6 +8,7 @@ import { formatMoney, formatPercent } from "./formatters";
 import { ReportRow } from "./ReportRow";
 
 import { EmptyStateSurface } from "./EmptyStateSurface";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 export interface ReportsSurfaceProps {
   report: BusinessReportSummary | null;
@@ -16,6 +17,8 @@ export interface ReportsSurfaceProps {
 }
 
 export function ReportsSurface({ report, knowledge, onRefresh }: ReportsSurfaceProps) {
+  // Screen stays awake while open: business reports (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("business-dashboard");
   if (report === null) {
     return (
       <EmptyStateSurface

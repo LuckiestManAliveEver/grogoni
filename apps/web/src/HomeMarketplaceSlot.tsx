@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { loadLazyModuleWithRecovery, workspaceModuleKeys } from "./lazy-module-recovery";
 // Types only: erased from the build, so the row's code stays out of the first load.
 import type * as HomeMarketplaceModuleTypes from "./MarketplaceOnboardingCard";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 type HomeMarketplaceModule = typeof HomeMarketplaceModuleTypes;
 type HomeMarketplaceProps = Parameters<HomeMarketplaceModule["HomeMarketplace"]>[0];
@@ -16,6 +17,8 @@ let loaded: HomeMarketplaceModule | null = null;
  * boundary, which would put an error on the empty chat for an optional row.
  */
 export function HomeMarketplace(props: HomeMarketplaceProps) {
+  // Screen stays awake while open: browsing the marketplace (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("marketplace");
   const [module, setModule] = useState(loaded);
   useEffect(() => {
     if (module !== null) return;

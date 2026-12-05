@@ -34,6 +34,7 @@ open class MainActivity : ComponentActivity() {
     private val adapter by lazy { DeviceMessagingAdapter(this) }
     private val sidecarBridge by lazy { market.grogoni.app.whatsapp.sidecar.WhatsAppSidecarBridge(this) }
     private val deviceUnlock = market.grogoni.app.auth.DeviceUnlockGate(this)
+    private val screenWake = ScreenWakePolicy()
     private var port: WebMessagePort? = null
     private var generation = 0
     @Volatile private var channelToken = ""
@@ -217,6 +218,7 @@ open class MainActivity : ComponentActivity() {
             override fun onPageStarted(view: WebView, url: String, icon: android.graphics.Bitmap?) {
                 generation++
                 port?.close(); port = null
+                applyKeepScreenOn(screenWake.onPageReset())
             }
             override fun onPageFinished(view: WebView, url: String) {
                 if (port != null) return
@@ -261,9 +263,17 @@ open class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume(); webView.onResume(); IncomingSmsJournal.schedule(this)
         market.grogoni.app.whatsapp.sidecar.WhatsAppSidecarService.resumeIfEnabled(this)
+        applyKeepScreenOn(screenWake.onResume())
     }
-    override fun onPause() { webView.onPause(); super.onPause() }
-    override fun onDestroy() { deviceUnlock.close(); port?.close(); webView.destroy(); executor.shutdown(); super.onDestroy() }
+    // Background (home, app switch, power button, another activity on top): the flag goes at once,
+    // so the phone's own screen timeout and lock apply. Restored in onResume if the page still asks.
+    override fun onPause() { applyKeepScreenOn(screenWake.onPause()); webView.onPause(); super.onPause() }
+    override fun onDestroy() { applyKeepScreenOn(false); deviceUnlock.close(); port?.close(); webView.destroy(); executor.shutdown(); super.onDestroy() }
+    /** Only the window flag: no PowerManager wake lock and no change to the system screen timeout. */
+    private fun applyKeepScreenOn(keepOn: Boolean) {
+        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (keepOn) window.addFlags(flag) else window.clearFlags(flag)
+    }
     protected fun unlockDeviceKey(callback: (String?) -> Unit) { deviceUnlock.unlock(callback) }
 
     protected open fun initialRoute() = "/device-messages"
@@ -322,6 +332,13 @@ open class MainActivity : ComponentActivity() {
                     if (intent == null) { pendingRole = null; callback(null, "This device does not support carrier messaging.") }
                     else roleRequest.launch(intent)
                 }
+            }
+            // The page's WakeLockManager asks while Grogoni is signed in, visible and the setting is on.
+            "setKeepScreenOn" -> {
+                val keepOn = request.optJSONObject("params")?.optBoolean("keepOn", false) ?: false
+                val applied = screenWake.onPageRequest(keepOn)
+                applyKeepScreenOn(applied)
+                callback(JSONObject().put("keepScreenOn", applied), null)
             }
             "permissionChecklist" -> callback(checklist.snapshot(), null)
             "completePermissionChecklist" -> {

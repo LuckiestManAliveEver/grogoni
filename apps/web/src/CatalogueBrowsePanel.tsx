@@ -8,6 +8,7 @@ import {
 import { useAsyncActions } from "./hooks/useAsyncActions";
 import { getJson, postJson } from "./api-helpers";
 import { getUserFacingErrorMessage } from "./user-facing-error";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 export interface CatalogueBrowsePanelProps {
   businessId: string;
@@ -25,6 +26,8 @@ export default function CatalogueBrowsePanel({
   onDuplicated,
   onClose
 }: CatalogueBrowsePanelProps) {
+  // Screen stays awake while open: browsing a catalogue (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("marketplace");
   const { isPending, runAction } = useAsyncActions();
   const [shops, setShops] = useState<ShareableCatalogueSummary[] | null>(null);
   const [searchDraft, setSearchDraft] = useState("");

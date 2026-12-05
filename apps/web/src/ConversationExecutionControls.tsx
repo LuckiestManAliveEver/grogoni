@@ -3,6 +3,7 @@ import type { ConversationExecutionSummary, ConversationSummary } from "@grogoni
 import { apiCloudFetch } from "./lib/api";
 import { daemonTaskUpdatedEvent } from "./daemon-chat";
 import { daemonLaneWakeEvent } from "./hooks/useDaemonLane";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 const executionStatusText: Readonly<Record<ConversationExecutionSummary["status"], string>> = {
   queued: "waiting to start",
@@ -20,6 +21,8 @@ export function DaemonExecutionStatus({
   /** Who ran it: "My Assistant" in the permanent conversation, a neutral word elsewhere. */
   label: string;
 }) {
+  // A background task still working keeps the screen awake while its status is on screen.
+  useScreenWakeLock("agent-task", execution.status === "queued" || execution.status === "running");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function retry() {
