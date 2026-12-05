@@ -14,6 +14,7 @@ import type {
 
 import { copyTextToClipboard } from "./misc-browser-utils";
 import { SettingsGroup } from "./SettingsGroup";
+import { DisplaySettings } from "./DisplaySettings";
 import { SalesPricingEscalationPanel, VoiceAndCarePanel } from "./AgentPolicyPanels";
 import { StandingDelegationsPanel } from "./StandingDelegationsPanel";
 import { AgentsWorkingForYouPanel } from "./AgentsWorkingForYouPanel";
@@ -628,6 +629,14 @@ export function AgentProfileSurface({
             onLogoutAll={onLogoutAll}
             isLoggingOut={isLoggingOut}
           />
+        </SettingsGroup>
+
+        <SettingsGroup
+          id="settings-group-display"
+          title="Display"
+          description="Appearance and keeping the screen awake"
+        >
+          <DisplaySettings />
         </SettingsGroup>
 
         <SettingsGroup title="Advanced" description="Protected context files and account deletion">

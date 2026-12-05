@@ -242,7 +242,9 @@ const lineBudgets = new Map([
   // +1 (2026-12-02): the thread agent's names reach the voice call so "<name>, hang up" ends it.
   // +4 (2026-12-02): the marketplace ads strip beside the home suggestion chips.
   // +4 (2026-12-02): HomeMarketplace (onboarding card and ads) replaces the bare strip.
-  ["apps/web/src/ChatSurface.tsx", 1209],
+  // +3 (2026-12-05): the thread's screen wake-lock claim; its logic lives in
+  // wake-lock/screen-wake-lock.ts (docs/frontend/screen-wake-lock.md).
+  ["apps/web/src/ChatSurface.tsx", 1212],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).

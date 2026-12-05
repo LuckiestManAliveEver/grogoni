@@ -61,3 +61,12 @@ export function useWakeLockSnapshot(): WakeLockSnapshot {
   const manager = screenWakeLock();
   return useSyncExternalStore(manager.subscribe, manager.getSnapshot, manager.getSnapshot);
 }
+
+/**
+ * A chat thread: people read and wait for replies without touching the screen. Human threads
+ * claim "messaging"; agent threads, and any reply being sent or generated, "agent-conversation".
+ */
+export function useConversationWakeLock(open: boolean, human: boolean, replying: boolean): void {
+  useScreenWakeLock("messaging", open && human);
+  useScreenWakeLock("agent-conversation", (open && !human) || replying);
+}

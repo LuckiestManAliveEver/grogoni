@@ -51,7 +51,7 @@ import { useConversationVoice } from "./hooks/useConversationVoice";
 import { ReadAloudButton } from "./ReadAloudButton";
 import { AgentTitleRow } from "./AgentTitleRow";
 import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
-import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
+import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
 export type { ChatSurfaceProps } from "./chat-surface-contracts";
 const ShopHub = lazy(() =>
   loadLazyModuleWithRecovery(workspaceModuleKeys.shopHub, () => import("./ShopHub")).then(
@@ -303,12 +303,8 @@ export function ChatSurface({
       selectedConversation.conversationType === "DIRECT" ||
       selectedConversation.conversationType === "BUSINESS" ||
       selectedConversation.kind !== "personal");
-  // People read and wait for replies without touching the screen (docs/frontend/screen-wake-lock.md).
-  useScreenWakeLock("messaging", selectedConversation !== undefined && isHumanConversation);
-  useScreenWakeLock(
-    "agent-conversation",
-    (selectedConversation !== undefined && !isHumanConversation) || isSending || isBrowserGenerating
-  );
+  const replying = isSending || isBrowserGenerating;
+  useConversationWakeLock(selectedConversation !== undefined, isHumanConversation, replying);
   const selectedEmailCustomerId = channelEndpoints.find(
     (endpoint) => endpoint.provider === "email"
   )?.customerId;

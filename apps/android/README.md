@@ -117,6 +117,10 @@ Play rejections this build guards against:
   cannot be tested against real carriers on an emulator. `WAKE_LOCK`, `ACCESS_NETWORK_STATE`,
   `RECEIVE_BOOT_COMPLETED` and `FOREGROUND_SERVICE` are merged from WorkManager, which SMS recovery
   uses. The app starts no foreground service.
+- **Screen wake.** `MainActivity` keeps the screen on with `FLAG_KEEP_SCREEN_ON` only while it is
+  resumed and the page asks (`setKeepScreenOn`). It takes no `PowerManager` wake lock and never
+  writes the system screen timeout. See
+  [docs/frontend/screen-wake-lock.md](../../docs/frontend/screen-wake-lock.md).
 - **Updates outside Play.** The installed app must not offer the APK. `MenuDrawer.tsx` and the
   `/install` route check `isNativeDeviceHost()`.
 
