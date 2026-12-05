@@ -50,7 +50,13 @@ const externalPackages = new Map([
   ["libphonenumber-js/max", "npm:libphonenumber-js@1.13.9/max"],
   // Pure JS with no dependencies (so no floating transitive ranges), resolved by Supabase like the
   // packages above. Keeping its ~112 KB out of the upload gives the intermittent 413 more room.
-  ["yaml", "npm:yaml@2.9.0"]
+  ["yaml", "npm:yaml@2.9.0"],
+  // Same reasoning: no dependencies, ~185 KB minified, imported only by the agent runtime
+  // packages (pinned to the version in pnpm-lock.yaml). Every subpath they use is listed.
+  ["typebox", "npm:typebox@1.3.7"],
+  ["typebox/compile", "npm:typebox@1.3.7/compile"],
+  ["typebox/guard", "npm:typebox@1.3.7/guard"],
+  ["typebox/value", "npm:typebox@1.3.7/value"]
 ]);
 await build({
   entryPoints: [
@@ -87,7 +93,7 @@ await build({
         builder.onResolve(
           {
             filter:
-              /^(baileys|@simplewebauthn\/server|fastify|@fastify\/websocket|pg|mammoth|pdf-parse|libphonenumber-js(?:\/max)?|yaml)$/
+              /^(baileys|@simplewebauthn\/server|fastify|@fastify\/websocket|pg|mammoth|pdf-parse|libphonenumber-js(?:\/max)?|yaml|typebox(?:\/(?:compile|guard|value))?)$/
           },
           (args) => ({
             // Avoid shipping native canvas binaries to Edge for PDF text extraction.

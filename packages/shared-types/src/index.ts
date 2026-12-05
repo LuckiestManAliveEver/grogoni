@@ -1,5 +1,6 @@
 export * from "./commerce-sources.js";
 import type { PublishedCommerceOffer, CommerceOfferOrderSnapshot } from "./commerce-sources.js";
+import type { SmsDeliveryState } from "./sms-gateway.js";
 export type RuntimeName = "api" | "sync" | "ai-runtime" | "web";
 
 export * from "./business-settings.js";
@@ -1037,6 +1038,10 @@ export interface ConversationMessageSummary {
   deliveredAt?: string | null;
   readAt?: string | null;
   failureCode?: string | null;
+  /** Evidence-based native SMS lifecycle (Android SMS Gateway companion); `status` stays canonical. */
+  smsDeliveryState?: SmsDeliveryState;
+  /** Device and SIM slot a companion SMS was routed through (never the SIM phone number). */
+  smsTransport?: { companion: "android_sms_gateway"; simNumber: number | null } | null;
   retryCount?: number;
   nextRetryAt?: string | null;
   selectedChannel?: MessageChannel;
@@ -4236,6 +4241,13 @@ export type RuntimeToolName =
   | "receipt.list"
   | "document_import.confirm"
   | "messaging.send"
+  | "sms.send"
+  | "sms.reply"
+  | "sms.get_status"
+  | "sms.list_authorized_conversations"
+  | "sms.read_authorized_conversation"
+  | "sms.list_authorized_devices"
+  | "sms.get_gateway_status"
   | "workspace.deliver"
   | "computer.session.create"
   | "computer.session.resume"
@@ -5625,3 +5637,4 @@ export interface ShopCapabilitiesSummary {
 }
 
 export * from "./whatsapp-linked-worker.js";
+export * from "./sms-gateway.js";

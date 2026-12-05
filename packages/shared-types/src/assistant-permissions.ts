@@ -108,6 +108,11 @@ const groups: Record<Exclude<AssistantAction, "store">, readonly RuntimeToolName
     "receipt.list",
     "computer.observe",
     "computer.scroll",
+    "sms.get_status",
+    "sms.list_authorized_conversations",
+    "sms.read_authorized_conversation",
+    "sms.list_authorized_devices",
+    "sms.get_gateway_status",
     "unknown.clarify"
   ],
   edit: [
@@ -146,6 +151,8 @@ const groups: Record<Exclude<AssistantAction, "store">, readonly RuntimeToolName
     "procurement.submit",
     "procurement.respond",
     "messaging.send",
+    "sms.send",
+    "sms.reply",
     "workspace.deliver"
   ],
   buy: ["commerce.checkout", "purchase.record"],

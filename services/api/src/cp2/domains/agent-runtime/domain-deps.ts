@@ -61,6 +61,13 @@ export interface AgentRuntimeDomainDeps extends AgentRuntimeCommerceDeps {
   runtimeApprovalStore?: RuntimeApprovalStore;
   inventoryProcurement?: InventoryProcurementStore;
   businessTaskEvaluations?: BusinessTaskEvaluationReader;
+  /** Agent sms.* tools through the shop's SMS phone (MessagingDomain.executeSmsAgentTool). */
+  executeSmsCapability?: (input: {
+    sessionId: string | null;
+    businessId: string;
+    action: RuntimePlannedAction;
+    now: Date;
+  }) => Promise<unknown>;
   executeComputerCapability?: (input: {
     sessionId: string | null;
     businessId: string;

@@ -34,6 +34,12 @@ import { agentProfileModuleKeys, loadLazyModuleWithRecovery } from "./lazy-modul
 import { shopAfterLeaving } from "./stored-shop";
 
 // Loaded only when the owner opens Settings -> AI providers, keeping it out of the owner route chunk.
+const AndroidSmsGatewayCard = lazy(() =>
+  loadLazyModuleWithRecovery(
+    agentProfileModuleKeys.androidSmsGatewayCard,
+    () => import("./AndroidSmsGatewayCard")
+  ).then((module) => ({ default: module.AndroidSmsGatewayCard }))
+);
 const AiProvidersPanel = lazy(() =>
   loadLazyModuleWithRecovery(
     agentProfileModuleKeys.aiProvidersPanel,
@@ -582,6 +588,18 @@ export function AgentProfileSurface({
           <ModelTemplateWorkbenchPanel businessId={business.id} />
           <ModelTemplateGovernancePanel businessId={business.id} />
         </SettingsGroup>
+
+        {business.role === "owner" ? (
+          <SettingsGroup
+            id="settings-group-native-companions"
+            title="Native companions"
+            description="Send and receive SMS in Grogoni through your Android phone"
+          >
+            <Suspense fallback={<div className="inline-loading-card">Opening SMS phone…</div>}>
+              <AndroidSmsGatewayCard businessId={business.id} />
+            </Suspense>
+          </SettingsGroup>
+        ) : null}
 
         <SettingsGroup
           id="settings-group-ai-providers"

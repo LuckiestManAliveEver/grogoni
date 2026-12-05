@@ -261,7 +261,12 @@ describe.skipIf(!databaseUrl)("Edge runtime on PostgreSQL", { timeout: 60_000 },
   it("runs every background job to completion on the migrated schema", async () => {
     for (const job of Object.keys(edgeJobDefinitions)) {
       const outcome = await runEdgeJob(edgeDatabase(), job, {
-        environment: { ENABLE_ACCOUNT_DELETION_RUNNER: "true" }
+        environment: {
+          ENABLE_ACCOUNT_DELETION_RUNNER: "true",
+          // The SMS companion's jobs are off unless the companion is on.
+          SMS_GATEWAY_ENABLED: "true",
+          SMS_BACKGROUND_DISPATCH_ENABLED: "true"
+        }
       });
       expect(outcome.status, job).toBe("completed");
     }

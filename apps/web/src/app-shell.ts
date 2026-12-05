@@ -1,4 +1,5 @@
 import type {
+  SmsDeliveryState,
   ConversationAttachmentKind,
   ConversationExecutionSummary,
   ConversationMessageContent,
@@ -59,6 +60,8 @@ export interface ChatMessage {
   confirmationToken?: string;
   createdAt?: string;
   status?: ConversationMessageDeliveryStatus;
+  /** Evidence-based SMS lifecycle when the shop's SMS phone carries the message. */
+  smsDeliveryState?: SmsDeliveryState;
   editedAt?: string | null;
   deletedAt?: string | null;
   replyToMessageId?: string | null;

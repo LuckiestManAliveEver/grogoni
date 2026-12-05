@@ -5,7 +5,6 @@ import {
 } from "libphonenumber-js";
 import type { MessageComposerChannel, MessageHandoffStatus } from "@grogoni/shared-types";
 
-export const smsNativeSendingEnabled = false;
 export const singleSmsCharacterWarningThreshold = 160;
 
 export interface OpenSmsComposerResult {
@@ -42,11 +41,21 @@ export class SmsRecipientError extends Error {
   }
 }
 
+/**
+ * The composer route for a message. SMS goes through Grogoni ("sms_native": the shop's connected
+ * SMS phone sends it in the background) whenever that route exists; the phone's own SMS app is
+ * used only when the person explicitly chooses it (`manualSmsChosen`). See sms-transport.ts.
+ */
 export function selectMessageComposerChannel(input: {
   isGrogoniRecipient: boolean;
   smsRequested: boolean;
+  integratedSmsAvailable?: boolean;
+  manualSmsChosen?: boolean;
 }): MessageComposerChannel {
-  if (input.smsRequested) return "sms_external_app";
+  if (input.smsRequested) {
+    if (input.manualSmsChosen === true) return "sms_external_app";
+    return input.integratedSmsAvailable === true ? "sms_native" : "sms_external_app";
+  }
   return input.isGrogoniRecipient ? "grogoni" : "unsupported";
 }
 

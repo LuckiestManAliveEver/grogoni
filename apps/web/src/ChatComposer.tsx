@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { runtimeHashtagCapabilities, runtimeHashtagQuery } from "@grogoni/tool-core";
 import { readCurrentOwnerRoute } from "./browser-navigation";
+import { SmsComposerNotices } from "./messaging/SmsComposerNotices";
 import { chatAttachmentAccept } from "./grogoni-application-shared";
 import { chatModuleCommands } from "./chat-module-commands";
 import { useComposerVoiceInput } from "./hooks/useVoiceInput";
@@ -56,10 +57,10 @@ export function ChatComposer({
     fileInputRef,
     liveDraft,
     openPlatformHandoff,
-    openSmsHandoff,
     selectBluetooth,
     selectedProvider,
     sellerPhotoInputRef,
+    sendAsSms,
     sendLiveDraft,
     sendViaBluetooth,
     setEmailInvoiceId,
@@ -295,6 +296,7 @@ export function ChatComposer({
             Sends as soon as this chat opens.
           </small>
         ) : null}
+        <SmsComposerNotices composer={composer} />
         {externalShareNotice !== null ? (
           <small className="external-share-notice" role="status">
             {externalShareNotice}
@@ -324,10 +326,7 @@ export function ChatComposer({
             : {})}
           onSendSms={() =>
             runMessageAction(() =>
-              openSmsHandoff(
-                selectedConversationTitle,
-                selectedConversationTitle || "SMS recipient"
-              )
+              sendAsSms(selectedConversationTitle, selectedConversationTitle || "SMS recipient")
             )
           }
           onSendVia={() => runMessageAction(() => setChannelPickerOpen(true))}

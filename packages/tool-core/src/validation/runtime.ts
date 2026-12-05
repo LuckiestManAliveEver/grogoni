@@ -376,6 +376,54 @@ export function validateRuntimeToolInput(
         : invalid("Choose between one and ten workspace files to deliver.");
     }
 
+    case "sms.send":
+    case "sms.reply": {
+      const text = typeof input.text === "string" ? input.text.trim() : "";
+      const errors: string[] = [];
+      if (text.length === 0 || text.length > 1600) {
+        errors.push("An SMS between 1 and 1600 characters is required.");
+      }
+      if (
+        typeof input.category !== "string" ||
+        ![
+          "order_confirmation",
+          "supplier_communication",
+          "delivery_notification",
+          "invoice_reminder",
+          "stock_availability",
+          "customer_follow_up"
+        ].includes(input.category)
+      ) {
+        errors.push("Say which kind of SMS this is; the owner's permission covers specific kinds.");
+      }
+      const conversationId =
+        typeof input.conversationId === "string" ? input.conversationId.trim() : "";
+      const customerId = typeof input.customerId === "string" ? input.customerId.trim() : "";
+      if (
+        toolName === "sms.reply"
+          ? conversationId === ""
+          : conversationId === "" && customerId === ""
+      ) {
+        errors.push("Choose the SMS conversation or customer.");
+      }
+      return errors.length === 0 ? valid() : invalid(...errors);
+    }
+
+    case "sms.get_status":
+      return typeof input.messageId === "string" && input.messageId.trim().length > 0
+        ? valid()
+        : invalid("Which SMS should I check?");
+
+    case "sms.read_authorized_conversation":
+      return typeof input.conversationId === "string" && input.conversationId.trim().length > 0
+        ? valid()
+        : invalid("Which SMS conversation should I read?");
+
+    case "sms.list_authorized_conversations":
+    case "sms.list_authorized_devices":
+    case "sms.get_gateway_status":
+      return valid();
+
     case "messaging.send": {
       const text = typeof input.text === "string" ? input.text.trim() : "";
       const customerId = typeof input.customerId === "string" ? input.customerId.trim() : "";

@@ -2152,6 +2152,15 @@ export class Cp2Store {
       confirmProductImport: (input) => this.confirmProductImport(input),
       confirmSupplierImport: (input) => this.confirmSupplierImport(input),
       sendChannelMessage: (input) => this.sendChannelMessage(input),
+      executeSmsCapability: ({ sessionId, businessId, action, now }) =>
+        this.executeSmsAgentTool({
+          sessionId,
+          businessId,
+          actionId: action.id,
+          toolName: action.toolName,
+          args: action.input,
+          now
+        }),
       deliverWorkspaceFile: (input) => this.messagingDomain.deliverWorkspaceFile(input),
       products: this.salesDomain.productsMap,
       customers: this.salesDomain.customersMap,
@@ -5159,6 +5168,40 @@ export class Cp2Store {
   ): ReturnType<MessagingDomain["listChannelProviderReadiness"]> {
     return this.messagingDomain.listChannelProviderReadiness(...args);
   }
+  shopOwnerAccountId(businessId: string): string | null {
+    return this.messagingDomain.shopOwnerAccountId(businessId);
+  }
+
+  /** Android SMS Gateway companion (services/api/src/messaging/sms-gateway). */
+  attachSmsCompanion(
+    ...args: Parameters<MessagingDomain["attachSmsCompanion"]>
+  ): ReturnType<MessagingDomain["attachSmsCompanion"]> {
+    return this.messagingDomain.attachSmsCompanion(...args);
+  }
+
+  /**
+   * Session check for SMS companion routes: shop owner/manager permission, and for high-risk
+   * actions (connecting a gateway, granting agents SMS authority, raising limits) a PIN proven in
+   * the last 15 minutes.
+   */
+  authorizeSmsGatewayActor(input: {
+    sessionId: string | null;
+    businessId: string;
+    permission: "customer:write" | "business:write";
+    highRisk: boolean;
+    now?: Date;
+  }): { accountId: string; userId: string } {
+    const now = input.now ?? new Date();
+    const actor = this.requireAuthorizedSession(
+      input.sessionId,
+      input.businessId,
+      input.permission,
+      now
+    );
+    if (input.highRisk) this.requireRecentlyAuthenticatedSession(input.sessionId, now);
+    return { accountId: actor.account.id, userId: actor.user.id };
+  }
+
   registerNativeSmsDevice(
     ...args: Parameters<MessagingDomain["registerNativeSmsDevice"]>
   ): ReturnType<MessagingDomain["registerNativeSmsDevice"]> {
@@ -7265,6 +7308,23 @@ export class Cp2Store {
     ...args: Parameters<MessagingDomain["ingestChannelWebhook"]>
   ): ReturnType<MessagingDomain["ingestChannelWebhook"]> {
     return this.messagingDomain.ingestChannelWebhook(...args);
+  }
+  /** Agent sms.* tools for the shop's own agent (grants name that agent explicitly). */
+  executeSmsAgentTool(input: {
+    sessionId: string | null;
+    businessId: string;
+    actionId: string;
+    toolName: string;
+    args: Record<string, unknown>;
+    now: Date;
+  }): Promise<unknown> {
+    return this.messagingDomain.executeSmsAgentTool({
+      ...input,
+      agentId: this.shopAgentId(input.businessId, input.now)
+    });
+  }
+  shopAgentId(businessId: string, now = new Date()): string {
+    return this.agentRuntimeDomain.currentAgentProfile(businessId, now).agentId;
   }
   sendChannelMessage(
     ...args: Parameters<MessagingDomain["sendChannelMessage"]>

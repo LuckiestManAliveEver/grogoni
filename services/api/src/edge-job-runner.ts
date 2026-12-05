@@ -3,6 +3,7 @@ import type { Cp2Store, Cp2StoreOptions } from "./cp2/store.js";
 import type { FulfillmentService } from "./cp2/domains/fulfillment/service.js";
 import { transactionPool } from "./edge-transaction-pool.js";
 import type { EdgeDaemon } from "./daemon/edge-lane.js";
+import { readSmsGatewayConfig } from "./messaging/sms-gateway/config.js";
 
 /**
  * Background jobs on the Edge runtime. The Node API runs these as in-process interval runners
@@ -197,6 +198,47 @@ export const edgeJobDefinitions: Record<string, EdgeJobDefinition> = {
     run: async ({ client }) => {
       const { sweepAgentTurns } = await import("./edge-agent-turns.js");
       return sweepAgentTurns(client);
+    }
+  },
+  sms_gateway_dispatch: {
+    // The Node dispatcher ticks every 2 s; pg_cron's sub-minute floor makes Edge queue waits up
+    // to 15 s longer (docs/messaging/android-sms-gateway/operations.md#edge-runtime).
+    schedule: "15 seconds",
+    enabled: (environment) => readSmsGatewayConfig(environment).backgroundDispatchEnabled,
+    // Delivery states update the canonical conversation messages, which live in the store.
+    needsStore: true,
+    // The same rows claimDueDispatches selects; none means nothing to send or reconcile.
+    idle: async (client) =>
+      (
+        await client.query<{ idle: boolean }>(
+          `select not exists (
+            select 1 from sms_dispatch_outbox
+            where state in ('queued', 'dispatching', 'accepted_by_gateway', 'sent')
+              and dead_lettered_at is null
+              and next_attempt_at <= now()
+              and (claimed_until is null or claimed_until <= now())
+          ) as idle`
+        )
+      ).rows[0]?.idle === true,
+    // Runs in the job transaction. A run that fails after the gateway accepted a message rolls
+    // its row back to queued; the resend reuses the outbox id, which the gateway answers with
+    // 409 (duplicate), so the SMS is still sent once.
+    run: async ({ store, client, now, environment }) => {
+      const { createEdgeSmsGatewayService } = await import("./edge-store-dependencies.js");
+      const sms = createEdgeSmsGatewayService(transactionPool(client), environment);
+      store.attachSmsCompanion(sms);
+      return { dispatched: await sms.dispatchDue(now) };
+    }
+  },
+  sms_gateway_retention: {
+    schedule: "35 * * * *",
+    enabled: (environment) => readSmsGatewayConfig(environment).enabled,
+    // Clears stored SMS text in the SMS tables only.
+    needsStore: false,
+    run: async ({ client, now, environment }) => {
+      const { createEdgeSmsGatewayService } = await import("./edge-store-dependencies.js");
+      const sms = createEdgeSmsGatewayService(transactionPool(client), environment);
+      return { purged: await sms.purgeExpiredPayloads(now) };
     }
   },
   edge_rate_limit_retention: {

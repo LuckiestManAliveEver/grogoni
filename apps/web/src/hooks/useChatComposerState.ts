@@ -9,10 +9,9 @@ import type {
   MessageHandoffStatus
 } from "@grogoni/shared-types";
 
-import type { SmsHandoffRequest } from "../messaging/SmsHandoffDialog";
-import { buildSmsHandoffRequest } from "../messaging/sms-handoff";
 import { externalShareNoticeFor, shareMessageExternally } from "../messaging/platform-handoff";
 import { useBluetoothSendState } from "./bluetoothSendState";
+import { useSmsComposerRoute } from "./smsComposerRoute";
 
 interface ChatComposerStateInput {
   activeConversationId: string | null;
@@ -31,7 +30,6 @@ export function useChatComposerState(input: ChatComposerStateInput) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const sellerPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const draftSyncTimerRef = useRef<number | null>(null);
-  const [smsHandoffRequest, setSmsHandoffRequest] = useState<SmsHandoffRequest | null>(null);
   const [externalShareNotice, setExternalShareNotice] = useState<string | null>(null);
   const [liveDraft, setLiveDraft] = useState(input.chatDraft);
   const [emailSubject, setEmailSubject] = useState(input.initialEmailSubject);
@@ -39,6 +37,11 @@ export function useChatComposerState(input: ChatComposerStateInput) {
   const [selectedProvider, setSelectedProviderState] = useState<ChannelProvider | null>(null);
   const bluetooth = useBluetoothSendState(input.nearbyScope);
   const resetBluetooth = bluetooth.reset;
+  const sms = useSmsComposerRoute(input, liveDraft, () => {
+    flushDraft();
+    input.onSend(liveDraft, "native_sms");
+  });
+  const dismissSmsAppOffer = sms.dismissSmsAppOffer;
 
   const setSelectedProvider = useCallback(
     (provider: ChannelProvider | null) => {
@@ -74,12 +77,16 @@ export function useChatComposerState(input: ChatComposerStateInput) {
     input.onDraftChange(nextDraft);
   }
 
-  function sendLiveDraft() {
+  function flushDraft() {
     clearDraftSyncTimer();
     // A send within the 120 ms sync window would leave the parent's draft behind the composer.
     // Commit it first, so the send's own setChatDraft("") is a change that clears the composer,
     // and a send that keeps the draft ("Your draft is saved") keeps this text.
     if (input.chatDraft !== liveDraft) flushSync(() => input.onDraftChange(liveDraft));
+  }
+
+  function sendLiveDraft() {
+    flushDraft();
     if (bluetooth.selected) {
       bluetooth.send(liveDraft, () => {
         setLiveDraft("");
@@ -95,9 +102,8 @@ export function useChatComposerState(input: ChatComposerStateInput) {
         selectedProvider === "native_sms") &&
       liveDraft.trim().length > 0
     ) {
-      // Review the carrier route before opening the phone's SMS app. Keep the
-      // draft intact: opening a composer does not confirm that an SMS was sent.
-      openSmsHandoff(input.smsFallbackRecipient.recipient, input.smsFallbackRecipient.label);
+      // Offline: offer the phone's SMS app, never open it unasked. The draft stays intact.
+      sms.offerSmsApp(input.smsFallbackRecipient);
       return;
     }
     input.onSend(
@@ -105,12 +111,6 @@ export function useChatComposerState(input: ChatComposerStateInput) {
       selectedProvider ?? "grogoni",
       selectedProvider === "email" ? emailSubject : undefined,
       selectedProvider === "email" && emailInvoiceId !== "" ? emailInvoiceId : undefined
-    );
-  }
-
-  function openSmsHandoff(recipient: string, label: string) {
-    setSmsHandoffRequest(
-      buildSmsHandoffRequest(recipient, label, liveDraft, input.smsDefaultCountry)
     );
   }
 
@@ -135,7 +135,8 @@ export function useChatComposerState(input: ChatComposerStateInput) {
   useEffect(() => {
     resetBluetooth();
     setSelectedProviderState(null);
-  }, [input.activeConversationId, resetBluetooth]);
+    dismissSmsAppOffer();
+  }, [input.activeConversationId, resetBluetooth, dismissSmsAppOffer]);
 
   useEffect(() => () => clearDraftSyncTimer(), []);
 
@@ -144,6 +145,7 @@ export function useChatComposerState(input: ChatComposerStateInput) {
     bluetoothBusy: bluetooth.busy,
     bluetoothError: bluetooth.error,
     bluetoothStatus: bluetooth.status,
+    ...sms,
     commitDraft,
     emailInvoiceId,
     emailSubject,
@@ -151,7 +153,6 @@ export function useChatComposerState(input: ChatComposerStateInput) {
     fileInputRef,
     liveDraft,
     openPlatformHandoff,
-    openSmsHandoff,
     selectBluetooth,
     selectedProvider,
     sellerPhotoInputRef,
@@ -160,8 +161,6 @@ export function useChatComposerState(input: ChatComposerStateInput) {
     setEmailInvoiceId,
     setEmailSubject,
     setSelectedProvider,
-    setSmsHandoffRequest,
-    smsHandoffRequest,
     updateLiveDraft
   };
 }
