@@ -68,6 +68,12 @@ import type { LinkedMutation } from "../../../messaging/whatsapp-linked/connecto
 import { linkedOptOutCommand } from "../../../messaging/whatsapp-linked/opt-out.js";
 import { isDeepStrictEqual } from "node:util";
 import { contactIsBlocked } from "../network/shared.js";
+import type { SmsDeliveryState } from "@grogoni/shared-types";
+import type { SmsGatewayService } from "../../../messaging/sms-gateway/service.js";
+import {
+  advanceSmsState,
+  canonicalMessageStatus as canonicalSmsMessageStatus
+} from "../../../messaging/sms-gateway/delivery-state.js";
 import { helpConversationId, helpGuides, helpGuideText } from "./help-guides.js";
 import {
   transcribeVoiceNote,
@@ -441,11 +447,216 @@ export class MessagingDomain {
     this.agentTurnQueue = queue;
   }
 
+  /**
+   * Android SMS Gateway companion (docs/messaging/android-sms-gateway/architecture.md). When an
+   * account has a connected companion, native_sms readiness and dispatch go through it; the
+   * first-party Android device path below remains the fallback behind its own registration.
+   */
+  private smsCompanion: SmsGatewayService | undefined;
+
+  shopOwnerAccountId(businessId: string): string | null {
+    return this.nativeSmsAccountForBusiness(businessId) ?? null;
+  }
+
+  attachSmsCompanion(service: SmsGatewayService): void {
+    this.smsCompanion = service;
+    service.attachSink({
+      accountForBusiness: (businessId) => this.nativeSmsAccountForBusiness(businessId) ?? null,
+      applyDeliveryState: (input) => this.applySmsCompanionDeliveryState(input),
+      ingestInbound: (input) => this.ingestSmsCompanionMessage(input)
+    });
+  }
+
+  private nativeSmsReadinessWithCompanion(businessId: string | undefined, now: Date) {
+    const companion = this.smsCompanion?.readinessForBusiness(businessId, now);
+    if (companion === undefined || !companion.present) {
+      return this.nativeSmsTransportReadiness(businessId, now);
+    }
+    return {
+      configured: true,
+      authorized: companion.errorCode !== "PROVIDER_AUTH_EXPIRED",
+      status: companion.status,
+      deviceId: companion.deviceId,
+      configurationRequirement: companion.requirement,
+      errorCode: companion.errorCode
+    };
+  }
+
+  private queueNativeSmsWithCompanion(
+    request: OutboundChannelMessage,
+    now: Date
+  ):
+    | { commandId: string; waitingForDevice: boolean }
+    | Promise<{ commandId: string; waitingForDevice: boolean }> {
+    const companion = this.smsCompanion;
+    if (
+      companion === undefined ||
+      !companion.readinessForBusiness(request.businessId, now).present
+    ) {
+      return this.queueNativeSmsCommand(request, now);
+    }
+    const conversation = this.conversations.get(request.conversationId);
+    if (conversation === undefined || conversation.activeShopId !== request.businessId) {
+      throw new ChannelGatewayError("SMS_DEVICE_UNAVAILABLE", "SMS conversation is unavailable.");
+    }
+    const messageId = this.messageByIdempotencyKey.get(
+      `${request.conversationId}:${request.idempotencyKey}`
+    );
+    if (messageId === undefined) {
+      throw new ChannelGatewayError("SMS_SEND_FAILED", "Canonical SMS message is unavailable.");
+    }
+    // The companion belongs to the shop owner; staff sends go through the owner's phone.
+    const ownerAccountId = this.shopOwnerAccountId(request.businessId);
+    if (ownerAccountId === null) {
+      throw new ChannelGatewayError("SMS_SETUP_REQUIRED", "This shop has no SMS phone.");
+    }
+    return companion
+      .enqueue(
+        {
+          accountId: ownerAccountId,
+          businessId: request.businessId,
+          conversationId: request.conversationId,
+          messageId,
+          idempotencyKey: request.idempotencyKey,
+          recipient: request.endpoint.externalUserId,
+          text: request.text
+        },
+        now
+      )
+      .then((queued) => {
+        const message = this.conversationMessages.get(messageId);
+        if (message !== undefined) {
+          this.conversationMessages.set(messageId, {
+            ...message,
+            smsDeliveryState: "queued",
+            smsTransport: { companion: "android_sms_gateway", simNumber: null }
+          });
+        }
+        return { commandId: queued.dispatchId, waitingForDevice: queued.waitingForDevice };
+      });
+  }
+
+  /** Provider evidence → canonical message. Never marks delivered without a delivery report. */
+  private applySmsCompanionDeliveryState(input: {
+    messageId: string;
+    state: SmsDeliveryState;
+    failureCode: string | null;
+    providerMessageId: string | null;
+    occurredAt: Date;
+  }): void {
+    const message = this.conversationMessages.get(input.messageId);
+    if (message === undefined || message.provider !== "native_sms") return;
+    const state = advanceSmsState(message.smsDeliveryState ?? "queued", input.state);
+    if (state === message.smsDeliveryState && message.failureCode === input.failureCode) return;
+    const at = input.occurredAt.toISOString();
+    const updated: ConversationMessageSummary = {
+      ...message,
+      status: canonicalSmsMessageStatus(state),
+      smsDeliveryState: state,
+      actualChannel: "native_sms",
+      providerMessageId: input.providerMessageId ?? message.providerMessageId ?? null,
+      sentAt:
+        state === "sent" || state === "delivered"
+          ? (message.sentAt ?? at)
+          : (message.sentAt ?? null),
+      deliveredAt:
+        state === "delivered" ? (message.deliveredAt ?? at) : (message.deliveredAt ?? null),
+      failureCode:
+        state === "failed" ||
+        state === "cancelled" ||
+        state === "expired" ||
+        state === "delivery_uncertain"
+          ? (input.failureCode ?? message.failureCode ?? null)
+          : null,
+      nextRetryAt: null
+    };
+    this.conversationMessages.set(updated.id, updated);
+    this.recordConversationSyncForParticipants(
+      updated.conversationId,
+      "conversation_messages",
+      updated.id,
+      updated,
+      input.occurredAt
+    );
+    if (state === "sent" || state === "delivered") {
+      this.finishChannelDeliveryAttempt(updated, "succeeded", null, input.occurredAt);
+    } else if (state === "failed" || state === "cancelled" || state === "expired") {
+      this.finishChannelDeliveryAttempt(
+        updated,
+        "permanent_failure",
+        updated.failureCode ?? null,
+        input.occurredAt
+      );
+    }
+  }
+
+  /**
+   * Authorized incoming SMS from the companion (already sender-filtered and sensitive-filtered by
+   * the SMS gateway service). Stored as untrusted customer text; it starts no agent run and no
+   * automatic reply.
+   */
+  private ingestSmsCompanionMessage(input: {
+    accountId: string;
+    businessId: string;
+    connectionId: string;
+    sender: string;
+    text: string;
+    externalMessageId: string;
+    occurredAt: string;
+    now: Date;
+  }): { conversationId: string; messageId: string | null } | null {
+    if (this.nativeSmsAccountForBusiness(input.businessId) !== input.accountId) return null;
+    const ownerMembership = [...this.deps.memberships.values()].find(
+      (membership) => membership.businessId === input.businessId && membership.role === "owner"
+    );
+    if (ownerMembership === undefined) return null;
+    let customer = [...this.deps.customers.values()].find(
+      (candidate) =>
+        candidate.businessId === input.businessId &&
+        normalizeExistingCustomerPhone(candidate.phone) === input.sender
+    );
+    if (customer === undefined) {
+      customer = this.deps.createGuestCustomer({
+        businessId: input.businessId,
+        provider: "native_sms",
+        externalUserId: input.sender,
+        now: input.now
+      });
+      customer = { ...customer, phone: input.sender };
+      this.deps.customers.set(customer.id, customer);
+    }
+    const linked = this.upsertProviderConversation({
+      businessId: input.businessId,
+      provider: "native_sms",
+      customerId: customer.id,
+      externalUserId: input.sender,
+      externalConversationId: input.sender,
+      displayName: customer.name,
+      metadata: { automaticRepliesEnabled: false, executionEnvironment: "android-sms-gateway" },
+      ownerAccountId: input.accountId,
+      ownerUserId: ownerMembership.userId,
+      now: input.now
+    });
+    const ingested = this.ingestProviderMessage({
+      provider: "native_sms",
+      businessId: input.businessId,
+      externalConversationId: linked.channel.externalConversationId,
+      externalUpdateId: input.externalMessageId,
+      body: normalizeRequiredBoundedText(input.text, "message", 4000),
+      providerMessageId: input.externalMessageId,
+      now: new Date(input.occurredAt)
+    });
+    return {
+      conversationId: linked.channel.conversationId,
+      messageId: ingested.message?.id ?? null
+    };
+  }
+
   constructor(private readonly deps: MessagingDomainDeps) {
     this.deps.channelGateway.registerAdapter(
       createNativeSmsChannelAdapter({
-        readiness: (businessId) => this.nativeSmsTransportReadiness(businessId, new Date()),
-        queue: (request) => this.queueNativeSmsCommand(request, new Date())
+        readiness: (businessId) => this.nativeSmsReadinessWithCompanion(businessId, new Date()),
+        queue: (request) => this.queueNativeSmsWithCompanion(request, new Date())
       })
     );
     this.deps.channelGateway.registerAdapter(

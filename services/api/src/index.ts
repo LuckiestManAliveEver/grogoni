@@ -87,6 +87,13 @@ import { createChannelGatewayFromEnvironment } from "./messaging/channel-gateway
 import { createEmailMailboxProviderClient } from "./messaging/email-provider-client.js";
 import { createIntervalRunner, type IntervalRunner } from "./cp2/interval-runner.js";
 import {
+  createInMemorySmsGatewayRepository,
+  createPostgresSmsGatewayRepository,
+  readSmsGatewayConfig,
+  smsGatewayDatabaseFromPool,
+  SmsGatewayService
+} from "./messaging/sms-gateway/index.js";
+import {
   assertFulfillmentSchema,
   createPostgresFulfillmentService,
   fulfillmentDepsFromStore,
@@ -374,6 +381,22 @@ const inventoryTaskController =
 if (inventoryTaskController) cp2Store.setInventoryTaskController(inventoryTaskController);
 if (!fulfillmentPool && (process.env.VOICE_DAILY_SECONDS || process.env.VOICE_DAILY_CHARACTERS))
   throw new Error("Daily voice quotas require a PostgreSQL usage store.");
+// Android SMS Gateway companion (docs/messaging/android-sms-gateway/deployment.md). Disabled
+// unless SMS_GATEWAY_ENABLED=true. Reuses the existing Postgres pool; provisions nothing.
+const smsGatewayConfig = readSmsGatewayConfig(process.env);
+const smsGateway = new SmsGatewayService({
+  config: smsGatewayConfig,
+  repository:
+    fulfillmentPool === undefined
+      ? createInMemorySmsGatewayRepository()
+      : createPostgresSmsGatewayRepository(smsGatewayDatabaseFromPool(fulfillmentPool))
+});
+if (smsGatewayConfig.enabled) {
+  if (fulfillmentPool === undefined && process.env.NODE_ENV === "production") {
+    throw new Error("The SMS gateway companion requires the PostgreSQL store in production.");
+  }
+  await smsGateway.refresh();
+}
 const apiOptions = {
   allowedCorsOrigins: config.allowedCorsOrigins,
   bodyLimit: Math.max(
@@ -386,6 +409,7 @@ const apiOptions = {
   ...(config.metricsAuthToken === "" ? {} : { metricsAuthToken: config.metricsAuthToken }),
   cp2: {
     store: cp2Store,
+    smsGateway,
     ...(voiceUsage === undefined ? {} : { voiceUsage }),
     queuedAgentTurns: shouldUsePostgresStore,
     ...(inventoryTaskController === undefined ? {} : { inventoryTaskController }),
@@ -458,6 +482,8 @@ let fulfillmentDispatchEvaluationRunner: IntervalRunner<{
   failed: number;
 }> | null = null;
 let fulfillmentOutboxRunner: IntervalRunner<{ delivered: number; failed: number }> | null = null;
+let smsGatewayDispatchRunner: IntervalRunner<number> | null = null;
+let smsGatewayRetentionRunner: IntervalRunner<number> | null = null;
 const connectedMailboxSyncIntervalMs = readOptionalPositiveInteger(
   process.env.CONNECTED_MAILBOX_SYNC_INTERVAL_MS
 );
@@ -481,6 +507,8 @@ app.addHook("onClose", async () => {
   await fulfillmentIntakeReconcileRunner?.stop();
   await fulfillmentDispatchEvaluationRunner?.stop();
   await fulfillmentOutboxRunner?.stop();
+  await smsGatewayDispatchRunner?.stop();
+  await smsGatewayRetentionRunner?.stop();
   await fulfillmentPool?.end();
   await inferencePool?.end();
   if (isClosableStore(cp2Store)) {
@@ -626,6 +654,34 @@ if (fulfillmentService !== undefined) {
       }
     },
     onError: (error) => app.log.error({ error }, "Fulfillment outbox delivery failed.")
+  });
+}
+
+if (smsGatewayConfig.enabled && smsGatewayConfig.backgroundDispatchEnabled) {
+  smsGatewayDispatchRunner = createIntervalRunner({
+    job: "sms_gateway_dispatch",
+    intervalMs: smsGatewayConfig.dispatchIntervalMs,
+    run: () => smsGateway.dispatchDue(),
+    timeScheduledJob: metrics.timeScheduledJob,
+    // Never log recipients or text: counts only.
+    onError: (error) =>
+      app.log.error(
+        {
+          event: "sms_gateway.dispatch_failed",
+          name: error instanceof Error ? error.name : "unknown"
+        },
+        "SMS gateway dispatch failed."
+      )
+  });
+}
+if (smsGatewayConfig.enabled) {
+  smsGatewayRetentionRunner = createIntervalRunner({
+    job: "sms_gateway_retention",
+    intervalMs: 60 * 60_000,
+    run: () => smsGateway.purgeExpiredPayloads(),
+    timeScheduledJob: metrics.timeScheduledJob,
+    onError: () =>
+      app.log.error({ event: "sms_gateway.retention_failed" }, "SMS retention purge failed.")
   });
 }
 

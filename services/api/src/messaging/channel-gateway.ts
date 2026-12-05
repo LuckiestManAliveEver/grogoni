@@ -90,10 +90,13 @@ export interface NativeSmsDeviceTransport {
     configurationRequirement: string | null;
     errorCode: ChannelErrorCode | null;
   };
-  queue(request: OutboundChannelMessage): {
-    commandId: string;
-    waitingForDevice: boolean;
-  };
+  /** First-party device commands queue synchronously; the Android SMS Gateway companion
+   *  persists to its Postgres outbox and resolves asynchronously. */
+  queue(
+    request: OutboundChannelMessage
+  ):
+    | { commandId: string; waitingForDevice: boolean }
+    | Promise<{ commandId: string; waitingForDevice: boolean }>;
 }
 
 export interface EmailMailboxTransport {
@@ -636,7 +639,7 @@ export function createNativeSmsChannelAdapter(
       return { environment: "android-device", deviceId: state.deviceId };
     },
     sendMessage: async (request) => {
-      const queued = transport.queue(request);
+      const queued = await transport.queue(request);
       return {
         accepted: true,
         providerMessageId: queued.commandId,

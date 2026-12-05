@@ -5159,6 +5159,40 @@ export class Cp2Store {
   ): ReturnType<MessagingDomain["listChannelProviderReadiness"]> {
     return this.messagingDomain.listChannelProviderReadiness(...args);
   }
+  shopOwnerAccountId(businessId: string): string | null {
+    return this.messagingDomain.shopOwnerAccountId(businessId);
+  }
+
+  /** Android SMS Gateway companion (services/api/src/messaging/sms-gateway). */
+  attachSmsCompanion(
+    ...args: Parameters<MessagingDomain["attachSmsCompanion"]>
+  ): ReturnType<MessagingDomain["attachSmsCompanion"]> {
+    return this.messagingDomain.attachSmsCompanion(...args);
+  }
+
+  /**
+   * Session check for SMS companion routes: shop owner/manager permission, and for high-risk
+   * actions (connecting a gateway, granting agents SMS authority, raising limits) a PIN proven in
+   * the last 15 minutes.
+   */
+  authorizeSmsGatewayActor(input: {
+    sessionId: string | null;
+    businessId: string;
+    permission: "customer:write" | "business:write";
+    highRisk: boolean;
+    now?: Date;
+  }): { accountId: string; userId: string } {
+    const now = input.now ?? new Date();
+    const actor = this.requireAuthorizedSession(
+      input.sessionId,
+      input.businessId,
+      input.permission,
+      now
+    );
+    if (input.highRisk) this.requireRecentlyAuthenticatedSession(input.sessionId, now);
+    return { accountId: actor.account.id, userId: actor.user.id };
+  }
+
   registerNativeSmsDevice(
     ...args: Parameters<MessagingDomain["registerNativeSmsDevice"]>
   ): ReturnType<MessagingDomain["registerNativeSmsDevice"]> {

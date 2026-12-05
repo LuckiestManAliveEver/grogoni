@@ -98,6 +98,11 @@ import {
 import { registerRuntimeHandoffRoutes } from "./domains/runtime-handoff/routes.js";
 import { registerComputerRuntimeRoutes } from "./domains/computer-runtime/routes.js";
 import { registerMessagingRoutes } from "./domains/messaging/routes.js";
+import { registerSmsGatewayRoutes } from "../messaging/sms-gateway/routes.js";
+import {
+  createSmsGatewayServiceFromEnvironment,
+  type SmsGatewayService
+} from "../messaging/sms-gateway/index.js";
 import { registerOtpRoutes } from "./domains/otp/routes.js";
 import { registerStaffRoutes } from "./domains/staff/routes.js";
 import { registerShopHubRoutes } from "./domains/shop-hub/routes.js";
@@ -128,6 +133,9 @@ import { HttpComputerWorkerClient } from "../computer-runtime/client.js";
 import type { InventoryTaskController } from "./domains/agent-runtime/inventory-task-controller.js";
 
 export interface Cp2RouteOptions {
+  /** Android SMS Gateway companion. Defaults to an in-memory service configured from env
+   *  (every SMS_GATEWAY_* flag off unless set); index.ts passes a Postgres-backed one. */
+  smsGateway?: SmsGatewayService;
   voiceUsage?: VoiceUsage;
   /** Speech-to-text and text-to-speech for agents (voice/voice-speech.ts); default from env. */
   voiceServices?: VoiceServices;
@@ -355,6 +363,9 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
     });
   });
   registerChatImageRoutes(app, store);
+  const smsGateway = options.smsGateway ?? createSmsGatewayServiceFromEnvironment();
+  store.attachSmsCompanion(smsGateway);
+  registerSmsGatewayRoutes(app, store, smsGateway);
   // Read once at registration: invalid voice configuration stops the Node API at startup.
   const voiceServices = options.voiceServices ?? createVoiceServices(process.env);
   registerVoiceRoutes(app, {
