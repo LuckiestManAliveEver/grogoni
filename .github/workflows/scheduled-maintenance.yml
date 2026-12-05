@@ -10,6 +10,9 @@ name: Scheduled Database Maintenance
 # Secrets: PRODUCTION_DATABASE_URL, PRODUCTION_DIRECT_DATABASE_URL, and for the account purge
 # ACCOUNT_DELETION_PROCESSORS_JSON plus what its processors need: BREVO_API_KEY for a
 # {"type":"brevo"} processor, ACCOUNT_DELETION_WEBHOOK_SECRET for a webhook {"url":...} one.
+# Both purges also erase SMS gateway companion data and need SMS_GATEWAY_CREDENTIAL_KEY, the
+# same value as the API's, to remove Grogoni's webhooks at the gateway first
+# (docs/messaging/android-sms-gateway/security.md#erasure).
 
 on:
   workflow_dispatch:
@@ -55,6 +58,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
           DIRECT_DATABASE_URL: ${{ secrets.PRODUCTION_DIRECT_DATABASE_URL }}
+          SMS_GATEWAY_CREDENTIAL_KEY: ${{ secrets.SMS_GATEWAY_CREDENTIAL_KEY }}
 
   account-purge:
     if: >-
@@ -81,6 +85,7 @@ jobs:
           ACCOUNT_DELETION_PROCESSORS_JSON: ${{ secrets.ACCOUNT_DELETION_PROCESSORS_JSON }}
           ACCOUNT_DELETION_WEBHOOK_SECRET: ${{ secrets.ACCOUNT_DELETION_WEBHOOK_SECRET }}
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          SMS_GATEWAY_CREDENTIAL_KEY: ${{ secrets.SMS_GATEWAY_CREDENTIAL_KEY }}
 
   db-health:
     if: >-

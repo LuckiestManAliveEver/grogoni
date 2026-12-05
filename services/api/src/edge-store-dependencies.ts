@@ -163,3 +163,20 @@ export function createEdgeSmsGatewayService(
     repository: createPostgresSmsGatewayRepository(smsGatewayDatabaseFromPool(pool))
   });
 }
+
+/**
+ * The companion for account and shop purges: always backed by Postgres, whatever
+ * SMS_GATEWAY_ENABLED says, because a shop may have connected while it was on. Erasure needs no
+ * flag; upstream cleanup is attempted when the credential key is configured.
+ */
+export function createEdgeSmsErasureService(
+  pool: Pool,
+  environment: NodeJS.ProcessEnv = process.env
+): SmsGatewayService {
+  return new SmsGatewayService({
+    config: readSmsGatewayConfig(environment),
+    repository: createPostgresSmsGatewayRepository(smsGatewayDatabaseFromPool(pool)),
+    // Never fall back to the local development key against production data.
+    production: true
+  });
+}

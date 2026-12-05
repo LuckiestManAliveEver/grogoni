@@ -44,7 +44,7 @@ import {
   type SmsMessageCategory,
   type SmsPairingSessionRecord
 } from "./records.js";
-import type { SmsGatewayRepository } from "./repository.js";
+import type { SmsErasureCounts, SmsErasureScope, SmsGatewayRepository } from "./repository.js";
 import { classifySensitiveSms } from "./sensitive-sms.js";
 import { SmsTransportError } from "./types.js";
 import { assertSafeGatewayUrl, GatewayUrlError, type HostResolver } from "./url-guard.js";
@@ -77,6 +77,65 @@ export interface SmsCanonicalSink {
     occurredAt: string;
     now: Date;
   }): { conversationId: string; messageId: string | null } | null;
+}
+
+/**
+ * Rows erased. `upstreamAbandoned`: connections erased although Grogoni's webhooks may remain at
+ * the gateway (credentials rejected there, or the give-up window passed). `pendingConnections`:
+ * connections kept, frozen, for the next purge to retry their upstream cleanup.
+ */
+export interface SmsErasureResult extends SmsErasureCounts {
+  upstreamAbandoned: number;
+  pendingConnections: number;
+}
+
+export type SmsUpstreamRelease =
+  { outcome: "released" } | { outcome: "retry" | "abandon"; reason: string };
+
+/** Total time one erasure may spend calling gateways; the rest waits for the next purge. */
+export const smsUpstreamReleaseBudgetMs = 20_000;
+/** Per gateway call during cleanup (sends use the client's 10 s default). */
+export const smsUpstreamCallTimeoutMs = 5_000;
+/** Per gateway call for a connection whose cleanup already failed in an earlier run. */
+export const smsUpstreamRetryCallTimeoutMs = 1_500;
+/** After this long pending, retries use the full call timeout again. */
+export const smsErasureFullTimeoutAfterMs = 3 * 24 * 60 * 60_000;
+/** How long purges retry an unreachable gateway before erasing locally anyway. */
+export const smsErasureGiveUpMs = 7 * 24 * 60 * 60_000;
+
+/** Receipt id of the SMS companion in account deletion proofs. Reserved for the built-in. */
+export const smsCompanionDeletionProcessorId = "grogoni_sms_gateway";
+
+/** An account's SMS data cannot be erased yet; the deletion request stays open and retries. */
+export class SmsErasurePendingError extends Error {
+  constructor(readonly result: SmsErasureResult) {
+    super(
+      `SMS gateway cleanup is pending for ${result.pendingConnections} connection(s); retrying on the next purge.`
+    );
+    this.name = "SmsErasurePendingError";
+  }
+}
+
+export function emptySmsErasure(): SmsErasureResult {
+  return {
+    connections: 0,
+    dispatches: 0,
+    grants: 0,
+    auditEvents: 0,
+    upstreamAbandoned: 0,
+    pendingConnections: 0
+  };
+}
+
+/** Deletion-proof reference: row counts only, never a phone number or message. */
+export function smsErasureReference(result: SmsErasureResult): string {
+  return [
+    `connections=${result.connections}`,
+    `dispatches=${result.dispatches}`,
+    `grants=${result.grants}`,
+    `audit=${result.auditEvents}`,
+    `upstream_abandoned=${result.upstreamAbandoned}`
+  ].join(";");
 }
 
 export interface SmsActor {
@@ -2070,24 +2129,21 @@ export class SmsGatewayService {
     reason: string,
     now: Date
   ): Promise<void> {
-    const bundle = this.vault.openCredentials(connection.credentialEnvelope);
-    const client = this.clientFor({
-      baseUrl: connection.baseUrl,
-      login: bundle.login,
-      password: bundle.password
+    // Best effort: a disconnect never waits on the gateway. The outcome goes in the audit trail,
+    // so a revoke that left webhooks upstream is visible.
+    const upstream = await this.releaseUpstream(connection, this.deps.repository, {
+      mode: "disconnect"
     });
-    // Best effort upstream cleanup; revocation in Grogoni does not depend on it.
-    for (const hook of await client.listWebhooks().catch(() => [])) {
-      if (hook.id.startsWith(`grogoni-${connection.id.slice(0, 8)}`))
-        await client.deleteWebhook(hook.id).catch(() => undefined);
-    }
-    if (connection.mode === "private") {
-      for (const device of await this.deps.repository.listDevices(connection.id)) {
-        await client.deleteDevice(device.upstreamDeviceId).catch(() => undefined);
-      }
-    }
+    // Credentials that cannot be opened (key missing, or a different key) fail the disconnect
+    // before anything is written, as before: destroying them would make the upstream cleanup
+    // impossible forever without a single call having been made.
+    if (upstream.outcome === "retry" && upstream.reason === "credential_key_unavailable")
+      throw new Cp2Error(503, "sms_gateway_storage_unconfigured", "SMS gateway is not configured.");
     const revoked: SmsGatewayConnectionRecord = {
       ...connection,
+      // The credentials are destroyed below, so no later purge can retry this cleanup; a purge
+      // reports such a connection as abandoned upstream instead of claiming it was released.
+      upstreamReleasePending: upstream.outcome !== "released",
       state: "disconnected",
       revokedAt: now.toISOString(),
       // Destroy the credentials: a revoked connection can never be used again.
@@ -2119,7 +2175,322 @@ export class SmsGatewayService {
     }
     this.cache.delete(connection.accountId);
     this.devicesCache.delete(connection.id);
-    await this.audit(revoked, actor.userId, "connection.revoked", { reason }, now);
+    await this.audit(
+      revoked,
+      actor.userId,
+      "connection.revoked",
+      {
+        reason,
+        upstream: upstream.outcome,
+        upstreamFailure: upstream.outcome === "released" ? null : upstream.reason
+      },
+      now
+    );
+  }
+
+  /**
+   * Upstream cleanup for one connection: removes Grogoni's webhooks (so the gateway stops posting
+   * delivery reports and incoming SMS here), private-mode devices and, with `cancelAccepted`, SMS
+   * the gateway accepted but the phone has not sent. Never throws; the outcome says what happened.
+   *
+   * - `erasure`: stops at the first failure (no point calling a gateway that is down) and at
+   *   `deadline`, and caps each call's timeout by the time left, so a dead gateway costs one short
+   *   timeout per run rather than one per row.
+   * - `disconnect`: the owner's disconnect, best effort as it always was: every step is tried with
+   *   the client's normal timeout, whatever failed before it; the first failure is reported.
+   */
+  private async releaseUpstream(
+    connection: SmsGatewayConnectionRecord,
+    repository: SmsGatewayRepository,
+    options: {
+      mode: "erasure" | "disconnect";
+      cancelAccepted?: boolean;
+      deadline?: number;
+      retrying?: boolean;
+    }
+  ): Promise<SmsUpstreamRelease> {
+    const erasure = options.mode === "erasure";
+    const deadline = erasure
+      ? (options.deadline ?? Date.now() + smsUpstreamReleaseBudgetMs)
+      : Number.POSITIVE_INFINITY;
+    if (Date.now() > deadline) return { outcome: "retry", reason: "time_budget_exhausted" };
+    let bundle: SmsGatewaySecretBundle;
+    try {
+      bundle = this.vault.openCredentials(connection.credentialEnvelope);
+    } catch {
+      return { outcome: "retry", reason: "credential_key_unavailable" };
+    }
+    const client = new AndroidSmsGatewayClient({
+      baseUrl: connection.baseUrl,
+      login: bundle.login,
+      password: bundle.password,
+      ...(erasure
+        ? {
+            timeoutMs: Math.max(
+              1_000,
+              Math.min(
+                options.retrying === true
+                  ? smsUpstreamRetryCallTimeoutMs
+                  : smsUpstreamCallTimeoutMs,
+                deadline - Date.now()
+              )
+            )
+          }
+        : {}),
+      ...(this.deps.fetcher === undefined ? {} : { fetcher: this.deps.fetcher })
+    });
+    let firstFailure: SmsUpstreamRelease | null = null;
+    /** Runs one call. Returns true to carry on, false to stop (erasure mode after a failure). */
+    const attempt = async (
+      call: () => Promise<unknown>,
+      failure: string,
+      tolerated: (status: number) => boolean
+    ): Promise<boolean> => {
+      if (Date.now() > deadline) {
+        firstFailure ??= { outcome: "retry", reason: "time_budget_exhausted" };
+        return false;
+      }
+      try {
+        await call();
+        return true;
+      } catch (error) {
+        const status = error instanceof SmsTransportError ? error.httpStatus : null;
+        if (status !== null && tolerated(status)) return true;
+        // The gateway refuses these credentials: nothing Grogoni does later can clean up there.
+        firstFailure ??=
+          status === 401 || status === 403
+            ? { outcome: "abandon", reason: "credentials_rejected" }
+            : { outcome: "retry", reason: failure };
+        return !erasure;
+      }
+    };
+    const gone = (status: number) => status === 404;
+    let hooks: Awaited<ReturnType<AndroidSmsGatewayClient["listWebhooks"]>> = [];
+    const listed = await attempt(
+      async () => {
+        hooks = await client.listWebhooks();
+      },
+      "webhook_list_failed",
+      () => false
+    );
+    if (!listed) return firstFailure!;
+    const prefix = `grogoni-${connection.id.slice(0, 8)}`;
+    for (const hook of hooks.filter((entry) => entry.id.startsWith(prefix)))
+      if (!(await attempt(() => client.deleteWebhook(hook.id), "webhook_delete_failed", gone)))
+        return firstFailure!;
+    if (connection.mode === "private")
+      for (const device of await repository.listDevices(connection.id))
+        if (
+          !(await attempt(
+            () => client.deleteDevice(device.upstreamDeviceId),
+            "device_delete_failed",
+            gone
+          ))
+        )
+          return firstFailure!;
+    if (options.cancelAccepted === true) {
+      const accepted = (await repository.listDispatchesForConnection(connection.id, 1_000)).filter(
+        (row) => row.state === "accepted_by_gateway" && row.providerMessageId !== null
+      );
+      for (const row of accepted) {
+        // Any other 4xx means the message is not cancellable there (unknown, already taken by
+        // the phone), like the owner's cancel path treats it: nothing more to do upstream.
+        const ok = await attempt(
+          () => client.cancelMessage(row.providerMessageId!),
+          "message_cancel_failed",
+          (status) => status >= 400 && status < 500 && ![401, 403, 429].includes(status)
+        );
+        if (!ok) return firstFailure!;
+        // Recorded, so a later retry does not ask again.
+        await repository.updateDispatch({ ...row, state: "cancelled" });
+      }
+    }
+    return firstFailure ?? { outcome: "released" };
+  }
+
+  /**
+   * Account purge (docs/messaging/android-sms-gateway/security.md#erasure). Releases every live
+   * connection upstream, then deletes every companion row the account owns: connections and their
+   * devices, pairings and delivery events, the outbox with recipients and text, grants and the
+   * audit trail. Works with the companion switched off, since data may predate the switch.
+   *
+   * Throws SmsErasurePendingError while a connection could not be released yet (the gateway is
+   * down, the key is missing): its rows are kept so the next purge can retry, and meanwhile it is
+   * frozen (suspended, webhook token rotated). After `smsErasureGiveUpMs`, or when the gateway
+   * rejects the credentials, the rows are deleted anyway and the result counts it as abandoned.
+   */
+  async eraseAccount(
+    accountId: string,
+    now = new Date(),
+    options: { tallyKey?: string } = {}
+  ): Promise<SmsErasureResult> {
+    const result = await this.erase({ accountId }, now, options.tallyKey);
+    if (result.pendingConnections > 0) throw new SmsErasurePendingError(result);
+    return result;
+  }
+
+  /**
+   * Shop purge: the same erasure for connections bound to these shops and rows recorded for
+   * them. Does not throw for pending connections: their shops are left for the next run, the
+   * others are erased, and `pendingConnections` says how many wait.
+   */
+  async eraseBusinesses(
+    businessIds: Iterable<string>,
+    now = new Date()
+  ): Promise<SmsErasureResult> {
+    const ids = [...new Set(businessIds)];
+    if (ids.length === 0) return emptySmsErasure();
+    return this.erase({ businessIds: ids }, now);
+  }
+
+  /**
+   * Starts one purge run's shared time budget for gateway calls. Every erasure until the next
+   * call shares it, so a run with many accounts holds the store lock for at most about
+   * `budgetMs` of network time; erasures past it stay pending, without calling the gateway.
+   * Outside a run (before beginErasureRun or after endErasureRun) each erasure gets its own.
+   */
+  beginErasureRun(budgetMs = smsUpstreamReleaseBudgetMs): void {
+    this.erasureRunDeadline = Date.now() + budgetMs;
+  }
+
+  endErasureRun(): void {
+    this.erasureRunDeadline = null;
+  }
+
+  private erasureRunDeadline: number | null = null;
+
+  /**
+   * With `tallyKey` (the deletion request id), the erased counts are added to a durable tally in
+   * the same transaction and the result reports the running total, so a deletion proof built
+   * from it never reports less than earlier attempts erased, even if their proof was not saved.
+   */
+  private async erase(
+    scope: SmsErasureScope,
+    now: Date,
+    tallyKey?: string
+  ): Promise<SmsErasureResult> {
+    const deadline = this.erasureRunDeadline ?? Date.now() + smsUpstreamReleaseBudgetMs;
+    // One transaction (a savepoint on Edge): a failing statement rolls back this erasure only.
+    // The pending marks are written here too and committed, then the caller may throw.
+    const result = await this.deps.repository.inTransaction(async (repository) => {
+      let abandoned = 0;
+      const pending: SmsGatewayConnectionRecord[] = [];
+      for (const connection of await repository.listConnectionsInScope(scope)) {
+        if (connection.revokedAt !== null) {
+          // Disconnected while the gateway failed: credentials are gone, so it cannot be retried.
+          if (connection.upstreamReleasePending === true) abandoned += 1;
+          continue;
+        }
+        const release = await this.releaseUpstream(connection, repository, {
+          mode: "erasure",
+          cancelAccepted: true,
+          deadline,
+          // Already failing: a short timeout, so a few dead gateways cannot use up the run's
+          // budget and starve connections that were never tried.
+          // From day 3 of the window it gets the full timeout again, so a slow but working
+          // gateway is still released before the window closes.
+          retrying:
+            connection.erasurePendingSince != null &&
+            now.getTime() - new Date(connection.erasurePendingSince).getTime() <
+              smsErasureFullTimeoutAfterMs
+        });
+        if (release.outcome === "released") continue;
+        // Only a real failed call starts (or counts toward) the give-up window. A connection the
+        // run had no time left for was not tried, so it never ages toward being abandoned.
+        // Without a call there was no attempt: out of time, or no key to open the credentials
+        // (missing or wrong secret). Those freeze but never age toward being abandoned.
+        const attempted =
+          release.outcome === "abandon" ||
+          (release.reason !== "time_budget_exhausted" &&
+            release.reason !== "credential_key_unavailable");
+        const since = connection.erasurePendingSince ?? (attempted ? now.toISOString() : null);
+        const expired =
+          attempted &&
+          since !== null &&
+          now.getTime() - new Date(since).getTime() >= smsErasureGiveUpMs;
+        if (release.outcome === "abandon" || expired) {
+          abandoned += 1;
+          continue;
+        }
+        pending.push(connection);
+        await this.freezeForErasure(repository, connection, since, release.reason, now);
+      }
+      const remaining =
+        "accountId" in scope
+          ? pending.length === 0
+            ? scope
+            : null
+          : {
+              businessIds: scope.businessIds.filter(
+                (id) => !pending.some((connection) => connection.businessId === id)
+              )
+            };
+      const counts =
+        remaining === null || ("businessIds" in remaining && remaining.businessIds.length === 0)
+          ? emptySmsErasure()
+          : await repository.eraseScope(remaining);
+      const erased = {
+        connections: counts.connections,
+        dispatches: counts.dispatches,
+        grants: counts.grants,
+        auditEvents: counts.auditEvents,
+        upstreamAbandoned: abandoned
+      };
+      if (tallyKey === undefined || pending.length > 0)
+        return { ...erased, pendingConnections: pending.length };
+      const total = await repository.addErasureTally(tallyKey, erased);
+      return {
+        connections: total.connections ?? 0,
+        dispatches: total.dispatches ?? 0,
+        grants: total.grants ?? 0,
+        auditEvents: total.auditEvents ?? 0,
+        upstreamAbandoned: total.upstreamAbandoned ?? 0,
+        pendingConnections: 0
+      };
+    });
+    if ("accountId" in scope) this.cache.delete(scope.accountId);
+    else
+      for (const [accountId, cached] of this.cache)
+        if (cached.businessId !== null && scope.businessIds.includes(cached.businessId))
+          this.cache.delete(accountId);
+    return result;
+  }
+
+  /**
+   * Stops a connection that awaits upstream cleanup from doing anything: suspended (no sends, no
+   * readiness), webhook token rotated (the gateway's posts are refused), queued sends cancelled.
+   * Its credentials stay, because the retry needs them to remove the webhooks upstream.
+   */
+  private async freezeForErasure(
+    repository: SmsGatewayRepository,
+    connection: SmsGatewayConnectionRecord,
+    since: string | null,
+    reason: string,
+    now: Date
+  ): Promise<void> {
+    const frozen: SmsGatewayConnectionRecord = {
+      ...connection,
+      suspendedAt: connection.suspendedAt ?? now.toISOString(),
+      webhookTokenHash: sha256(randomToken()),
+      erasurePendingSince: since,
+      updatedAt: now.toISOString()
+    };
+    await repository.updateConnection(frozen);
+    for (const row of await repository.listDispatchesForConnection(connection.id, 1_000))
+      if (row.state === "queued" || row.state === "pending_local")
+        await repository.updateDispatch({ ...row, state: "cancelled" });
+    this.cache.delete(connection.accountId);
+    this.devicesCache.delete(connection.id);
+    await repository.appendAudit({
+      id: randomUUID(),
+      accountId: connection.accountId,
+      businessId: connection.businessId,
+      connectionId: connection.id,
+      actor: "system:erasure",
+      action: "erasure.upstream_pending",
+      detail: { reason, since },
+      occurredAt: now.toISOString()
+    });
   }
 
   private async registerWebhooks(

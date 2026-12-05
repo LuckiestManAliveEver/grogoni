@@ -190,6 +190,35 @@ describe("Edge background job runner", () => {
     });
     expect(enabled.status).toBe("completed");
     expect(shops).toHaveBeenCalledWith(now);
+    // The SMS companion is attached even with SMS switched off, so purges erase its rows.
+    expect(enabled.result).toMatchObject({
+      smsShopErasure: { connections: 0, dispatches: 0, grants: 0, auditEvents: 0 }
+    });
+  });
+
+  it("a failing shop SMS sweep does not hold back account purges on Edge", async () => {
+    vi.spyOn(storePrototype as never, "purgeExpiredShopDeletions" as never).mockReturnValue(
+      0 as never
+    );
+    vi.spyOn(
+      storePrototype as never,
+      "purgeSmsCompanionDataForPurgedShops" as never
+    ).mockRejectedValue(new Error("sms tables unavailable") as never);
+    const accounts = vi
+      .spyOn(storePrototype as never, "purgeExpiredAccountDeletions" as never)
+      .mockResolvedValue({ checked: 0, completed: 0, partiallyFailed: 0, skipped: 0 } as never);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const outcome = await runEdgeJob(database(), "account_deletion_purge", {
+      environment: { ENABLE_ACCOUNT_DELETION_RUNNER: "true" },
+      now: () => now
+    });
+    expect(outcome.status).toBe("completed");
+    expect(outcome.result).toMatchObject({ smsShopErasure: "failed" });
+    expect(accounts).toHaveBeenCalledWith(now);
+    expect(logged).toHaveBeenCalledWith(
+      "account_deletion_purge: SMS erasure for purged shops failed",
+      { error: "sms tables unavailable" }
+    );
   });
 
   it("rejects a mailbox sync interval under a minute, like the Node runner", async () => {

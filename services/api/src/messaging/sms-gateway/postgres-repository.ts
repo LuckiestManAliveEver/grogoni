@@ -7,7 +7,7 @@ import type {
   SmsGatewayDeviceRecord,
   SmsPairingSessionRecord
 } from "./records.js";
-import type { SmsGatewayRepository } from "./repository.js";
+import { addCounts, type SmsErasureScope, type SmsGatewayRepository } from "./repository.js";
 
 /**
  * Postgres implementation (migration 147). Uses the existing Neon/Supabase database; each call is
@@ -166,6 +166,86 @@ export function createPostgresSmsGatewayRepository(db: SmsGatewayDatabase): SmsG
         []
       );
       return result.rows.map(connectionFrom);
+    },
+    async addErasureTally(key, counts) {
+      // The addition happens in one statement, so two concurrent first writers both count:
+      // neither can overwrite the other's tally.
+      const result = await db.query<{ counts: Record<string, number> }>(
+        `insert into sms_erasure_tallies as tally (request_id, counts, updated_at)
+         values ($1, $2::jsonb, now())
+         on conflict (request_id) do update set
+           counts = (
+             select coalesce(jsonb_object_agg(k, coalesce((tally.counts ->> k)::numeric, 0)
+                      + coalesce((excluded.counts ->> k)::numeric, 0)), '{}'::jsonb)
+             from (select jsonb_object_keys(tally.counts) union
+                   select jsonb_object_keys(excluded.counts)) as keys (k)
+           ),
+           updated_at = now()
+         returning counts`,
+        [key, JSON.stringify(addCounts({}, counts))]
+      );
+      return Object.fromEntries(
+        Object.entries(result.rows[0]!.counts).map(([name, value]) => [name, Number(value)])
+      );
+    },
+    async inTransaction(work) {
+      return db.transaction((client) => work(createPostgresSmsGatewayRepository(boundTo(client))));
+    },
+    async listConnectionsInScope(scope) {
+      const { where, values } = erasureFilter(scope);
+      const result = await db.query<Row>(
+        `select record, credential_envelope from sms_gateway_connections where ${where}`,
+        values
+      );
+      return result.rows.map(connectionFrom);
+    },
+    async eraseScope(scope) {
+      const { where, values } = erasureFilter(scope);
+      const ids = `$${values.length + 1}::uuid[]`;
+      return db.transaction(async (client) => {
+        const inScope = await client.query<{ id: string }>(
+          `select id from sms_gateway_connections where ${where} for update`,
+          values
+        );
+        const connectionIds = inScope.rows.map((row) => row.id);
+        // Children before parents, so each count is exact rather than hidden by a cascade. A row
+        // goes when it belongs to an erased connection or was recorded for the account or shop
+        // under some other connection.
+        const erase = async (table: string) =>
+          (
+            await client.query(
+              `delete from ${table} where ${where} or connection_id = any(${ids})`,
+              [...values, connectionIds]
+            )
+          ).rowCount ?? 0;
+        const outbox = await client.query<{ id: string }>(
+          `delete from sms_dispatch_outbox where ${where} or connection_id = any(${ids})
+           returning id::text as id`,
+          [...values, connectionIds]
+        );
+        // Reports for erased sends, including ones that arrived under a connection kept here.
+        await client.query("delete from sms_delivery_events where outbox_id = any($1::text[])", [
+          outbox.rows.map((row) => row.id)
+        ]);
+        const grants = await erase("sms_agent_grants");
+        const auditEvents = await erase("sms_gateway_audit_events");
+        if ("accountId" in scope)
+          await client.query("delete from sms_gateway_pairing_sessions where account_id = $1", [
+            scope.accountId
+          ]);
+        // By scope as well as by the locked ids, so a connection inserted after the select goes
+        // too. Devices, remaining pairings and delivery events cascade from their connection.
+        const connections = await client.query(
+          `delete from sms_gateway_connections where ${where} or id = any(${ids})`,
+          [...values, connectionIds]
+        );
+        return {
+          connections: connections.rowCount ?? 0,
+          dispatches: outbox.rowCount ?? 0,
+          grants,
+          auditEvents
+        };
+      });
     },
     async replaceDevices(connectionId, devices) {
       await db.transaction(async (client) => {
@@ -444,4 +524,34 @@ export function smsGatewayDatabaseFromPool(pool: {
       }
     }
   };
+}
+
+/**
+ * A database bound to one open transaction client: plain queries run on it, and a nested
+ * transaction becomes a savepoint, so it can fail without aborting the enclosing transaction.
+ */
+function boundTo(client: { query: SmsGatewayDatabase["query"] }): SmsGatewayDatabase {
+  let sequence = 0;
+  return {
+    query: (sql, values) => client.query(sql, values),
+    async transaction(work) {
+      const name = `sms_nested_${++sequence}`;
+      await client.query(`savepoint ${name}`, []);
+      try {
+        const result = await work(client);
+        await client.query(`release savepoint ${name}`, []);
+        return result;
+      } catch (error) {
+        await client.query(`rollback to savepoint ${name}`, []).catch(() => undefined);
+        throw error;
+      }
+    }
+  };
+}
+
+/** The account or shop predicate for an erasure; every scoped table has both columns. */
+function erasureFilter(scope: SmsErasureScope): { where: string; values: unknown[] } {
+  return "accountId" in scope
+    ? { where: "account_id = $1", values: [scope.accountId] }
+    : { where: "business_id = any($1::text[])", values: [scope.businessIds] };
 }

@@ -1,5 +1,6 @@
 import { createPostgresCp2Store } from "../dist/cp2/postgres-store.js";
 import { readDatabaseUrl } from "./database-connection.mjs";
+import { attachSmsErasure } from "./sms-erasure.mjs";
 
 const databaseUrl = readDatabaseUrl();
 
@@ -10,10 +11,31 @@ if (databaseUrl === null) {
 
 const store = await createPostgresCp2Store({ databaseUrl });
 
+const sms = attachSmsErasure(store, databaseUrl);
+
 try {
-  const purged = store.purgeExpiredShopDeletions(new Date());
+  const now = new Date();
+  const purged = store.purgeExpiredShopDeletions(now);
   await store.flush();
-  console.log(JSON.stringify({ status: "ok", purged, checkedAt: new Date().toISOString() }));
+  // After the purge is saved: erases SMS companion rows of every PURGED shop, idempotently, so a
+  // failure here is caught up by the next run and never undoes the purge.
+  let smsShopErasure;
+  try {
+    smsShopErasure = await store.purgeSmsCompanionDataForPurgedShops(now);
+  } catch (error) {
+    smsShopErasure = "failed";
+    console.error(
+      JSON.stringify({
+        status: "sms_erasure_failed",
+        error: error instanceof Error ? error.message : String(error)
+      })
+    );
+    process.exitCode = 1;
+  }
+  console.log(
+    JSON.stringify({ status: "ok", purged, smsShopErasure, checkedAt: new Date().toISOString() })
+  );
 } finally {
+  await sms.close();
   await store.close();
 }
