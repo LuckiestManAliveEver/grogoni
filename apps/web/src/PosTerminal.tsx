@@ -11,6 +11,7 @@ import {
   type PosSaleResult
 } from "./pos-sale";
 import type { CustomerSummary, ProductSummary } from "./grogoni-application-shared";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 const paymentMethods: Array<{ label: string; value: PaymentMethod }> = [
   { label: "Cash", value: "cash" },
@@ -38,6 +39,8 @@ export interface PosTerminalProps {
 }
 
 export function PosTerminal(props: PosTerminalProps) {
+  // Screen stays awake while open: a checkout at the counter (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("financial-transaction");
   const [cart, setCart] = useState<PosSaleLine[]>([]);
   const [query, setQuery] = useState("");
   const [customerId, setCustomerId] = useState("");

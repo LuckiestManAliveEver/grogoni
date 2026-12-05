@@ -9,6 +9,7 @@ import {
   recentOrders,
   revenueToday
 } from "./merchant-workspace-dashboard";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 export interface MerchantWorkspaceDashboardProps {
   businessName: string;
@@ -35,6 +36,8 @@ export function MerchantWorkspaceDashboard({
   onOpenInvoices,
   onOpenCatalogue
 }: MerchantWorkspaceDashboardProps) {
+  // Screen stays awake while open: the shop's dashboard (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("business-dashboard");
   const now = new Date();
   const orders = ordersToday(invoices, now);
   const revenue = revenueToday(invoices, now);

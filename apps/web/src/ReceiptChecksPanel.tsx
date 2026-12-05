@@ -1,6 +1,7 @@
 import type { ReceiptChecksSummary } from "@grogoni/shared-types";
 
 import { receiptDocumentTypeLabels } from "./receipt-checks";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 /**
  * What confirmation will check (computed by the server, ReceiptChecksSummary): whether this kind
@@ -16,6 +17,8 @@ export function ReceiptChecksPanel({
   acknowledged: ReadonlySet<string>;
   onAcknowledge: (field: string, checked: boolean) => void;
 }) {
+  // Screen stays awake while open: reading a receipt back against its photo (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("camera-ocr");
   if (checks === undefined) return null;
   return (
     <div className="receipt-checks" aria-label="Receipt checks">

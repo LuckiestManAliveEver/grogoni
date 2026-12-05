@@ -1,5 +1,6 @@
 import { lazy } from "react";
 import { loadLazyModuleWithRecovery } from "./lazy-module-recovery";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 const CommerceSourcesPanel = lazy(() =>
   loadLazyModuleWithRecovery("commerce-sources", () => import("./CommerceSourcesPanel"))
 );
@@ -37,6 +38,8 @@ export interface ProductSurfaceProps {
 }
 
 export function ProductSurface(props: ProductSurfaceProps) {
+  // Screen stays awake while open: stock counts and product edits (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("inventory");
   const [isBrowsingCatalogues, setIsBrowsingCatalogues] = useState(false);
   return (
     <div className="records-surface product-business-card-surface">

@@ -9,6 +9,7 @@ import {
 import { formatMoney } from "./formatters";
 
 import { InvoiceDocument } from "./InvoiceDocument";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 export interface InvoiceSurfaceProps {
   products: ProductSummary[];
@@ -26,6 +27,8 @@ export interface InvoiceSurfaceProps {
 }
 
 export function InvoiceSurface(props: InvoiceSurfaceProps) {
+  // Screen stays awake while open: drafting or sending an invoice (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("financial-transaction");
   const selectedCustomer = props.customers.find(
     (customer) => customer.id === props.form.customerId
   );

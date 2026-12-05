@@ -11,6 +11,7 @@ import {
 } from "../messaging/voice-speech";
 import { preferDeviceVoice } from "../messaging/voice-device";
 import { holdReload } from "../reload-guard";
+import { useScreenWakeLock } from "../wake-lock/screen-wake-lock";
 
 /** Records of ended calls not yet accepted by the server, on this device. */
 export const pendingVoiceCallsKey = "grogoni.voice-calls.pending.v1";
@@ -249,6 +250,8 @@ export function useConversationVoice(input: {
   }, [input.messages, input.busy, state]);
 
   const inCall = state !== "off" && state !== "failed";
+  // Hands-free: nobody touches the screen during a call, so it must not time out mid-call.
+  useScreenWakeLock("voice-call", inCall);
   useEffect(() => {
     if (!inCall) {
       setMuted(false);

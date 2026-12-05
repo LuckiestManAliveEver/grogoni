@@ -8,6 +8,7 @@ import {
 } from "./grogoni-application-shared";
 
 import { formatMoney } from "./formatters";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 export interface PaymentSurfaceProps {
   invoices: InvoiceSummary[];
@@ -21,6 +22,8 @@ export interface PaymentSurfaceProps {
 }
 
 export function PaymentSurface(props: PaymentSurfaceProps) {
+  // Screen stays awake while open: recording a payment (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("financial-transaction");
   const confirmedInvoices = props.invoices.filter((invoice) => invoice.status === "confirmed");
   const selectedSummary = props.invoicePayments.find(
     (summary) => summary.invoiceId === props.form.invoiceId

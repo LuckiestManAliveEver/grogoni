@@ -16,6 +16,7 @@ import {
 import { getCountryDialCode, getCountryDialCodeByCountry } from "./country-dial-codes";
 
 import { getErrorMessage } from "./chat-message-plumbing";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 export interface BusinessSetupPanelProps {
   step: "phone" | "details";
@@ -36,6 +37,8 @@ export interface BusinessSetupPanelProps {
 }
 
 export function BusinessSetupPanel(props: BusinessSetupPanelProps) {
+  // Screen stays awake while open: setting up a shop (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("onboarding");
   const [phoneError, setPhoneError] = useState("");
 
   function continueWithPhone() {

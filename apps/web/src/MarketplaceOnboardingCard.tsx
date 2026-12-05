@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { MarketplaceOnboardingView, MarketplaceParticipantRole } from "@grogoni/shared-types";
 import { getJson, postJson, putJson } from "./api-helpers";
 import { MarketplaceAdsStrip } from "./MarketplaceAdsStrip";
+import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 /** Plain words for each way of taking part (docs/marketplace/onboarding.md). */
 export const participantRoleLabels: Record<MarketplaceParticipantRole, string> = {
@@ -50,6 +51,8 @@ export function MarketplaceOnboardingCard({
   onCreateShop: () => void;
   api?: OnboardingApi;
 }) {
+  // Screen stays awake while open: first-run marketplace guidance (docs/frontend/screen-wake-lock.md).
+  useScreenWakeLock("onboarding");
   const [view, setView] = useState<MarketplaceOnboardingView | null>(null);
   const [roles, setRoles] = useState<MarketplaceParticipantRole[]>([]);
   const [description, setDescription] = useState("");
