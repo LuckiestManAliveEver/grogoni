@@ -15,6 +15,7 @@
 326d80a4477e4c9c3b954e2aaf2eb90f05a88099:docs/testing/default-messenger-2026-11-03/source-verification.json:generic-api-key:50
 
 # Reviewed deterministic test fixture, public identifier or harness label
+a86aae59785661cf4d84287b94514f7347b59ef6:tests/sms-gateway-units.test.ts:generic-api-key:163
 46ffaa3be21d60eb9579a08727ffb8a2d9a1dc81:tests/openai-grogoni-mcp-harness.test.ts:generic-api-key:106
 6767555d9ae0c2d1b6d7b9381f739fba0af5e91d:tests/render-deploy-notifications.test.ts:generic-api-key:8
 7855f95bf6ef5c1c8e42bc321e999df155125665:scripts/test-supabase-auth.mjs:generic-api-key:180
