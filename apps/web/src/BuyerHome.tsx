@@ -8,9 +8,9 @@ import { routes } from "./routes";
 import { buyerPayCopy } from "./buyer-pay-copy";
 import { loadLazyModuleWithRecovery, workspaceModuleKeys } from "./lazy-module-recovery";
 // Opened only to pay: kept out of the first load (web bundle budget).
-const BuyerPayPanel = lazy(() =>
-  loadLazyModuleWithRecovery(workspaceModuleKeys.buyerPay, () => import("./BuyerPayPanel")).then(
-    (module) => ({ default: module.BuyerPayPanel })
+const BuyerOrderPanel = lazy(() =>
+  loadLazyModuleWithRecovery(workspaceModuleKeys.buyerPay, () => import("./BuyerOrderPanel")).then(
+    (module) => ({ default: module.BuyerOrderPanel })
   )
 );
 
@@ -128,26 +128,28 @@ export function BuyerHome({
                       ? orderCopy.left(formatMoney(order.balance))
                       : orderCopy.paid}
                   </span>
-                  {order.balance > 0 &&
-                  order.status !== "rejected" &&
-                  order.status !== "cancelled" ? (
-                    <button
-                      type="button"
-                      className="secondary"
-                      aria-expanded={paying === order.buyOrderId}
-                      onClick={() =>
-                        setPaying((current) =>
-                          current === order.buyOrderId ? null : order.buyOrderId
-                        )
-                      }
-                    >
-                      {paying === order.buyOrderId ? orderCopy.close : orderCopy.pay}
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-expanded={paying === order.buyOrderId}
+                    onClick={() =>
+                      setPaying((current) =>
+                        current === order.buyOrderId ? null : order.buyOrderId
+                      )
+                    }
+                  >
+                    {paying === order.buyOrderId
+                      ? orderCopy.close
+                      : order.balance > 0 &&
+                          order.status !== "rejected" &&
+                          order.status !== "cancelled"
+                        ? orderCopy.pay
+                        : buyerPayCopy().order.open}
+                  </button>
                 </div>
                 {paying === order.buyOrderId ? (
                   <Suspense fallback={null}>
-                    <BuyerPayPanel buyOrderId={order.buyOrderId} />
+                    <BuyerOrderPanel buyOrderId={order.buyOrderId} onAddToCart={onAddToCart} />
                   </Suspense>
                 ) : null}
               </li>

@@ -2875,7 +2875,8 @@ export interface MpesaPaymentSummary {
   id: string;
   businessId: string;
   invoiceId: string;
-  buyOrderId: string;
+  /** The buyer's order it pays, or null when paid through a pay link. */
+  buyOrderId: string | null;
   amount: number;
   /** Masked, e.g. 2547•••••123. */
   phone: string;
@@ -2884,6 +2885,59 @@ export interface MpesaPaymentSummary {
   message: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** One order, for the buyer to follow (docs/commerce/order-tracking.md). */
+export interface BuyerOrderDetail {
+  buyOrderId: string;
+  businessId: string;
+  agentId: string;
+  businessName: string;
+  status: HandoffOrderStatus;
+  invoiceNumber: string | null;
+  createdAt: string;
+  items: Array<{
+    productId: string;
+    title: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+  }>;
+  total: number;
+  balance: number;
+  paymentChoice: BuyerPaymentChoice | null;
+  payments: Array<{
+    method: PaymentMethod;
+    amount: number;
+    reference: string | null;
+    createdAt: string;
+  }>;
+  /** Placed, accepted, paid, delivered: each with when it happened, or null while waiting. */
+  steps: Array<{ key: "placed" | "accepted" | "paid" | "delivered"; at: string | null }>;
+  /** Set when the shop declined or the order was cancelled: the steps stop there. */
+  ended: "rejected" | "cancelled" | null;
+  /** The same items at today's prices, to order again. */
+  reorder: BuyerBasketItem[];
+}
+
+/** A link a shop sends so anyone can pay one invoice by M-Pesa (docs/commerce/pay-links.md). */
+export interface PayLinkSummary {
+  id: string;
+  invoiceId: string;
+  /** Web path, `/pay/<token>`; returned only when the link is made. */
+  path: string;
+  expiresAt: string;
+}
+
+export interface PublicPayPage {
+  businessName: string;
+  invoiceNumber: string;
+  items: Array<{ title: string; quantity: number; lineTotal: number }>;
+  total: number;
+  balance: number;
+  mpesa: ShopPaymentSettingsSummary["mpesa"];
+  latestMpesa: Pick<MpesaPaymentSummary, "id" | "status" | "receipt" | "message"> | null;
+  expiresAt: string;
 }
 
 /** What the buyer can do to pay one order. */

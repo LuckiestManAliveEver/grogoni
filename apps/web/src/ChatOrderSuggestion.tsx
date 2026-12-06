@@ -1,8 +1,17 @@
+import { lazy, Suspense } from "react";
 import type { BuyResultSummary, ProductSummary } from "@grogoni/shared-types";
 
 import type { ChatMessage } from "./app-shell";
-import { CustomerOrderCard } from "./CustomerOrderCard";
 import { HelperSuggestion } from "./HelperSuggestion";
+import { loadLazyModuleWithRecovery, workspaceModuleKeys } from "./lazy-module-recovery";
+
+// A buyer's card loads only in a buyer's shop chat: kept out of the owner route (bundle budget).
+const CustomerOrderCard = lazy(() =>
+  loadLazyModuleWithRecovery(
+    workspaceModuleKeys.customerOrder,
+    () => import("./CustomerOrderCard")
+  ).then((module) => ({ default: module.CustomerOrderCard }))
+);
 
 /**
  * The order card above the composer in a chat between a buyer and a shop: the seller's helper
@@ -31,11 +40,13 @@ export function ChatOrderSuggestion(props: {
     );
   if (props.threadShopId !== null)
     return (
-      <CustomerOrderCard
-        shopId={props.threadShopId}
-        messages={props.messages}
-        onAddToCart={props.onAddToCart}
-      />
+      <Suspense fallback={null}>
+        <CustomerOrderCard
+          shopId={props.threadShopId}
+          messages={props.messages}
+          onAddToCart={props.onAddToCart}
+        />
+      </Suspense>
     );
   return null;
 }

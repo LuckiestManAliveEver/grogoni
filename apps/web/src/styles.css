@@ -10029,3 +10029,90 @@ body {
 .buyer-pay button {
   min-height: 44px;
 }
+
+/* Following an order (BuyerOrderPanel.tsx) and a pay link's page (PublicPayPage.tsx). */
+.buyer-order-panel {
+  display: grid;
+  gap: 10px;
+}
+.buyer-order-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.buyer-order-steps li {
+  display: grid;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 3px solid var(--border, var(--gc-000000-a12));
+  font-size: 0.85em;
+}
+.buyer-order-steps li[data-done="true"] {
+  border-top-color: var(--accent, currentColor);
+}
+.buyer-order-steps small {
+  color: var(--text-muted, inherit);
+}
+.buyer-receipt {
+  display: grid;
+  gap: 4px;
+}
+.buyer-receipt ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+.buyer-receipt li,
+.buyer-receipt-total,
+.buyer-receipt-payment {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+}
+.buyer-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.buyer-order-actions button {
+  min-height: 44px;
+}
+.public-pay-page {
+  display: grid;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+.public-pay-page h1 {
+  margin: 0;
+  font-size: 1.4em;
+}
+.public-pay-items {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.public-pay-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.public-pay-page button {
+  min-height: 48px;
+}
+@media print {
+  .buyer-order-actions,
+  .buyer-pay,
+  .buyer-order-steps {
+    display: none;
+  }
+}

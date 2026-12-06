@@ -95,6 +95,9 @@ const en = {
     total: "Total",
     useReply: "Use this reply",
     makeOrder: "Make the order",
+    payLink: "Confirm and send a pay link",
+    payLinkReply: (invoice: string, total: string, url: string) =>
+      `Order ${invoice}: ${total}. Pay by M-Pesa here: ${url}`,
     orderMade: (number: string) =>
       `Order ${number} made as a draft. Confirm it when the customer agrees.`.replace("  ", " ")
   },
@@ -366,6 +369,9 @@ const sw: typeof en = {
     total: "Jumla",
     useReply: "Tumia jibu hili",
     makeOrder: "Tengeneza oda",
+    payLink: "Thibitisha, tuma kiungo cha kulipa",
+    payLinkReply: (invoice: string, total: string, url: string) =>
+      `Oda ${invoice}: ${total}. Lipa kwa M-Pesa hapa: ${url}`,
     orderMade: (number: string) =>
       `Oda ${number} imetengenezwa, haijathibitishwa. Ithibitishe mteja akikubali.`.replace(
         "  ",

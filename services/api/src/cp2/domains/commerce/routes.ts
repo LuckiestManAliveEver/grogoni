@@ -606,6 +606,51 @@ export function registerCommerceRoutes(
 
   // Paying an order (docs/commerce/payments.md).
   app.get(
+    "/buy/orders/:buyOrderId",
+    async (request: FastifyRequest<{ Params: { buyOrderId: string } }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.getBuyerOrderDetail({
+          sessionId: readSessionCookie(request.headers.cookie),
+          buyOrderId: request.params.buyOrderId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  // Pay links (docs/commerce/pay-links.md): anyone holding the link may pay that one invoice.
+  app.get(
+    "/public/pay/:token",
+    async (request: FastifyRequest<{ Params: { token: string } }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.getPublicPayPage({ token: request.params.token });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/public/pay/:token/mpesa",
+    async (
+      request: FastifyRequest<{ Params: { token: string }; Body: { phone?: unknown } }>,
+      reply
+    ) => {
+      try {
+        return await store.startPayLinkMpesa({
+          token: request.params.token,
+          phone: request.body?.phone
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.get(
     "/buy/orders/:buyOrderId/pay",
     async (request: FastifyRequest<{ Params: { buyOrderId: string } }>, reply) => {
       try {

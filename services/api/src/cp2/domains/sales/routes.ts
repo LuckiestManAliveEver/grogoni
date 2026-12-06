@@ -412,6 +412,21 @@ export function registerSalesRoutes(app: FastifyInstance, store: Cp2Store): void
     }
   );
 
+  app.post(
+    "/businesses/:businessId/invoices/:invoiceId/pay-link",
+    async (request: FastifyRequest<{ Params: BusinessParams & { invoiceId: string } }>, reply) => {
+      try {
+        return store.createPayLink({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          invoiceId: request.params.invoiceId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.get(
     "/businesses/:businessId/payment-settings",
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {

@@ -41,6 +41,9 @@ export function HelperSuggestion({
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [made, setMade] = useState<{ id: string; invoiceNumber: string; total: number } | null>(
+    null
+  );
 
   const text = last
     ? [last.body, voice?.transcript ?? heard[last.id] ?? ""].filter(Boolean).join(" ").trim()
@@ -93,11 +96,40 @@ export function HelperSuggestion({
     setBusy(true);
     setStatus("");
     try {
-      const invoice = await postJson<{ invoiceNumber?: string }>(
+      const invoice = await postJson<{ id: string; invoiceNumber?: string; total?: number }>(
         `/businesses/${encodeURIComponent(businessId)}/invoices`,
         { items, source: "GROGONI_CHAT" }
       );
+      setMade({
+        id: invoice.id,
+        invoiceNumber: invoice.invoiceNumber ?? "",
+        total: invoice.total ?? 0
+      });
       setStatus(copy.orderMade(invoice.invoiceNumber ?? ""));
+    } catch (error) {
+      setStatus(getUserFacingErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Confirms the draft and puts a pay link in the reply (docs/commerce/pay-links.md).
+  const sendPayLink = async () => {
+    if (made === null) return;
+    setBusy(true);
+    setStatus("");
+    try {
+      const shop = `/businesses/${encodeURIComponent(businessId)}/invoices/${made.id}`;
+      await postJson(`${shop}/confirm`, {});
+      const link = await postJson<{ path: string }>(`${shop}/pay-link`, {});
+      onUseReply(
+        copy.payLinkReply(
+          made.invoiceNumber,
+          formatMoney(made.total),
+          window.location.origin + link.path
+        )
+      );
+      setMade(null);
     } catch (error) {
       setStatus(getUserFacingErrorMessage(error));
     } finally {
@@ -169,6 +201,11 @@ export function HelperSuggestion({
             </button>
           ) : null}
         </div>
+      ) : null}
+      {made !== null ? (
+        <button type="button" disabled={busy} onClick={() => void sendPayLink()}>
+          {copy.payLink}
+        </button>
       ) : null}
       {status ? <p role="status">{status}</p> : null}
     </section>

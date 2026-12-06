@@ -58,7 +58,8 @@ export const workspaceModuleKeys = {
   complianceSurface: "workspace-compliance",
   betaSurface: "workspace-beta",
   launchSurface: "workspace-launch",
-  buyerPay: "buyer-pay"
+  buyerPay: "buyer-pay",
+  customerOrder: "customer-order-card"
 } as const;
 
 /** Other top-level lazy routes (apps/web/src/AppRouter.tsx) that share this same mechanism. */
@@ -68,7 +69,8 @@ export const appRouteModuleKeys = {
   termsOfService: "terms-of-service",
   privacyPolicy: "privacy-policy",
   accountDeletion: "account-deletion",
-  deviceMessaging: "device-messaging-page"
+  deviceMessaging: "device-messaging-page",
+  publicPay: "public-pay"
 } as const;
 
 export interface BuildMeta {

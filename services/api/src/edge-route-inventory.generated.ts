@@ -837,6 +837,11 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   },
   { method: "GET", path: "/businesses/:businessId/offers/audience", websocket: false },
   { method: "HEAD", path: "/businesses/:businessId/offers/audience", websocket: false },
+  {
+    method: "POST",
+    path: "/businesses/:businessId/invoices/:invoiceId/pay-link",
+    websocket: false
+  },
   { method: "GET", path: "/businesses/:businessId/payment-settings", websocket: false },
   { method: "HEAD", path: "/businesses/:businessId/payment-settings", websocket: false },
   { method: "PUT", path: "/businesses/:businessId/payment-settings", websocket: false },
@@ -1489,6 +1494,11 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "GET", path: "/buy/search", websocket: false },
   { method: "HEAD", path: "/buy/search", websocket: false },
   { method: "POST", path: "/buy/checkout", websocket: false },
+  { method: "GET", path: "/buy/orders/:buyOrderId", websocket: false },
+  { method: "HEAD", path: "/buy/orders/:buyOrderId", websocket: false },
+  { method: "GET", path: "/public/pay/:token", websocket: false },
+  { method: "HEAD", path: "/public/pay/:token", websocket: false },
+  { method: "POST", path: "/public/pay/:token/mpesa", websocket: false },
   { method: "GET", path: "/buy/orders/:buyOrderId/pay", websocket: false },
   { method: "HEAD", path: "/buy/orders/:buyOrderId/pay", websocket: false },
   { method: "POST", path: "/buy/orders/:buyOrderId/pay/mpesa", websocket: false },

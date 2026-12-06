@@ -24,6 +24,8 @@ export const routes = {
   product: (productId: string) => `/products/${routeId(productId)}`,
   shop: (shopId: string) => `/shops/${routeId(shopId)}`,
   publicAgent: (agentId: string) => `/agent/${routeId(agentId)}`,
+  /** A shop's pay link (docs/commerce/pay-links.md). */
+  pay: (token: string) => `/pay/${encodeURIComponent(token)}`,
   storefrontProduct: (agentId: string, productId: string) =>
     `/agent/${routeId(agentId)}/products/${routeId(productId)}`,
   agent: (agentId: string) => `/agents/${routeId(agentId)}`,
