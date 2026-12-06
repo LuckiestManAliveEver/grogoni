@@ -1117,6 +1117,18 @@ What each tab is:
   conversation. Choosing Leo from the bar shows it again over an existing chat until the next
   send. It replaces the seller suggestion chips; buyers keep theirs. Every number is derived from
   records already loaded (`merchant-workspace-dashboard.ts`).
+- **Leo, while you were away** (Phase 9.1, `merchant-briefing.ts`): above today's numbers, Leo
+  shows what happened since the owner last opened it on this device: customers the helper
+  answered, new orders (and how many still wait to be confirmed) and money paid. Counts come from
+  `GET /businesses/:businessId/briefing?since=` (`domains/sales/briefing.ts`), which never looks
+  back more than seven days (twelve hours on a first visit) and returns counts only, never message
+  text. The section hides when nothing happened.
+- **Wateja, important first** (Phase 9.1, `inbox-priority.ts`): a shop owner's message list sorts
+  by what the customer's last message is about: buying, then payments, then questions, then the
+  rest; unread and newest break ties and pinned chats stay on top. Each row names the intent
+  ("Anataka kununua"). Plain Swahili, Sheng and English word rules run on the device on the last
+  message only, and only when the customer sent it. "Mpya kwanza" restores time order; the choice
+  is kept on the device.
 - **Kazi** (`AgentJobsPanel.tsx`): the helpers' jobs, receipts with Undo, and "Add a helper". See
   `docs/agents/agent-jobs.md`. The bar shows a badge with the number waiting.
 - **Duka**: the Shop Hub opens on six quick jobs (Sell, Products, Money, Customers, Deliveries,

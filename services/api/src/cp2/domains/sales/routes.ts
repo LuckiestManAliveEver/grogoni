@@ -465,6 +465,25 @@ export function registerSalesRoutes(app: FastifyInstance, store: Cp2Store): void
   );
 
   app.get(
+    "/businesses/:businessId/briefing",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams; Querystring: { since?: string } }>,
+      reply
+    ) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.getMerchantBriefing({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          ...(typeof request.query.since === "string" ? { since: request.query.since } : {})
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.get(
     "/businesses/:businessId/payments",
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
       try {

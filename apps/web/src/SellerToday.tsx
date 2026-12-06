@@ -14,10 +14,13 @@ import {
   pendingOrderCount,
   revenueToday
 } from "./merchant-workspace-dashboard";
+import { briefingHasNews, useMerchantBriefing } from "./merchant-briefing";
 import "./merchant-shell.css";
 
 export interface SellerTodayProps {
   businessName: string;
+  /** Loads the "while you were away" briefing; null shows none. */
+  businessId?: string | null;
   invoices: InvoiceSummary[];
   products: ProductSummary[];
   /** Jobs waiting for the owner's Allow/Refuse. */
@@ -41,6 +44,7 @@ export interface SellerTodayProps {
  */
 export function SellerToday({
   businessName,
+  businessId = null,
   invoices,
   products,
   waitingJobs,
@@ -54,6 +58,7 @@ export function SellerToday({
   language = merchantLanguage()
 }: SellerTodayProps) {
   const copy = merchantCopy(language);
+  const briefing = useMerchantBriefing(businessId);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const drafts = pendingOrderCount(invoices);
   const runningOut = products.filter(
@@ -103,6 +108,29 @@ export function SellerToday({
         <span>{greetingFor(copy, now)}</span>
         <h1>{businessName}</h1>
       </header>
+
+      {briefingHasNews(briefing) ? (
+        <section className="seller-today-away" aria-label={copy.leo.away.title}>
+          <h2>{copy.leo.away.title}</h2>
+          <dl>
+            <div>
+              <dt>{copy.leo.away.answered}</dt>
+              <dd>{briefing.customersAnswered}</dd>
+            </div>
+            <div>
+              <dt>{copy.leo.away.newOrders}</dt>
+              <dd>{briefing.newOrders}</dd>
+            </div>
+            <div>
+              <dt>{copy.leo.away.paid}</dt>
+              <dd>{formatMoney(briefing.paidAmount)}</dd>
+            </div>
+          </dl>
+          {copy.leo.away.summary(briefing.customersAnswered, briefing.unconfirmedOrders) ? (
+            <p>{copy.leo.away.summary(briefing.customersAnswered, briefing.unconfirmedOrders)}</p>
+          ) : null}
+        </section>
+      ) : null}
 
       <section className="seller-today-numbers" aria-label={copy.leo.today}>
         <h2>{copy.leo.today}</h2>

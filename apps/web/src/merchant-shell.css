@@ -797,3 +797,95 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
   min-height: 44px;
   padding: 10px 0;
 }
+
+/* Leo: while you were away (merchant-briefing.ts). */
+.seller-today-away {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 20px;
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.seller-today-away dl {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.seller-today-away dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+
+.seller-today-away dt {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+}
+
+.seller-today-away dd {
+  color: var(--grogoni-ink);
+  font-family: var(--grogoni-display-font);
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.seller-today-away p {
+  color: var(--grogoni-ink);
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* Wateja: important first (inbox-priority.ts). */
+.inbox-sort {
+  display: flex;
+  gap: 6px;
+  padding: 4px 12px 8px;
+}
+
+.inbox-sort button {
+  background: transparent;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 999px;
+  color: var(--grogoni-ink);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+.inbox-sort button[aria-pressed="true"] {
+  background: var(--grogoni-ink);
+  border-color: var(--grogoni-ink);
+  color: var(--grogoni-paper);
+}
+
+.inbox-intent {
+  border-radius: 6px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  margin-right: 6px;
+  padding: 1px 6px;
+}
+
+.inbox-intent.order {
+  background: color-mix(in srgb, var(--grogoni-buy) 18%, transparent);
+  color: var(--grogoni-ink);
+}
+
+.inbox-intent.payment {
+  background: color-mix(in srgb, var(--grogoni-accent) 20%, transparent);
+  color: var(--grogoni-ink);
+}
+
+.inbox-intent.question {
+  background: var(--grogoni-paper-dim);
+  color: var(--grogoni-ink);
+}

@@ -15,6 +15,9 @@ import { contactLabelForConversation } from "./network-contact-conversations";
 import type { DevicePhonebookContact } from "./phonebook-device-cache";
 import { KangaAvatar } from "./KangaAvatar";
 import { counterpartShopId } from "./kanga-identity";
+import { conversationIntent, sortInboxByValue } from "./inbox-priority";
+import { merchantCopy } from "./merchant-copy";
+import { useState } from "react";
 
 export interface ConversationListPanelProps {
   // False inside the compact-viewport StackedModule drawer, which already renders the
@@ -65,6 +68,16 @@ export interface ConversationListPanelProps {
   ownBusinessId?: string | null;
 }
 
+/** The seller's choice of inbox order, kept on this device. */
+const inboxSortKey = "grogoni:inbox-sort";
+function readInboxSort(): "important" | "newest" {
+  try {
+    return localStorage.getItem(inboxSortKey) === "newest" ? "newest" : "important";
+  } catch {
+    return "important";
+  }
+}
+
 export function ConversationListPanel({
   showHeading,
   pinnedAgent,
@@ -98,6 +111,25 @@ export function ConversationListPanel({
 }: ConversationListPanelProps) {
   // Before sign-in (no pinned chat yet) the row is the way into My Assistant. A fallback agent
   // chat (the permanent one missing from the inbox) keeps its own name.
+  // Wateja sorted by money (inbox-priority.ts): only for a seller's message list.
+  const valueSortAvailable = ownBusinessId !== null && !isSessionListView;
+  const [sortMode, setSortMode] = useState(readInboxSort);
+  const inboxCopy = merchantCopy().inbox;
+  const chooseSort = (mode: "important" | "newest") => {
+    setSortMode(mode);
+    try {
+      localStorage.setItem(inboxSortKey, mode);
+    } catch {
+      // Private mode: the choice lasts for this visit.
+    }
+  };
+  const listedConversations = visibleConversations.filter(
+    (conversation) => !conversation.helpTopic && conversation.id !== pinnedAgent?.id
+  );
+  const orderedConversations =
+    valueSortAvailable && sortMode === "important"
+      ? sortInboxByValue(listedConversations)
+      : listedConversations;
   const pinnedTitle =
     pinnedAgent === undefined || isAssistantConversation(pinnedAgent)
       ? permanentDaemonDisplayName
@@ -237,104 +269,123 @@ export function ConversationListPanel({
               }}
             />
           ))}
-        {visibleConversations
-          .filter((conversation) => !conversation.helpTopic && conversation.id !== pinnedAgent?.id)
-          .map((conversation) => (
-            <article
-              className={`conversation-item ${conversation.id === activeConversationId ? "active" : ""}`}
-              key={conversation.id}
-              data-conversation-id={conversation.id}
+        {valueSortAvailable ? (
+          <div className="inbox-sort" role="group" aria-label={inboxCopy.sortLabel}>
+            <button
+              type="button"
+              aria-pressed={sortMode === "important"}
+              onClick={() => chooseSort("important")}
             >
-              <button
-                className="conversation-select"
-                type="button"
-                onClick={() => {
-                  onSelectConversation(conversation.id);
-                  onInboxOpenChange(false);
-                }}
+              {inboxCopy.importantFirst}
+            </button>
+            <button
+              type="button"
+              aria-pressed={sortMode === "newest"}
+              onClick={() => chooseSort("newest")}
+            >
+              {inboxCopy.newestFirst}
+            </button>
+          </div>
+        ) : null}
+        {orderedConversations.map((conversation) => (
+          <article
+            className={`conversation-item ${conversation.id === activeConversationId ? "active" : ""}`}
+            key={conversation.id}
+            data-conversation-id={conversation.id}
+          >
+            <button
+              className="conversation-select"
+              type="button"
+              onClick={() => {
+                onSelectConversation(conversation.id);
+                onInboxOpenChange(false);
+              }}
+            >
+              <ConversationAvatar
+                conversation={conversation}
+                ownBusinessId={ownBusinessId}
+                title={conversationDisplayTitle(conversation, devicePhonebook ?? [])}
+              />
+              <span className="conversation-copy">
+                <span className="conversation-title-line">
+                  <strong>{conversationDisplayTitle(conversation, devicePhonebook ?? [])}</strong>
+                  <time dateTime={conversation.updatedAt}>
+                    {formatMessageTime(conversation.updatedAt)}
+                  </time>
+                </span>
+                <small>
+                  {valueSortAvailable && inboxCopy.intent[conversationIntent(conversation)] ? (
+                    <em className={`inbox-intent ${conversationIntent(conversation)}`}>
+                      {inboxCopy.intent[conversationIntent(conversation)]}
+                    </em>
+                  ) : null}
+                  {conversation.lastMessage === null
+                    ? "No messages yet"
+                    : conversationMessageText(conversation.lastMessage)}
+                </small>
+              </span>
+              <span
+                className={`session-badge ${
+                  conversation.kind === "personal"
+                    ? conversation.activeShopId === null
+                      ? "buy"
+                      : "sell"
+                    : "chat"
+                }`}
               >
-                <ConversationAvatar
-                  conversation={conversation}
-                  ownBusinessId={ownBusinessId}
-                  title={conversationDisplayTitle(conversation, devicePhonebook ?? [])}
-                />
-                <span className="conversation-copy">
-                  <span className="conversation-title-line">
-                    <strong>{conversationDisplayTitle(conversation, devicePhonebook ?? [])}</strong>
-                    <time dateTime={conversation.updatedAt}>
-                      {formatMessageTime(conversation.updatedAt)}
-                    </time>
-                  </span>
-                  <small>
-                    {conversation.lastMessage === null
-                      ? "No messages yet"
-                      : conversationMessageText(conversation.lastMessage)}
-                  </small>
-                </span>
-                <span
-                  className={`session-badge ${
-                    conversation.kind === "personal"
-                      ? conversation.activeShopId === null
-                        ? "buy"
-                        : "sell"
-                      : "chat"
-                  }`}
-                >
-                  {conversationTypeBadge(conversation.conversationType) ??
-                    (conversation.kind === "personal" ? "ASSISTANT" : "BUSINESS")}
-                </span>
-                {conversation.unreadCount > 0 ? (
-                  <b aria-label={`${conversation.unreadCount} unread`}>
-                    {conversation.unreadCount}
-                  </b>
-                ) : null}
+                {conversationTypeBadge(conversation.conversationType) ??
+                  (conversation.kind === "personal" ? "ASSISTANT" : "BUSINESS")}
+              </span>
+              {conversation.unreadCount > 0 ? (
+                <b aria-label={`${conversation.unreadCount} unread`}>{conversation.unreadCount}</b>
+              ) : null}
+            </button>
+            <div className="conversation-actions" aria-label="Conversation actions">
+              <button
+                type="button"
+                onClick={() => onConversationPreference(conversation.id, "pin")}
+              >
+                {conversation.participant.pinnedAt ? "Unpin" : "Pin"}
               </button>
-              <div className="conversation-actions" aria-label="Conversation actions">
+              <button
+                type="button"
+                onClick={() => onConversationPreference(conversation.id, "mute")}
+              >
+                {conversation.participant.mutedUntil ? "Unmute" : "Mute"}
+              </button>
+              <button
+                type="button"
+                onClick={() => onConversationPreference(conversation.id, "archive")}
+              >
+                Archive
+              </button>
+              <button type="button" onClick={() => setDeletingConversationId(conversation.id)}>
+                Delete
+              </button>
+            </div>
+            {deletingConversationId === conversation.id ? (
+              <div className="message-inline-action" role="alertdialog" aria-label="Delete chat?">
+                <span>
+                  Move this chat to the recycle bin? Deleting requires admin privileges and keeps it
+                  recoverable for 14 days.
+                </span>
                 <button
+                  className="danger"
                   type="button"
-                  onClick={() => onConversationPreference(conversation.id, "pin")}
+                  onClick={() => {
+                    onDeleteConversation(conversation.id);
+                    setDeletingConversationId(null);
+                  }}
                 >
-                  {conversation.participant.pinnedAt ? "Unpin" : "Pin"}
+                  Delete chat
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onConversationPreference(conversation.id, "mute")}
-                >
-                  {conversation.participant.mutedUntil ? "Unmute" : "Mute"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onConversationPreference(conversation.id, "archive")}
-                >
-                  Archive
-                </button>
-                <button type="button" onClick={() => setDeletingConversationId(conversation.id)}>
-                  Delete
+                <button type="button" onClick={() => setDeletingConversationId(null)}>
+                  Cancel
                 </button>
               </div>
-              {deletingConversationId === conversation.id ? (
-                <div className="message-inline-action" role="alertdialog" aria-label="Delete chat?">
-                  <span>
-                    Move this chat to the recycle bin? Deleting requires admin privileges and keeps
-                    it recoverable for 14 days.
-                  </span>
-                  <button
-                    className="danger"
-                    type="button"
-                    onClick={() => {
-                      onDeleteConversation(conversation.id);
-                      setDeletingConversationId(null);
-                    }}
-                  >
-                    Delete chat
-                  </button>
-                  <button type="button" onClick={() => setDeletingConversationId(null)}>
-                    Cancel
-                  </button>
-                </div>
-              ) : null}
-            </article>
-          ))}
+            ) : null}
+          </article>
+        ))}
         {!isSessionListView && devicePhonebook.length > 0 ? (
           <div className="phonebook-chat-contacts" aria-label="Saved contacts">
             <h3>Contacts</h3>

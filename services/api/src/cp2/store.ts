@@ -1,4 +1,5 @@
 import type { VoiceTranscriber } from "./voice/voice-speech.js";
+import { briefingSince, buildMerchantBriefing } from "./domains/sales/briefing.js";
 import {
   deferLinkedDelegationResult,
   isLinkedDelegationResultEntry,
@@ -399,6 +400,7 @@ import type {
   StaffInvitationSummary,
   OfflineCacheSnapshot,
   PaymentSummary,
+  MerchantBriefing,
   ProductFieldSchemaSummary,
   ProductSummary,
   ProductPurchasePriceSummary,
@@ -10539,6 +10541,36 @@ export class Cp2Store {
       ...(input.now === undefined ? {} : { now: input.now })
     });
     return { ...result, logistics };
+  }
+  /** Leo's "while you were away" counts (domains/sales/briefing.ts). */
+  getMerchantBriefing(input: {
+    sessionId: string | null;
+    businessId: string;
+    since?: string;
+    now?: Date;
+  }): MerchantBriefing {
+    const now = input.now ?? new Date();
+    this.requireAuthorizedActor(input.sessionId, input.businessId, "invoice:read", now);
+    let payments: PaymentSummary[] = [];
+    try {
+      payments = this.salesDomain.listPayments({
+        sessionId: input.sessionId,
+        businessId: input.businessId,
+        now
+      });
+    } catch (error) {
+      // A role without payment access still gets the rest of the briefing.
+      if (!(error instanceof Cp2Error) || error.statusCode !== 403) throw error;
+    }
+    return buildMerchantBriefing({
+      businessId: input.businessId,
+      since: briefingSince(input.since, now),
+      now,
+      channels: this.messagingDomain.conversationChannelsMap.values(),
+      messages: this.messagingDomain.conversationMessagesMap.values(),
+      invoices: this.salesDomain.invoicesForBusiness(input.businessId),
+      payments
+    });
   }
   listPayments(
     ...args: Parameters<SalesDomain["listPayments"]>

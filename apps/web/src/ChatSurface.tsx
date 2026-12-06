@@ -648,6 +648,7 @@ export function ChatSurface({
           {showSellerToday ? (
             <SellerToday
               businessName={businessName}
+              businessId={businessId}
               invoices={invoices}
               products={products}
               waitingJobs={waitingJobs}
