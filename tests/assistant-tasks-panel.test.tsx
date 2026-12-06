@@ -39,3 +39,40 @@ it("shows only this conversation's tasks and stops active work", async () => {
     api.mockReset();
   }
 });
+
+it("does not overwrite a newer task update with an older response", async () => {
+  (
+    globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  let resolveOld!: (value: unknown) => void;
+  api.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveOld = resolve;
+      })
+  );
+  api.mockResolvedValueOnce({
+    tasks: [
+      {
+        id: "new",
+        status: "running",
+        updatedAt: "2026-12-06",
+        payload: { kind: "agent", message: "New work", conversation: { id: "assistant" } }
+      }
+    ]
+  });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(<AssistantTasksPanel conversationId="assistant" />));
+    await act(async () => window.dispatchEvent(new Event("grogoni:daemon-task-updated")));
+    expect(host.textContent).toContain("New work");
+    await act(async () => resolveOld({ tasks: [] }));
+    expect(host.textContent).toContain("New work");
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    api.mockReset();
+  }
+});

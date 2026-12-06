@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicDaemonTask } from "@grogoni/shared-types";
 import { daemonTaskUpdatedEvent } from "./daemon-chat";
 import { apiCloudFetch } from "./lib/api";
@@ -16,9 +16,12 @@ export function AssistantTasksPanel({ conversationId }: { conversationId: string
   const [tasks, setTasks] = useState<PublicDaemonTask[] | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const requestSequence = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++requestSequence.current;
     try {
       const result = await apiCloudFetch<{ tasks: PublicDaemonTask[] }>("/v1/daemon/tasks");
+      if (request !== requestSequence.current) return;
       setTasks(
         result.tasks
           .filter(
@@ -29,6 +32,7 @@ export function AssistantTasksPanel({ conversationId }: { conversationId: string
       );
       setError("");
     } catch {
+      if (request !== requestSequence.current) return;
       setError("Could not load assistant work. Try again.");
     }
   }, [conversationId]);
@@ -38,6 +42,7 @@ export function AssistantTasksPanel({ conversationId }: { conversationId: string
     window.addEventListener(daemonTaskUpdatedEvent, onUpdate);
     const timer = window.setInterval(onUpdate, 15_000);
     return () => {
+      requestSequence.current++;
       window.removeEventListener(daemonTaskUpdatedEvent, onUpdate);
       window.clearInterval(timer);
     };
