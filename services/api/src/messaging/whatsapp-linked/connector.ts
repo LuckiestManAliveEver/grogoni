@@ -6,6 +6,7 @@ import type {
   OutboundChannelMessage,
   ChannelSendResult
 } from "../channel-gateway.js";
+import { Cp2Error } from "../../cp2/cp2-error.js";
 import { ChannelGatewayError } from "../channel-errors.js";
 import type { LinkedSessionVault } from "./vault.js";
 import type { LinkedLeaseGuard } from "./lease.js";
@@ -1240,6 +1241,12 @@ export class LinkedWhatsAppConnector implements MessagingChannelAdapter {
   async groups(businessId: string, ownerId: string) {
     this.options.authorize(businessId, ownerId);
     const active = this.load(businessId, ownerId);
+    if (active?.socket && !active.socket.groups && active.state === "CONNECTED")
+      throw new Cp2Error(
+        501,
+        "whatsapp_groups_unavailable",
+        "Group lists are not available through the WhatsApp gateway yet. Enter the group ID."
+      );
     if (!active?.socket?.groups || active.state !== "CONNECTED")
       throw new ChannelGatewayError(
         "CHANNEL_UNAVAILABLE",
@@ -1279,8 +1286,7 @@ export class LinkedWhatsAppConnector implements MessagingChannelAdapter {
   /**
    * What the delivery journal knows about one idempotency key: never handed to WhatsApp
    * (`none`), handed over without a confirmed answer (`pending`, an uncertain delivery), or
-   * `sent`. Read-only; the Android sidecar uses it to report outcomes to the device outbox
-   * without matching error text.
+   * `sent`. Read-only; for tests and operators.
    */
   deliveryState(
     businessId: string,

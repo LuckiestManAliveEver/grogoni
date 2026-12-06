@@ -7,8 +7,9 @@ import { validLinkedChat, type LinkedSocket } from "./connector.js";
  * Off by default for every chat; the owner turns them on per approved chat. The store queues one
  * entry per inbound WhatsApp message the first time someone in the shop reads it in Grogoni
  * (cp2/store.ts `queueLinkedReadReceipts`), re-checks authority when the connector host takes the
- * queue (`takeLinkedReadReceipts`), and the connector host sends them with Baileys
- * `readMessages` (baileys-driver.ts `markRead`).
+ * queue (`takeLinkedReadReceipts`), and a driver socket with `markRead` sends them. The OpenClaw
+ * driver has none (OpenClaw offers no per-chat receipt control and runs with receipts off), so
+ * the queue is drained without sending and the owner is not offered the switch.
  *
  * Delivery is at most once: the queue is in memory, a taken entry is never re-queued, and a send
  * failure is dropped. A missing read receipt is harmless; a repeated or misdirected one is not.
@@ -48,7 +49,7 @@ export interface LinkedReadReceiptEntry {
   queuedAt: string;
 }
 
-/** The driver socket with read receipts (baileys-driver.ts). */
+/** A driver socket that can send read receipts (none today: see above). */
 export interface LinkedReadReceiptSocket extends LinkedSocket {
   markRead(chat: string, keys: LinkedReadReceiptKey[]): Promise<number>;
 }

@@ -19,9 +19,6 @@
       "ip-address": "^10.7.4",
       "ws@>=8.0.0 <8.23.0": "^8.23.1",
       "minimatch@>=11.0.0 <11.0.8": "^11.0.10"
-    },
-    "patchedDependencies": {
-      "libsignal@6.0.0": "patches/libsignal@6.0.0.patch"
     }
   },
   "scripts": {

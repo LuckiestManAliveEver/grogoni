@@ -11,9 +11,8 @@ package market.grogoni.app
  *
  * Deliberately not involved: PowerManager wake locks (the window flag needs none, so background
  * CPU is never held awake), the system screen-timeout setting (never written), and the keyguard
- * (the flag does not stop the power button locking the phone). The SMS gateway and WhatsApp
- * sidecar run in their own receivers, WorkManager jobs and foreground service and never read
- * this state.
+ * (the flag does not stop the power button locking the phone). The SMS gateway runs in its own
+ * receivers and WorkManager jobs and never reads this state.
  *
  * Pure Kotlin so it is unit tested without a device.
  */

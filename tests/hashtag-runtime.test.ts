@@ -12,13 +12,13 @@ describe("runtime hashtag capabilities", () => {
     const toolNames = Object.keys(runtimeToolRegistry) as RuntimeToolName[];
     expect(runtimeHashtagCapabilities.map((capability) => capability.toolName)).toEqual(toolNames);
     expect(runtimeHashtagCapabilities.map((capability) => capability.hashtag)).toEqual(
-      toolNames.map((toolName) => `#${toolName}`)
+      toolNames.map((toolName) => `/${toolName}`)
     );
   });
 
-  it("routes every exact # capability name without model interpretation", () => {
+  it("routes every exact / capability name without model interpretation", () => {
     for (const toolName of Object.keys(runtimeToolRegistry) as RuntimeToolName[]) {
-      expect(parseRuntimeHashtagInvocation(`#${toolName} {}`)).toMatchObject({
+      expect(parseRuntimeHashtagInvocation(`/${toolName} {}`)).toMatchObject({
         command: toolName,
         toolName,
         proposal: { toolName, input: {} }
@@ -27,13 +27,13 @@ describe("runtime hashtag capabilities", () => {
   });
 
   it("supports empty, plain-query, single-string, and structured JSON inputs", () => {
-    expect(parseRuntimeHashtagInvocation("#reports.summary")).toMatchObject({
+    expect(parseRuntimeHashtagInvocation("/reports.summary")).toMatchObject({
       proposal: { toolName: "reports.summary", input: {}, validation: { ok: true } }
     });
-    expect(parseRuntimeHashtagInvocation("#products.list sugar")).toMatchObject({
+    expect(parseRuntimeHashtagInvocation("/products.list sugar")).toMatchObject({
       proposal: { toolName: "products.list", input: { query: "sugar" } }
     });
-    expect(parseRuntimeHashtagInvocation("#product.delete Sugar")).toMatchObject({
+    expect(parseRuntimeHashtagInvocation("/product.delete Sugar")).toMatchObject({
       proposal: {
         toolName: "product.delete",
         input: { productName: "Sugar" },
@@ -41,7 +41,7 @@ describe("runtime hashtag capabilities", () => {
       }
     });
     expect(
-      parseRuntimeHashtagInvocation('#product.create {"name":"Sugar","unit":"kg","quantity":5}')
+      parseRuntimeHashtagInvocation('/product.create {"name":"Sugar","unit":"kg","quantity":5}')
     ).toMatchObject({
       proposal: {
         toolName: "product.create",
@@ -56,21 +56,21 @@ describe("runtime hashtag capabilities", () => {
       toolName: null,
       proposal: { toolName: "unknown.clarify", validation: { ok: false } }
     });
-    expect(parseRuntimeHashtagInvocation("#not.a.tool")).toMatchObject({
+    expect(parseRuntimeHashtagInvocation("/not.a.tool")).toMatchObject({
       toolName: null,
       proposal: { toolName: "unknown.clarify", validation: { ok: false } }
     });
-    expect(parseRuntimeHashtagInvocation("#product.create {oops")).toMatchObject({
+    expect(parseRuntimeHashtagInvocation("/product.create {oops")).toMatchObject({
       proposal: { toolName: "product.create", validation: { ok: false } }
     });
-    expect(parseRuntimeHashtagInvocation("Please check #products.list")).toBeNull();
+    expect(parseRuntimeHashtagInvocation("Please check /products.list")).toBeNull();
   });
 
   it("asks for computer session prerequisites before calling a provider", () => {
     for (const name of Object.keys(runtimeToolRegistry).filter(
       (name) => name.startsWith("computer.") && name !== "computer.session.create"
     )) {
-      expect(parseRuntimeHashtagInvocation(`#${name} {}`)?.proposal.validation).toMatchObject({
+      expect(parseRuntimeHashtagInvocation(`/${name} {}`)?.proposal.validation).toMatchObject({
         ok: false,
         errors: [expect.stringContaining("computer session")]
       });
@@ -78,8 +78,20 @@ describe("runtime hashtag capabilities", () => {
   });
 
   it("extracts a picker query only while a leading command is being typed", () => {
-    expect(runtimeHashtagQuery("#")).toBe("");
-    expect(runtimeHashtagQuery(" #product.")).toBe("product.");
-    expect(runtimeHashtagQuery("#product.create ")).toBeNull();
+    expect(runtimeHashtagQuery("/")).toBe("");
+    expect(runtimeHashtagQuery(" /product.")).toBe("product.");
+    expect(runtimeHashtagQuery("/product.create ")).toBeNull();
+  });
+
+  it("leaves other slash commands and paths alone and still reads the legacy # prefix", () => {
+    expect(parseRuntimeHashtagInvocation("/skill shop-ops restock rice")).toBeNull();
+    expect(parseRuntimeHashtagInvocation("/skills")).toBeNull();
+    expect(parseRuntimeHashtagInvocation("/pos")).toBeNull();
+    expect(parseRuntimeHashtagInvocation("/etc/hosts is broken")).toBeNull();
+    expect(parseRuntimeHashtagInvocation("/")?.proposal.validation.ok).toBe(false);
+    expect(parseRuntimeHashtagInvocation("#products.list sugar")).toMatchObject({
+      toolName: "products.list",
+      proposal: { input: { query: "sugar" } }
+    });
   });
 });

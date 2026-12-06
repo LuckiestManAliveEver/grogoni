@@ -13,8 +13,8 @@ export interface ChatModuleCommand {
 
 export const chatModuleCommands: readonly ChatModuleCommand[] = [
   {
-    hashtag: "#pos",
-    aliases: ["#pos", "#pos-terminal"],
+    hashtag: "/pos",
+    aliases: ["/pos", "/pos-terminal", "#pos", "#pos-terminal"],
     description: "Open the point-of-sale terminal and ring up a sale",
     inputFields: [],
     module: "pos",

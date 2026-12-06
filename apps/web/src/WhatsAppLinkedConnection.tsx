@@ -3,7 +3,6 @@ import { isWhatsAppLinkInProgress, type WhatsAppLinkedState } from "@grogoni/sha
 import { fetchFreshJson, postJson, deleteJson } from "./api-helpers";
 import { deviceMessagingAdapter, isNativeDeviceHost } from "./device-messaging";
 import { getUserFacingErrorMessage } from "./user-facing-error";
-import WhatsAppOnDevicePanel from "./WhatsAppOnDevicePanel";
 
 interface Connection {
   enabled: boolean;
@@ -343,26 +342,7 @@ export default function WhatsAppLinkedConnection({
             </button>
           </div>
         ) : null}
-        {details.optedOut ? (
-          <p>This contact sent STOP. No read receipts are sent.</p>
-        ) : (
-          <p>
-            Read receipts: {details.readReceipts ? "on" : "off"}{" "}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void updateChat(
-                  "chats/read-receipts",
-                  { chat, enabled: !details.readReceipts },
-                  details.readReceipts ? "Read receipts turned off." : "Read receipts turned on."
-                )
-              }
-            >
-              {details.readReceipts ? "Stop read receipts" : "Send read receipts"}
-            </button>
-          </p>
-        )}
+        {details.optedOut ? <p>This contact sent STOP.</p> : null}
       </div>
     );
   }
@@ -413,19 +393,7 @@ export default function WhatsAppLinkedConnection({
       .catch((failure) => setError(getUserFacingErrorMessage(failure)))
       .finally(() => setBusy(false));
   }
-  // Inside the Android app the owner can host the session on this phone instead (production Edge
-  // cannot hold one). The server-hosted controls below stay for hosts that have them.
-  const devicePanel =
-    !startup && isNativeDeviceHost() ? (
-      <WhatsAppOnDevicePanel
-        businessId={businessId}
-        serverLinked={
-          !!connection?.enabled &&
-          ["PAIRING", "CONNECTING", "CONNECTED", "RECONNECTING"].includes(connection.state)
-        }
-      />
-    ) : null;
-  if (!connection?.enabled || (startup && (!installed || dismissed))) return devicePanel;
+  if (!connection?.enabled || (startup && (!installed || dismissed))) return null;
   if (startup && !expanded && !isWhatsAppLinkInProgress(connection.state))
     return (
       <aside aria-label="WhatsApp connection" className="record-form">
@@ -448,7 +416,6 @@ export default function WhatsAppLinkedConnection({
   const pairing = isWhatsAppLinkInProgress(connection.state);
   return (
     <>
-      {devicePanel}
       <section aria-label="WhatsApp Linked Devices" className="record-form">
         {startup ? (
           <button type="button" onClick={() => setExpanded(false)}>
@@ -477,9 +444,9 @@ export default function WhatsAppLinkedConnection({
                 onChange={(event) => setConsent(event.target.checked)}
               />
               I own this WhatsApp account and approve linking. This unofficial connection can stop
-              working or put my account at risk. Encrypted device credentials are stored on this
-              Grogoni host. Only conversations I approve will be imported; automatic replies stay
-              off.
+              working or put my account at risk. The WhatsApp session is held by this shop's
+              OpenClaw gateway. Only conversations I approve will be imported; automatic replies
+              stay off.
             </label>
             <button type="button" disabled={busy || !consent} onClick={() => void connect()}>
               Connect WhatsApp
@@ -488,13 +455,31 @@ export default function WhatsAppLinkedConnection({
         ) : null}
         {connection.pairingCode ? (
           <div role="status">
-            <p>
-              Pairing code: <strong>{connection.pairingCode}</strong>
-            </p>
-            <p>
-              In WhatsApp, open Linked devices → Link a device → Link with phone number. Approve
-              this code before it expires.
-            </p>
+            {connection.pairingCode.startsWith("data:image/") ? (
+              <>
+                <img
+                  className="whatsapp-link-qr"
+                  src={connection.pairingCode}
+                  alt="WhatsApp link QR code"
+                  width={240}
+                  height={240}
+                />
+                <p>
+                  In WhatsApp on your phone, open Linked devices → Link a device and scan this code
+                  before it expires.
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  Pairing code: <strong>{connection.pairingCode}</strong>
+                </p>
+                <p>
+                  In WhatsApp, open Linked devices → Link a device → Link with phone number. Approve
+                  this code before it expires.
+                </p>
+              </>
+            )}
             {installed ? (
               <button
                 type="button"

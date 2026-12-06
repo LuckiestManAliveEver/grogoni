@@ -132,7 +132,7 @@ export default function SupplierOfferPanel({
         );
       setPending(true);
       const result = await postJson<RuntimeTurnResult>(`${base}/runtime/turns`, {
-        message: `#procurement.quote.record ${JSON.stringify(quote)}`
+        message: `/procurement.quote.record ${JSON.stringify(quote)}`
       });
       if (epoch.current !== request) return;
       if (

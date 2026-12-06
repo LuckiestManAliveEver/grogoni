@@ -14,7 +14,7 @@ function reply(toolResult: unknown) {
       confirmationToken: null,
       status: "safe_to_execute"
     }),
-    proposalReason: "Explicit chat capability #reports.summary.",
+    proposalReason: "Explicit chat capability /reports.summary.",
     verification: createRuntimeVerification({
       requiresConfirmation: false,
       confirmationSatisfied: false,
@@ -29,7 +29,7 @@ function reply(toolResult: unknown) {
 describe("explicit hashtag read results", () => {
   it("shows returned fields in chat instead of a generic completion", () => {
     expect(reply({ totalSales: 570, lowStockCount: 2 })).toBe(
-      "#reports.summary\nTotal Sales: 570\nLow Stock Count: 2"
+      "/reports.summary\nTotal Sales: 570\nLow Stock Count: 2"
     );
     expect(reply([])).toContain("Results: none.");
   });

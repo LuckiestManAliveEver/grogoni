@@ -1,0 +1,22 @@
+{
+  "name": "@grogoni/openclaw-grogoni-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenClaw plugin that makes OpenClaw a WhatsApp transport for Grogoni",
+  "peerDependencies": {
+    "openclaw": ">=2026.12.3"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.3",
+      "minGatewayVersion": "2026.12.3"
+    }
+  },
+  "scripts": {
+    "test": "node --test bridge.test.mjs"
+  }
+}

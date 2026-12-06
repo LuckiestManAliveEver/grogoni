@@ -26,7 +26,11 @@ import {
   supplierMutationToolNames
 } from "./chat-tool-results";
 import type { RuntimeToolName } from "@grogoni/tool-core";
-import { renderRuntimeModelOutputInstructions, runtimeToolRegistry } from "@grogoni/tool-core";
+import {
+  parseRuntimeHashtagInvocation,
+  renderRuntimeModelOutputInstructions,
+  runtimeToolRegistry
+} from "@grogoni/tool-core";
 import type {
   ReceiptOCRJobSummary,
   AuthBootstrapState,
@@ -635,7 +639,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     const reminder =
       !hasHumanRecipient && attachments.length === 0 ? parseReminderIntent(message) : null;
     // Explicit capabilities must reach the authorized runtime, including from buyer mode.
-    const explicitCapability = message.startsWith("#");
+    const explicitCapability = parseRuntimeHashtagInvocation(message) !== null;
     const shopScope = { accountId: activeSession.account.id, threadId: activeConversationId };
     // A call turn never enters (or continues) shop registration; see SendOptions.
     if (options?.voiceCall) rememberShopStep(shopScope, null);

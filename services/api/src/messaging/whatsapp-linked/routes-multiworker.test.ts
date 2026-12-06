@@ -3,14 +3,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseLinkedWorkerCredential } from "@grogoni/shared-types";
 import { buildApi } from "../../app.js";
 import { createCp2Store } from "../../cp2/store.js";
-import { probationAllows } from "../../cp2/recovery-probation-routes.js";
 import type { LinkedDriver } from "./connector.js";
 import type { LinkedLeaseSql } from "./lease.js";
 import { registerLinkedWhatsAppRoutes } from "./routes.js";
-import { MemoryLinkedWorkerRegistry } from "./worker-registry.js";
 
 const cleanups: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
@@ -141,16 +138,6 @@ describe("multi-worker startup settings", () => {
     expect(() => register({ ...base(), WHATSAPP_LINKED_SHARED_VOLUME: "yes" })).toThrow(
       "true or false"
     );
-    expect(() => register({ ...base(), WHATSAPP_LINKED_HUB_LISTEN: "0.0.0.0:7443" })).toThrow(
-      "requires TLS"
-    );
-    expect(() =>
-      register({
-        ...base(),
-        WHATSAPP_LINKED_HUB_LISTEN: "127.0.0.1:0",
-        WHATSAPP_LINKED_WORKER_CREDENTIAL_DAYS: "365"
-      })
-    ).toThrow("CREDENTIAL_DAYS");
   });
 
   it("refuses a second single-process worker on a volume shared-mode workers use, and vice versa", async () => {
@@ -226,126 +213,5 @@ describe("WHATSAPP_LINKED_LEASE_MODE", () => {
     expect(
       db.statements.some((s) => /set holder_state/.test(s.text) && s.values[3] === "CONNECTED")
     ).toBe(true);
-  });
-});
-
-describe("remote worker enrollment routes", () => {
-  const hub = { WHATSAPP_LINKED_HUB_LISTEN: "127.0.0.1:0" };
-
-  it("lets only the owner enroll, rotate and revoke; shows the credential once and never its hash", async () => {
-    const registry = new MemoryLinkedWorkerRegistry();
-    const h = await host({ ...base(), ...hub }, { workerRegistry: registry });
-    const path = `/businesses/${h.first.businessId}/channels/whatsapp-linked/workers`;
-    const call = (
-      method: "GET" | "POST" | "DELETE",
-      url: string,
-      cookie: string,
-      payload?: unknown
-    ) => h.app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
-
-    expect((await call("POST", path, h.first.cookie, { label: "pc" })).json().code).toBe(
-      "whatsapp_worker_consent_required"
-    );
-    expect(
-      (await call("POST", path, h.first.cookie, { consent: true, label: "<script>" })).json().code
-    ).toBe("whatsapp_worker_label_invalid");
-    // Another business's owner has no authority here.
-    expect(
-      (await call("POST", path, h.second.cookie, { consent: true, label: "pc" })).statusCode
-    ).toBe(403);
-
-    const enrolled = await call("POST", path, h.first.cookie, {
-      consent: true,
-      label: "Back office PC"
-    });
-    expect(enrolled.statusCode, enrolled.body).toBe(201);
-    expect(enrolled.headers["cache-control"]).toBe("no-store");
-    const { worker, credential } = enrolled.json();
-    const parsed = parseLinkedWorkerCredential(credential)!;
-    expect(parsed.workerId).toBe(worker.id);
-    expect(worker).toMatchObject({ status: "active", credentialVersion: 1, attached: false });
-    expect(
-      (await call("POST", path, h.first.cookie, { consent: true, label: "second" })).statusCode
-    ).toBe(409);
-
-    const listed = await call("GET", path, h.first.cookie);
-    expect(listed.json().available).toBe(true);
-    expect(listed.body).not.toContain(parsed.secret);
-    expect(listed.body).not.toMatch(/[0-9a-f]{64}/);
-
-    const rotated = await call("POST", `${path}/${worker.id}/rotate`, h.first.cookie);
-    expect(rotated.statusCode, rotated.body).toBe(200);
-    expect(rotated.json().credential).not.toBe(credential);
-    expect(await registry.authenticate(worker.id, parsed.secret)).toEqual({
-      refusal: "credential_invalid"
-    });
-    expect((await call("POST", `${path}/${worker.id}/rotate`, h.second.cookie)).statusCode).toBe(
-      403
-    );
-
-    const revoked = await call("DELETE", `${path}/${worker.id}`, h.first.cookie);
-    expect(revoked.statusCode, revoked.body).toBe(200);
-    expect(revoked.json().worker.status).toBe("revoked");
-    expect(
-      (await call("DELETE", `${path}/00000000-0000-4000-8000-000000000000`, h.first.cookie))
-        .statusCode
-    ).toBe(404);
-  });
-
-  it("revoking a worker unlinks the WhatsApp session it carried", async () => {
-    const registry = new MemoryLinkedWorkerRegistry();
-    const h = await host({ ...base(), ...hub }, { workerRegistry: registry });
-    const channel = `/businesses/${h.first.businessId}/channels/whatsapp-linked`;
-    // Linked before the worker existed, on the local driver.
-    await h.app.inject({
-      method: "POST",
-      url: `${channel}/connect`,
-      headers: { cookie: h.first.cookie },
-      payload: { consent: true, phone: "254700000000" }
-    });
-    h.events[0]!.save("auth");
-    h.events[0]!.state("open");
-    const enrolled = await h.app.inject({
-      method: "POST",
-      url: `${channel}/workers`,
-      headers: { cookie: h.first.cookie },
-      payload: { consent: true, label: "pc" }
-    });
-    const revoked = await h.app.inject({
-      method: "DELETE",
-      url: `${channel}/workers/${enrolled.json().worker.id}`,
-      headers: { cookie: h.first.cookie }
-    });
-    expect(revoked.statusCode, revoked.body).toBe(200);
-    expect(h.logout).toHaveBeenCalledTimes(1);
-    const status = await h.app.inject({
-      method: "GET",
-      url: channel,
-      headers: { cookie: h.first.cookie }
-    });
-    expect(status.json().state).toBe("DISCONNECTED");
-  });
-
-  it("answers 503 while remote workers are off, and every write is refused during recovery probation", async () => {
-    const h = await host(base());
-    const path = `/businesses/${h.first.businessId}/channels/whatsapp-linked/workers`;
-    const list = await h.app.inject({
-      method: "GET",
-      url: path,
-      headers: { cookie: h.first.cookie }
-    });
-    expect(list.json()).toEqual({ available: false, workers: [] });
-    const enroll = await h.app.inject({
-      method: "POST",
-      url: path,
-      headers: { cookie: h.first.cookie },
-      payload: { consent: true, label: "pc" }
-    });
-    expect(enroll.statusCode).toBe(503);
-    const pattern = "/businesses/:businessId/channels/whatsapp-linked/workers";
-    expect(probationAllows("POST", pattern)).toBe(false);
-    expect(probationAllows("POST", `${pattern}/:workerId/rotate`)).toBe(false);
-    expect(probationAllows("DELETE", `${pattern}/:workerId`)).toBe(false);
-    expect(probationAllows("GET", pattern)).toBe(true);
   });
 });

@@ -2,7 +2,6 @@ import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { URL } from "node:url";
-import { dirname, resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import { checkEdgeUploadBudget, measureEdgeUpload } from "./edge-api-upload.mjs";
 import { edgeBundleBanner } from "./edge-bundle-banner.mjs";
@@ -38,9 +37,6 @@ const pdfjsVersion = JSON.parse(
 ).version;
 const banner = edgeBundleBanner(pdfjsVersion);
 const externalPackages = new Map([
-  // Loaded only by the linked-WhatsApp daemon; keep its protocol/native dependencies
-  // out of the Edge upload, where the management API enforces a 5 MB limit.
-  ["baileys", "npm:baileys@7.0.0-rc14"],
   ["fastify", "npm:fastify@5.9.0"],
   ["@simplewebauthn/server", "npm:@simplewebauthn/server@13.3.2"],
   ["@fastify/websocket", "npm:@fastify/websocket@11.3.0"],
@@ -73,27 +69,10 @@ await build({
     {
       name: "deno-npm-dependencies",
       setup(builder) {
-        builder.onResolve({ filter: /baileys-driver\.js$/ }, (args) => {
-          const driver = fileURLToPath(
-            new URL(
-              "../services/api/src/messaging/whatsapp-linked/baileys-driver.js",
-              import.meta.url
-            )
-          );
-          if (resolve(dirname(args.importer), args.path) !== driver) return null;
-          return {
-            path: fileURLToPath(
-              new URL(
-                "../services/api/src/messaging/whatsapp-linked/edge-driver.ts",
-                import.meta.url
-              )
-            )
-          };
-        });
         builder.onResolve(
           {
             filter:
-              /^(baileys|@simplewebauthn\/server|fastify|@fastify\/websocket|pg|mammoth|pdf-parse|libphonenumber-js(?:\/max)?|yaml|typebox(?:\/(?:compile|guard|value))?)$/
+              /^(@simplewebauthn\/server|fastify|@fastify\/websocket|pg|mammoth|pdf-parse|libphonenumber-js(?:\/max)?|yaml|typebox(?:\/(?:compile|guard|value))?)$/
           },
           (args) => ({
             // Avoid shipping native canvas binaries to Edge for PDF text extraction.
@@ -110,8 +89,6 @@ const domainBundle = await readFile(
   new URL("../supabase/functions/api/domain-bundle.mjs", import.meta.url),
   "utf8"
 );
-if (/npm:baileys@/.test(domainBundle))
-  throw new Error("The Edge bundle must not include the Node-only WhatsApp socket driver.");
 if (!domainBundle.startsWith(banner))
   throw new Error("The Edge bundle must start with the Edge runtime banner.");
 await build({

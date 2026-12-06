@@ -174,10 +174,10 @@ suppliers, staff invitations/roles, invoices/payments, fulfillment, reports,
 documents, marketplace, conversations/messages, and integration routes. The
 adapter keeps the original validation and authorization rather than substituting
 generic table CRUD. Deployment builds the domain bundle automatically.
-`pnpm check:edge-bundle` runs the same build in CI. The Edge artifact substitutes a host-required
-driver for the Node-only WhatsApp socket driver and rejects accidental Baileys npm imports;
-Android-hosted outboxes and enrolled connector workflows remain available. Node connector and
-Android sidecar builds retain the real driver.
+`pnpm check:edge-bundle` runs the same build in CI. WhatsApp on Edge runs in relay mode: the
+shop's OpenClaw gateway polls the API and sends from the durable outbox
+([OpenClaw WhatsApp transport](../messaging/openclaw-whatsapp.md)); set `OPENCLAW_BRIDGE_SECRET`
+and `WHATSAPP_LINKED_SESSION_KEY` on the function.
 
 ### Upload size budget
 

@@ -44,9 +44,9 @@ type LoadState = "loading" | "ready" | "offline" | "error";
 /** Shops whose "More tools" the owner opened; the hub remounts on every visit. */
 const moreToolsOpened = new Set<string>();
 
-/** The chat command that invokes a registry tool - the same # command the composer offers. */
+/** The chat command that invokes a registry tool - the same / command the composer offers. */
 export function askAgentDraft(toolName: string): string {
-  return `#${toolName} `;
+  return `/${toolName} `;
 }
 
 /**

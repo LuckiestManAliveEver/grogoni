@@ -111,7 +111,7 @@ export default function PurchaseOrderPanel({
     setError("");
     try {
       const result = await postJson<RuntimeTurnResult>(`${base}/runtime/turns`, {
-        message: `#${tool} ${JSON.stringify(input)}`
+        message: `/${tool} ${JSON.stringify(input)}`
       });
       if (epoch.current !== request) return;
       if (

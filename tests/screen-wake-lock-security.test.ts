@@ -58,11 +58,8 @@ describe("screen wake lock security boundaries", () => {
     expect(mainActivity).toMatch(/applyKeepScreenOn\(screenWake\.onPageReset\(\)\)/);
   });
 
-  it("keeps the SMS gateway and WhatsApp sidecar independent of the screen", () => {
-    const background = [
-      ...kotlinSources(`${androidRoot}/java/market/grogoni/app/sms`),
-      ...kotlinSources(`${androidRoot}/java/market/grogoni/app/whatsapp`)
-    ];
+  it("keeps the SMS gateway independent of the screen", () => {
+    const background = [...kotlinSources(`${androidRoot}/java/market/grogoni/app/sms`)];
     expect(background.length).toBeGreaterThan(0);
     for (const source of background) {
       expect(source).not.toMatch(/ScreenWakePolicy|FLAG_KEEP_SCREEN_ON|keepScreenOn/);

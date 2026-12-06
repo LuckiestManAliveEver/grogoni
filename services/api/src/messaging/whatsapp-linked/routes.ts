@@ -1,6 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { dispatchLinkedReadReceipts } from "./read-receipts.js";
-import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { buildPgPoolConfig } from "../../db-pool-config.js";
 import { guardPgPoolErrors } from "../../pg-pool-errors.js";
@@ -22,7 +21,17 @@ import {
   type LinkedInbound
 } from "./connector.js";
 import { LinkedSessionVault } from "./vault.js";
-import { baileysLinkedDriver } from "./baileys-driver.js";
+import {
+  OpenClawLinkedDriver,
+  openClawBusinessId,
+  openClawLinkedDriverFromEnvironment
+} from "./openclaw-driver.js";
+import {
+  LinkedGatewayHost,
+  parseOpenClawInbound,
+  registerLinkedGatewayRelayRoutes,
+  registerSignedBridgeRoutes
+} from "./gateway-host.js";
 import { createLinkedTranscriber, type LinkedTranscriber } from "./transcriber.js";
 import type { LinkedDelegationDrainReport } from "./delegation-outbox.js";
 import {
@@ -33,21 +42,6 @@ import {
   type LinkedLeasing
 } from "./lease.js";
 import { LinkedConnectorRouter, registerLinkedForwardRoute } from "./forwarding.js";
-import {
-  LinkedWorkerHub,
-  linkedDriverSelector,
-  linkedHubListenFromEnvironment
-} from "./remote-driver.js";
-import {
-  MemoryLinkedWorkerRegistry,
-  PostgresLinkedWorkerRegistry,
-  linkedWorkerCredentialTtlMs,
-  type LinkedWorkerRegistry
-} from "./worker-registry.js";
-import {
-  registerLinkedWorkerEnrollmentRoutes,
-  type LinkedWorkerEnrollmentService
-} from "./worker-enrollment-routes.js";
 
 /** The one call the assistant bridge makes on the Daemon. LinkedDaemonClient is the only
  *  production implementation. */
@@ -68,12 +62,10 @@ export interface LinkedWhatsAppRouteOptions {
    */
   transcriber?: LinkedTranscriber | null;
   /**
-   * Replaces the pool built from WHATSAPP_LINKED_DATABASE_URL / DATABASE_URL for leases and the
-   * worker registry (tests pass a pool pinned to a private schema). Not closed on shutdown.
+   * Replaces the pool built from WHATSAPP_LINKED_DATABASE_URL / DATABASE_URL for leases (tests
+   * pass a pool pinned to a private schema). Not closed on shutdown.
    */
   database?: LinkedLeaseSql;
-  /** Replaces the worker registry (tests). Production uses Postgres whenever a database exists. */
-  workerRegistry?: LinkedWorkerRegistry;
 }
 
 /** Settings checked before anything is locked or opened. */
@@ -152,7 +144,7 @@ export function registerLinkedWhatsAppRoutes(
   app: FastifyInstance,
   store: Cp2Store,
   environment = process.env,
-  driver: LinkedDriver = baileysLinkedDriver,
+  driver: LinkedDriver = openClawLinkedDriverFromEnvironment(environment),
   options: LinkedWhatsAppRouteOptions = {}
 ): LinkedWhatsAppRoutesHandle | undefined {
   const enabled = environment.WHATSAPP_LINKED_ENABLED === "true";
@@ -167,11 +159,12 @@ export function registerLinkedWhatsAppRoutes(
       });
   }
   let connector: LinkedWhatsAppConnector | undefined;
+  /** Lease mode: where a bridged inbound message is handed to the worker holding its socket. */
+  let inboundRouter: LinkedConnectorRouter | undefined;
   /** What routes and the store call: the connector itself, or in lease mode its router. */
   let api: LinkedWhatsAppConnector | LinkedConnectorRouter | undefined;
   let drain: ReturnType<typeof delegatedResultDrain> | undefined;
   let sendReadReceipts: ((businessId: string, ownerId: string) => Promise<unknown>) | undefined;
-  let enrollment: LinkedWorkerEnrollmentService | undefined;
   if (enabled) {
     const root = environment.WHATSAPP_LINKED_SESSION_DIR;
     const key = environment.WHATSAPP_LINKED_SESSION_KEY ?? "";
@@ -224,22 +217,20 @@ export function registerLinkedWhatsAppRoutes(
       throw new Error(
         "WHATSAPP_LINKED_SHARED_VOLUME=true requires WHATSAPP_LINKED_LEASE_MODE=postgres: the lease is what keeps two workers off one session."
       );
-    const hubListen = linkedHubListenFromEnvironment(environment, (file) => readFileSync(file));
-    const credentialTtlMs = linkedWorkerCredentialTtlMs(environment);
     const databaseUrl =
       environment.WHATSAPP_LINKED_DATABASE_URL?.trim() || environment.DATABASE_URL?.trim() || "";
     let ownPool: Pool | undefined;
     let database: LinkedLeaseSql | undefined = options.database;
-    if (!database && (leaseMode === "postgres" || (hubListen && !options.workerRegistry))) {
+    if (!database && leaseMode === "postgres") {
       if (databaseUrl) {
         ownPool = new Pool(buildPgPoolConfig(databaseUrl, { max: 3 }));
         guardPgPoolErrors(ownPool, (error) =>
           app.log.error({ event: "whatsapp_linked.pool_error", err: error }, "WhatsApp pool error.")
         );
         database = ownPool;
-      } else if (leaseMode === "postgres" || environment.NODE_ENV === "production")
+      } else
         throw new Error(
-          "WhatsApp multi-worker leasing and remote workers require WHATSAPP_LINKED_DATABASE_URL or DATABASE_URL."
+          "WhatsApp multi-worker leasing requires WHATSAPP_LINKED_DATABASE_URL or DATABASE_URL."
         );
     }
     let leasing: LinkedLeasing | undefined;
@@ -252,23 +243,6 @@ export function registerLinkedWhatsAppRoutes(
       throw error;
     }
     const holderId = leasing?.keeper.holderId ?? defaultLinkedWorkerId();
-    const registry: LinkedWorkerRegistry | undefined = hubListen
-      ? (options.workerRegistry ??
-        (database ? new PostgresLinkedWorkerRegistry(database) : new MemoryLinkedWorkerRegistry()))
-      : undefined;
-    let hub: LinkedWorkerHub | undefined;
-    if (hubListen && registry)
-      hub = new LinkedWorkerHub({
-        registry,
-        authorize: (businessId, ownerId) => store.validateLinkedWhatsAppOwner(businessId, ownerId),
-        holderId,
-        holderUrl: leasing?.forwarding.holderUrl ?? null,
-        // Its socket can open now: retry the session here instead of at its next timer.
-        onAttach: (businessId) => void connector?.wake(businessId),
-        log: (event) => app.log.info(event, "WhatsApp remote worker changed.")
-      });
-    const socketDriver =
-      hub && registry ? linkedDriverSelector({ local: driver, hub, registry }) : driver;
     let releaseLock: () => void;
     try {
       releaseLock = acquireLinkedWorkerLock(root, { shared: sharedVolume });
@@ -279,7 +253,7 @@ export function registerLinkedWhatsAppRoutes(
     try {
       connector = new LinkedWhatsAppConnector({
         vault,
-        driver: socketDriver,
+        driver,
         ...(leasing ? { lease: leasing.keeper } : {}),
         sharedVolume,
         // Assistant replies count against the same 60/hour budget as delegated results.
@@ -404,14 +378,6 @@ export function registerLinkedWhatsAppRoutes(
           directory: leasing.directory,
           holderId,
           token: leasing.forwarding.token,
-          ...(registry
-            ? {
-                attachment: async (businessId: string) => {
-                  const attached = await registry.attachment(businessId);
-                  return attached?.url ? { holderId: attached.holderId, url: attached.url } : null;
-                }
-              }
-            : {}),
           log: (event) => app.log.info(event, "WhatsApp request forwarded.")
         })
       : undefined;
@@ -420,17 +386,14 @@ export function registerLinkedWhatsAppRoutes(
       registerLinkedForwardRoute(app, {
         connector: local,
         holderId,
-        token: leasing.forwarding.token
+        token: leasing.forwarding.token,
+        inbound: (payload) =>
+          driver instanceof OpenClawLinkedDriver &&
+          payload !== null &&
+          typeof payload === "object" &&
+          driver.deliver(parseOpenClawInbound(payload as Record<string, unknown>))
       });
-    if (registry && hub) {
-      const routedApi = api;
-      enrollment = {
-        registry,
-        credentialTtlMs,
-        disconnectWorker: (workerId) => hub.disconnect(workerId),
-        unlinkSession: (businessId, ownerId) => routedApi.disconnect(businessId, ownerId)
-      };
-    }
+    inboundRouter = router;
     store.registerMessagingAdapter(api);
     const removeTranscriber = store.setLinkedWhatsAppTranscriber(transcriber);
     const results = (drain = delegatedResultDrain(
@@ -456,13 +419,6 @@ export function registerLinkedWhatsAppRoutes(
       setImmediate(() => void sendReadReceipts?.(businessId, ownerId))
     );
     app.addHook("onReady", async () => {
-      if (hub && hubListen) {
-        const port = await hub.listen(hubListen);
-        app.log.info(
-          { event: "whatsapp_linked.hub_listening", port, tls: Boolean(hubListen.tls) },
-          "WhatsApp remote worker hub listening."
-        );
-      }
       router?.startPolling();
       await local.restore();
       void results.drainDelegationResults();
@@ -474,7 +430,6 @@ export function registerLinkedWhatsAppRoutes(
         sendReadReceipts = undefined;
         results.stop();
         router?.stop();
-        await hub?.stop();
         await local.stop();
         // Closing the sockets fails any send still in flight; give that pass a bounded moment to
         // settle and flush rather than hanging shutdown on a provider call.
@@ -484,6 +439,16 @@ export function registerLinkedWhatsAppRoutes(
         await ownPool?.end().catch(() => undefined);
       }
     });
+  }
+  const bridgeSecret = environment.OPENCLAW_BRIDGE_SECRET ?? "";
+  if (enabled && driver instanceof OpenClawLinkedDriver && bridgeSecret.length >= 32)
+    registerOpenClawInboundRoute(app, driver, bridgeSecret, () => inboundRouter);
+  // Relay mode: no connector process here (Edge, or the connector left off). The OpenClaw gateway
+  // polls this host instead, and the owner routes below answer from the store (gateway-host.ts).
+  let relay: LinkedGatewayHost | undefined;
+  if (!enabled && bridgeSecret.length >= 32) {
+    relay = new LinkedGatewayHost(store);
+    registerLinkedGatewayRelayRoutes(app, store, bridgeSecret);
   }
   if (enabled && (environment.DAEMON_SERVICE_TOKEN?.length ?? 0) >= 32)
     app.post<{ Body: unknown }>("/internal/whatsapp-linked/turn", async (request, reply) => {
@@ -530,13 +495,14 @@ export function registerLinkedWhatsAppRoutes(
     return { businessId, sessionId, ownerId: actor.userId };
   }
   function available() {
-    if (!api)
+    const host = api ?? relay;
+    if (!host)
       throw new Cp2Error(
         503,
         "whatsapp_linked_unavailable",
         "WhatsApp linking is not available on this host."
       );
-    return api;
+    return host;
   }
   const path = "/businesses/:businessId/channels/whatsapp-linked";
   app.get<{ Params: Params }>(path, async (request, reply) => {
@@ -544,7 +510,7 @@ export function registerLinkedWhatsAppRoutes(
       const actor = principal(request);
       reply.header("cache-control", "no-store");
       return (
-        (await api?.status(actor.businessId, actor.ownerId)) ?? {
+        (await (api ?? relay)?.status(actor.businessId, actor.ownerId)) ?? {
           enabled: false,
           state: "DISCONNECTED",
           pairingCode: null,
@@ -748,7 +714,6 @@ export function registerLinkedWhatsAppRoutes(
       return sendLinkedError(reply, error);
     }
   });
-  registerLinkedWorkerEnrollmentRoutes(app, store, () => enrollment);
   return drain && { drainDelegationResults: drain.drainDelegationResults };
 }
 
@@ -831,4 +796,31 @@ function delegatedResultDrain(
       clearTimeout(timeout);
     }
   };
+}
+
+/**
+ * The OpenClaw grogoni-bridge plugin posts each claimed WhatsApp message here, signed with
+ * OPENCLAW_BRIDGE_SECRET over the raw body. The connector's own filters (approved chats, quotas,
+ * size) still apply once the driver hands the message on.
+ */
+function registerOpenClawInboundRoute(
+  app: FastifyInstance,
+  driver: OpenClawLinkedDriver,
+  secret: string,
+  router: () => LinkedConnectorRouter | undefined
+): void {
+  registerSignedBridgeRoutes(app, secret, {
+    "/internal/whatsapp-linked/openclaw/inbound": async (body) => {
+      const payload = parseOpenClawInbound(body);
+      const businessId = openClawBusinessId(payload.accountId);
+      const local = () => driver.deliver(payload);
+      // In lease mode the worker holding this business's socket takes it (forwarding.ts).
+      const route = router();
+      const delivered =
+        route && businessId ? await route.inbound(businessId, body, local) : local();
+      // Not linked anywhere: 409 so the bridge logs it instead of the message vanishing silently.
+      if (!delivered) return { code: 409, body: { error: "not_held" } };
+      return { code: 202, body: { accepted: true } };
+    }
+  });
 }

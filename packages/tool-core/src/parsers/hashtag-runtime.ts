@@ -9,7 +9,8 @@ import { validateRuntimeToolInput } from "../validation/runtime.js";
 
 export interface RuntimeHashtagCapability {
   description: string;
-  hashtag: `#${RuntimeToolName}`;
+  /** The slash command, e.g. `/products.list`. (Field name kept from the old `#` prefix.) */
+  hashtag: `/${RuntimeToolName}`;
   inputFields: string[];
   module: string;
   readOnly: boolean;
@@ -26,7 +27,7 @@ export interface RuntimeHashtagInvocation {
 
 /**
  * A presentation-safe projection of the canonical registry. The chat picker and parser both use
- * this projection so a newly registered runtime capability automatically receives a # command.
+ * this projection so a newly registered runtime capability automatically receives a / command.
  */
 export const runtimeHashtagCapabilities: RuntimeHashtagCapability[] = (
   Object.keys(runtimeToolRegistry) as RuntimeToolName[]
@@ -34,7 +35,7 @@ export const runtimeHashtagCapabilities: RuntimeHashtagCapability[] = (
   const definition = runtimeToolRegistry[toolName];
   return {
     description: definition.description,
-    hashtag: `#${toolName}`,
+    hashtag: `/${toolName}`,
     inputFields: Object.keys(definition.inputSchema.properties),
     module: toolName.split(".", 1)[0] ?? toolName,
     readOnly: definition.readOnly,
@@ -44,40 +45,49 @@ export const runtimeHashtagCapabilities: RuntimeHashtagCapability[] = (
   };
 });
 
-/** Return the command fragment while the user is typing a leading # command. */
+/** The prefix of an explicit tool command. `#` is still read as a legacy alias. */
+export const runtimeCommandPrefix = "/";
+
+/** Return the command fragment while the user is typing a leading / command. */
 export function runtimeHashtagQuery(message: string): string | null {
-  const match = /^\s*#([a-z0-9_.-]*)$/i.exec(message);
+  const match = /^\s*[/#]([a-z0-9_.-]*)$/i.exec(message);
   return match?.[1]?.toLowerCase() ?? null;
 }
 
 /**
- * Parse a leading # command into a server-authorizable runtime proposal. Casual hashtags later in
- * a sentence are deliberately ignored. JSON is the universal input form; tools with a `query`
- * field or one required string field additionally accept convenient plain text.
+ * Parse a leading / command (for example `/products.list sugar`) into a server-authorizable
+ * runtime proposal. Tool names always contain a dot, so other slash commands (`/skill`,
+ * `/skills`, `/pos`) and paths fall through untouched (null). A leading `#` is accepted as the
+ * legacy prefix. JSON is the universal input form; tools with a `query` field or one required
+ * string field additionally accept convenient plain text.
  */
 export function parseRuntimeHashtagInvocation(message: string): RuntimeHashtagInvocation | null {
   const trimmed = message.trim();
-  if (!trimmed.startsWith("#")) return null;
+  const prefix = trimmed[0];
+  if (prefix !== "/" && prefix !== "#") return null;
+  const legacy = prefix === "#";
 
-  const match = /^#([a-z0-9_.-]*)(?:\s+([\s\S]*))?$/i.exec(trimmed);
+  const match = /^[/#]([a-z0-9_.-]*)(?:\s+([\s\S]*))?$/i.exec(trimmed);
   if (match === null) {
+    if (!legacy) return null;
     return invalidInvocation(
       "",
-      "Use # followed by a capability name, for example #products.list."
+      "Use / followed by a capability name, for example /products.list."
     );
   }
 
   const command = (match[1] ?? "").toLowerCase();
+  if (!legacy && command.length > 0 && !command.includes(".")) return null;
   if (command.length === 0) {
     return invalidInvocation(
       command,
-      "Choose a capability after #. Start typing to search the available shop modules."
+      "Choose a capability after /. Start typing to search the available shop modules."
     );
   }
   if (!Object.hasOwn(runtimeToolRegistry, command)) {
     return invalidInvocation(
       command,
-      `Unknown capability #${command}. Type # in chat to choose an available capability.`
+      `Unknown capability /${command}. Type / in chat to choose an available capability.`
     );
   }
 
@@ -94,7 +104,7 @@ export function parseRuntimeHashtagInvocation(message: string): RuntimeHashtagIn
     proposal: {
       toolName,
       input: parsedInput.input,
-      reason: `Explicit chat capability #${toolName}.`,
+      reason: `Explicit chat capability /${toolName}.`,
       validation
     }
   };
@@ -119,7 +129,7 @@ function parseHashtagInput(
     } catch {
       return {
         input: {},
-        validation: invalid(`The JSON after #${toolName} is not valid.`)
+        validation: invalid(`The JSON after /${toolName} is not valid.`)
       };
     }
   }
@@ -142,7 +152,7 @@ function parseHashtagInput(
   return {
     input: {},
     validation: invalid(
-      `Pass #${toolName} input as a JSON object using these fields: ${
+      `Pass /${toolName} input as a JSON object using these fields: ${
         Object.keys(properties).join(", ") || "none"
       }.`
     )

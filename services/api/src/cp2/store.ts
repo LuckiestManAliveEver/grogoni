@@ -21,6 +21,7 @@ import {
   linkedOwnerChangeNotice,
   mergeLinkedOwnerChange,
   newLinkedOwnerStateRecord,
+  isLinkedRelayHost,
   type LinkedOwnerChange,
   type LinkedOwnerStateRecord
 } from "../messaging/whatsapp-linked/owner-transfer.js";
@@ -2822,7 +2823,7 @@ export class Cp2Store {
   private readonly linkedReadReceiptListeners = new Set<
     (businessId: string, ownerId: string) => void
   >();
-  // WhatsApp sends and read receipts waiting for the owner's phone (device-outbox.ts). Durable:
+  // WhatsApp sends and read receipts waiting for the OpenClaw relay (device-outbox.ts). Durable:
   // persisted on Edge and Node alike, keyed by `send:` / `read:` plus the canonical message id.
   private readonly linkedDeviceOutbox = new Map<string, LinkedDeviceOutboxEntry>();
   private linkedDeviceAdapter!: MessagingChannelAdapter;
@@ -5376,7 +5377,7 @@ export class Cp2Store {
         ownerId,
         // A live server session takes over from the phone; a server-side DISCONNECTED for a
         // business the phone hosts says nothing about the phone, so it leaves the record alone.
-        ...(serverLiveStates.has(state) || record.host !== "android"
+        ...(serverLiveStates.has(state) || !isLinkedRelayHost(record.host)
           ? { state, host: "server" as const }
           : {}),
         // Linking again is the resolution the notice asks for.
@@ -6687,7 +6688,7 @@ export class Cp2Store {
     return batchLinkedReadReceipts(allowed);
   }
 
-  // ---- WhatsApp Linked Devices: the owner's phone as host (device-outbox.ts) ----
+  // ---- WhatsApp Linked Devices: a relay as host (device-outbox.ts, gateway-host.ts) ----
 
   /** Where this business's linked session lives right now (device-channel-adapter.ts). */
   linkedWhatsAppDeviceHosting(businessId: string, now = new Date()): LinkedDeviceHosting {
@@ -6719,8 +6720,10 @@ export class Cp2Store {
     businessId: string;
     ownerId: string;
     state: string;
+    host?: "android" | "openclaw";
     now?: Date;
   }) {
+    const host = input.host ?? "openclaw";
     const now = input.now ?? new Date();
     this.validateLinkedWhatsAppOwner(input.businessId, input.ownerId);
     if (!linkedDeviceReportedStates.has(input.state))
@@ -6730,14 +6733,22 @@ export class Cp2Store {
       this.linkedOwnerStates.get(input.businessId) ??
       newLinkedOwnerStateRecord(input.businessId, now);
     const changed =
-      record.host !== "android" || record.state !== input.state || record.ownerId !== input.ownerId;
+      record.host !== host || record.state !== input.state || record.ownerId !== input.ownerId;
     this.linkedOwnerStates.set(input.businessId, {
       ...record,
       ownerId: input.ownerId,
       state: input.state,
-      host: "android",
+      host,
       deviceSeenAt: now.toISOString(),
-      ...(input.state === "CONNECTED" ? { ownerChange: null, acknowledgedAt: null } : {}),
+      ...(input.state === "CONNECTED"
+        ? {
+            ownerChange: null,
+            acknowledgedAt: null,
+            gatewayLinkRequestedAt: null,
+            gatewayQr: null,
+            gatewayQrAt: null
+          }
+        : {}),
       updatedAt: now.toISOString()
     });
     if (changed)
@@ -6747,9 +6758,115 @@ export class Cp2Store {
         aggregateId: input.businessId,
         actorId: input.ownerId,
         occurredAt: now.toISOString(),
-        payload: { businessId: input.businessId, state: input.state, host: "android" }
+        payload: { businessId: input.businessId, state: input.state, host }
       });
     return this.linkedWhatsAppDeviceStatus(input.businessId, input.ownerId, now);
+  }
+
+  // ---- OpenClaw relay (gateway-host.ts): the gateway pulls like the phone did ----
+
+  /** The owner asks the gateway to link this shop's WhatsApp account; it answers with a QR. */
+  requestLinkedWhatsAppGatewayLink(input: { businessId: string; ownerId: string; now?: Date }) {
+    const now = input.now ?? new Date();
+    this.recordLinkedWhatsAppDeviceState({ ...input, state: "PAIRING", host: "openclaw", now });
+    const record = this.linkedOwnerStates.get(input.businessId)!;
+    this.linkedOwnerStates.set(input.businessId, {
+      ...record,
+      gatewayLinkRequestedAt: now.toISOString(),
+      gatewayQr: null,
+      gatewayQrAt: null,
+      gatewayLogoutRequestedAt: null,
+      updatedAt: now.toISOString()
+    });
+  }
+
+  /** The owner unlinks: the gateway logs the account out on its next poll. */
+  requestLinkedWhatsAppGatewayLogout(input: { businessId: string; ownerId: string; now?: Date }) {
+    const now = input.now ?? new Date();
+    this.recordLinkedWhatsAppDeviceState({
+      ...input,
+      state: "DISCONNECTED",
+      host: "openclaw",
+      now
+    });
+    const record = this.linkedOwnerStates.get(input.businessId)!;
+    this.linkedOwnerStates.set(input.businessId, {
+      ...record,
+      gatewayLinkRequestedAt: null,
+      gatewayQr: null,
+      gatewayQrAt: null,
+      gatewayLogoutRequestedAt: now.toISOString(),
+      updatedAt: now.toISOString()
+    });
+  }
+
+  /** Every business the gateway relays, with what it must do for each. */
+  linkedWhatsAppGatewayRecords(now = new Date()) {
+    const records: Array<{
+      businessId: string;
+      ownerId: string;
+      state: string | null;
+      link: boolean;
+      logout: boolean;
+      qr: string | null;
+      qrAt: string | null;
+    }> = [];
+    for (const record of this.linkedOwnerStates.values()) {
+      if (record.host !== "openclaw" || !record.ownerId) continue;
+      this.reconcileLinkedWhatsAppOwnership(record.businessId, now);
+      const current = this.linkedOwnerStates.get(record.businessId);
+      if (
+        !current?.ownerId ||
+        !this.isCurrentLinkedWhatsAppOwner(record.businessId, current.ownerId)
+      )
+        continue;
+      records.push({
+        businessId: current.businessId,
+        ownerId: current.ownerId,
+        state: current.state,
+        link: !!current.gatewayLinkRequestedAt,
+        logout: !!current.gatewayLogoutRequestedAt,
+        qr: current.gatewayQr ?? null,
+        qrAt: current.gatewayQrAt ?? null
+      });
+    }
+    return records;
+  }
+
+  /** The gateway posted the QR for a pending link request. */
+  recordLinkedWhatsAppGatewayQr(input: { businessId: string; qr: string; now?: Date }): boolean {
+    const now = input.now ?? new Date();
+    const record = this.linkedOwnerStates.get(input.businessId);
+    if (record?.host !== "openclaw" || !record.gatewayLinkRequestedAt) return false;
+    this.linkedOwnerStates.set(input.businessId, {
+      ...record,
+      gatewayQr: input.qr,
+      gatewayQrAt: now.toISOString(),
+      updatedAt: now.toISOString()
+    });
+    return true;
+  }
+
+  /** The gateway finished a logout the owner asked for. */
+  clearLinkedWhatsAppGatewayLogout(businessId: string, now = new Date()) {
+    const record = this.linkedOwnerStates.get(businessId);
+    if (record?.host !== "openclaw" || !record.gatewayLogoutRequestedAt) return;
+    this.linkedOwnerStates.set(businessId, {
+      ...record,
+      gatewayLogoutRequestedAt: null,
+      updatedAt: now.toISOString()
+    });
+  }
+
+  /** Approved chats of this owner, for the owner's status view on a relay host. */
+  linkedWhatsAppRelayScopes(businessId: string, ownerId: string) {
+    return this.linkedWhatsAppChannels(businessId, ownerId)
+      .filter((channel) => channel.status !== "blocked" && channel.externalConversationId)
+      .map((channel) => ({
+        chat: channel.externalConversationId!,
+        conversationId: channel.conversationId,
+        automation: false
+      }));
   }
 
   /** The owner's view of the phone path: host, last check-in and what waits in the outbox. */
@@ -6783,7 +6900,7 @@ export class Cp2Store {
     if (!ownerId || !hosting.hosted || hosting.status === "unavailable")
       throw new ChannelGatewayError(
         "CHANNEL_UNAVAILABLE",
-        "WhatsApp is not running on the owner's phone."
+        "WhatsApp is not linked through the gateway."
       );
     const channel = this.messagingDomain.conversationChannelsMap.get(request.endpoint.channelId);
     if (
@@ -6795,7 +6912,7 @@ export class Cp2Store {
     )
       throw new ChannelGatewayError(
         "CHANNEL_UNAVAILABLE",
-        "This WhatsApp conversation is not approved on the owner's phone."
+        "This WhatsApp conversation is not approved."
       );
     if (request.idempotencyKey.length > linkedDeviceOutboxLimits.maxIdempotencyKeyLength)
       throw new ChannelGatewayError("CHANNEL_SEND_FAILED", "The delivery key is too long.");
@@ -6912,7 +7029,9 @@ export class Cp2Store {
    * Delegated results of this business are drained first, so they join the same pull.
    */
   async pullLinkedWhatsAppDeviceOutbox(input: {
-    sessionId: string | null;
+    sessionId?: string | null;
+    /** The relay's claim identity; defaults to the session's sign-in (the retired phone path). */
+    claimant?: string;
     businessId: string;
     ownerId: string;
     now?: Date;
@@ -6924,10 +7043,10 @@ export class Cp2Store {
   }> {
     let now = input.now ?? new Date();
     this.validateLinkedWhatsAppOwner(input.businessId, input.ownerId);
-    const claimant = this.linkedDeviceClaimant(input.sessionId);
+    const claimant = input.claimant ?? this.linkedDeviceClaimant(input.sessionId ?? null);
     this.reconcileLinkedWhatsAppOwnership(input.businessId, now);
     const record = this.linkedOwnerStates.get(input.businessId);
-    if (record?.host !== "android" || record.ownerId !== input.ownerId)
+    if (!isLinkedRelayHost(record?.host) || record?.ownerId !== input.ownerId)
       throw new Cp2Error(
         409,
         "whatsapp_device_not_hosting",
@@ -7172,7 +7291,7 @@ export class Cp2Store {
   }
 
   registerMessagingAdapter(adapter: MessagingChannelAdapter): void {
-    // A server connector never hides the phone path: businesses whose session the owner's phone
+    // A server connector never hides the relay path: businesses whose session the relay
     // hosts keep sending through the device outbox (device-channel-adapter.ts).
     this.channelGateway.registerAdapter(
       adapter.provider === "whatsapp_linked" && adapter !== this.linkedDeviceAdapter
