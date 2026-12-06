@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { act } from "react";
 import { useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -278,6 +279,14 @@ describe("when the chat accepts swipes", () => {
       expect(swipeStartsOnInteractiveElement(document.getElementById(id)), id).toBe(true);
     document.body.innerHTML = "";
     document.body.append(host);
+  });
+
+  it("is wired to the chat: left opens the contact book, right opens the shop", () => {
+    const chatSurface = readFileSync("apps/web/src/ChatSurface.tsx", "utf8");
+    expect(chatSurface).toContain("useSwipeNavigation(surfaceRef, {");
+    expect(chatSurface).toContain("enabled: chatSwipeEnabled({");
+    expect(chatSurface).toContain('onSwipeLeft: () => onNavigate("network")');
+    expect(chatSurface).toContain("onSwipeRight: onOpenShop");
   });
 });
 

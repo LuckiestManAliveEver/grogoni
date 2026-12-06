@@ -118,12 +118,12 @@ async function selected(page, id) {
   const compact = (page.viewportSize()?.width ?? 1280) < 760;
   if (compact) {
     await page.locator(".messenger-thread").waitFor({ state: "visible", timeout: 60000 });
-    await swipeInbox(page, "open");
+    await toggleInbox(page, "open");
   }
   await page
     .locator(`[data-conversation-id="${id}"].active`)
     .waitFor({ state: "attached", timeout: 60000 });
-  if (compact) await swipeInbox(page, "close");
+  if (compact) await toggleInbox(page, "close");
   await page
     .getByRole("textbox", { name: "Message", exact: true })
     .waitFor({ state: "visible", timeout: 60000 });
@@ -142,27 +142,18 @@ async function selected(page, id) {
     0
   );
 }
-async function swipeInbox(page, direction) {
-  await page.locator(".messenger-thread").evaluate((thread, direction) => {
-    const target = thread.querySelector(".message-list") ?? thread;
-    const start = direction === "open" ? 80 : 310,
-      end = direction === "open" ? 310 : 80;
-    target.dispatchEvent(
-      new globalThis.TouchEvent("touchstart", {
-        bubbles: true,
-        touches: [new globalThis.Touch({ identifier: 1, target, clientX: start, clientY: 250 })]
-      })
-    );
-    target.dispatchEvent(
-      new globalThis.TouchEvent("touchend", {
-        bubbles: true,
-        touches: [],
-        changedTouches: [
-          new globalThis.Touch({ identifier: 1, target, clientX: end, clientY: 255 })
-        ]
-      })
-    );
-  }, direction);
+// On a phone the conversation list opens from the menu's "Message history" and closes with its
+// own close button (a swipe on the chat opens the contact book or the shop instead).
+async function toggleInbox(page, direction) {
+  if (direction === "open") {
+    await page.getByRole("button", { name: "Open menu", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Menu" })
+      .getByRole("button", { name: "Message history", exact: true })
+      .click();
+  } else {
+    await page.getByRole("button", { name: "Close Contacts", exact: true }).click();
+  }
 }
 async function send(page, id, text, encrypted) {
   await selected(page, id);

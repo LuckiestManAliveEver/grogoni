@@ -2088,7 +2088,6 @@ export function OwnerApp() {
                 onCompleteMarketplaceIntro={() => void completeMarketplaceIntro()}
                 marketplaceIntroComplete={isMarketplaceIntroComplete}
                 marketplaceShortcutOpen={isMarketplaceShortcutOpen}
-                onOpenMarketplace={() => setIsMarketplaceShortcutOpen(true)}
                 onCloseMarketplace={() => setIsMarketplaceShortcutOpen(false)}
                 onSend={(draft, provider, subject, invoiceId, options) => {
                   setLeoDashboard(false);
