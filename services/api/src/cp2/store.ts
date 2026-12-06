@@ -1,6 +1,25 @@
 import type { VoiceTranscriber } from "./voice/voice-speech.js";
 import { briefingSince, buildMerchantBriefing } from "./domains/sales/briefing.js";
 import { buildBuyerHome } from "./domains/commerce/buyer-home.js";
+import {
+  darajaConfig,
+  hashCallbackToken,
+  isMpesaPaymentRecord,
+  isPaymentSettingsRecord,
+  maskPhone,
+  newCallbackToken,
+  parsePaymentSettings,
+  paymentSettingsSummary,
+  type MpesaPaymentRecord,
+  type ShopPaymentSettingsRecord
+} from "./domains/sales/payment-settings.js";
+import {
+  createDarajaGateway,
+  MpesaGatewayError,
+  normalizeMpesaPhone,
+  parseStkCallback,
+  type MpesaGateway
+} from "../payments/mpesa-daraja.js";
 import { parseOfferFilter, parseOfferText, selectOfferAudience } from "./domains/sales/offers.js";
 import {
   customerProfile,
@@ -413,6 +432,9 @@ import type {
   OfferAudience,
   OfferSendResult,
   BuyerHomeSummary,
+  BuyerPayOptions,
+  MpesaPaymentSummary,
+  ShopPaymentSettingsSummary,
   ProductFieldSchemaSummary,
   ProductSummary,
   ProductPurchasePriceSummary,
@@ -971,6 +993,8 @@ export interface Cp2Snapshot
   whatsappLinkedOwnerStates?: LinkedOwnerStateRecord[];
   /** Pay-later requests (domains/sales/credit.ts, migration 149). */
   creditRequests?: CreditRequestSummary[];
+  paymentSettings?: ShopPaymentSettingsRecord[];
+  mpesaPayments?: MpesaPaymentRecord[];
   /** WhatsApp Linked Devices outbox for phone-hosted sessions (device-outbox.ts). */
   whatsappLinkedDeviceOutbox?: LinkedDeviceOutboxEntry[];
   accountDeletionRequests: AccountDeletionRequestSummary[];
@@ -1040,6 +1064,10 @@ export interface Cp2StoreOptions {
    * deterministic seed plan instead. Node loads it and does not need this.
    */
   systemShopProvisioned?: boolean;
+  /** M-Pesa STK push (payments/mpesa-daraja.ts); tests pass a fake. Defaults to Daraja itself. */
+  mpesaGateway?: MpesaGateway;
+  /** Public https base for Daraja callbacks; defaults to API_PUBLIC_URL. */
+  mpesaCallbackBaseUrl?: string;
   /**
    * Storefront IDs taken by shops this store has not loaded (normalized lookup form). The Edge API
    * loads only the requesting tenant's data, so without this a shop named like another account's
@@ -2834,6 +2862,9 @@ export class Cp2Store {
   // WhatsApp Linked Devices: one owner-state record per business (owner-transfer.ts).
   private readonly linkedOwnerStates = new Map<string, LinkedOwnerStateRecord>();
   private readonly creditRequests = new Map<string, CreditRequestSummary>();
+  /** Per shop (domains/sales/payment-settings.ts), keyed by business id. */
+  private readonly paymentSettings = new Map<string, ShopPaymentSettingsRecord>();
+  private readonly mpesaPayments = new Map<string, MpesaPaymentRecord>();
   // WhatsApp read receipts waiting for the connector host, keyed by canonical message id. Never
   // persisted: delivery is at most once (read-receipts.ts).
   private readonly linkedReadReceipts = new Map<string, LinkedReadReceiptEntry>();
@@ -10579,6 +10610,390 @@ export class Cp2Store {
     });
     return { ...result, logistics };
   }
+  // ---- Payments (domains/sales/payment-settings.ts, payments/mpesa-daraja.ts) ----
+
+  private mpesaGatewayInstance: MpesaGateway | null = null;
+  private get mpesaGateway(): MpesaGateway {
+    this.mpesaGatewayInstance ??= this.options.mpesaGateway ?? createDarajaGateway();
+    return this.mpesaGatewayInstance;
+  }
+
+  getPaymentSettings(input: {
+    sessionId: string | null;
+    businessId: string;
+    now?: Date;
+  }): ShopPaymentSettingsSummary {
+    this.requireAuthorizedActor(input.sessionId, input.businessId, "payment:read", input.now);
+    return paymentSettingsSummary(input.businessId, this.paymentSettings.get(input.businessId));
+  }
+
+  /** Where the shop's money goes: the owner only. */
+  updatePaymentSettings(input: {
+    sessionId: string | null;
+    businessId: string;
+    settings: unknown;
+    now?: Date;
+  }): ShopPaymentSettingsSummary {
+    const now = input.now ?? new Date();
+    const actor = this.requireAuthorizedActor(
+      input.sessionId,
+      input.businessId,
+      "payment:write",
+      now
+    );
+    this.requireOwnerMembership(input.businessId, actor.user.id);
+    const record = parsePaymentSettings(
+      input.settings,
+      this.paymentSettings.get(input.businessId),
+      { businessId: input.businessId, userId: actor.user.id, now }
+    );
+    this.paymentSettings.set(input.businessId, record);
+    const summary = paymentSettingsSummary(input.businessId, record);
+    this.recordAuditEvent({
+      type: "payment_settings.updated",
+      aggregateType: "business",
+      aggregateId: input.businessId,
+      actorId: actor.user.id,
+      occurredAt: now.toISOString(),
+      payload: {
+        businessId: input.businessId,
+        mpesa: summary.mpesa,
+        payOnDelivery: summary.payOnDelivery,
+        payLater: summary.payLater,
+        payLaterMaxDays: summary.payLaterMaxDays
+      }
+    });
+    return summary;
+  }
+
+  private requireBuyerOrder(sessionId: string | null, buyOrderId: string, now: Date) {
+    const actor = this.requirePinVerifiedSession(sessionId, now);
+    const order = this.commerce.buyOrdersMap.get(buyOrderId);
+    const business = order ? this.businesses.get(order.businessId) : undefined;
+    if (order?.buyerAccountId !== actor.account.id || business === undefined)
+      throw new Cp2Error(404, "buy_order_not_found", "Order not found.");
+    const invoice = this.salesDomain.invoicesMap.get(order.invoiceId);
+    const paid = [...this.salesDomain.paymentsMap.values()]
+      .filter((payment) => payment.invoiceId === order.invoiceId)
+      .reduce((sum, payment) => sum + payment.amount, 0);
+    const total =
+      invoice?.total ?? order.items.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+    return {
+      actor,
+      order,
+      business,
+      invoice,
+      total,
+      balance: Math.max(0, Math.round((total - paid) * 100) / 100),
+      settings: this.paymentSettings.get(order.businessId)
+    };
+  }
+
+  private mpesaSummary(record: MpesaPaymentRecord): MpesaPaymentSummary {
+    return {
+      id: record.id,
+      businessId: record.businessId,
+      invoiceId: record.invoiceId,
+      buyOrderId: record.buyOrderId,
+      amount: record.amount,
+      phone: record.phone,
+      status: record.status,
+      receipt: record.receipt,
+      message: record.message,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt
+    };
+  }
+
+  /** How the buyer can pay one of their orders (docs/commerce/payments.md). */
+  getBuyerPayOptions(input: {
+    sessionId: string | null;
+    buyOrderId: string;
+    now?: Date;
+  }): BuyerPayOptions {
+    const found = this.requireBuyerOrder(
+      input.sessionId,
+      input.buyOrderId,
+      input.now ?? new Date()
+    );
+    const settings = paymentSettingsSummary(found.business.id, found.settings);
+    const latest = [...this.mpesaPayments.values()]
+      .filter((payment) => payment.buyOrderId === found.order.id)
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+    const credit = [...this.creditRequests.values()]
+      .filter(
+        (request) =>
+          request.invoiceId === found.order.invoiceId &&
+          request.buyerAccountId === found.actor.account.id
+      )
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+    return {
+      buyOrderId: found.order.id,
+      businessId: found.business.id,
+      businessName: found.business.name,
+      invoiceNumber: found.invoice?.invoiceNumber ?? "",
+      total: found.total,
+      balance: found.balance,
+      confirmed: found.invoice?.status === "confirmed",
+      choice: found.order.paymentChoice ?? null,
+      mpesa: settings.mpesa,
+      payOnDelivery: settings.payOnDelivery,
+      payLater: settings.payLater,
+      payLaterMaxDays: settings.payLaterMaxDays,
+      latestMpesa: latest ? this.mpesaSummary(latest) : null,
+      creditRequest: credit ? { id: credit.id, status: credit.status, dueAt: credit.dueAt } : null
+    };
+  }
+
+  private setBuyOrderPaymentChoice(
+    order: BuyOrderSummary,
+    choice: NonNullable<BuyOrderSummary["paymentChoice"]>,
+    now: Date
+  ) {
+    this.commerce.buyOrdersMap.set(order.id, {
+      ...order,
+      paymentChoice: choice,
+      updatedAt: now.toISOString()
+    });
+  }
+
+  /**
+   * Asks M-Pesa to prompt the buyer's phone (STK push) for the order's balance, into the shop's
+   * own till or paybill. Only once the shop has accepted the order. The result arrives on the
+   * callback; the buyer's app polls getBuyerMpesaPayment.
+   */
+  async startBuyerMpesaPayment(input: {
+    sessionId: string | null;
+    buyOrderId: string;
+    phone: unknown;
+    now?: Date;
+  }): Promise<MpesaPaymentSummary> {
+    const now = input.now ?? new Date();
+    const found = this.requireBuyerOrder(input.sessionId, input.buyOrderId, now);
+    if (found.invoice?.status !== "confirmed")
+      throw new Cp2Error(409, "order_not_confirmed", "Wait for the shop to accept the order.");
+    if (found.balance <= 0) throw new Cp2Error(409, "order_paid", "This order is already paid.");
+    const config = darajaConfig(found.settings);
+    if (config === null)
+      throw new Cp2Error(409, "mpesa_not_set_up", "This shop does not take M-Pesa prompts yet.");
+    const phone = normalizeMpesaPhone(typeof input.phone === "string" ? input.phone : "");
+    if (phone === null)
+      throw new Cp2Error(400, "mpesa_phone_invalid", "Enter a Safaricom number like 0712 345 678.");
+    const base = (this.options.mpesaCallbackBaseUrl ?? process.env.API_PUBLIC_URL ?? "").replace(
+      /\/+$/u,
+      ""
+    );
+    if (!/^https:\/\//u.test(base))
+      throw new Cp2Error(
+        503,
+        "mpesa_callback_unconfigured",
+        "M-Pesa payments are not available yet."
+      );
+    const recent = [...this.mpesaPayments.values()].find(
+      (payment) =>
+        payment.buyOrderId === found.order.id &&
+        payment.status === "pending" &&
+        now.getTime() - Date.parse(payment.createdAt) < 60_000
+    );
+    if (recent) return this.mpesaSummary(recent);
+
+    const callback = newCallbackToken();
+    const at = now.toISOString();
+    const record: MpesaPaymentRecord = {
+      id: randomUUID(),
+      businessId: found.business.id,
+      invoiceId: found.order.invoiceId,
+      buyOrderId: found.order.id,
+      buyerAccountId: found.actor.account.id,
+      amount: found.balance,
+      phone: maskPhone(phone),
+      status: "pending",
+      receipt: null,
+      message: null,
+      checkoutRequestId: null,
+      callbackTokenHash: callback.hash,
+      createdAt: at,
+      updatedAt: at
+    };
+    this.mpesaPayments.set(record.id, record);
+    this.setBuyOrderPaymentChoice(found.order, "mpesa", now);
+    try {
+      const accepted = await this.mpesaGateway.stkPush(config, {
+        phone,
+        amount: found.balance,
+        accountReference: found.settings?.mpesa?.accountReference ?? found.invoice.invoiceNumber,
+        description: found.business.name,
+        callbackUrl: `${base}/public/payments/mpesa/callback/${callback.token}`,
+        now
+      });
+      record.checkoutRequestId = accepted.checkoutRequestId;
+      record.message = accepted.customerMessage || null;
+    } catch (error) {
+      record.status = "failed";
+      record.message =
+        error instanceof MpesaGatewayError ? error.message : "M-Pesa could not be reached.";
+    }
+    record.updatedAt = new Date().toISOString();
+    this.mpesaPayments.set(record.id, { ...record });
+    this.recordAuditEvent({
+      type: "mpesa_payment.requested",
+      aggregateType: "mpesa_payment",
+      aggregateId: record.id,
+      actorId: found.actor.user.id,
+      occurredAt: at,
+      payload: {
+        businessId: record.businessId,
+        invoiceId: record.invoiceId,
+        amount: record.amount,
+        status: record.status
+      }
+    });
+    return this.mpesaSummary(record);
+  }
+
+  getBuyerMpesaPayment(input: {
+    sessionId: string | null;
+    paymentId: string;
+    now?: Date;
+  }): MpesaPaymentSummary {
+    const actor = this.requirePinVerifiedSession(input.sessionId, input.now ?? new Date());
+    const record = this.mpesaPayments.get(input.paymentId);
+    if (record?.buyerAccountId !== actor.account.id)
+      throw new Cp2Error(404, "mpesa_payment_not_found", "Payment not found.");
+    return this.mpesaSummary(record);
+  }
+
+  /**
+   * Daraja's result for one STK push. The one-time token in the callback URL names the request;
+   * a paid result records an M-Pesa payment on the invoice. Always answers Daraja with "accepted".
+   */
+  completeMpesaCallback(input: { token: string; body: unknown; now?: Date }): {
+    ResultCode: 0;
+    ResultDesc: "Accepted";
+  } {
+    const accepted = { ResultCode: 0, ResultDesc: "Accepted" } as const;
+    const now = input.now ?? new Date();
+    const hash = hashCallbackToken(input.token);
+    const record = [...this.mpesaPayments.values()].find(
+      (payment) => payment.callbackTokenHash === hash
+    );
+    const result = parseStkCallback(input.body);
+    if (record === undefined || result === null || record.status !== "pending") return accepted;
+    if (record.checkoutRequestId !== null && record.checkoutRequestId !== result.checkoutRequestId)
+      return accepted;
+    const next: MpesaPaymentRecord = { ...record, updatedAt: now.toISOString() };
+    if (result.resultCode === 0) {
+      const payment = this.salesDomain.recordProviderPayment({
+        businessId: record.businessId,
+        invoiceId: record.invoiceId,
+        method: "mpesa",
+        amount: result.amount ?? record.amount,
+        reference: result.receipt,
+        note: `M-Pesa from ${record.phone}`,
+        actorId: "system:mpesa",
+        now
+      });
+      next.status = "paid";
+      next.receipt = result.receipt;
+      next.message = payment === null ? "Paid; the order had no balance left to record." : null;
+    } else {
+      next.status = "failed";
+      next.message = result.resultDesc || "The payment did not go through.";
+    }
+    this.mpesaPayments.set(next.id, next);
+    this.recordAuditEvent({
+      type: next.status === "paid" ? "mpesa_payment.paid" : "mpesa_payment.failed",
+      aggregateType: "mpesa_payment",
+      aggregateId: next.id,
+      actorId: "system:mpesa",
+      occurredAt: now.toISOString(),
+      payload: {
+        businessId: next.businessId,
+        invoiceId: next.invoiceId,
+        receipt: next.receipt,
+        resultCode: result.resultCode
+      }
+    });
+    return accepted;
+  }
+
+  /** The buyer will pay cash or M-Pesa when the order arrives, where the shop allows it. */
+  chooseBuyerPayOnDelivery(input: {
+    sessionId: string | null;
+    buyOrderId: string;
+    now?: Date;
+  }): BuyerPayOptions {
+    const now = input.now ?? new Date();
+    const found = this.requireBuyerOrder(input.sessionId, input.buyOrderId, now);
+    if (!paymentSettingsSummary(found.business.id, found.settings).payOnDelivery)
+      throw new Cp2Error(
+        409,
+        "pay_on_delivery_off",
+        "This shop does not take payment on delivery."
+      );
+    this.setBuyOrderPaymentChoice(found.order, "on_delivery", now);
+    this.recordAuditEvent({
+      type: "buy_order.payment_choice",
+      aggregateType: "buy_order",
+      aggregateId: found.order.id,
+      actorId: found.actor.user.id,
+      occurredAt: now.toISOString(),
+      payload: { businessId: found.business.id, choice: "on_delivery" }
+    });
+    return this.getBuyerPayOptions({ ...input, now });
+  }
+
+  /** The buyer asks the shop for time to pay the order's balance (a pay-later request). */
+  requestBuyerPayLater(input: {
+    sessionId: string | null;
+    buyOrderId: string;
+    dueAt: unknown;
+    note?: unknown;
+    now?: Date;
+  }): BuyerPayOptions {
+    const now = input.now ?? new Date();
+    const found = this.requireBuyerOrder(input.sessionId, input.buyOrderId, now);
+    const settings = paymentSettingsSummary(found.business.id, found.settings);
+    if (!settings.payLater)
+      throw new Cp2Error(409, "pay_later_off", "This shop does not offer pay later.");
+    if (found.balance <= 0) throw new Cp2Error(409, "order_paid", "This order is already paid.");
+    const parsed = parseCreditRequestInput(
+      { amount: found.balance, dueAt: input.dueAt, note: input.note },
+      now
+    );
+    if (Date.parse(parsed.dueAt) - now.getTime() > settings.payLaterMaxDays * 86_400_000)
+      throw new Cp2Error(
+        400,
+        "credit_due_invalid",
+        `This shop allows pay later for up to ${settings.payLaterMaxDays} days.`
+      );
+    const open = [...this.creditRequests.values()].some(
+      (request) =>
+        request.invoiceId === found.order.invoiceId &&
+        (request.status === "pending" || request.status === "approved")
+    );
+    if (open)
+      throw new Cp2Error(
+        409,
+        "credit_request_exists",
+        "You already asked to pay this order later."
+      );
+    this.storeCreditRequest({
+      businessId: found.business.id,
+      amount: parsed.amount,
+      dueAt: parsed.dueAt,
+      note: parsed.note,
+      customerId: found.invoice?.customerId ?? null,
+      invoiceId: found.order.invoiceId,
+      buyerAccountId: found.actor.account.id,
+      requestedBy: "buyer",
+      actorUserId: found.actor.user.id,
+      now
+    });
+    this.setBuyOrderPaymentChoice(found.order, "later", now);
+    return this.getBuyerPayOptions({ ...input, now });
+  }
+
   // ---- Offers to the right people (domains/sales/offers.ts) ----
 
   previewOfferAudience(input: {
@@ -13560,6 +13975,8 @@ export class Cp2Store {
       whatsappLinkedDelegationResults: [...this.linkedDelegationResults.values()],
       whatsappLinkedOwnerStates: [...this.linkedOwnerStates.values()],
       creditRequests: [...this.creditRequests.values()],
+      paymentSettings: [...this.paymentSettings.values()],
+      mpesaPayments: [...this.mpesaPayments.values()],
       whatsappLinkedDeviceOutbox: [...this.linkedDeviceOutbox.values()],
       accountDeletionRequests: [...this.accountDeletionRequests.values()],
       accountDeletionProofs: [...this.accountDeletionProofs.values()],
@@ -13663,6 +14080,8 @@ export class Cp2Store {
     this.linkedDelegationResults.clear();
     this.linkedOwnerStates.clear();
     this.creditRequests.clear();
+    this.paymentSettings.clear();
+    this.mpesaPayments.clear();
     this.linkedReadReceipts.clear();
     this.linkedDeviceOutbox.clear();
     this.accountDeletionRequests.clear();
@@ -13861,6 +14280,10 @@ export class Cp2Store {
       if (isLinkedOwnerStateRecord(record)) this.linkedOwnerStates.set(record.id, record);
     for (const request of snapshot.creditRequests ?? [])
       if (isCreditRequestRecord(request)) this.creditRequests.set(request.id, request);
+    for (const record of snapshot.paymentSettings ?? [])
+      if (isPaymentSettingsRecord(record)) this.paymentSettings.set(record.id, record);
+    for (const record of snapshot.mpesaPayments ?? [])
+      if (isMpesaPaymentRecord(record)) this.mpesaPayments.set(record.id, record);
     for (const entry of snapshot.whatsappLinkedDeviceOutbox ?? [])
       if (isLinkedDeviceOutboxEntry(entry)) this.linkedDeviceOutbox.set(entry.id, entry);
 
@@ -17916,6 +18339,9 @@ export class Cp2Store {
     this.linkedOwnerStates.delete(businessId);
     for (const [id, request] of this.creditRequests)
       if (request.businessId === businessId) this.creditRequests.delete(id);
+    this.paymentSettings.delete(businessId);
+    for (const [id, payment] of this.mpesaPayments)
+      if (payment.businessId === businessId) this.mpesaPayments.delete(id);
     for (const [id, entry] of this.linkedReadReceipts.entries()) {
       if (entry.businessId === businessId) this.linkedReadReceipts.delete(id);
     }
@@ -18201,6 +18627,8 @@ export class Cp2Store {
       deletedRecordCount += deleteScopedMapRecords(this.linkedDelegationResults, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedOwnerStates, scope);
       deletedRecordCount += deleteScopedMapRecords(this.creditRequests, scope);
+      deletedRecordCount += deleteScopedMapRecords(this.paymentSettings, scope);
+      deletedRecordCount += deleteScopedMapRecords(this.mpesaPayments, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedDeviceOutbox, scope);
       deletedRecordCount += deleteScopedMapRecords(this.accountDeletionRequests, scope);
       deletedRecordCount += deleteScopedMapRecords(this.shopPresences, scope);

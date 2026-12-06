@@ -180,6 +180,9 @@ export const normalizedCollections: NormalizedCollection[] = [
   { key: "whatsappLinkedOwnerStates", tableName: "cp2_whatsapp_linked_owner_states" },
   // 149_credit_requests.sql. Pay-later requests (domains/sales/credit.ts).
   { key: "creditRequests", tableName: "cp2_credit_requests" },
+  // 150_payments.sql: a shop's payment settings and its M-Pesa STK requests.
+  { key: "paymentSettings", tableName: "cp2_payment_settings" },
+  { key: "mpesaPayments", tableName: "cp2_mpesa_payments" },
   // 141_whatsapp_linked_device_outbox.sql. Written by any API host (a send or read for a
   // phone-hosted session); claimed and settled by the owner's phone through the same hosts.
   { key: "whatsappLinkedDeviceOutbox", tableName: "cp2_whatsapp_linked_device_outbox" },
@@ -285,6 +288,12 @@ const mutatingMethodNames = new Set([
   "decideCreditRequest",
   // Offers (domains/sales/offers.ts): each send writes messages and an audit event.
   "sendOffer",
+  // Payments (domains/sales/payment-settings.ts): settings, M-Pesa requests and results, choices.
+  "updatePaymentSettings",
+  "startBuyerMpesaPayment",
+  "completeMpesaCallback",
+  "chooseBuyerPayOnDelivery",
+  "requestBuyerPayLater",
   "pullLinkedWhatsAppDeviceOutbox",
   "acknowledgeLinkedWhatsAppDeviceOutbox",
   "executeSourceCommerce",
@@ -5533,6 +5542,8 @@ function emptySnapshot(): Cp2Snapshot {
     whatsappLinkedDelegationResults: [],
     whatsappLinkedOwnerStates: [],
     creditRequests: [],
+    paymentSettings: [],
+    mpesaPayments: [],
     whatsappLinkedDeviceOutbox: [],
     accountDeletionRequests: [],
     accountDeletionProofs: [],

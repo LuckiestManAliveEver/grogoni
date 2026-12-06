@@ -139,9 +139,37 @@ export function buildBuyerHome(input: {
   });
   debts.sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 
+  const orders = [...live]
+    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+    .slice(0, 10)
+    .flatMap((order) => {
+      const business = input.businesses.get(order.businessId);
+      if (business === undefined) return [];
+      const invoice = input.invoices.get(order.invoiceId);
+      const total =
+        invoice?.total ??
+        order.items.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+      return [
+        {
+          buyOrderId: order.id,
+          businessId: business.id,
+          agentId: business.grogoniId,
+          businessName: business.name,
+          status: order.status,
+          invoiceNumber: invoice?.invoiceNumber ?? null,
+          confirmed: invoice?.status === "confirmed",
+          total,
+          balance: Math.max(0, Math.round((total - (paid.get(order.invoiceId) ?? 0)) * 100) / 100),
+          paymentChoice: order.paymentChoice ?? null,
+          createdAt: order.createdAt
+        }
+      ];
+    });
+
   return {
     lastBasket,
     shops: shopList,
+    orders,
     debts,
     totalOwed: Math.round(debts.reduce((sum, debt) => sum + debt.balance, 0) * 100) / 100
   };

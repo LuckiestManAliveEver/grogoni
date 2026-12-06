@@ -107,6 +107,12 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   // Pay later (docs/commerce/credit-requests.md): allowed like recording a payment.
   "POST /businesses/:businessId/credit-requests",
   "POST /businesses/:businessId/credit-requests/:requestId/decision",
+  // Paying one's own order (docs/commerce/payments.md): like checking out. The M-Pesa callback
+  // carries no session; its one-time token names the request.
+  "POST /buy/orders/:buyOrderId/pay/later",
+  "POST /buy/orders/:buyOrderId/pay/mpesa",
+  "POST /buy/orders/:buyOrderId/pay/on-delivery",
+  "POST /public/payments/mpesa/callback/:token",
   "POST /businesses/:businessId/customers",
   "POST /businesses/:businessId/documents/extract",
   "POST /businesses/:businessId/fulfillment/corridors",
@@ -301,6 +307,8 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
 
 /** Write routes refused during probation, and why. Kept so each refusal is a decision. */
 export const probationRefusedWrites: Readonly<Record<string, string>> = {
+  "PUT /businesses/:businessId/payment-settings":
+    "changes where the shop's money goes (till, paybill, Daraja keys)",
   "POST /businesses/:businessId/offers":
     "messages up to a hundred customers at once in the shop's name",
   "POST /v1/sms-gateway/connections": "links a phone that sends SMS from the shop's SIM",

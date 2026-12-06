@@ -412,6 +412,36 @@ export function registerSalesRoutes(app: FastifyInstance, store: Cp2Store): void
     }
   );
 
+  app.get(
+    "/businesses/:businessId/payment-settings",
+    async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.getPaymentSettings({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.put(
+    "/businesses/:businessId/payment-settings",
+    async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {
+      try {
+        return store.updatePaymentSettings({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          settings: parseRequestBody(request.body)
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.post(
     "/businesses/:businessId/offers",
     async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {

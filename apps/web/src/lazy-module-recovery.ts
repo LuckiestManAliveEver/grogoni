@@ -57,7 +57,8 @@ export const workspaceModuleKeys = {
   logisticsSurface: "workspace-logistics",
   complianceSurface: "workspace-compliance",
   betaSurface: "workspace-beta",
-  launchSurface: "workspace-launch"
+  launchSurface: "workspace-launch",
+  buyerPay: "buyer-pay"
 } as const;
 
 /** Other top-level lazy routes (apps/web/src/AppRouter.tsx) that share this same mechanism. */

@@ -2216,6 +2216,8 @@ export interface BuyOrderSummary {
   invoiceId: string;
   items: BuyOrderItemSummary[];
   status: HandoffOrderStatus;
+  /** How the buyer said they will pay (docs/commerce/payments.md); absent on older orders. */
+  paymentChoice?: BuyerPaymentChoice | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -2819,7 +2821,13 @@ export interface InvoicePreview extends InvoiceTotals {
 }
 
 export type PaymentMethod =
-  "cash" | "bank_transfer" | "mobile_money_manual" | "card_manual" | "other_manual";
+  | "cash"
+  | "bank_transfer"
+  | "mobile_money_manual"
+  | "card_manual"
+  | "other_manual"
+  /** Confirmed by M-Pesa itself (an STK push callback), never typed in (docs/commerce/payments.md). */
+  | "mpesa";
 
 export type InvoicePaymentStatus = "unpaid" | "partially_paid" | "paid";
 
@@ -2836,6 +2844,67 @@ export interface PaymentSummary {
   note: string | null;
   actorId: string;
   createdAt: string;
+}
+
+/**
+ * How a shop takes money from buyers (docs/commerce/payments.md). The Daraja keys are write-only:
+ * a summary says whether they are set, never what they are.
+ */
+export interface ShopPaymentSettingsSummary {
+  businessId: string;
+  mpesa: {
+    kind: "till" | "paybill";
+    /** The till or paybill number buyers pay into. */
+    number: string;
+    /** Paybill account reference buyers type; null for a till. */
+    accountReference: string | null;
+    /** STK push is on: the shop's own Daraja app keys are saved. */
+    stkEnabled: boolean;
+    environment: "sandbox" | "production";
+  } | null;
+  payOnDelivery: boolean;
+  payLater: boolean;
+  /** Longest pay-later a buyer may ask for, in days. */
+  payLaterMaxDays: number;
+  updatedAt: string | null;
+}
+
+export type BuyerPaymentChoice = "mpesa" | "on_delivery" | "later";
+
+export interface MpesaPaymentSummary {
+  id: string;
+  businessId: string;
+  invoiceId: string;
+  buyOrderId: string;
+  amount: number;
+  /** Masked, e.g. 2547•••••123. */
+  phone: string;
+  status: "pending" | "paid" | "failed";
+  receipt: string | null;
+  message: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What the buyer can do to pay one order. */
+export interface BuyerPayOptions {
+  buyOrderId: string;
+  businessId: string;
+  businessName: string;
+  invoiceNumber: string;
+  total: number;
+  balance: number;
+  /** The shop has accepted the order; money can be taken only then. */
+  confirmed: boolean;
+  choice: BuyerPaymentChoice | null;
+  mpesa: ShopPaymentSettingsSummary["mpesa"];
+  payOnDelivery: boolean;
+  payLater: boolean;
+  payLaterMaxDays: number;
+  /** The latest M-Pesa attempt for this order, if any. */
+  latestMpesa: MpesaPaymentSummary | null;
+  /** A pending or decided pay-later request for this order, if any. */
+  creditRequest: { id: string; status: string; dueAt: string } | null;
 }
 
 /** One product a buyer can add again (docs/commerce/buyer-home.md), priced as it is today. */
@@ -2877,6 +2946,22 @@ export interface BuyerHomeSummary {
   shops: BuyerShopSummary[];
   debts: BuyerDebtSummary[];
   totalOwed: number;
+  /** Recent live orders, newest first: what to pay or follow. */
+  orders: BuyerOrderLine[];
+}
+
+export interface BuyerOrderLine {
+  buyOrderId: string;
+  businessId: string;
+  agentId: string;
+  businessName: string;
+  status: HandoffOrderStatus;
+  invoiceNumber: string | null;
+  confirmed: boolean;
+  total: number;
+  balance: number;
+  paymentChoice: BuyerPaymentChoice | null;
+  createdAt: string;
 }
 
 /** Who should hear an offer (docs/commerce/offers.md). Every set criterion must hold. */
