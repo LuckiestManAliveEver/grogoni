@@ -997,6 +997,46 @@ export function registerAgentRuntimeRoutes(app: FastifyInstance, store: Cp2Store
     }
   );
 
+  // Agent jobs (docs/agents/agent-jobs.md): the merchant's "Kazi" list and a finished job's undo.
+  app.get(
+    "/businesses/:businessId/runtime/jobs",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams; Querystring: { limit?: string } }>,
+      reply
+    ) => {
+      try {
+        const limit =
+          request.query.limit === undefined ? undefined : Number.parseInt(request.query.limit, 10);
+        return {
+          jobs: store.listAgentJobs({
+            sessionId: readSessionCookie(request.headers.cookie),
+            businessId: request.params.businessId,
+            ...(limit === undefined || !Number.isFinite(limit) ? {} : { limit })
+          })
+        };
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/businesses/:businessId/runtime/jobs/:turnId/undo",
+    async (request: FastifyRequest<{ Params: BusinessParams & { turnId: string } }>, reply) => {
+      try {
+        return {
+          job: store.undoAgentJob({
+            sessionId: readSessionCookie(request.headers.cookie),
+            businessId: request.params.businessId,
+            turnId: request.params.turnId
+          })
+        };
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.post(
     "/businesses/:businessId/runtime/approvals/reject",
     async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {
