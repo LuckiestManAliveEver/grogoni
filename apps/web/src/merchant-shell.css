@@ -257,7 +257,6 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
   padding: 4px 2px 12px;
 }
 
-.merchant-jobs-title,
 .merchant-receipt h3,
 .merchant-hire h3 {
   color: var(--grogoni-ink);

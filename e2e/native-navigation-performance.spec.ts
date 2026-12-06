@@ -166,10 +166,7 @@ async function installDelayedApi(page: Page): Promise<void> {
     }
     if (url.pathname === "/roles/check") return json({ allowed: true, role: "owner" });
     if (url.pathname === "/health") return json({ status: "ok" });
-    // Opening the model library (agent settings > "Open model library") fetches these three
-    // without their own fallback/catch, unlike the rest of loadAiModels's requests - an
-    // unmocked 404 here throws and the library never expands. See loadAiModels in
-    // AgentModelPanel.tsx.
+    // Model and runtime reads answer with empty data so an unmocked 404 never breaks the page.
     if (url.pathname === "/v1/ai-models") return json({ models: [] });
     if (url.pathname.endsWith("/runtime/effective") && url.pathname.startsWith("/businesses/")) {
       return json({

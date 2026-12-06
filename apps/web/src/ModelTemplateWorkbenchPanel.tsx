@@ -19,7 +19,7 @@ import { getUserFacingErrorMessage } from "./user-facing-error";
 // rather than adding a shared-types surface for a still-evolving admin domain; this file follows
 // that same precedent for consistency rather than inventing a second convention. AiModelSummary is
 // the one type this panel needs that already exists in shared-types (used elsewhere, e.g.
-// QuickRuntimeSwitcher.tsx), so it is imported and reused rather than redefined.
+// AgentIdentityPanel.tsx), so it is imported and reused rather than redefined.
 
 type TemplateVersionState =
   "DRAFT" | "CANDIDATE" | "EVALUATING" | "PASSED" | "FAILED" | "PROMOTED" | "RETIRED";

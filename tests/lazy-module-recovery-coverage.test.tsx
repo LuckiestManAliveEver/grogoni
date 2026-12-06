@@ -37,7 +37,6 @@ const nonUiDynamicImports: Record<string, string[]> = {
   "webllm-runtime.ts": ["@mlc-ai/web-llm"],
   "offline-runtime.ts": ["./offline-ocr", "./lib/api"],
   "runtime-handoff.ts": ["./offline-ocr"],
-  "QuickRuntimeSwitcher.tsx": ["./device-model-engine"],
   "prefetch.ts": ["./ProductCapturePanel", "./AccountBackendControls"],
   "inference/agent-turn-preview.ts": ["./agent-turn-companion"],
   "inference/agent-turn-companion.ts": ["../device-model-engine"],

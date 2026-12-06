@@ -63,10 +63,6 @@ export const SmsHandoffDialog = lazy(async () => {
   );
   return { default: module.SmsHandoffDialog };
 });
-// The private runtime has a 90s inference deadline and successful mutations may spend up to 8s
-// crossing the persistence barrier. Keep this scoped to real backend model probes; ordinary API
-// calls retain the 20s client default.
-export const backendModelProbeRequestTimeoutMs = 105_000;
 export const initialAuthenticationModuleTarget =
   readAuthenticationRoutePath(window.location.pathname) ??
   readAuthenticationRouteHash(window.location.hash);

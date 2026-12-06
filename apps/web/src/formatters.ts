@@ -1,8 +1,4 @@
-import type {
-  AgentModelBindingSummary,
-  ChannelProvider,
-  InferenceProvider
-} from "@grogoni/shared-types";
+import type { ChannelProvider, InferenceProvider } from "@grogoni/shared-types";
 import { type ChatAttachment } from "./app-shell";
 
 import {
@@ -135,19 +131,6 @@ export function formatModelStatus(value: string): string {
     .toLowerCase()
     .replaceAll("_", " ")
     .replace(/^\w/, (character) => character.toUpperCase());
-}
-
-export function formatExecutionTarget(value: AgentModelBindingSummary["executionTarget"]): string {
-  return (
-    {
-      local: "Ollama on the machine running Grogoni",
-      vercel: "the retired Grogoni hosted runtime",
-      backend: "Grogoni backend",
-      "remote-shop-device": "signed-in shop device",
-      "browser-local": "this device's browser",
-      "installed-app": "the installed Grogoni app"
-    } satisfies Record<AgentModelBindingSummary["executionTarget"], string>
-  )[value];
 }
 
 export function formatRuntimeTurnStatus(result: RuntimeTurnResult): string {

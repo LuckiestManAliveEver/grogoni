@@ -15,8 +15,6 @@ vi.mock("../apps/web/src/api-helpers", () => ({
 
 const { AiProvidersPanel } = await import("../apps/web/src/AiProvidersPanel");
 const { providerCardState } = await import("../apps/web/src/ai-providers-view");
-const { normalizeLocalInferenceReply } =
-  await import("../apps/web/src/inference/local-inference-response");
 
 function provider(overrides: Partial<InferenceProviderSummary> = {}): InferenceProviderSummary {
   return {
@@ -40,30 +38,6 @@ describe("AI providers settings view rules", () => {
     expect(
       providerCardState({ provider: provider({ enabled: false }), deviceLocalAvailable: true })
     ).toEqual({ status: "Unavailable", detail: "Turned off for this deployment." });
-  });
-
-  it("normalizes an on-device reply into the canonical response shape", () => {
-    expect(
-      normalizeLocalInferenceReply({
-        requestId: "r1",
-        totalMs: 812.4,
-        reply: {
-          reply: "Habari",
-          modelId: "smollm2",
-          modelVersion: "1",
-          engine: "webllm",
-          answeredOffline: true
-        }
-      })
-    ).toEqual({
-      requestId: "r1",
-      providerId: "local",
-      modelId: "smollm2",
-      output: { text: "Habari", toolCalls: [] },
-      finishReason: "stop",
-      latency: { totalMs: 812 },
-      executionTarget: "browser-local"
-    });
   });
 });
 
