@@ -53,6 +53,21 @@ const en = {
           .join(" ")
     }
   },
+  helper: {
+    title: "Your helper suggests",
+    dismiss: "Hide",
+    listen: "Turn the voice note into text",
+    listening: "Listening…",
+    voiceFailed: "The voice note could not be turned into text.",
+    left: (count: number) => (count <= 0 ? "out of stock" : `only ${count} left`),
+    less: (name: string) => `One less ${name}`,
+    more: (name: string) => `One more ${name}`,
+    total: "Total",
+    useReply: "Use this reply",
+    makeOrder: "Make the order",
+    orderMade: (number: string) =>
+      `Order ${number} made as a draft. Confirm it when the customer agrees.`.replace("  ", " ")
+  },
   credit: {
     asks: (name: string, days: number, amount: string) =>
       `${name} asks to pay ${amount} in ${days === 1 ? "1 day" : `${days} days`}`,
@@ -279,6 +294,24 @@ const sw: typeof en = {
           .filter(Boolean)
           .join(" ")
     }
+  },
+  helper: {
+    title: "Msaidizi anapendekeza",
+    dismiss: "Ficha",
+    listen: "Geuza sauti kuwa maandishi",
+    listening: "Anasikiliza…",
+    voiceFailed: "Sauti haikuweza kugeuzwa kuwa maandishi.",
+    left: (count: number) => (count <= 0 ? "imeisha" : `zimebaki ${count} tu`),
+    less: (name: string) => `Punguza ${name}`,
+    more: (name: string) => `Ongeza ${name}`,
+    total: "Jumla",
+    useReply: "Tumia jibu hili",
+    makeOrder: "Tengeneza oda",
+    orderMade: (number: string) =>
+      `Oda ${number} imetengenezwa, haijathibitishwa. Ithibitishe mteja akikubali.`.replace(
+        "  ",
+        " "
+      )
   },
   credit: {
     asks: (name: string, days: number, amount: string) =>

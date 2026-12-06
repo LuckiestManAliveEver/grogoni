@@ -1129,6 +1129,14 @@ What each tab is:
   ("Anataka kununua"). Plain Swahili, Sheng and English word rules run on the device on the last
   message only, and only when the customer sent it. "Mpya kwanza" restores time order; the choice
   is kept on the device.
+- **Helper drafts** (Phase 9.3, `HelperSuggestion.tsx`, `order-suggestion.ts`): in a shop's
+  customer chat, when the customer's last message asks for goods or a price, "Msaidizi
+  anapendekeza" sits above the composer: an order card matched against the shop's own catalogue
+  (names and seller aliases, quantities in digits or Swahili/English number words, stock shown)
+  and a reply in the customer's language. The owner changes quantities, puts the reply in the
+  composer ("Tumia jibu hili"), or makes a draft order to confirm later ("Tengeneza oda"). A
+  voice note is turned into text first, only on the owner's tap (`/v1/voice/transcribe`).
+  Nothing is sent or ordered on its own; it disappears once the shop has answered.
 - **Kazi** (`AgentJobsPanel.tsx`): the helpers' jobs, receipts with Undo, and "Add a helper". See
   `docs/agents/agent-jobs.md`. The bar shows a badge with the number waiting.
 - **Duka**: the Shop Hub opens on six quick jobs (Sell, Products, Money, Customers, Deliveries,

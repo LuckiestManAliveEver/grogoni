@@ -22,9 +22,11 @@ const questionWords = /\b(bei|price|how much|ngapi|gani|iko|ipo|mnayo|una|do you
 export function inboxIntent(text: string): InboxIntent {
   const value = text.trim();
   if (!value) return "chat";
-  if (orderWords.test(value) || quantity.test(value)) return "order";
+  if (orderWords.test(value)) return "order";
   if (paymentWords.test(value)) return "payment";
+  // "Bei ya unga 2kg?" asks a price; a quantity alone ("3 crates of soda") is an order.
   if (questionWords.test(value) || value.endsWith("?")) return "question";
+  if (quantity.test(value)) return "order";
   return "chat";
 }
 
