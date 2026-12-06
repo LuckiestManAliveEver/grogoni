@@ -41,6 +41,9 @@ export interface ShopHubProps {
 
 type LoadState = "loading" | "ready" | "offline" | "error";
 
+/** Shops whose "More tools" the owner opened; the hub remounts on every visit. */
+const moreToolsOpened = new Set<string>();
+
 /** The chat command that invokes a registry tool - the same # command the composer offers. */
 export function askAgentDraft(toolName: string): string {
   return `#${toolName} `;
@@ -63,8 +66,14 @@ export function ShopHub({
 }: ShopHubProps) {
   const copy = shopHubCopy(language);
   const quick = merchantCopy(language).duka;
-  // "More tools" stays open once opened, so Back from a module lands on the tile that opened it.
-  const [moreOpen, setMoreOpen] = useState(false);
+  // "More tools" stays open once opened (for this shop, until reload), so Back from a module or a
+  // workspace view lands on the tile that opened it.
+  const [moreOpen, setMoreOpenState] = useState(() => moreToolsOpened.has(businessId));
+  function setMoreOpen(open: boolean) {
+    if (open) moreToolsOpened.add(businessId);
+    else moreToolsOpened.delete(businessId);
+    setMoreOpenState(open);
+  }
   const path = `/businesses/${businessId}/capabilities`;
   const revision = useApiMutationRevision(`/businesses/${businessId}`);
   const [hub, setHub] = useState<ShopCapabilitiesSummary | null>(null);

@@ -728,8 +728,10 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 
 .mimi-switch input {
   accent-color: var(--grogoni-buy);
-  height: 22px;
-  width: 22px;
+  flex-shrink: 0;
+  height: 28px;
+  margin: 0;
+  width: 28px;
 }
 
 /* First run (MarketplaceOnboardingCard.tsx): one question, three picture answers. */
