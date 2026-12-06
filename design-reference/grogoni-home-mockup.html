@@ -2007,9 +2007,9 @@
         document
           .getElementById("tryAsCustomerBtn")
           .addEventListener("click", () => askShop("do you have 2kg of Pishori rice?"));
-        screenShoplink.querySelectorAll("[data-ask]").forEach((b) =>
-          b.addEventListener("click", () => askShop(b.dataset.ask))
-        );
+        screenShoplink
+          .querySelectorAll("[data-ask]")
+          .forEach((b) => b.addEventListener("click", () => askShop(b.dataset.ask)));
 
         document.getElementById("sendCodeBtn").addEventListener("click", function () {
           document.getElementById("loginStep1").style.display = "none";
