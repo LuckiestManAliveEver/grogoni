@@ -10,7 +10,11 @@ import { buildShopCapabilities } from "../services/api/src/cp2/domains/shop-hub/
 const getJson = vi.fn();
 
 vi.mock("../apps/web/src/api-helpers", () => ({
-  getJson: (...args: unknown[]) => getJson(...args)
+  // The offer composer's product list is not the hub's payload.
+  getJson: (path: string, ...rest: unknown[]) =>
+    path.endsWith("/products") ? new Promise(() => undefined) : getJson(path, ...rest),
+  fetchFreshJson: () => new Promise(() => undefined),
+  postJson: () => new Promise(() => undefined)
 }));
 
 const { ShopHub, askAgentDraft } = await import("../apps/web/src/ShopHub");

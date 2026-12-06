@@ -283,6 +283,8 @@ const mutatingMethodNames = new Set([
   // Pay later (domains/sales/credit.ts).
   "createCreditRequest",
   "decideCreditRequest",
+  // Offers (domains/sales/offers.ts): each send writes messages and an audit event.
+  "sendOffer",
   "pullLinkedWhatsAppDeviceOutbox",
   "acknowledgeLinkedWhatsAppDeviceOutbox",
   "executeSourceCommerce",

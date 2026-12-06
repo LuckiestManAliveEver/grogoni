@@ -1158,3 +1158,62 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
   border-color: var(--grogoni-buy);
   color: var(--gc-ffffff);
 }
+
+/* Offers to the right people (OfferComposer.tsx, docs/commerce/offers.md). */
+.offer-composer {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border, var(--gc-000000-a12));
+  border-radius: 14px;
+  background: var(--surface, transparent);
+}
+.offer-composer summary {
+  display: grid;
+  gap: 2px;
+  cursor: pointer;
+}
+.offer-composer summary small,
+.offer-audience small {
+  color: var(--text-muted, inherit);
+}
+.offer-composer fieldset {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 8px;
+  padding: 0;
+  border: 0;
+}
+.offer-composer legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.offer-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.offer-audience {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+}
+.offer-audience p {
+  margin: 0;
+}
+.offer-names {
+  color: var(--text-muted, inherit);
+  font-size: 0.9em;
+}
+.offer-message {
+  display: grid;
+  gap: 4px;
+}
+.offer-message textarea {
+  width: 100%;
+  font: inherit;
+}
+.offer-send {
+  margin-top: 8px;
+  min-height: 44px;
+  width: 100%;
+}

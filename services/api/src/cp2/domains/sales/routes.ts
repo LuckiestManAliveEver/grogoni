@@ -124,6 +124,17 @@ interface PaymentBody {
   note?: string | null;
 }
 
+/** `?productId=&withinDays=&owes=1&lapsedDays=` as an offer filter; parseOfferFilter validates. */
+function offerFilterFromQuery(query: Record<string, string> | undefined): Record<string, unknown> {
+  const value = query ?? {};
+  return {
+    productId: value.productId,
+    withinDays: value.withinDays,
+    owes: value.owes === "1" || value.owes === "true",
+    lapsedDays: value.lapsedDays
+  };
+}
+
 export function registerSalesRoutes(app: FastifyInstance, store: Cp2Store): void {
   app.post(
     "/businesses/:businessId/customers/:customerId/account-link",
@@ -375,6 +386,43 @@ export function registerSalesRoutes(app: FastifyInstance, store: Cp2Store): void
           sessionId: readSessionCookie(request.headers.cookie),
           businessId: request.params.businessId,
           customerId: request.params.customerId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.get(
+    "/businesses/:businessId/offers/audience",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams; Querystring: Record<string, string> }>,
+      reply
+    ) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.previewOfferAudience({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          filter: offerFilterFromQuery(request.query)
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/businesses/:businessId/offers",
+    async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {
+      try {
+        const body = parseRequestBody(request.body);
+        return await store.sendOffer({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          offerId: parseString(body.offerId, "offerId"),
+          filter: body.filter,
+          text: body.text
         });
       } catch (error) {
         return sendCp2Error(reply, error);

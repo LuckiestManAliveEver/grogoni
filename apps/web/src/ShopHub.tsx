@@ -9,6 +9,7 @@ import { ShopHubSkeleton } from "./ShopHubEntryCard";
 import { ShopHubIcon } from "./ShopHubIcon";
 import { createStorefrontUrl, isGrogoniId } from "./grogoniid-and-storefront";
 import { merchantCopy } from "./merchant-copy";
+import { OfferComposer } from "./OfferComposer";
 import "./merchant-shell.css";
 
 /**
@@ -261,6 +262,10 @@ export function ShopHub({
                 ))}
               </div>
             </section>
+          ) : null}
+
+          {hub.categories.length > 0 ? (
+            <OfferComposer businessId={businessId} language={language} />
           ) : null}
 
           {hub.needsAttention.length > 0 ? (
