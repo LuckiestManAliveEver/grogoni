@@ -61,18 +61,23 @@ export function AgentJobsPanel({
   );
   const [jobs, setJobs] = useState<AgentJobSummary[] | null>(null);
   const [working, setWorking] = useState<PublicDaemonTask[]>([]);
+  const [workingUnavailable, setWorkingUnavailable] = useState(false);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
 
   const refresh = useCallback(async () => {
     try {
-      const [nextJobs, nextWorking] = await Promise.all([
+      const [nextJobs, workingResult] = await Promise.all([
         loadAgentJobs(business.id),
-        loadWorkingTasks().catch(() => [] as PublicDaemonTask[])
+        loadWorkingTasks().then(
+          (tasks) => ({ tasks, failed: false }),
+          () => ({ tasks: [] as PublicDaemonTask[], failed: true })
+        )
       ]);
       setJobs(nextJobs);
-      setWorking(nextWorking);
+      if (!workingResult.failed) setWorking(workingResult.tasks);
+      setWorkingUnavailable(workingResult.failed);
       setLoadState("ready");
     } catch {
       setLoadState((state) => (state === "ready" ? state : "error"));
@@ -152,7 +157,9 @@ export function AgentJobsPanel({
     grouped.waiting.length === 0 &&
     working.length === 0 &&
     grouped.doneToday.length === 0 &&
-    grouped.blockedToday.length === 0;
+    grouped.blockedToday.length === 0 &&
+    grouped.earlier.length === 0 &&
+    !workingUnavailable;
 
   return (
     <section className="merchant-jobs" aria-label={copy.kazi.title} lang={language}>
@@ -170,6 +177,14 @@ export function AgentJobsPanel({
         </div>
       ) : null}
       {nothing ? <p className="merchant-note">{copy.kazi.empty}</p> : null}
+      {workingUnavailable ? (
+        <div className="merchant-note" role="status">
+          <p>{copy.kazi.workingUnavailable}</p>
+          <button type="button" className="secondary" onClick={() => void refresh()}>
+            {copy.kazi.retry}
+          </button>
+        </div>
+      ) : null}
 
       {grouped.waiting.length > 0 ? (
         <section className="merchant-jobs-group waiting" aria-label={copy.kazi.waiting}>
@@ -183,6 +198,7 @@ export function AgentJobsPanel({
               <p>
                 {copy.receipt.youAsked}: “{job.message}”
               </p>
+              <p>{job.response}</p>
               <small>{timeOfDay(job.createdAt)}</small>
               <div className="merchant-job-actions">
                 <button
@@ -263,6 +279,14 @@ export function AgentJobsPanel({
         <JobRows
           label={`${copy.kazi.blocked} (${grouped.blockedToday.length})`}
           jobs={grouped.blockedToday}
+          language={language}
+          onOpen={(turnId) => setView({ kind: "receipt", turnId })}
+        />
+      ) : null}
+      {grouped.earlier.length > 0 ? (
+        <JobRows
+          label={`${copy.kazi.earlier} (${grouped.earlier.length})`}
+          jobs={grouped.earlier}
           language={language}
           onOpen={(turnId) => setView({ kind: "receipt", turnId })}
         />

@@ -204,6 +204,7 @@ describe("merchant shell", () => {
     const grouped = groupAgentJobs([waitingJob, stockJob, yesterday], now);
     expect(grouped.waiting.map((item) => item.turnId)).toEqual(["turn-2"]);
     expect(grouped.doneToday.map((item) => item.turnId)).toEqual(["turn-1"]);
+    expect(grouped.earlier.map((item) => item.turnId)).toEqual(["old"]);
   });
 
   it("lets the owner allow a waiting job, then open a receipt and undo it", async () => {
