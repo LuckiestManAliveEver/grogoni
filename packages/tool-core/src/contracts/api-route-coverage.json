@@ -145,6 +145,10 @@
       "status": "exempt",
       "reason": "Reviewing observations about the agent's own behaviour; self-modification."
     },
+    "offers": {
+      "status": "gap",
+      "reason": "Offers to a chosen audience (docs/commerce/offers.md). Sending messages many customers in the shop's name, so the owner sends from the screen after seeing who gets it; a helper tool should only draft the offer and preview the audience."
+    },
     "offline-cache": {
       "status": "exempt",
       "reason": "Device sync plumbing."

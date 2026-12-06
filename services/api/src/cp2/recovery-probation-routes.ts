@@ -301,6 +301,8 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
 
 /** Write routes refused during probation, and why. Kept so each refusal is a decision. */
 export const probationRefusedWrites: Readonly<Record<string, string>> = {
+  "POST /businesses/:businessId/offers":
+    "messages up to a hundred customers at once in the shop's name",
   "POST /v1/sms-gateway/connections": "links a phone that sends SMS from the shop's SIM",
   "POST /v1/sms-gateway/pairings/:pairingId/code":
     "links a phone that sends SMS from the shop's SIM",

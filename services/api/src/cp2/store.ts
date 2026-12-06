@@ -1,5 +1,6 @@
 import type { VoiceTranscriber } from "./voice/voice-speech.js";
 import { briefingSince, buildMerchantBriefing } from "./domains/sales/briefing.js";
+import { parseOfferFilter, parseOfferText, selectOfferAudience } from "./domains/sales/offers.js";
 import {
   customerProfile,
   isCreditRequestRecord,
@@ -408,6 +409,8 @@ import type {
   MerchantBriefing,
   CreditRequestSummary,
   CustomerProfileSummary,
+  OfferAudience,
+  OfferSendResult,
   ProductFieldSchemaSummary,
   ProductSummary,
   ProductPurchasePriceSummary,
@@ -10552,6 +10555,100 @@ export class Cp2Store {
     });
     return { ...result, logistics };
   }
+  // ---- Offers to the right people (domains/sales/offers.ts) ----
+
+  previewOfferAudience(input: {
+    sessionId: string | null;
+    businessId: string;
+    filter: unknown;
+    now?: Date;
+  }): OfferAudience {
+    const now = input.now ?? new Date();
+    this.requireAuthorizedActor(input.sessionId, input.businessId, "customer:read", now);
+    const filter = parseOfferFilter(input.filter);
+    if (filter.productId !== null) {
+      const product = this.salesDomain.productsMap.get(filter.productId);
+      if (product?.businessId !== input.businessId)
+        throw new Cp2Error(404, "product_not_found", "Product not found.");
+    }
+    return selectOfferAudience({
+      customers: this.salesDomain.customersForBusiness(input.businessId),
+      invoices: this.salesDomain.invoicesForBusiness(input.businessId),
+      payments: this.readablePayments(input.sessionId, input.businessId, now),
+      endpoints: this.messagingDomain.listCustomerChannelEndpoints({
+        sessionId: input.sessionId,
+        businessId: input.businessId
+      }),
+      filter,
+      now
+    });
+  }
+
+  /**
+   * Sends one offer to its audience through each customer's own channel, one message each, with
+   * an idempotency key per customer so a retried send never repeats a message.
+   */
+  async sendOffer(input: {
+    sessionId: string | null;
+    businessId: string;
+    offerId: string;
+    filter: unknown;
+    text: unknown;
+    now?: Date;
+  }): Promise<OfferSendResult> {
+    const now = input.now ?? new Date();
+    const actor = this.requireAuthorizedActor(
+      input.sessionId,
+      input.businessId,
+      "customer:write",
+      now
+    );
+    if (!/^[A-Za-z0-9-]{8,64}$/u.test(input.offerId))
+      throw new Cp2Error(400, "offer_id_invalid", "Invalid offer id.");
+    const text = parseOfferText(input.text);
+    const audience = this.previewOfferAudience({ ...input, now });
+    const result: OfferSendResult = { offerId: input.offerId, sent: 0, failed: [] };
+    for (const recipient of audience.recipients) {
+      try {
+        await this.sendChannelMessage({
+          sessionId: input.sessionId,
+          businessId: input.businessId,
+          customerId: recipient.customerId,
+          provider: recipient.channel,
+          text,
+          idempotencyKey: `offer:${input.offerId}:${recipient.customerId}`,
+          now
+        });
+        result.sent += 1;
+      } catch (error) {
+        result.failed.push({
+          customerId: recipient.customerId,
+          name: recipient.name,
+          code:
+            error instanceof Cp2Error
+              ? error.code
+              : error instanceof ChannelGatewayError
+                ? error.code
+                : "send_failed"
+        });
+      }
+    }
+    this.recordAuditEvent({
+      type: "offer.sent",
+      aggregateType: "offer",
+      aggregateId: input.offerId,
+      actorId: actor.user.id,
+      occurredAt: now.toISOString(),
+      payload: {
+        businessId: input.businessId,
+        sent: result.sent,
+        failed: result.failed.length,
+        filter: audience.filter
+      }
+    });
+    return result;
+  }
+
   // ---- Pay later (mkopo) and the customer page (domains/sales/credit.ts) ----
 
   /** Payments this caller may read; a role without payment access sees none. */

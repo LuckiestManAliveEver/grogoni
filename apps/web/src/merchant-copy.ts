@@ -53,6 +53,36 @@ const en = {
           .join(" ")
     }
   },
+  offer: {
+    title: "Send an offer",
+    hint: "To the customers it fits, on the channel each one uses",
+    who: "Who should hear it?",
+    bought: "Bought",
+    anyProduct: "Any product",
+    within: (days: number) => `in the last ${days} days`,
+    owes: "Owe money",
+    lapsed: "Stopped buying (30+ days)",
+    message: "Offer",
+    placeholder: "Unga 2kg at 140 this week only",
+    nobody: "No customer fits these choices yet.",
+    willReach: (count: number) =>
+      count === 1 ? "1 customer will get it" : `${count} customers will get it`,
+    unreachable: (count: number) => `${count} with no phone or chat are left out`,
+    overLimit: (count: number, limit: number) =>
+      `${count} more left out: one offer reaches at most ${limit}`,
+    send: (count: number) => `Send to ${count}`,
+    sending: "Sending…",
+    sent: (sent: number, failed: number) =>
+      failed > 0 ? `Sent to ${sent}. ${failed} did not go through.` : `Sent to ${sent}.`,
+    failed: "The offer could not be sent.",
+    channels: {
+      whatsapp: "WhatsApp",
+      telegram: "Telegram",
+      native_sms: "SMS",
+      sms: "SMS",
+      grogoni: "Grogoni chat"
+    } as Record<string, string>
+  },
   helper: {
     title: "Your helper suggests",
     dismiss: "Hide",
@@ -294,6 +324,35 @@ const sw: typeof en = {
           .filter(Boolean)
           .join(" ")
     }
+  },
+  offer: {
+    title: "Tuma ofa",
+    hint: "Kwa wateja wanaoifaa, kupitia njia anayotumia kila mmoja",
+    who: "Nani aisikie?",
+    bought: "Walinunua",
+    anyProduct: "Bidhaa yoyote",
+    within: (days: number) => `ndani ya siku ${days}`,
+    owes: "Wanadaiwa",
+    lapsed: "Wameacha kununua (siku 30+)",
+    message: "Ofa",
+    placeholder: "Unga 2kg kwa 140 wiki hii tu",
+    nobody: "Bado hakuna mteja anayefaa chaguo hizi.",
+    willReach: (count: number) => (count === 1 ? "Mteja 1 ataipata" : `Wateja ${count} wataipata`),
+    unreachable: (count: number) => `${count} wasio na simu wala chat wameachwa`,
+    overLimit: (count: number, limit: number) =>
+      `${count} zaidi wameachwa: ofa moja hufikia ${limit} tu`,
+    send: (count: number) => `Tuma kwa ${count}`,
+    sending: "Inatuma…",
+    sent: (sent: number, failed: number) =>
+      failed > 0 ? `Imetumwa kwa ${sent}. ${failed} haikufika.` : `Imetumwa kwa ${sent}.`,
+    failed: "Ofa haikuweza kutumwa.",
+    channels: {
+      whatsapp: "WhatsApp",
+      telegram: "Telegram",
+      native_sms: "SMS",
+      sms: "SMS",
+      grogoni: "Chat ya Grogoni"
+    } as Record<string, string>
   },
   helper: {
     title: "Msaidizi anapendekeza",

@@ -2838,6 +2838,34 @@ export interface PaymentSummary {
   createdAt: string;
 }
 
+/** Who should hear an offer (docs/commerce/offers.md). Every set criterion must hold. */
+export interface OfferAudienceFilter {
+  /** Bought this product within `withinDays`. */
+  productId: string | null;
+  withinDays: number;
+  /** Has an unpaid confirmed order. */
+  owes: boolean;
+  /** Last order is older than this many days (and they have one). */
+  lapsedDays: number | null;
+}
+
+export interface OfferAudience {
+  filter: OfferAudienceFilter;
+  recipients: Array<{ customerId: string; name: string; channel: ChannelProvider }>;
+  byChannel: Partial<Record<ChannelProvider, number>>;
+  /** Matched, but no channel and no phone to reach them. */
+  unreachable: number;
+  /** Matched and reachable past the per-offer limit: left out. */
+  overLimit: number;
+  limit: number;
+}
+
+export interface OfferSendResult {
+  offerId: string;
+  sent: number;
+  failed: Array<{ customerId: string; name: string; code: string }>;
+}
+
 /** Pay later (mkopo): a customer asks a shop for time to pay (docs/commerce/credit-requests.md). */
 export type CreditRequestStatus = "pending" | "approved" | "declined";
 
