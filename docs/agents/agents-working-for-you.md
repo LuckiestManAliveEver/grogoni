@@ -27,8 +27,8 @@ Agent settings, so the owner can see who can do what and disconnect an agent.
 
 ## Not implemented
 
-- A list of actions waiting for the owner across conversations. Pending confirmations are kept per
-  runtime session and no route lists them for a shop yet.
+- ~~A list of actions waiting for the owner across conversations.~~ Done in Kazi
+  (`docs/agents/agent-jobs.md`), for the owner's own runtime sessions.
 - Per-token activity (what a connected agent did). The panel shows last use only.
 
 ## Deploy and rollback

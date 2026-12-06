@@ -110,9 +110,17 @@ import type {
   RuntimeToolName,
   RuntimeTurnResult,
   RuntimeTurnSummary,
+  RuntimeActionReceipt,
   ShopAgentRuntime
 } from "@grogoni/shared-types";
 import type { PublishedCommerceOffer } from "@grogoni/shared-types";
+import {
+  listAgentJobs,
+  markRuntimeApprovalResolved,
+  runtimeApprovalLifetimeMs,
+  undoAgentJob,
+  type AgentJobsInput
+} from "./agent-jobs.js";
 import {
   defaultAgentDefinitionId,
   isModelExecutionTarget,
@@ -180,7 +188,7 @@ import {
   type ExecutionTargetResolutionSource
 } from "./native-runtime-routing.js";
 import { projectActiveNativeBinding, projectNativeBinding } from "./native-binding-projection.js";
-import { executeRuntimeCapability } from "./capabilities.js";
+import { executeRuntimeCapabilityWithReceipt } from "./runtime-action-receipts.js";
 import { runtimeActionPolicyErrors } from "./runtime-action-policy.js";
 import {
   createRuntimeDocumentImportProposal,
@@ -1997,14 +2005,16 @@ export class AgentRuntimeDomain {
     return runtimeSession;
   }
 
-  rejectRuntimeAction(input: RuntimeApprovalRejection) {
-    return rejectRuntimeApproval(
+  async rejectRuntimeAction(input: RuntimeApprovalRejection) {
+    const result = await rejectRuntimeApproval(
       this.deps,
       this.runtimeSessions,
       this.pendingRuntimeActions,
       input,
       this.runtimeTurns.values()
     );
+    markRuntimeApprovalResolved(this.runtimeTurns, input.confirmationToken, new Date());
+    return result;
   }
 
   listRuntimeSessions(input: {
@@ -2049,6 +2059,15 @@ export class AgentRuntimeDomain {
     return [...this.runtimeTurns.values()]
       .filter((turn) => turn.sessionId === runtimeSession.id)
       .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+  }
+
+  /** Agent jobs and their undo: docs/agents/agent-jobs.md, logic in agent-jobs.ts. */
+  listAgentJobs(input: AgentJobsInput) {
+    return listAgentJobs(this.deps, this.runtimeTurns, this.runtimeSessions, input);
+  }
+
+  undoAgentJob(input: AgentJobsInput & { turnId: string }) {
+    return undoAgentJob(this.deps, this.runtimeTurns, this.runtimeSessions, input);
   }
 
   createCustomerCatalogueRuntimeTurn(input: {
@@ -2950,7 +2969,7 @@ export class AgentRuntimeDomain {
         businessId: input.businessId,
         actorId: auth.user.id,
         conversationId: input.conversationId ?? null,
-        expiresAt: new Date(now.getTime() + 15 * 60 * 1000).toISOString(),
+        expiresAt: new Date(now.getTime() + runtimeApprovalLifetimeMs).toISOString(),
         intent: parserResult.intent,
         action: plan
       };
@@ -2982,8 +3001,8 @@ export class AgentRuntimeDomain {
         now
       });
     }
-    const toolResult = canExecute
-      ? await executeRuntimeCapability(this.deps, {
+    const executed = canExecute
+      ? await executeRuntimeCapabilityWithReceipt(this.deps, {
           sessionId: input.sessionId,
           businessId: input.businessId,
           ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId }),
@@ -2991,6 +3010,8 @@ export class AgentRuntimeDomain {
           now
         })
       : null;
+    const toolResult = executed?.toolResult ?? null;
+    const receipt = executed?.receipt ?? null;
 
     if (canExecute) {
       appendTelemetry("tool.executed", "completed", plan.toolName, plan.risk, {
@@ -3043,6 +3064,7 @@ export class AgentRuntimeDomain {
           verification
         }),
         toolResult,
+        ...(receipt === null ? {} : { receipt }),
         telemetry,
         runtimeVersion: shopRuntime.version,
         createdAt: startedAt
@@ -3123,6 +3145,7 @@ export class AgentRuntimeDomain {
     }
     // Consume before dispatch, including in-memory mode. A timeout is not proof of no write.
     this.pendingRuntimeActions.delete(input.token);
+    markRuntimeApprovalResolved(this.runtimeTurns, input.token, input.now);
 
     const action: RuntimePlannedAction = {
       ...pending.action,
@@ -3223,6 +3246,7 @@ export class AgentRuntimeDomain {
     }
 
     let toolResult: unknown = null;
+    let receipt: RuntimeActionReceipt | null = null;
     let executionError: Cp2Error | null = null;
     if (verification.ok) {
       if (input.conversationId !== undefined) {
@@ -3237,13 +3261,13 @@ export class AgentRuntimeDomain {
         });
       }
       try {
-        toolResult = await executeRuntimeCapability(this.deps, {
+        ({ toolResult, receipt } = await executeRuntimeCapabilityWithReceipt(this.deps, {
           sessionId: input.authenticatedSessionId,
           businessId: input.businessId,
           ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId }),
           action,
           now: input.now
-        });
+        }));
       } catch (error) {
         executionError =
           error instanceof Cp2Error
@@ -3298,6 +3322,7 @@ export class AgentRuntimeDomain {
               ? `Confirmed and executed ${action.toolName}.`
               : "I could not execute the confirmed action.",
         toolResult,
+        ...(receipt === null ? {} : { receipt }),
         telemetry: input.telemetry,
         runtimeVersion: input.runtimeVersion,
         createdAt: input.now.toISOString()

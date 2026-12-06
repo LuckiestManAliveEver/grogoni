@@ -1,3 +1,4 @@
+import type { RuntimeActionReceipt } from "./agent-jobs.js";
 export * from "./commerce-sources.js";
 import type { PublishedCommerceOffer, CommerceOfferOrderSnapshot } from "./commerce-sources.js";
 import type { SmsDeliveryState } from "./sms-gateway.js";
@@ -26,6 +27,7 @@ export * from "./staff.js";
 export * from "./store-links.js";
 export * from "./whatsapp-link.js";
 export * from "./workload.js";
+export * from "./agent-jobs.js";
 
 import type { ConversationExecutionSummary } from "./daemon-lanes.js";
 import type { OrderSource, WeightStatus, WeightUnresolvedReason } from "./fulfillment.js";
@@ -4699,6 +4701,10 @@ export interface RuntimeTurnSummary {
   model: RuntimeModelTrace | null;
   response: string;
   toolResult: unknown | null;
+  /** What an executed tool changed and how to undo it (agent-jobs.ts); absent when not recorded. */
+  receipt?: RuntimeActionReceipt;
+  /** Set on a needs_confirmation turn once the owner confirmed or rejected it. */
+  approvalResolvedAt?: string;
   telemetry: RuntimeTelemetryEvent[];
   runtimeVersion: number;
   createdAt: string;

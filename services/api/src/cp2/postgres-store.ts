@@ -396,6 +396,7 @@ const mutatingMethodNames = new Set([
   "createRuntimeTurn",
   // Rejecting a WhatsApp-delegated action sends the requester an outcome message and audits it.
   "rejectRuntimeAction",
+  "undoAgentJob",
   "recordVerifiedBusinessTaskExperience",
   "createSalesAgent",
   "createSalesAgentFromPhoneContact",

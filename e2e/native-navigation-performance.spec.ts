@@ -42,6 +42,8 @@ test("primary navigation remains local while data refreshes slowly", async ({ pa
     await workspaceButton.click();
     const hub = page.getByRole("dialog", { name: "Your shop" });
     await expect(hub).toBeVisible();
+    // Registry modules sit under "More tools" (docs/frontend/frontend.md, "Merchant bottom bar").
+    await hub.locator(".shop-hub-more > summary").click();
     await hub.locator(`.shop-hub-tile[data-module-id="${destination.module}"]`).click();
     const duration = await clickToSecondPaint(page, destination.surface);
     timings[destination.dialogTitle] = Math.round(duration * 10) / 10;
@@ -56,6 +58,7 @@ test("primary navigation remains local while data refreshes slowly", async ({ pa
   await menuButton.click();
   await workspaceButton.click();
   await expect(page.getByRole("dialog", { name: "Your shop" })).toBeVisible();
+  await page.locator(".shop-hub-more > summary").click();
   await page.locator('.shop-hub-tile[data-module-id="catalog"]').click();
   const catalogueDuration = await clickToSecondPaint(page, "Open catalogue");
   timings.catalogue = Math.round(catalogueDuration * 10) / 10;

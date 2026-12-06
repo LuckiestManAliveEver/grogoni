@@ -8,6 +8,25 @@ import { surfacesForModule, type ShopHubSurface } from "./shop-hub-surfaces";
 import { ShopHubSkeleton } from "./ShopHubEntryCard";
 import { ShopHubIcon } from "./ShopHubIcon";
 import { createStorefrontUrl, isGrogoniId } from "./grogoniid-and-storefront";
+import { merchantCopy } from "./merchant-copy";
+import "./merchant-shell.css";
+
+/**
+ * Duka's six quick jobs (docs/frontend/frontend.md, "Merchant bottom bar"): the screens a
+ * shopkeeper opens most, as big tiles above the registry-driven modules, which move under "More
+ * tools". Every tile opens an existing surface - nothing here is a new page.
+ */
+export const shopHubQuickJobs: {
+  id: "sell" | "products" | "money" | "people" | "deliveries" | "report";
+  surface: ShopHubSurface;
+}[] = [
+  { id: "sell", surface: { kind: "view", view: "pos", label: "pos" } },
+  { id: "products", surface: { kind: "workspace", view: "catalogue", label: "catalogue" } },
+  { id: "money", surface: { kind: "view", view: "payments", label: "payments" } },
+  { id: "people", surface: { kind: "view", view: "customers", label: "customers" } },
+  { id: "deliveries", surface: { kind: "view", view: "logistics", label: "logistics" } },
+  { id: "report", surface: { kind: "view", view: "reports", label: "reports" } }
+];
 
 export interface ShopHubProps {
   businessId: string;
@@ -21,6 +40,9 @@ export interface ShopHubProps {
 }
 
 type LoadState = "loading" | "ready" | "offline" | "error";
+
+/** Shops whose "More tools" the owner opened; the hub remounts on every visit. */
+const moreToolsOpened = new Set<string>();
 
 /** The chat command that invokes a registry tool - the same # command the composer offers. */
 export function askAgentDraft(toolName: string): string {
@@ -43,6 +65,15 @@ export function ShopHub({
   onAskAgent
 }: ShopHubProps) {
   const copy = shopHubCopy(language);
+  const quick = merchantCopy(language).duka;
+  // "More tools" stays open once opened (for this shop, until reload), so Back from a module or a
+  // workspace view lands on the tile that opened it.
+  const [moreOpen, setMoreOpenState] = useState(() => moreToolsOpened.has(businessId));
+  function setMoreOpen(open: boolean) {
+    if (open) moreToolsOpened.add(businessId);
+    else moreToolsOpened.delete(businessId);
+    setMoreOpenState(open);
+  }
   const path = `/businesses/${businessId}/capabilities`;
   const revision = useApiMutationRevision(`/businesses/${businessId}`);
   const [hub, setHub] = useState<ShopCapabilitiesSummary | null>(null);
@@ -64,6 +95,7 @@ export function ShopHub({
   }, [openModuleId]);
 
   function openModuleView(moduleId: string) {
+    setMoreOpen(true);
     lastOpenedModuleRef.current = moduleId;
     setOpenModuleId(moduleId);
   }
@@ -211,10 +243,32 @@ export function ShopHub({
         ) : null
       ) : (
         <>
+          {hub.categories.length > 0 ? (
+            <section className="shop-hub-quick-section" aria-label={quick.quickJobs}>
+              <h4 className="shop-hub-section-label">{quick.quickJobs}</h4>
+              <div className="shop-hub-quick">
+                {shopHubQuickJobs.map((job, index) => (
+                  <button
+                    type="button"
+                    key={job.id}
+                    className={`shop-hub-quick-tile${index === 0 ? " primary" : ""}`}
+                    data-quick-job={job.id}
+                    onClick={() => openSurface(job.surface)}
+                  >
+                    <strong>{quick[job.id]}</strong>
+                    <small>{quick[`${job.id}Hint`]}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           {hub.needsAttention.length > 0 ? (
             <section className="shop-hub-attention" aria-label={copy.needsAttention}>
-              <h4 className="shop-hub-section-label">{copy.needsAttention}</h4>
-              <ul>
+              <h4 className="shop-hub-section-label">
+                {copy.needsAttention} ({hub.needsAttention.length})
+              </h4>
+              <ol>
                 {hub.needsAttention.map((item) => (
                   <li key={item.moduleId}>
                     <span>{item.reason[language]}</span>
@@ -228,43 +282,54 @@ export function ShopHub({
                     </button>
                   </li>
                 ))}
-              </ul>
+              </ol>
             </section>
           ) : null}
 
           {hub.categories.length === 0 ? <p className="shop-hub-empty">{copy.empty}</p> : null}
 
-          {hub.categories.map((category) => (
-            <section
-              className="shop-hub-section"
-              key={category.id}
-              aria-label={category.label[language]}
+          {hub.categories.length > 0 ? (
+            <details
+              className="shop-hub-more"
+              open={moreOpen}
+              onToggle={(event) => setMoreOpen(event.currentTarget.open)}
             >
-              <h4 className="shop-hub-section-label">{category.label[language]}</h4>
-              <div className="shop-hub-grid">
-                {category.modules.map((module) => (
-                  <button
-                    type="button"
-                    className="shop-hub-tile"
-                    data-module-id={module.id}
-                    key={module.id}
-                    onClick={() => openModuleView(module.id)}
+              <summary>{quick.moreTools}</summary>
+              <div className="shop-hub-more-body">
+                {hub.categories.map((category) => (
+                  <section
+                    className="shop-hub-section"
+                    key={category.id}
+                    aria-label={category.label[language]}
                   >
-                    <span className="shop-hub-tile-icon">
-                      <ShopHubIcon icon={module.icon} />
-                    </span>
-                    <strong>{module.label[language]}</strong>
-                    <small>{module.description[language]}</small>
-                    {module.setup.state === "ready" ? null : (
-                      <span className={`shop-hub-badge ${module.setup.state}`}>
-                        {copy.state[module.setup.state]}
-                      </span>
-                    )}
-                  </button>
+                    <h4 className="shop-hub-section-label">{category.label[language]}</h4>
+                    <div className="shop-hub-grid">
+                      {category.modules.map((module) => (
+                        <button
+                          type="button"
+                          className="shop-hub-tile"
+                          data-module-id={module.id}
+                          key={module.id}
+                          onClick={() => openModuleView(module.id)}
+                        >
+                          <span className="shop-hub-tile-icon">
+                            <ShopHubIcon icon={module.icon} />
+                          </span>
+                          <strong>{module.label[language]}</strong>
+                          <small>{module.description[language]}</small>
+                          {module.setup.state === "ready" ? null : (
+                            <span className={`shop-hub-badge ${module.setup.state}`}>
+                              {copy.state[module.setup.state]}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
-            </section>
-          ))}
+            </details>
+          ) : null}
         </>
       )}
     </section>

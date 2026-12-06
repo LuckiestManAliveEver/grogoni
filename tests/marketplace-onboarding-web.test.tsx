@@ -88,7 +88,8 @@ describe("marketplace onboarding card", () => {
     const api = fakeApi(view({}));
     const { host, click } = await render(api);
     expect(host.textContent).toContain("From Grogoni Shop");
-    await click("I want to buy");
+    // The first-run question's "Buy" answer (its title and hint share one button).
+    await click(/^Buy/u);
     const submit = [...host.querySelectorAll("button")].find((b) => b.textContent === "Continue")!;
     expect(submit.disabled).toBe(true);
     // No business question for a customer.

@@ -493,7 +493,7 @@ test("secondary modules preserve the conversation URL and browser history", asyn
   await page.getByRole("button", { name: "Account and agent settings" }).click();
   const settingsDialog = page.getByRole("dialog", { name: "Account and agent settings" });
   await expect(settingsDialog).toBeVisible();
-  await settingsDialog.locator(".settings-group-title", { hasText: "Agent behavior" }).click();
+  await openSettingsGroup(settingsDialog, "Agent behavior");
   await expect(
     settingsDialog.getByLabel("Open-source agent catalogue", { exact: true })
   ).toBeVisible();
@@ -623,7 +623,7 @@ test("the agent catalogue hides an unavailable agent instead of listing it disab
   await page.goto("/");
   await page.getByRole("button", { name: "Account and agent settings" }).click();
   const settingsDialog = page.getByRole("dialog", { name: "Account and agent settings" });
-  await settingsDialog.locator(".settings-group-title", { hasText: "Agent behavior" }).click();
+  await openSettingsGroup(settingsDialog, "Agent behavior");
   await expect(settingsDialog.getByText("Retail Agent", { exact: true })).toBeVisible();
   await expect(settingsDialog.getByText("Unlicensed Agent", { exact: true })).toHaveCount(0);
 });
@@ -888,7 +888,7 @@ test("the Shop Hub opens at /sell/shop, opens modules as drawers, and closes wit
     "Add your first product so customers can order."
   );
 
-  await dialog.locator('.shop-hub-tile[data-module-id="catalog"]').click();
+  await openShopHubTile(dialog, "catalog");
   const moduleView = dialog.locator('.shop-hub-detail[data-module-id="catalog"]');
   await expect(moduleView).toBeVisible();
   await expect(
@@ -911,7 +911,7 @@ test("Ask the agent pre-fills the chat with the tool's command", async ({ page }
   await page.goto("/sell/shop");
   const dialog = page.getByRole("dialog", { name: "Your shop" });
   await expect(dialog).toBeVisible();
-  await dialog.locator('.shop-hub-tile[data-module-id="payments"]').click();
+  await openShopHubTile(dialog, "payments");
   await page
     .getByRole("region", { name: "Payments" })
     .getByRole("button", { name: "Ask the agent: Record a payment" })
@@ -975,7 +975,7 @@ test("the Business workspace dashboard reflows on a small screen and stays keybo
   );
   await expect(dialog).toBeVisible();
 
-  await dialog.locator('.shop-hub-tile[data-module-id="orders"]').click();
+  await openShopHubTile(dialog, "orders");
   await page
     .getByRole("region", { name: "Orders & sales" })
     .getByRole("button", { name: "Today's dashboard", exact: true })
@@ -1011,7 +1011,7 @@ test("the Business workspace dashboard reflows on a small screen and stays keybo
   await backButton.focus();
   await page.keyboard.press("Enter");
   await expect(dialog.locator('.shop-hub-tile[data-module-id="orders"]')).toBeVisible();
-  await dialog.locator('.shop-hub-tile[data-module-id="orders"]').click();
+  await openShopHubTile(dialog, "orders");
   await page
     .getByRole("region", { name: "Orders & sales" })
     .getByRole("button", { name: "Today's dashboard", exact: true })
@@ -1189,7 +1189,7 @@ test("account deletion requires DELETE, PIN, acknowledgement, and signs out", as
   });
 
   await page.goto("/settings");
-  await page.locator(".settings-group-title", { hasText: "Advanced" }).click();
+  await openSettingsGroup(page, "Advanced");
   await page.getByRole("button", { name: "Delete account", exact: true }).click();
   await page.getByRole("button", { name: "Delete entire account" }).click();
   await page.getByLabel("Type DELETE to confirm").fill("DELETE");
@@ -1221,7 +1221,7 @@ test("shop deletion Continue and Quarantine buttons call the backend", async ({ 
   });
 
   await page.goto("/settings");
-  await page.locator(".settings-group-title", { hasText: "Advanced" }).click();
+  await openSettingsGroup(page, "Advanced");
   await page.getByRole("button", { name: "Delete account", exact: true }).click();
   await page.getByRole("button", { name: "Delete this shop", exact: true }).click();
   await page.getByLabel("Type the shop ID to continue").fill("grogoni.janes-market");
@@ -1508,6 +1508,24 @@ test("reduced-motion and forced-color preferences keep the page operable", async
   await expectNoViewportOverflow(page);
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible();
 });
+
+/**
+ * The merchant shell keeps the registry modules under the Shop Hub's "More tools" and technical
+ * settings under "For developers" (docs/frontend/frontend.md, "Merchant bottom bar"). These open
+ * the wrapper first when it is closed, then the target.
+ */
+async function openShopHubTile(scope: Locator, moduleId: string): Promise<void> {
+  const tile = scope.locator(`.shop-hub-tile[data-module-id="${moduleId}"]`);
+  if (!(await tile.isVisible())) await scope.locator(".shop-hub-more > summary").click();
+  await tile.click();
+}
+
+async function openSettingsGroup(scope: Locator | Page, title: string): Promise<void> {
+  const group = scope.locator(".settings-group-title", { hasText: title });
+  if (!(await group.isVisible()))
+    await scope.locator(".settings-group-title", { hasText: "For developers" }).click();
+  await group.click();
+}
 
 async function openAgentSettings(
   page: Page,
@@ -2166,7 +2184,8 @@ test("home onboarding finishes with role pointers, and marketplace ads link to t
 
   const card = page.getByRole("region", { name: "Getting started on Grogoni" });
   await expect(card).toBeVisible();
-  await card.getByRole("button", { name: "I'm a sales rep" }).click();
+  // The first-run question's "Work at a shop" answer sets the sales representative role.
+  await card.getByRole("button", { name: /^Work at a shop/u }).click();
   const proceed = card.getByRole("button", { name: "Continue" });
   await expect(proceed).toBeDisabled(); // nothing is saved before the terms are accepted
   await card.getByRole("checkbox").check();

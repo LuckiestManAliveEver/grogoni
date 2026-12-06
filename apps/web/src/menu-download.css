@@ -110,9 +110,9 @@
 .keep-screen-awake input {
   accent-color: var(--grogoni-accent);
   flex: none;
-  height: 22px;
+  height: 24px;
   margin: 0;
-  width: 22px;
+  width: 24px;
 }
 
 .keep-screen-awake input:focus-visible {

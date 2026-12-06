@@ -4,6 +4,27 @@ import type { MarketplaceOnboardingView, MarketplaceParticipantRole } from "@gro
 import { getJson, postJson, putJson } from "./api-helpers";
 import { MarketplaceAdsStrip } from "./MarketplaceAdsStrip";
 import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
+import { merchantCopy } from "./merchant-copy";
+import "./merchant-shell.css";
+
+/**
+ * The one first-run question (docs/marketplace/onboarding.md): three picture answers that each set
+ * one participant role. The other roles stay one tap away under "Other ways to use Grogoni".
+ */
+const firstRunAnswers: {
+  role: MarketplaceParticipantRole;
+  title: "buy" | "sell" | "work";
+  icon: string;
+}[] = [
+  { role: "customer", title: "buy", icon: "M3 4h2l2.5 11h11L21 7H6.5M9 19h.01M17 19h.01" },
+  { role: "small_business", title: "sell", icon: "M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6" },
+  {
+    role: "sales_representative",
+    title: "work",
+    icon: "M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M17 8v6M14 11h6"
+  }
+];
+const firstRunRoles = new Set(firstRunAnswers.map((answer) => answer.role));
 
 /** Plain words for each way of taking part (docs/marketplace/onboarding.md). */
 export const participantRoleLabels: Record<MarketplaceParticipantRole, string> = {
@@ -62,6 +83,7 @@ export function MarketplaceOnboardingCard({
   const [dismissed, setDismissed] = useState(false);
   // Role pointers are shown once, right after this person finishes; never on later visits.
   const [justCompleted, setJustCompleted] = useState(false);
+  const firstRun = merchantCopy().firstRun;
 
   useEffect(() => {
     let live = true;
@@ -138,25 +160,68 @@ export function MarketplaceOnboardingCard({
             );
           }}
         >
-          <p>How will you use Grogoni? Choose any that fit.</p>
-          <div className="marketplace-onboarding-roles">
-            {(Object.keys(participantRoleLabels) as MarketplaceParticipantRole[]).map((role) => (
+          <p className="marketplace-onboarding-question">{firstRun.question}</p>
+          <p className="marketplace-onboarding-hint">{firstRun.changeAnytime}</p>
+          <div
+            className="marketplace-onboarding-answers"
+            role="group"
+            aria-label={firstRun.question}
+          >
+            {firstRunAnswers.map((answer) => (
               <button
-                key={role}
+                key={answer.role}
                 type="button"
-                aria-pressed={roles.includes(role)}
+                className="marketplace-onboarding-answer"
+                aria-pressed={roles.includes(answer.role)}
                 onClick={() =>
                   setRoles((current) =>
-                    current.includes(role)
-                      ? current.filter((item) => item !== role)
-                      : [...current, role]
+                    current.includes(answer.role)
+                      ? current.filter((item) => item !== answer.role)
+                      : [...current, answer.role]
                   )
                 }
               >
-                {participantRoleLabels[role]}
+                <svg
+                  viewBox="0 0 24 24"
+                  width="28"
+                  height="28"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path d={answer.icon} />
+                </svg>
+                <span>
+                  <strong>{firstRun[answer.title]}</strong>
+                  <small>{firstRun[`${answer.title}Hint`]}</small>
+                </span>
               </button>
             ))}
           </div>
+          <details className="marketplace-onboarding-more">
+            <summary>{firstRun.otherWays}</summary>
+            <div className="marketplace-onboarding-roles">
+              {(Object.keys(participantRoleLabels) as MarketplaceParticipantRole[])
+                .filter((role) => !firstRunRoles.has(role))
+                .map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    aria-pressed={roles.includes(role)}
+                    onClick={() =>
+                      setRoles((current) =>
+                        current.includes(role)
+                          ? current.filter((item) => item !== role)
+                          : [...current, role]
+                      )
+                    }
+                  >
+                    {participantRoleLabels[role]}
+                  </button>
+                ))}
+            </div>
+          </details>
           {roles.some((role) => shopRoles.has(role)) ? (
             <label>
               What do you sell? (optional)

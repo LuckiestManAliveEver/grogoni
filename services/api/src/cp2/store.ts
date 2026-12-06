@@ -12175,6 +12175,17 @@ export class Cp2Store {
   rejectRuntimeAction(...args: Parameters<AgentRuntimeDomain["rejectRuntimeAction"]>) {
     return this.agentRuntimeDomain.rejectRuntimeAction(...args);
   }
+  listAgentJobs(
+    ...args: Parameters<AgentRuntimeDomain["listAgentJobs"]>
+  ): ReturnType<AgentRuntimeDomain["listAgentJobs"]> {
+    return this.agentRuntimeDomain.listAgentJobs(...args);
+  }
+  undoAgentJob(
+    ...args: Parameters<AgentRuntimeDomain["undoAgentJob"]>
+  ): ReturnType<AgentRuntimeDomain["undoAgentJob"]> {
+    return this.agentRuntimeDomain.undoAgentJob(...args);
+  }
+
   createRuntimeTurn(
     ...args: Parameters<AgentRuntimeDomain["createRuntimeTurn"]>
   ): ReturnType<AgentRuntimeDomain["createRuntimeTurn"]> {

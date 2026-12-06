@@ -169,9 +169,23 @@ if (capabilityDispatcher.includes("requireAuthorizedSession(")) {
 const capabilityCallers = apiFiles.filter(
   (file) => file !== "services/api/src/cp2/domains/agent-runtime/capabilities.ts"
 );
+// runtime-action-receipts.ts wraps the dispatcher to record what a tool changed
+// (docs/agents/agent-jobs.md); its wrapper is itself reachable only from the runtime turn.
+const receiptWrapper = "services/api/src/cp2/domains/agent-runtime/runtime-action-receipts.ts";
 for (const file of capabilityCallers) {
   const contents = await read(file);
-  if (contents.includes("executeRuntimeCapability(") && !file.endsWith("agent-runtime/store.ts")) {
+  if (
+    contents.includes("executeRuntimeCapabilityWithReceipt(") &&
+    file !== receiptWrapper &&
+    !file.endsWith("agent-runtime/store.ts")
+  ) {
+    violations.push(`${file}: business capability execution bypasses the canonical runtime turn`);
+  }
+  if (
+    contents.includes("executeRuntimeCapability(") &&
+    file !== receiptWrapper &&
+    !file.endsWith("agent-runtime/store.ts")
+  ) {
     violations.push(`${file}: business capability execution bypasses the canonical runtime turn`);
   }
 }
@@ -244,7 +258,9 @@ const lineBudgets = new Map([
   // +4 (2026-12-02): HomeMarketplace (onboarding card and ads) replaces the bare strip.
   // +3 (2026-12-05): the thread's screen wake-lock claim; its logic lives in
   // wake-lock/screen-wake-lock.ts (docs/frontend/screen-wake-lock.md).
-  ["apps/web/src/ChatSurface.tsx", 1212],
+  // +42 (2026-12-06): the merchant shell's Leo home and Kazi module props; their logic lives in
+  // SellerToday.tsx and AgentJobsModule.tsx (docs/frontend/frontend.md, "Merchant bottom bar").
+  ["apps/web/src/ChatSurface.tsx", 1254],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).
@@ -275,7 +291,10 @@ const lineBudgets = new Map([
   // +39 (2026-12-02) for standing delegations: rules, validation and audit payload live in
   // standing-delegations.ts; the store keeps the save hook, its audit event and the planner check
   // that must sit beside the existing confirmation gates.
-  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4063],
+  // +24 (2026-12-06) for agent jobs: listing, undo and receipts live in agent-jobs.ts and
+  // runtime-action-receipts.ts; the store keeps two delegates and the receipt at both execution
+  // sites, which must record whatever path runs a tool (docs/agents/agent-jobs.md).
+  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4087],
   ["services/api/src/cp2/domains/agent-runtime/domain-deps.ts", 325],
   ["services/api/src/cp2/domains/agent-runtime/runtime-context.ts", 300],
   ["services/api/src/cp2/domains/agent-runtime/runtime-model-routing.ts", 550],

@@ -163,6 +163,7 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /businesses/:businessId/receipt-ocr/jobs/:ocrJobId/confirm",
   "POST /businesses/:businessId/routes",
   "POST /businesses/:businessId/runtime/approvals/reject",
+  "POST /businesses/:businessId/runtime/jobs/:turnId/undo",
   "POST /businesses/:businessId/runtime/sessions",
   "POST /businesses/:businessId/runtime/tasks",
   "POST /businesses/:businessId/runtime/tasks/:taskId/control",

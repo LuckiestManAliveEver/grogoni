@@ -46,6 +46,7 @@ export const ownerModuleKeys = {
 export const workspaceModuleKeys = {
   ownerWorkspace: "owner-workspace",
   shopHub: "shop-hub",
+  agentJobs: "agent-jobs",
   catalogue: "workspace-catalogue",
   homeMarketplace: "home-marketplace",
   phoneContacts: "phone-contacts",
