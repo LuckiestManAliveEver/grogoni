@@ -116,6 +116,7 @@ import type {
 import type { PublishedCommerceOffer } from "@grogoni/shared-types";
 import {
   listAgentJobs,
+  listTeamAgentJobCounts,
   markRuntimeApprovalResolved,
   runtimeApprovalLifetimeMs,
   undoAgentJob,
@@ -2064,6 +2065,10 @@ export class AgentRuntimeDomain {
   /** Agent jobs and their undo: docs/agents/agent-jobs.md, logic in agent-jobs.ts. */
   listAgentJobs(input: AgentJobsInput) {
     return listAgentJobs(this.deps, this.runtimeTurns, this.runtimeSessions, input);
+  }
+
+  listTeamAgentJobCounts(input: AgentJobsInput) {
+    return listTeamAgentJobCounts(this.deps, this.runtimeTurns, this.runtimeSessions, input);
   }
 
   undoAgentJob(input: AgentJobsInput & { turnId: string }) {
