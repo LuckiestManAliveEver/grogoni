@@ -9916,3 +9916,61 @@ body {
   font-size: 1.4em;
   letter-spacing: 0.15em;
 }
+
+/* Nunua home (BuyerHome.tsx) and "your usual" on a shop page (docs/commerce/buyer-home.md). */
+.buyer-home {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+.buyer-home article {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border, var(--gc-000000-a12));
+  border-radius: 14px;
+}
+.buyer-home h3,
+.buyer-home p {
+  margin: 0;
+}
+.buyer-home ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.buyer-home li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.buyer-home li[data-available="false"] {
+  color: var(--text-muted, inherit);
+  text-decoration: line-through;
+}
+.buyer-shops a {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+.buyer-home-empty {
+  color: var(--text-muted, inherit);
+}
+.storefront-usual {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+.storefront-usual div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.storefront-usual button {
+  min-height: 40px;
+  border-radius: 999px;
+}

@@ -45,7 +45,7 @@ export function useBuyCartState(deps: UseBuyCartStateDeps) {
     return feed === undefined ? search() : feed;
   }
 
-  function handleAddToCart(result: BuyResultSummary) {
+  function handleAddToCart(result: BuyResultSummary, quantity = 1) {
     setBuyCart((items) => [
       ...items,
       {
@@ -55,7 +55,7 @@ export function useBuyCartState(deps: UseBuyCartStateDeps) {
         sourceLabel: result.sourceLabel,
         title: result.title,
         price: result.price,
-        quantity: 1,
+        quantity: Math.max(1, Math.round(quantity)),
         agentId: result.agentId,
         productId: result.productId,
         statusBroadcastId: result.statusBroadcastId,

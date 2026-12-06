@@ -1486,6 +1486,8 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "GET", path: "/buy/search", websocket: false },
   { method: "HEAD", path: "/buy/search", websocket: false },
   { method: "POST", path: "/buy/checkout", websocket: false },
+  { method: "GET", path: "/buy/home", websocket: false },
+  { method: "HEAD", path: "/buy/home", websocket: false },
   { method: "GET", path: "/buy/checkouts/:unifiedCheckoutId", websocket: false },
   { method: "HEAD", path: "/buy/checkouts/:unifiedCheckoutId", websocket: false },
   { method: "GET", path: "/businesses/:businessId/offline-cache", websocket: false },
