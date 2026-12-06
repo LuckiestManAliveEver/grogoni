@@ -294,7 +294,9 @@ const lineBudgets = new Map([
   // +24 (2026-12-06) for agent jobs: listing, undo and receipts live in agent-jobs.ts and
   // runtime-action-receipts.ts; the store keeps two delegates and the receipt at both execution
   // sites, which must record whatever path runs a tool (docs/agents/agent-jobs.md).
-  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4087],
+  // +5 (2026-12-06) for team work totals: counting lives in agent-jobs.ts; the store keeps one
+  // delegate and its import.
+  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4092],
   ["services/api/src/cp2/domains/agent-runtime/domain-deps.ts", 325],
   ["services/api/src/cp2/domains/agent-runtime/runtime-context.ts", 300],
   ["services/api/src/cp2/domains/agent-runtime/runtime-model-routing.ts", 550],
