@@ -80,6 +80,12 @@ describe("agent jobs API", () => {
     );
     // Newest first; product.create and product.stock_adjust are both jobs.
     expect(jobs.map((job) => job.toolName)).toEqual(["product.stock_adjust", "product.create"]);
+    const team = await getJson<{ team: { done: number; blocked: number } }>(
+      app,
+      `/businesses/${businessId}/runtime/jobs?scope=team`,
+      sessionCookie
+    );
+    expect(team.team).toEqual({ done: 2, blocked: 0 });
     const stockJob = jobs[0]!;
     expect(stockJob).toMatchObject({
       state: "done",

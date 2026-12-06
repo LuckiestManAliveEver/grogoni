@@ -266,6 +266,41 @@ describe("merchant shell", () => {
     });
   });
 
+  it("shows the team summary to owners but does not request it for cashiers", async () => {
+    fetchFreshJson.mockImplementation(async (path: string) =>
+      path.includes("scope=team") ? { team: { done: 3, blocked: 1 } } : { jobs: [] }
+    );
+    await act(async () =>
+      root.render(
+        <AgentJobsPanel
+          business={business}
+          agent={defaultAgentSettings}
+          onAgentChange={vi.fn()}
+          onOpenConversation={vi.fn()}
+          language="en"
+        />
+      )
+    );
+    expect(host.textContent).toContain("3 completed · 1 could not finish");
+    fetchFreshJson.mockClear();
+    const cashier = { ...business, role: "cashier" };
+    await act(async () =>
+      root.render(
+        <AgentJobsPanel
+          business={cashier}
+          agent={defaultAgentSettings}
+          onAgentChange={vi.fn()}
+          onOpenConversation={vi.fn()}
+          language="en"
+        />
+      )
+    );
+    expect(host.textContent).not.toContain("Recent team work");
+    expect(fetchFreshJson.mock.calls.some(([path]) => String(path).includes("scope=team"))).toBe(
+      false
+    );
+  });
+
   it("refreshes active work on task updates and opens its conversation", async () => {
     fetchFreshJson.mockResolvedValue({ jobs: [] });
     apiCloudFetch.mockResolvedValue({

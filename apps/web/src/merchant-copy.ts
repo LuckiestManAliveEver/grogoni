@@ -43,6 +43,10 @@ const en = {
     done: "Done today",
     blocked: "Could not finish",
     earlier: "Earlier work",
+    teamTitle: "Recent team work",
+    teamUnavailable: "Team work could not load.",
+    teamCounts: (done: number, blocked: number) =>
+      `${done} completed · ${blocked} could not finish (up to 50 recent jobs per person)`,
     workingUnavailable: "Working jobs could not load. Try again.",
     allow: "Allow",
     refuse: "Refuse",
@@ -206,6 +210,10 @@ const sw: typeof en = {
     done: "Imekamilika leo",
     blocked: "Haikukamilika",
     earlier: "Kazi za awali",
+    teamTitle: "Kazi za timu za hivi karibuni",
+    teamUnavailable: "Kazi za timu hazikuweza kupakia.",
+    teamCounts: (done: number, blocked: number) =>
+      `${done} zimekamilika · ${blocked} hazikukamilika (hadi kazi 50 za hivi karibuni kwa kila mtu)`,
     workingUnavailable: "Kazi zinazoendelea hazikuweza kupakia. Jaribu tena.",
     allow: "Ruhusu",
     refuse: "Kataa",

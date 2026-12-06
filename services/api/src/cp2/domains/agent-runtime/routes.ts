@@ -1001,13 +1001,24 @@ export function registerAgentRuntimeRoutes(app: FastifyInstance, store: Cp2Store
   app.get(
     "/businesses/:businessId/runtime/jobs",
     async (
-      request: FastifyRequest<{ Params: BusinessParams; Querystring: { limit?: string } }>,
+      request: FastifyRequest<{
+        Params: BusinessParams;
+        Querystring: { limit?: string; scope?: string };
+      }>,
       reply
     ) => {
       try {
         const limit =
           request.query.limit === undefined ? undefined : Number.parseInt(request.query.limit, 10);
+        const team =
+          request.query.scope === "team"
+            ? store.listTeamAgentJobCounts({
+                sessionId: readSessionCookie(request.headers.cookie),
+                businessId: request.params.businessId
+              })
+            : undefined;
         return {
+          ...(team === undefined ? {} : { team }),
           jobs: store.listAgentJobs({
             sessionId: readSessionCookie(request.headers.cookie),
             businessId: request.params.businessId,

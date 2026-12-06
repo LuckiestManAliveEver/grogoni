@@ -125,6 +125,47 @@ export function listAgentJobs(
   });
 }
 
+/** Aggregate recent team work without exposing another member's chat or approval token. */
+export function listTeamAgentJobCounts(
+  deps: AgentRuntimeDomainDeps,
+  turns: Map<string, RuntimeTurnSummary>,
+  sessions: Map<string, RuntimeSessionSummary>,
+  input: AgentJobsInput
+): { done: number; blocked: number } {
+  const now = input.now ?? new Date();
+  const actor = deps.requireAuthorizedSession(
+    input.sessionId,
+    input.businessId,
+    "business:read",
+    now
+  );
+  const membership = deps.requireMembership(input.businessId, actor.user.id);
+  if (membership.role !== "owner" && membership.role !== "manager") {
+    throw new Cp2Error(
+      403,
+      "agent_team_jobs_forbidden",
+      "Only owners and managers can view team work."
+    );
+  }
+  const users = new Set(
+    [...sessions.values()]
+      .filter((session) => session.businessId === input.businessId)
+      .map((session) => session.userId)
+  );
+  const counts = { done: 0, blocked: 0 };
+  for (const userId of users) {
+    for (const job of listAgentJobsForUser(turns.values(), sessions.values(), {
+      businessId: input.businessId,
+      userId,
+      now
+    })) {
+      if (job.state === "done") counts.done++;
+      if (job.state === "blocked") counts.blocked++;
+    }
+  }
+  return counts;
+}
+
 /** POST /runtime/jobs/:turnId/undo for the signed-in member. */
 export function undoAgentJob(
   deps: AgentRuntimeDomainDeps,

@@ -22,6 +22,7 @@ import {
   withInstructionPolicy
 } from "./agent-policy-save";
 import { getErrorMessage } from "./chat-message-plumbing";
+import { fetchFreshJson } from "./api-helpers";
 import { daemonTaskUpdatedEvent } from "./daemon-chat";
 import type { ActiveBusiness, AgentSettings } from "./grogoni-application-shared";
 import { merchantCopy, merchantLanguage, type MerchantLanguage } from "./merchant-copy";
@@ -183,6 +184,9 @@ export function AgentJobsPanel({
         </div>
       ) : null}
       {nothing ? <p className="merchant-note">{copy.kazi.empty}</p> : null}
+      {business.role === "owner" || business.role === "manager" ? (
+        <TeamWorkSummary businessId={business.id} language={language} />
+      ) : null}
       {workingUnavailable ? (
         <div className="merchant-note" role="status">
           <p>{copy.kazi.workingUnavailable}</p>
@@ -320,6 +324,52 @@ export function AgentJobsPanel({
       >
         <span aria-hidden="true">+</span> {copy.kazi.addHelper}
       </button>
+    </section>
+  );
+}
+
+function TeamWorkSummary({
+  businessId,
+  language
+}: {
+  businessId: string;
+  language: MerchantLanguage;
+}) {
+  const copy = merchantCopy(language);
+  const [team, setTeam] = useState<{ done: number; blocked: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    async function refresh() {
+      try {
+        const result = await fetchFreshJson<{ team: { done: number; blocked: number } }>(
+          `/businesses/${encodeURIComponent(businessId)}/runtime/jobs?scope=team`
+        );
+        if (alive && result.team) {
+          setTeam(result.team);
+          setFailed(false);
+        }
+      } catch {
+        if (alive) setFailed(true);
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), pollMs);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [businessId]);
+  return (
+    <section aria-label={copy.kazi.teamTitle}>
+      <h4>{copy.kazi.teamTitle}</h4>
+      {failed ? (
+        <p role="status">{copy.kazi.teamUnavailable}</p>
+      ) : team ? (
+        <p>{copy.kazi.teamCounts(team.done, team.blocked)}</p>
+      ) : (
+        <p>{copy.kazi.loading}</p>
+      )}
     </section>
   );
 }

@@ -12180,6 +12180,12 @@ export class Cp2Store {
   ): ReturnType<AgentRuntimeDomain["listAgentJobs"]> {
     return this.agentRuntimeDomain.listAgentJobs(...args);
   }
+
+  listTeamAgentJobCounts(
+    ...args: Parameters<AgentRuntimeDomain["listTeamAgentJobCounts"]>
+  ): ReturnType<AgentRuntimeDomain["listTeamAgentJobCounts"]> {
+    return this.agentRuntimeDomain.listTeamAgentJobCounts(...args);
+  }
   undoAgentJob(
     ...args: Parameters<AgentRuntimeDomain["undoAgentJob"]>
   ): ReturnType<AgentRuntimeDomain["undoAgentJob"]> {
