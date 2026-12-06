@@ -263,7 +263,9 @@ const lineBudgets = new Map([
   // +1 (2026-12-06): Leo's briefing needs the shop id (SellerToday businessId).
   // +9 (2026-12-06): the helper's draft in a customer chat; its logic lives in
   // HelperSuggestion.tsx and order-suggestion.ts.
-  ["apps/web/src/ChatSurface.tsx", 1264],
+  // +4 (2026-12-06): the buyer's order card in a shop chat; both cards are chosen in
+  // ChatOrderSuggestion.tsx and the buyer's logic lives in CustomerOrderCard.tsx.
+  ["apps/web/src/ChatSurface.tsx", 1268],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).

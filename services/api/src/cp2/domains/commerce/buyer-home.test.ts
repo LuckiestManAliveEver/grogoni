@@ -146,6 +146,14 @@ describe("buyer home", () => {
         sellingPrice: 150
       });
 
+      // A buyer's shop chat knows the shop by its business id; the public storefront answers to it.
+      const byId = await app.inject({ method: "GET", url: `/public/storefronts/${businessId}` });
+      expect(byId.statusCode, byId.body).toBe(200);
+      expect(byId.json()).toMatchObject({ businessName: "Duka Home" });
+      expect(
+        (await app.inject({ method: "GET", url: "/public/storefronts/no-such-shop" })).statusCode
+      ).toBe(404);
+
       expect((await call("GET", "/buy/home", buyer)).json()).toEqual({
         lastBasket: null,
         shops: [],

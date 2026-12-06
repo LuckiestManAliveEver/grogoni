@@ -1217,3 +1217,18 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
   min-height: 44px;
   width: 100%;
 }
+
+/* The buyer's order card in a shop chat (CustomerOrderCard.tsx). */
+.customer-order-card li[data-available="false"] > span:first-child {
+  color: var(--text-muted, inherit);
+  text-decoration: line-through;
+}
+.customer-order-gone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.customer-order-card > button:not(.helper-suggestion-dismiss) {
+  min-height: 44px;
+}

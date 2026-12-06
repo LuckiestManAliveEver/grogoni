@@ -53,7 +53,7 @@ import { AgentTitleRow } from "./AgentTitleRow";
 import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
 import { SellerToday } from "./SellerToday";
-import { HelperSuggestion } from "./HelperSuggestion";
+import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
 export type { ChatSurfaceProps } from "./chat-surface-contracts";
 const ShopHub = lazy(() =>
@@ -1196,14 +1196,18 @@ export function ChatSurface({
           />
         ) : null}
         <VoiceCallSlot voice={conversationVoice} agentName={threadAgentName}>
-          {sellerHome && isHumanConversation && businessId !== null ? (
-            <HelperSuggestion
-              businessId={businessId}
-              products={products}
-              messages={visibleMessages}
-              onUseReply={composer.updateLiveDraft}
-            />
-          ) : null}
+          <ChatOrderSuggestion
+            {...{
+              sellerHome,
+              isHumanConversation,
+              businessId,
+              threadShopId,
+              products,
+              onAddToCart
+            }}
+            messages={visibleMessages}
+            onUseReply={composer.updateLiveDraft}
+          />
           <ChatComposer
             onAddParticipants={() =>
               isAuthenticated ? setParticipantsOpen(true) : onRequireSignIn()

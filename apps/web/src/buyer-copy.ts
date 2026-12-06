@@ -23,6 +23,35 @@ const en = {
     oweLine: (shop: string, invoice: string) => `${shop} · ${invoice}`,
     nothing: "Your shops and last basket appear here after your first order."
   },
+  order: {
+    title: (shop: string) => `Order this from ${shop}?`,
+    less: (name: string) => `One less ${name}`,
+    more: (name: string) => `One more ${name}`,
+    gone: "out of stock",
+    noPrice: "price to confirm",
+    instead: (name: string) => `Take ${name} instead`,
+    total: "Total",
+    add: "Add to basket",
+    added: "In your basket. Pay when you are ready.",
+    dismiss: "Hide",
+    listen: "Turn my voice note into an order",
+    listening: "Listening…",
+    voiceFailed: "The voice note could not be turned into text."
+  },
+  basket: {
+    title: "Basket",
+    count: (items: number, shops: number) =>
+      `${items === 1 ? "1 item" : `${items} items`} from ${shops === 1 ? "1 shop" : `${shops} shops`}`,
+    contacts: "From your contacts",
+    eachShop: "Each shop gets its own order and delivers it.",
+    subtotal: "Subtotal",
+    total: "Total",
+    knownTotal: "Known total",
+    priceLater: "Price on request",
+    remove: (name: string) => `Remove ${name} from the basket`,
+    checkout: "Send the orders",
+    checkingOut: "Sending…"
+  },
   usual: {
     title: "Your usual here",
     add: (name: string) => `Add ${name}`
@@ -47,6 +76,35 @@ const sw: typeof en = {
     owe: "Unadaiwa",
     oweLine: (shop: string, invoice: string) => `${shop} · ${invoice}`,
     nothing: "Maduka yako na kikapu chako cha mwisho vitaonekana hapa baada ya oda yako ya kwanza."
+  },
+  order: {
+    title: (shop: string) => `Agiza hii kutoka ${shop}?`,
+    less: (name: string) => `Punguza ${name} moja`,
+    more: (name: string) => `Ongeza ${name} moja`,
+    gone: "imeisha",
+    noPrice: "bei bado",
+    instead: (name: string) => `Chukua ${name} badala yake`,
+    total: "Jumla",
+    add: "Weka kikapuni",
+    added: "Iko kikapuni. Lipa ukiwa tayari.",
+    dismiss: "Ficha",
+    listen: "Geuza sauti yangu kuwa oda",
+    listening: "Inasikiliza…",
+    voiceFailed: "Sauti haikuweza kugeuzwa kuwa maandishi."
+  },
+  basket: {
+    title: "Kikapu",
+    count: (items: number, shops: number) =>
+      `${items === 1 ? "Bidhaa 1" : `Bidhaa ${items}`} kutoka ${shops === 1 ? "duka 1" : `maduka ${shops}`}`,
+    contacts: "Kutoka kwa watu wako",
+    eachShop: "Kila duka linapata oda yake na kuileta.",
+    subtotal: "Jumla ndogo",
+    total: "Jumla",
+    knownTotal: "Jumla inayojulikana",
+    priceLater: "Bei utaambiwa",
+    remove: (name: string) => `Ondoa ${name} kikapuni`,
+    checkout: "Tuma oda",
+    checkingOut: "Inatuma…"
   },
   usual: {
     title: "Unachochukua kawaida hapa",
