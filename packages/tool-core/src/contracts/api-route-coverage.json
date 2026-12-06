@@ -61,6 +61,10 @@
       "status": "exempt",
       "reason": "Approving corrections to the agent's own model template; self-modification."
     },
+    "credit-requests": {
+      "status": "gap",
+      "reason": "Pay-later requests and the owner's decision. Deciding is a payment-adjacent action the owner keeps (payments are never delegated); recording a request should become a helper tool."
+    },
     "customer-debts": {
       "status": "tool",
       "tools": ["payments.debtors"]

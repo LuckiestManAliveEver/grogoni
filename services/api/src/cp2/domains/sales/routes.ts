@@ -366,6 +366,86 @@ export function registerSalesRoutes(app: FastifyInstance, store: Cp2Store): void
     }
   );
 
+  app.get(
+    "/businesses/:businessId/customers/:customerId/profile",
+    async (request: FastifyRequest<{ Params: CustomerParams }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.getCustomerProfile({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          customerId: request.params.customerId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.get(
+    "/businesses/:businessId/credit-requests",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams; Querystring: { status?: string } }>,
+      reply
+    ) => {
+      try {
+        const status = request.query.status;
+        if (
+          status !== undefined &&
+          status !== "pending" &&
+          status !== "approved" &&
+          status !== "declined"
+        )
+          throw new Cp2Error(400, "credit_status_invalid", "Unknown pay-later status.");
+        reply.header("cache-control", "no-store");
+        return store.listCreditRequests({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          ...(status === undefined ? {} : { status })
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/businesses/:businessId/credit-requests",
+    async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {
+      try {
+        return store.createCreditRequest({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          body: parseRequestBody(request.body)
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/businesses/:businessId/credit-requests/:requestId/decision",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams & { requestId: string }; Body: unknown }>,
+      reply
+    ) => {
+      try {
+        const decision = parseString(parseRequestBody(request.body).decision, "decision");
+        if (decision !== "approve" && decision !== "decline")
+          throw new Cp2Error(400, "credit_decision_invalid", "Choose approve or decline.");
+        return store.decideCreditRequest({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          requestId: parseString(request.params.requestId, "requestId"),
+          decision
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.patch(
     "/businesses/:businessId/customers/:customerId",
     async (request: FastifyRequest<{ Params: CustomerParams; Body: ContactRecordBody }>, reply) => {

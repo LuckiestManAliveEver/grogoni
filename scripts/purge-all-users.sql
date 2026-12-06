@@ -122,6 +122,7 @@ INSERT INTO purge_table_plan (table_name, classification, delete_order, reason) 
   ('cp2_receipt_ocr_jobs', 'DELETE', 11, 'Normalized OCR jobs'),
   ('cp2_invoices', 'DELETE', 11, 'Normalized invoice records'),
   ('cp2_payments', 'DELETE', 11, 'Normalized payment records'),
+  ('cp2_credit_requests', 'DELETE', 11, 'Business-scoped pay-later requests'),
   ('cp2_logistics', 'DELETE', 11, 'Business logistics records'),
   ('cp2_data_exports', 'DELETE', 11, 'Account/business export records'),
   ('cp2_account_deletion_requests', 'DELETE', 11, 'Account deletion requests'),

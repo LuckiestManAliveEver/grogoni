@@ -1,4 +1,6 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+
+import { getUserFacingErrorMessage } from "./user-facing-error";
 
 import type { InvoiceSummary, ProductSummary } from "./grogoni-application-shared";
 import { formatMoney } from "./formatters";
@@ -15,6 +17,7 @@ import {
   revenueToday
 } from "./merchant-workspace-dashboard";
 import { briefingHasNews, useMerchantBriefing } from "./merchant-briefing";
+import { creditRecordLine, creditTitle, usePendingCreditRequests } from "./credit-requests";
 import "./merchant-shell.css";
 
 export interface SellerTodayProps {
@@ -59,6 +62,8 @@ export function SellerToday({
 }: SellerTodayProps) {
   const copy = merchantCopy(language);
   const briefing = useMerchantBriefing(businessId);
+  const credit = usePendingCreditRequests(businessId);
+  const [creditError, setCreditError] = useState("");
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const drafts = pendingOrderCount(invoices);
   const runningOut = products.filter(
@@ -151,8 +156,47 @@ export function SellerToday({
 
       <section className="seller-today-waiting" aria-label={copy.leo.waitingForYou(waiting.length)}>
         <h2>
-          {waiting.length === 0 ? copy.leo.nothingWaiting : copy.leo.waitingForYou(waiting.length)}
+          {waiting.length + credit.requests.length === 0
+            ? copy.leo.nothingWaiting
+            : copy.leo.waitingForYou(waiting.length + credit.requests.length)}
         </h2>
+        {credit.requests.slice(0, 3).map((request) => (
+          <div key={request.id} className="seller-today-item ask seller-today-credit">
+            <span className="seller-today-item-text">
+              <strong>{creditTitle(request, copy.credit)}</strong>
+              <small>{creditRecordLine(request.record, copy.credit)}</small>
+            </span>
+            <span className="seller-today-credit-actions">
+              <button
+                type="button"
+                className="primary"
+                onClick={() =>
+                  void credit
+                    .decide(request.id, "approve")
+                    .catch((error) => setCreditError(getUserFacingErrorMessage(error)))
+                }
+              >
+                {copy.credit.allow}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void credit
+                    .decide(request.id, "decline")
+                    .catch((error) => setCreditError(getUserFacingErrorMessage(error)))
+                }
+              >
+                {copy.credit.decline}
+              </button>
+            </span>
+          </div>
+        ))}
+        {credit.lastDecision !== null || creditError ? (
+          <p className="seller-today-notice" role="status">
+            {creditError ||
+              (credit.lastDecision === "approve" ? copy.credit.allowed : copy.credit.declined)}
+          </p>
+        ) : null}
         {waiting.map((item) => (
           <button
             key={item.key}

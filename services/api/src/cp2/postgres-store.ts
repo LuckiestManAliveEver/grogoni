@@ -178,6 +178,8 @@ export const normalizedCollections: NormalizedCollection[] = [
   // 140_whatsapp_linked_owner_states.sql. Written by the connector host (state events) and by
   // any API host serving the owner's account view (owner-change cleanup).
   { key: "whatsappLinkedOwnerStates", tableName: "cp2_whatsapp_linked_owner_states" },
+  // 149_credit_requests.sql. Pay-later requests (domains/sales/credit.ts).
+  { key: "creditRequests", tableName: "cp2_credit_requests" },
   // 141_whatsapp_linked_device_outbox.sql. Written by any API host (a send or read for a
   // phone-hosted session); claimed and settled by the owner's phone through the same hosts.
   { key: "whatsappLinkedDeviceOutbox", tableName: "cp2_whatsapp_linked_device_outbox" },
@@ -273,6 +275,14 @@ const mutatingMethodNames = new Set([
   "setLinkedReadReceipts",
   "revokeLinkedWhatsAppDeviceChat",
   "recordLinkedWhatsAppDeviceState",
+  // OpenClaw relay (messaging/whatsapp-linked/gateway-host.ts).
+  "requestLinkedWhatsAppGatewayLink",
+  "requestLinkedWhatsAppGatewayLogout",
+  "recordLinkedWhatsAppGatewayQr",
+  "clearLinkedWhatsAppGatewayLogout",
+  // Pay later (domains/sales/credit.ts).
+  "createCreditRequest",
+  "decideCreditRequest",
   "pullLinkedWhatsAppDeviceOutbox",
   "acknowledgeLinkedWhatsAppDeviceOutbox",
   "executeSourceCommerce",
@@ -5520,6 +5530,7 @@ function emptySnapshot(): Cp2Snapshot {
     dataExports: [],
     whatsappLinkedDelegationResults: [],
     whatsappLinkedOwnerStates: [],
+    creditRequests: [],
     whatsappLinkedDeviceOutbox: [],
     accountDeletionRequests: [],
     accountDeletionProofs: [],

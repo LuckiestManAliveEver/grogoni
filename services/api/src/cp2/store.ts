@@ -1,6 +1,11 @@
 import type { VoiceTranscriber } from "./voice/voice-speech.js";
 import { briefingSince, buildMerchantBriefing } from "./domains/sales/briefing.js";
 import {
+  customerProfile,
+  isCreditRequestRecord,
+  parseCreditRequestInput
+} from "./domains/sales/credit.js";
+import {
   deferLinkedDelegationResult,
   isLinkedDelegationResultEntry,
   linkedAutomatedAdmission,
@@ -401,6 +406,8 @@ import type {
   OfflineCacheSnapshot,
   PaymentSummary,
   MerchantBriefing,
+  CreditRequestSummary,
+  CustomerProfileSummary,
   ProductFieldSchemaSummary,
   ProductSummary,
   ProductPurchasePriceSummary,
@@ -957,6 +964,8 @@ export interface Cp2Snapshot
   whatsappLinkedDelegationResults?: LinkedDelegationResultEntry[];
   /** WhatsApp Linked Devices owner state and owner-change notice (owner-transfer.ts). */
   whatsappLinkedOwnerStates?: LinkedOwnerStateRecord[];
+  /** Pay-later requests (domains/sales/credit.ts, migration 149). */
+  creditRequests?: CreditRequestSummary[];
   /** WhatsApp Linked Devices outbox for phone-hosted sessions (device-outbox.ts). */
   whatsappLinkedDeviceOutbox?: LinkedDeviceOutboxEntry[];
   accountDeletionRequests: AccountDeletionRequestSummary[];
@@ -2819,6 +2828,7 @@ export class Cp2Store {
   private linkedInboundQuota: LinkedInboundQuota = linkedInboundQuotaFromEnvironment();
   // WhatsApp Linked Devices: one owner-state record per business (owner-transfer.ts).
   private readonly linkedOwnerStates = new Map<string, LinkedOwnerStateRecord>();
+  private readonly creditRequests = new Map<string, CreditRequestSummary>();
   // WhatsApp read receipts waiting for the connector host, keyed by canonical message id. Never
   // persisted: delivery is at most once (read-receipts.ts).
   private readonly linkedReadReceipts = new Map<string, LinkedReadReceiptEntry>();
@@ -10542,6 +10552,207 @@ export class Cp2Store {
     });
     return { ...result, logistics };
   }
+  // ---- Pay later (mkopo) and the customer page (domains/sales/credit.ts) ----
+
+  /** Payments this caller may read; a role without payment access sees none. */
+  private readablePayments(sessionId: string | null, businessId: string, now: Date) {
+    try {
+      return this.salesDomain.listPayments({ sessionId, businessId, now });
+    } catch (error) {
+      if (error instanceof Cp2Error && error.statusCode === 403) return [];
+      throw error;
+    }
+  }
+
+  /** A shop records a pay-later request itself (the owner, or its helper on the owner's behalf). */
+  createCreditRequest(input: {
+    sessionId: string | null;
+    businessId: string;
+    body: Record<string, unknown>;
+    requestedBy?: "owner" | "helper";
+    now?: Date;
+  }): CreditRequestSummary {
+    const now = input.now ?? new Date();
+    const actor = this.requireAuthorizedActor(
+      input.sessionId,
+      input.businessId,
+      "payment:write",
+      now
+    );
+    const parsed = parseCreditRequestInput(input.body, now);
+    return this.storeCreditRequest({
+      businessId: input.businessId,
+      ...parsed,
+      buyerAccountId: null,
+      requestedBy: input.requestedBy ?? "owner",
+      actorUserId: actor.user.id,
+      now
+    });
+  }
+
+  private storeCreditRequest(input: {
+    businessId: string;
+    amount: number;
+    dueAt: string;
+    note: string | null;
+    customerId: string | null;
+    invoiceId: string | null;
+    buyerAccountId: string | null;
+    requestedBy: CreditRequestSummary["requestedBy"];
+    actorUserId: string | null;
+    now: Date;
+  }): CreditRequestSummary {
+    const customer = input.customerId
+      ? this.salesDomain.customersMap.get(input.customerId)
+      : undefined;
+    if (input.customerId && customer?.businessId !== input.businessId)
+      throw new Cp2Error(404, "customer_not_found", "Customer not found.");
+    const invoice = input.invoiceId ? this.salesDomain.invoicesMap.get(input.invoiceId) : undefined;
+    if (input.invoiceId && invoice?.businessId !== input.businessId)
+      throw new Cp2Error(404, "invoice_not_found", "Order not found.");
+    const customerId = customer?.id ?? invoice?.customerId ?? null;
+    const at = input.now.toISOString();
+    const request: CreditRequestSummary = {
+      id: randomUUID(),
+      businessId: input.businessId,
+      customerId,
+      customerName:
+        customer?.name ??
+        (customerId ? (this.salesDomain.customersMap.get(customerId)?.name ?? null) : null) ??
+        invoice?.customerName ??
+        null,
+      invoiceId: invoice?.id ?? null,
+      buyerAccountId: input.buyerAccountId,
+      amount: input.amount,
+      dueAt: input.dueAt,
+      status: "pending",
+      requestedBy: input.requestedBy,
+      note: input.note,
+      decidedAt: null,
+      decidedByUserId: null,
+      createdAt: at,
+      updatedAt: at
+    };
+    this.creditRequests.set(request.id, request);
+    this.recordAuditEvent({
+      type: "credit_request.created",
+      aggregateType: "credit_request",
+      aggregateId: request.id,
+      actorId: input.actorUserId ?? input.buyerAccountId ?? "system",
+      occurredAt: at,
+      payload: {
+        businessId: request.businessId,
+        customerId: request.customerId,
+        invoiceId: request.invoiceId,
+        amount: request.amount,
+        dueAt: request.dueAt,
+        requestedBy: request.requestedBy
+      }
+    });
+    return { ...request };
+  }
+
+  listCreditRequests(input: {
+    sessionId: string | null;
+    businessId: string;
+    status?: CreditRequestSummary["status"];
+    now?: Date;
+  }): Array<CreditRequestSummary & { record: CustomerProfileSummary["credit"] | null }> {
+    const now = input.now ?? new Date();
+    this.requireAuthorizedActor(input.sessionId, input.businessId, "payment:read", now);
+    const payments = this.salesDomain.listPayments({
+      sessionId: input.sessionId,
+      businessId: input.businessId,
+      now
+    });
+    const invoices = this.salesDomain.invoicesForBusiness(input.businessId);
+    const all = [...this.creditRequests.values()].filter(
+      (request) => request.businessId === input.businessId
+    );
+    return all
+      .filter((request) => input.status === undefined || request.status === input.status)
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      .slice(0, 100)
+      .map((request) => {
+        const customer = request.customerId
+          ? this.salesDomain.customersMap.get(request.customerId)
+          : undefined;
+        return {
+          ...request,
+          // How this customer handled pay-later before: what the owner decides on.
+          record: customer
+            ? customerProfile({
+                customer,
+                invoices,
+                payments,
+                requests: all.filter((other) => other.id !== request.id),
+                now
+              }).credit
+            : null
+        };
+      });
+  }
+
+  decideCreditRequest(input: {
+    sessionId: string | null;
+    businessId: string;
+    requestId: string;
+    decision: "approve" | "decline";
+    now?: Date;
+  }): CreditRequestSummary {
+    const now = input.now ?? new Date();
+    const actor = this.requireAuthorizedActor(
+      input.sessionId,
+      input.businessId,
+      "payment:write",
+      now
+    );
+    const request = this.creditRequests.get(input.requestId);
+    if (!request || request.businessId !== input.businessId)
+      throw new Cp2Error(404, "credit_request_not_found", "Pay-later request not found.");
+    if (request.status !== "pending")
+      throw new Cp2Error(409, "credit_request_decided", "This request was already decided.");
+    const decided: CreditRequestSummary = {
+      ...request,
+      status: input.decision === "approve" ? "approved" : "declined",
+      decidedAt: now.toISOString(),
+      decidedByUserId: actor.user.id,
+      updatedAt: now.toISOString()
+    };
+    this.creditRequests.set(decided.id, decided);
+    this.recordAuditEvent({
+      type: `credit_request.${decided.status}`,
+      aggregateType: "credit_request",
+      aggregateId: decided.id,
+      actorId: actor.user.id,
+      occurredAt: now.toISOString(),
+      payload: { businessId: decided.businessId, amount: decided.amount, dueAt: decided.dueAt }
+    });
+    return { ...decided };
+  }
+
+  getCustomerProfile(input: {
+    sessionId: string | null;
+    businessId: string;
+    customerId: string;
+    now?: Date;
+  }): CustomerProfileSummary {
+    const now = input.now ?? new Date();
+    this.requireAuthorizedActor(input.sessionId, input.businessId, "customer:read", now);
+    const customer = this.salesDomain.customersMap.get(input.customerId);
+    if (!customer || customer.businessId !== input.businessId)
+      throw new Cp2Error(404, "customer_not_found", "Customer not found.");
+    return customerProfile({
+      customer,
+      invoices: this.salesDomain.invoicesForBusiness(input.businessId),
+      payments: this.readablePayments(input.sessionId, input.businessId, now),
+      requests: [...this.creditRequests.values()].filter(
+        (request) => request.businessId === input.businessId
+      ),
+      now
+    });
+  }
+
   /** Leo's "while you were away" counts (domains/sales/briefing.ts). */
   getMerchantBriefing(input: {
     sessionId: string | null;
@@ -13227,6 +13438,7 @@ export class Cp2Store {
       dataExports: [...this.dataExports.values()].map(dataExportSummary),
       whatsappLinkedDelegationResults: [...this.linkedDelegationResults.values()],
       whatsappLinkedOwnerStates: [...this.linkedOwnerStates.values()],
+      creditRequests: [...this.creditRequests.values()],
       whatsappLinkedDeviceOutbox: [...this.linkedDeviceOutbox.values()],
       accountDeletionRequests: [...this.accountDeletionRequests.values()],
       accountDeletionProofs: [...this.accountDeletionProofs.values()],
@@ -13329,6 +13541,7 @@ export class Cp2Store {
     this.dataExports.clear();
     this.linkedDelegationResults.clear();
     this.linkedOwnerStates.clear();
+    this.creditRequests.clear();
     this.linkedReadReceipts.clear();
     this.linkedDeviceOutbox.clear();
     this.accountDeletionRequests.clear();
@@ -13525,6 +13738,8 @@ export class Cp2Store {
       if (isLinkedDelegationResultEntry(entry)) this.linkedDelegationResults.set(entry.id, entry);
     for (const record of snapshot.whatsappLinkedOwnerStates ?? [])
       if (isLinkedOwnerStateRecord(record)) this.linkedOwnerStates.set(record.id, record);
+    for (const request of snapshot.creditRequests ?? [])
+      if (isCreditRequestRecord(request)) this.creditRequests.set(request.id, request);
     for (const entry of snapshot.whatsappLinkedDeviceOutbox ?? [])
       if (isLinkedDeviceOutboxEntry(entry)) this.linkedDeviceOutbox.set(entry.id, entry);
 
@@ -17578,6 +17793,8 @@ export class Cp2Store {
       if (entry.businessId === businessId) this.linkedDelegationResults.delete(id);
     }
     this.linkedOwnerStates.delete(businessId);
+    for (const [id, request] of this.creditRequests)
+      if (request.businessId === businessId) this.creditRequests.delete(id);
     for (const [id, entry] of this.linkedReadReceipts.entries()) {
       if (entry.businessId === businessId) this.linkedReadReceipts.delete(id);
     }
@@ -17862,6 +18079,7 @@ export class Cp2Store {
       deletedRecordCount += deleteScopedMapRecords(this.dataExports, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedDelegationResults, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedOwnerStates, scope);
+      deletedRecordCount += deleteScopedMapRecords(this.creditRequests, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedDeviceOutbox, scope);
       deletedRecordCount += deleteScopedMapRecords(this.accountDeletionRequests, scope);
       deletedRecordCount += deleteScopedMapRecords(this.shopPresences, scope);

@@ -194,7 +194,10 @@ describe("merchant shell", () => {
 
   it("shows what happened while the owner was away, from where they last looked", async () => {
     localStorage.setItem("grogoni:leo-seen:shop-a", "2026-12-05T20:00:00.000Z");
-    fetchFreshJson.mockResolvedValue({
+    fetchFreshJson.mockImplementation(async (path: string) =>
+      path.includes("/credit-requests") ? [] : briefing
+    );
+    const briefing = {
       businessId: "shop-a",
       since: "2026-12-05T20:00:00.000Z",
       until: now.toISOString(),
@@ -205,7 +208,7 @@ describe("merchant shell", () => {
       unconfirmedOrders: 1,
       paidOrders: 2,
       paidAmount: 4500
-    });
+    };
     await act(async () =>
       root.render(
         <SellerToday
@@ -237,6 +240,65 @@ describe("merchant shell", () => {
     );
     // Seen: the next visit starts here.
     expect(localStorage.getItem("grogoni:leo-seen:shop-a")).toBe(now.toISOString());
+  });
+
+  it("asks the owner about pay-later with the customer's record, and decides in place", async () => {
+    fetchFreshJson.mockImplementation(async (path: string) =>
+      path.includes("/credit-requests")
+        ? [
+            {
+              id: "cr-1",
+              businessId: "shop-a",
+              customerId: "c1",
+              customerName: "Mama Akinyi",
+              invoiceId: null,
+              buyerAccountId: null,
+              amount: 1500,
+              dueAt: "2026-12-13T09:00:00.000Z",
+              status: "pending",
+              requestedBy: "buyer",
+              note: null,
+              decidedAt: null,
+              decidedByUserId: null,
+              createdAt: now.toISOString(),
+              updatedAt: now.toISOString(),
+              record: { approved: 6, paidOnTime: 6, paidLate: 0, overdue: 0, declined: 0 }
+            }
+          ]
+        : { customersAnswered: 0, newOrders: 0, paidAmount: 0 }
+    );
+    postJson.mockResolvedValue({ id: "cr-1", status: "approved" });
+    await act(async () =>
+      root.render(
+        <SellerToday
+          businessName="Mama Wanjiru Duka"
+          businessId="shop-a"
+          invoices={[]}
+          products={[]}
+          waitingJobs={0}
+          onOpenJobs={vi.fn()}
+          onOpenInvoices={vi.fn()}
+          onOpenCatalogue={vi.fn()}
+          onOpenReports={vi.fn()}
+          onSell={vi.fn()}
+          onProductPhoto={vi.fn()}
+          now={now}
+          language="sw"
+        />
+      )
+    );
+    expect(fetchFreshJson).toHaveBeenCalledWith(
+      "/businesses/shop-a/credit-requests?status=pending"
+    );
+    expect(host.textContent).toContain("Mama Akinyi anaomba mkopo wa");
+    expect(host.textContent).toContain("kwa siku 7");
+    expect(host.textContent).toContain("Amelipa kwa wakati mara 6 kati ya 6");
+    await act(async () => button("Ruhusu").click());
+    expect(postJson).toHaveBeenCalledWith("/businesses/shop-a/credit-requests/cr-1/decision", {
+      decision: "approve"
+    });
+    expect(host.textContent).not.toContain("Mama Akinyi anaomba");
+    expect(host.textContent).toContain("Umeruhusu.");
   });
 
   it("titles jobs by the record they changed and groups today's work", () => {

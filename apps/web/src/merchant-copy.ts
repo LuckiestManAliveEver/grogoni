@@ -53,6 +53,38 @@ const en = {
           .join(" ")
     }
   },
+  credit: {
+    asks: (name: string, days: number, amount: string) =>
+      `${name} asks to pay ${amount} in ${days === 1 ? "1 day" : `${days} days`}`,
+    someone: "A customer",
+    firstTime: "First time asking to pay later",
+    record: (onTime: number, approved: number) => `Paid on time ${onTime} of ${approved} times`,
+    overdue: (count: number) =>
+      count === 1 ? "1 unpaid and overdue" : `${count} unpaid and overdue`,
+    allow: "Allow",
+    decline: "Decline politely",
+    allowed: "Allowed.",
+    declined: "Declined."
+  },
+  customer: {
+    open: "Open",
+    title: "Customer",
+    since: (date: string) => `customer since ${date}`,
+    perMonth: "in the last 30 days",
+    usualDay: "usually buys",
+    noUsualDay: "no usual day yet",
+    owes: "owes",
+    remembers: "Your helper remembers",
+    buysOften: (items: string) => `Buys ${items} most often`,
+    notes: "Your notes",
+    editNotes: "Edit what it remembers",
+    saveNotes: "Save",
+    payLater: "Pay later",
+    noRequests: "Has not asked to pay later.",
+    status: { pending: "Waiting for you", approved: "Allowed", declined: "Declined" },
+    weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    back: "Back to customers"
+  },
   inbox: {
     importantFirst: "Important first",
     newestFirst: "Newest first",
@@ -247,6 +279,38 @@ const sw: typeof en = {
           .filter(Boolean)
           .join(" ")
     }
+  },
+  credit: {
+    asks: (name: string, days: number, amount: string) =>
+      `${name} anaomba mkopo wa ${amount} kwa siku ${days}`,
+    someone: "Mteja",
+    firstTime: "Mara ya kwanza kuomba mkopo",
+    record: (onTime: number, approved: number) =>
+      `Amelipa kwa wakati mara ${onTime} kati ya ${approved}`,
+    overdue: (count: number) => `Deni ${count} limepita siku ya kulipa`,
+    allow: "Ruhusu",
+    decline: "Kataa kwa upole",
+    allowed: "Umeruhusu.",
+    declined: "Umekataa."
+  },
+  customer: {
+    open: "Fungua",
+    title: "Mteja",
+    since: (date: string) => `mteja tangu ${date}`,
+    perMonth: "siku 30 zilizopita",
+    usualDay: "hununua",
+    noUsualDay: "hana siku maalum bado",
+    owes: "deni",
+    remembers: "Msaidizi anakumbuka",
+    buysOften: (items: string) => `Hununua ${items} mara nyingi`,
+    notes: "Maelezo yako",
+    editNotes: "Rekebisha anachokumbuka",
+    saveNotes: "Hifadhi",
+    payLater: "Mkopo",
+    noRequests: "Hajawahi kuomba mkopo.",
+    status: { pending: "Inakusubiri", approved: "Imeruhusiwa", declined: "Imekataliwa" },
+    weekdays: ["Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi"],
+    back: "Rudi kwa wateja"
   },
   inbox: {
     importantFirst: "Muhimu kwanza",

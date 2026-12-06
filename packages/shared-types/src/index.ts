@@ -2838,6 +2838,57 @@ export interface PaymentSummary {
   createdAt: string;
 }
 
+/** Pay later (mkopo): a customer asks a shop for time to pay (docs/commerce/credit-requests.md). */
+export type CreditRequestStatus = "pending" | "approved" | "declined";
+
+export interface CreditRequestSummary {
+  id: string;
+  businessId: string;
+  customerId: string | null;
+  customerName: string | null;
+  /** The order it is for, once there is one. */
+  invoiceId: string | null;
+  /** The buyer's account when the customer asked from Grogoni. */
+  buyerAccountId: string | null;
+  amount: number;
+  /** When the customer promised to pay. */
+  dueAt: string;
+  status: CreditRequestStatus;
+  requestedBy: "buyer" | "helper" | "owner";
+  note: string | null;
+  decidedAt: string | null;
+  decidedByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** How a customer has handled pay-later before: approved requests, counted at their due date. */
+export interface CustomerCreditRecord {
+  approved: number;
+  /** Approved, the order fully paid by its due date. */
+  paidOnTime: number;
+  paidLate: number;
+  /** Approved, due date passed, still unpaid. */
+  overdue: number;
+  declined: number;
+}
+
+/** The customer page (GET /businesses/:businessId/customers/:customerId/profile). */
+export interface CustomerProfileSummary {
+  customer: CustomerSummary;
+  orderCount: number;
+  lastOrderAt: string | null;
+  /** Total of orders in the last 30 days. */
+  spend30d: number;
+  /** 0 = Sunday. The weekday most of their orders fall on, once there are three orders. */
+  usualWeekday: number | null;
+  /** What they buy most, by quantity over their last 20 orders. */
+  topItems: Array<{ productId: string; productName: string; quantity: number }>;
+  balanceDue: number;
+  credit: CustomerCreditRecord;
+  creditRequests: CreditRequestSummary[];
+}
+
 /** Leo's "while you were away" counts (GET /businesses/:businessId/briefing). */
 export interface MerchantBriefing {
   businessId: string;

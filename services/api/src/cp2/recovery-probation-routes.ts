@@ -104,6 +104,9 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /businesses/:businessId/contacts/import",
   "POST /businesses/:businessId/contacts/sync",
   "POST /businesses/:businessId/corrections/:correctionId/approval",
+  // Pay later (docs/commerce/credit-requests.md): allowed like recording a payment.
+  "POST /businesses/:businessId/credit-requests",
+  "POST /businesses/:businessId/credit-requests/:requestId/decision",
   "POST /businesses/:businessId/customers",
   "POST /businesses/:businessId/documents/extract",
   "POST /businesses/:businessId/fulfillment/corridors",
