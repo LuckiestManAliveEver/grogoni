@@ -889,3 +889,171 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
   background: var(--grogoni-paper-dim);
   color: var(--grogoni-ink);
 }
+
+/* Pay later on Leo and the customer page (credit-requests.ts, CustomerProfile.tsx). */
+.seller-today-credit {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seller-today-credit-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.seller-today-credit-actions button {
+  background: transparent;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 12px;
+  color: var(--grogoni-ink);
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.seller-today-credit-actions button.primary {
+  background: var(--grogoni-buy);
+  border-color: var(--grogoni-buy);
+  color: var(--gc-ffffff);
+}
+
+.seller-today-notice {
+  color: var(--grogoni-ink-soft);
+  font-size: 14px;
+  margin: 0;
+}
+
+.customer-profile {
+  display: grid;
+  gap: 14px;
+}
+
+.customer-profile-back {
+  background: transparent;
+  border: 0;
+  color: var(--grogoni-accent);
+  font-size: 15px;
+  font-weight: 700;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+}
+
+.customer-profile-head {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+}
+
+.customer-profile-head h2 {
+  font-family: var(--grogoni-display-font);
+  font-size: 21px;
+  margin: 0;
+}
+
+.customer-profile-head small {
+  color: var(--grogoni-ink-soft);
+  font-size: 14px;
+}
+
+.customer-profile-avatar {
+  align-items: center;
+  background: var(--grogoni-buy);
+  border-radius: 999px;
+  color: var(--gc-ffffff);
+  display: flex;
+  font-family: var(--grogoni-display-font);
+  font-size: 22px;
+  font-weight: 700;
+  height: 56px;
+  justify-content: center;
+  width: 56px;
+}
+
+.customer-profile-stats {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.customer-profile-stats > div {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding: 12px;
+}
+
+.customer-profile-stats dt {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+.customer-profile-stats dd {
+  font-family: var(--grogoni-display-font);
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.customer-profile-card {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.customer-profile-card h3 {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.customer-profile-card ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.customer-profile-card p {
+  margin: 0;
+}
+
+.customer-profile-notes {
+  display: grid;
+  gap: 8px;
+}
+
+.customer-profile-notes textarea {
+  width: 100%;
+}
+
+.customer-profile-credit {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.customer-profile-credit > span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.customer-profile-credit small {
+  color: var(--grogoni-ink-soft);
+}

@@ -69,8 +69,10 @@ describe("registered-user purge script", () => {
     // credential material and must be removed with the registered users.
     // Opt-in broadcasts (infra/db/migrations/142_broadcast_preferences.sql) added
     // cp2_broadcast_preferences, classified DELETE - a customer's own turned-off shops.
-    expect(plan.size).toBe(212);
-    expect([...plan.values()].filter((value) => value === "DELETE")).toHaveLength(205);
+    // Pay later (infra/db/migrations/149_credit_requests.sql) added cp2_credit_requests,
+    // classified DELETE - business-scoped requests naming a customer.
+    expect(plan.size).toBe(213);
+    expect([...plan.values()].filter((value) => value === "DELETE")).toHaveLength(206);
     expect(
       [...plan.entries()]
         .filter(([, classification]) => classification === "PRESERVE")

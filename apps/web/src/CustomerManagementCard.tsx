@@ -4,6 +4,8 @@ import { useAsyncActions } from "./hooks/useAsyncActions";
 import { useApiMutationRevision } from "./hooks/useApiMutationRevision";
 import { fetchFreshJson, patchJson, postJson } from "./api-helpers";
 import { getUserFacingErrorMessage } from "./user-facing-error";
+import { CustomerProfile } from "./CustomerProfile";
+import { merchantCopy } from "./merchant-copy";
 
 interface CustomerDraft {
   name: string;
@@ -35,6 +37,8 @@ export default function CustomerManagementCard(props: { businessId: string; cust
   const [drafts, setDrafts] = useState<Record<string, CustomerDraft>>({});
   const [isAdding, setIsAdding] = useState(false);
   const [addDraft, setAddDraft] = useState<CustomerDraft>(emptyDraft);
+  // The customer page (CustomerProfile.tsx) replaces the list while open.
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +57,15 @@ export default function CustomerManagementCard(props: { businessId: string; cust
       cancelled = true;
     };
   }, [customersPath, mutationRevision]);
+
+  if (openId !== null)
+    return (
+      <CustomerProfile
+        businessId={props.businessId}
+        customerId={openId}
+        onBack={() => setOpenId(null)}
+      />
+    );
 
   function draftFor(customerId: string, customer: CustomerSummary): CustomerDraft {
     return drafts[customerId] ?? draftFromCustomer(customer);
@@ -215,6 +228,9 @@ export default function CustomerManagementCard(props: { businessId: string; cust
                   {customer.phone ?? "No phone"}
                 </p>
                 <div className="row-actions">
+                  <button type="button" onClick={() => setOpenId(customer.id)}>
+                    {merchantCopy().customer.open}
+                  </button>
                   <button
                     className="secondary"
                     type="button"
