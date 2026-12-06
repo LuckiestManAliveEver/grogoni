@@ -393,7 +393,21 @@ describe("merchant shell", () => {
 
   it("shows the team summary to owners but does not request it for cashiers", async () => {
     fetchFreshJson.mockImplementation(async (path: string) =>
-      path.includes("scope=team") ? { team: { done: 3, blocked: 1 } } : { jobs: [] }
+      path.includes("scope=team")
+        ? {
+            team: {
+              done: 3,
+              blocked: 1,
+              recent: [
+                {
+                  label: { en: "Update a product", sw: "Badilisha bidhaa" },
+                  state: "done",
+                  occurredAt: now.toISOString()
+                }
+              ]
+            }
+          }
+        : { jobs: [] }
     );
     await act(async () =>
       root.render(
@@ -407,6 +421,7 @@ describe("merchant shell", () => {
       )
     );
     expect(host.textContent).toContain("3 completed · 1 could not finish");
+    expect(host.textContent).toContain("Update a product · Done");
     fetchFreshJson.mockClear();
     const cashier = { ...business, role: "cashier" };
     await act(async () =>

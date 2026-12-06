@@ -85,7 +85,7 @@ describe("agent jobs API", () => {
       `/businesses/${businessId}/runtime/jobs?scope=team`,
       sessionCookie
     );
-    expect(team.team).toEqual({ done: 2, blocked: 0 });
+    expect(team.team).toMatchObject({ done: 2, blocked: 0 });
     const stockJob = jobs[0]!;
     expect(stockJob).toMatchObject({
       state: "done",

@@ -2,6 +2,7 @@ import {
   agentJobListLimit,
   agentJobStateForTurn,
   type AgentJobSummary,
+  type TeamAgentWorkSummary,
   type RuntimeSessionSummary,
   type RuntimeTurnSummary
 } from "@grogoni/shared-types";
@@ -131,7 +132,7 @@ export function listTeamAgentJobCounts(
   turns: Map<string, RuntimeTurnSummary>,
   sessions: Map<string, RuntimeSessionSummary>,
   input: AgentJobsInput
-): { done: number; blocked: number } {
+): TeamAgentWorkSummary {
   const now = input.now ?? new Date();
   const actor = deps.requireAuthorizedSession(
     input.sessionId,
@@ -152,7 +153,7 @@ export function listTeamAgentJobCounts(
       .filter((session) => session.businessId === input.businessId)
       .map((session) => session.userId)
   );
-  const counts = { done: 0, blocked: 0 };
+  const counts: TeamAgentWorkSummary = { done: 0, blocked: 0, recent: [] };
   for (const userId of users) {
     for (const job of listAgentJobsForUser(turns.values(), sessions.values(), {
       businessId: input.businessId,
@@ -161,8 +162,17 @@ export function listTeamAgentJobCounts(
     })) {
       if (job.state === "done") counts.done++;
       if (job.state === "blocked") counts.blocked++;
+      if (job.state === "done" || job.state === "blocked") {
+        counts.recent.push({
+          label: job.label,
+          state: job.state,
+          occurredAt: job.executedAt ?? job.createdAt
+        });
+      }
     }
   }
+  counts.recent.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+  counts.recent = counts.recent.slice(0, 20);
   return counts;
 }
 
