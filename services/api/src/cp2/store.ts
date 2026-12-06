@@ -4785,6 +4785,51 @@ export class Cp2Store {
   ): ReturnType<McpTokensDomain["listMcpAccessTokens"]> {
     return this.mcpTokensDomain.listMcpAccessTokens(...args);
   }
+  recordMcpToolActivity(input: {
+    principal: McpPrincipal;
+    toolName: string;
+    failed: boolean;
+  }): void {
+    if (!/^[a-z0-9_.]{1,100}$/u.test(input.toolName)) return;
+    this.recordAuditEvent({
+      type: "mcp.tool_called",
+      aggregateType: "mcp_access_token",
+      aggregateId: input.principal.tokenId,
+      actorId: input.principal.userId,
+      occurredAt: new Date().toISOString(),
+      payload: {
+        accountId: input.principal.accountId,
+        businessId: input.principal.shopId,
+        toolName: input.toolName,
+        outcome: input.failed ? "error" : "responded"
+      }
+    });
+  }
+  listMcpTokenActivity(input: { sessionId: string | null; tokenId: string }) {
+    const session = this.requirePinVerifiedSession(input.sessionId, new Date());
+    const token = this.mcpTokensDomain
+      .listMcpAccessTokens({ sessionId: input.sessionId })
+      .find((item) => item.id === input.tokenId);
+    if (!token || token.accountId !== session.account.id)
+      throw new Cp2Error(404, "mcp_token_not_found", "MCP token was not found.");
+    return this.auditEvents
+      .filter(
+        (event) =>
+          event.type === "mcp.tool_called" &&
+          event.aggregateId === token.id &&
+          event.payload.accountId === session.account.id &&
+          typeof event.payload.toolName === "string" &&
+          (event.payload.outcome === "responded" || event.payload.outcome === "error")
+      )
+      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+      .slice(0, 50)
+      .map((event) => ({
+        id: event.id,
+        toolName: event.payload.toolName as string,
+        outcome: event.payload.outcome as "responded" | "error",
+        occurredAt: event.occurredAt
+      }));
+  }
   revokeMcpAccessToken(
     ...args: Parameters<McpTokensDomain["revokeMcpAccessToken"]>
   ): ReturnType<McpTokensDomain["revokeMcpAccessToken"]> {

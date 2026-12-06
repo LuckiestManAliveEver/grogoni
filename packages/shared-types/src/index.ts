@@ -4154,6 +4154,13 @@ export interface McpAccessTokenCreated {
   token: McpAccessTokenSummary;
 }
 
+export interface McpAgentActivity {
+  id: string;
+  toolName: string;
+  outcome: "responded" | "error";
+  occurredAt: string;
+}
+
 export interface McpPrincipal {
   tokenId: string;
   accountId: string;

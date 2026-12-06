@@ -170,6 +170,24 @@ describe("AgentsWorkingForYouPanel", () => {
     expect(text).toContain("No outside agent can reach this shop yet. Connect one below.");
   });
 
+  it("loads a connected agent's recorded activity on request", async () => {
+    const view = await render([token({})]);
+    api.getJson.mockResolvedValueOnce({
+      activity: [
+        {
+          id: "activity-1",
+          toolName: "grogoni.get_profile",
+          outcome: "responded",
+          occurredAt: at(-1)
+        }
+      ]
+    });
+    await act(async () => view.button("View activity").click());
+    expect(api.getJson).toHaveBeenLastCalledWith("/v1/mcp/tokens/token-1/activity");
+    expect(view.host.textContent).toContain("grogoni.get_profile · Responded");
+    expect(view.host.textContent).toContain("tool inputs and results are not shown");
+  });
+
   it("says when nothing is connected, and when it asks before every change", async () => {
     api.getJson.mockResolvedValue({ tokens: [] });
     const host = document.createElement("div");

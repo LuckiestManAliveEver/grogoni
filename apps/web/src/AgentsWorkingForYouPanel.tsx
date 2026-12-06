@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import type { AgentInstructions, McpAccessTokenSummary } from "@grogoni/shared-types";
+import type {
+  AgentInstructions,
+  McpAccessTokenSummary,
+  McpAgentActivity
+} from "@grogoni/shared-types";
 
 import { deleteJson, getJson } from "./api-helpers";
 import { getErrorMessage } from "./chat-message-plumbing";
@@ -174,6 +178,7 @@ export function AgentsWorkingForYouPanel(props: {
                   : `Last used ${formatDate(token.lastUsedAt)}`}{" "}
                 · Ends {formatDate(token.expiresAt)}
               </p>
+              <ConnectedAgentActivity tokenId={token.id} />
               {confirming === token.id ? (
                 <div className="compact-actions">
                   <button
@@ -210,6 +215,59 @@ export function AgentsWorkingForYouPanel(props: {
         <p className="shell-note" role="status">
           {message}
         </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ConnectedAgentActivity({ tokenId }: { tokenId: string }) {
+  const [open, setOpen] = useState(false);
+  const [activity, setActivity] = useState<McpAgentActivity[] | null>(null);
+  const [error, setError] = useState("");
+  async function show() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
+    setActivity(null);
+    setError("");
+    try {
+      const response = await getJson<{ activity: McpAgentActivity[] }>(
+        `/v1/mcp/tokens/${encodeURIComponent(tokenId)}/activity`
+      );
+      setActivity(response.activity);
+    } catch {
+      setError("Activity could not load. Close and try again.");
+    }
+  }
+  return (
+    <div>
+      <button type="button" className="secondary" aria-expanded={open} onClick={() => void show()}>
+        {open ? "Hide activity" : "View activity"}
+      </button>
+      {open ? (
+        <div>
+          {error ? (
+            <p role="status">{error}</p>
+          ) : activity === null ? (
+            <p>Loading activity…</p>
+          ) : activity.length === 0 ? (
+            <p>No recorded activity yet.</p>
+          ) : (
+            <ul>
+              {activity.map((item) => (
+                <li key={item.id}>
+                  {item.toolName} · {item.outcome === "responded" ? "Responded" : "Error"} ·{" "}
+                  {formatDate(item.occurredAt)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <small>
+            Activity is recorded from this feature’s release; tool inputs and results are not shown.
+          </small>
+        </div>
       ) : null}
     </div>
   );

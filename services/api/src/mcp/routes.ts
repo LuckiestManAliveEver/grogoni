@@ -108,6 +108,22 @@ export function registerMcpRoutes(app: FastifyInstance, options: McpRouteOptions
     }
   });
 
+  app.get(
+    "/v1/mcp/tokens/:tokenId/activity",
+    async (request: FastifyRequest<{ Params: { tokenId: string } }>, reply) => {
+      try {
+        return {
+          activity: options.store.listMcpTokenActivity({
+            sessionId: readSessionCookie(request.headers.cookie),
+            tokenId: request.params.tokenId
+          })
+        };
+      } catch (error) {
+        return sendHttpError(reply, error);
+      }
+    }
+  );
+
   app.delete(
     "/v1/mcp/tokens/:tokenId",
     async (request: FastifyRequest<{ Params: { tokenId: string } }>, reply) => {
@@ -196,6 +212,14 @@ export function registerMcpRoutes(app: FastifyInstance, options: McpRouteOptions
           options.fulfillmentService,
           pendingCheckouts
         );
+        const params = rpc.params as { name?: unknown } | undefined;
+        if (typeof params?.name === "string") {
+          options.store.recordMcpToolActivity({
+            principal,
+            toolName: params.name,
+            failed: result.isError
+          });
+        }
         return reply.send({ jsonrpc: "2.0", id, result });
       }
       return reply.send(jsonRpcError(id, -32601, "Method not found"));
