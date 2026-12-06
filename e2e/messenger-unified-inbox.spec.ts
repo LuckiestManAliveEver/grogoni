@@ -1,4 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function openInboxFromMenu(page: Page) {
+  await page.getByRole("button", { name: "Open menu", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Menu" })
+    .getByRole("button", { name: "Message history", exact: true })
+    .click();
+}
 
 for (const width of [1280, 390])
   test(`all conversation types restore in the ${width}px main inbox`, async ({ page }) => {
@@ -79,24 +87,8 @@ for (const width of [1280, 390])
     );
     const verify = async () => {
       if (width < 760) {
-        // Open the existing inbox with the same swipe gesture as the mobile navigation regression.
-        await page.locator(".messenger-thread").waitFor();
-        await page.locator(".messenger-thread").evaluate((thread) => {
-          const target = thread.querySelector(".message-list") ?? thread;
-          target.dispatchEvent(
-            new TouchEvent("touchstart", {
-              bubbles: true,
-              touches: [new Touch({ identifier: 1, target, clientX: 80, clientY: 250 })]
-            })
-          );
-          target.dispatchEvent(
-            new TouchEvent("touchend", {
-              bubbles: true,
-              touches: [],
-              changedTouches: [new Touch({ identifier: 1, target, clientX: 310, clientY: 255 })]
-            })
-          );
-        });
+        // On a phone the conversation list opens from the menu's "Message history".
+        await openInboxFromMenu(page);
       }
       for (const type of ["DAEMON", "DIRECT", "BUSINESS"])
         await expect(page.locator(`[data-conversation-id="saved-${type}"]`).first()).toBeVisible({
@@ -241,24 +233,8 @@ for (const width of [1280, 390])
     );
     await page.goto(`/marketplace`);
     if (width < 760) {
-      // Open the inbox with the same swipe gesture as the mobile navigation regression.
-      await page.locator(".messenger-thread").waitFor();
-      await page.locator(".messenger-thread").evaluate((thread) => {
-        const target = thread.querySelector(".message-list") ?? thread;
-        target.dispatchEvent(
-          new TouchEvent("touchstart", {
-            bubbles: true,
-            touches: [new Touch({ identifier: 1, target, clientX: 80, clientY: 250 })]
-          })
-        );
-        target.dispatchEvent(
-          new TouchEvent("touchend", {
-            bubbles: true,
-            touches: [],
-            changedTouches: [new Touch({ identifier: 1, target, clientX: 310, clientY: 255 })]
-          })
-        );
-      });
+      // On a phone the conversation list opens from the menu's "Message history".
+      await openInboxFromMenu(page);
     }
     const item = page.locator(`[data-conversation-id="${assistantId}"]`).first();
     await expect(item).toContainText("My Assistant", { timeout: 20000 });

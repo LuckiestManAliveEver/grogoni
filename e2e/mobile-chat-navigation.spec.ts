@@ -89,21 +89,21 @@ for (const mode of ["buyer", "seller"] as const) {
     await expect(textbox).toBeVisible({ timeout: 25_000 });
     await textbox.fill("Keep this draft");
     await textbox.blur();
-    await swipe(page, "right");
-    const contacts = page.getByRole("region", { name: "Contacts", exact: true });
-    await expect(contacts).toBeVisible();
-    await expect(contacts.locator(".conversation-list > article").first()).toContainText(
-      "My Assistant"
-    );
-    await expect(textbox).toBeVisible();
-    await expect(textbox).toBeEnabled();
-    await textbox.fill("Draft from contacts");
-    await page.getByRole("button", { name: "Close Contacts", exact: true }).click();
+    // Left opens the contact book; closing it returns to the chat with the draft intact.
     await swipe(page, "left");
+    const network = page.getByRole("dialog", { name: "My Network" });
+    await expect(network).toBeVisible();
+    await page.getByRole("button", { name: "Close My Network", exact: true }).click();
+    await expect(network).toHaveCount(0);
+    await expect(textbox).toHaveValue("Keep this draft");
+    await textbox.fill("Draft after My Network");
+    await textbox.blur();
+    // Right opens the shop: the Shop Hub for an owner, the marketplace of shops for a buyer.
+    await swipe(page, "right");
     const panel = page.locator(".mobile-chat-panel");
     await expect(panel).toBeVisible();
     await expect(panel).toContainText(mode === "seller" ? "Your shop" : "Marketplace");
-    await expect(textbox).toHaveValue("Draft from contacts");
+    await expect(textbox).toHaveValue("Draft after My Network");
     const box = await textbox.boundingBox();
     const panelBox = await panel.boundingBox();
     expect(box).not.toBeNull();

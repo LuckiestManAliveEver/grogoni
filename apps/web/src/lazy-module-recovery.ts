@@ -13,7 +13,6 @@ const deploymentRecoveryMarkerTtlMs = 5 * 60 * 1000;
 
 export const agentProfileModuleKeys = {
   surface: "agent-profile",
-  modelPanel: "agent-model-panel",
   identitySecurityPanel: "identity-security-panel",
   aiProvidersPanel: "ai-providers-panel",
   androidSmsGatewayCard: "android-sms-gateway-card"

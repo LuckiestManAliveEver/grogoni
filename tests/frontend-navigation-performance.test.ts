@@ -38,27 +38,15 @@ describe("frontend navigation performance contracts", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps navigation, model discovery, and runtime initialization decoupled", () => {
+  it("keeps navigation and runtime initialization decoupled", () => {
     const navigationState = readFileSync("apps/web/src/hooks/useNavigationState.ts", "utf8");
-    const agentModelPanel = readFileSync("apps/web/src/AgentModelPanel.tsx", "utf8");
     const navigationBlock = sourceFunction(navigationState, "navigateToView");
-    const settingsEffectStart = agentModelPanel.indexOf(
-      "setInferencePreferences(readClientInferencePreferences(accountId, business.id));"
-    );
-    const settingsMountEffect = agentModelPanel.slice(
-      settingsEffectStart,
-      agentModelPanel.indexOf("}, [accountId, business.id]);", settingsEffectStart)
-    );
 
     expect(navigationBlock).toContain("navigateToOwnerRoute");
     expect(navigationBlock).not.toContain("window.history.pushState");
     expect(navigationBlock).not.toContain("window.location.assign");
     expect(navigationBlock).not.toContain("window.location.reload");
     expect(navigationBlock).not.toContain("ensureRuntimeSession");
-    expect(settingsMountEffect).not.toContain("loadAiModels(");
-    expect(settingsMountEffect).not.toContain("inspectDeviceModelCapability(");
-    expect(settingsMountEffect).not.toContain("loadBrowserInferenceState(");
-    expect(agentModelPanel).toContain('setProfileMessage("Opening model settings…")');
   });
 
   it("does not precache model files and enables route/API performance measurements", () => {

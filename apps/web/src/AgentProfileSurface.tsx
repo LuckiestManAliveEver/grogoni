@@ -673,7 +673,7 @@ export function AgentProfileSurface({
               description="Ollama on the Grogoni machine and on-device models"
             >
               <Suspense fallback={<div className="inline-loading-card">Opening AI providers…</div>}>
-                <AiProvidersPanel businessId={business.id} />
+                <AiProvidersPanel accountId={accountId} businessId={business.id} />
               </Suspense>
             </SettingsGroup>
 

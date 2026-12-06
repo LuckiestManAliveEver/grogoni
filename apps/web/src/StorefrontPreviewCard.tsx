@@ -1,84 +1,76 @@
 import { commerceAddressFromGrogoniId } from "@grogoni/shared-types";
 
-import { type ProductSummary } from "./grogoni-application-shared";
-
-import { formatMoney } from "./formatters";
+import { createStorefrontUrl } from "./grogoniid-and-storefront";
 
 export interface StorefrontPreviewCardProps {
   businessName: string;
-  products: ProductSummary[];
   grogoniId: string;
   onBack: () => void;
-  onOpenProfile: () => void;
-  onAddToOrder: (product: ProductSummary) => void;
-  onSell: () => void;
-  onMessage: () => void;
+  /** Puts a message to the shop in the chat composer. */
+  onDraft: (text: string) => void;
+  /** Closes the sheet so the person lands back in the chat with that draft. */
+  onDone: () => void;
 }
+
+export const storefrontQuickQuestions: ReadonlyArray<{ label: string; question: string }> = [
+  { label: "What's in stock?", question: "what do you have in stock?" },
+  { label: "Prices", question: "what are your prices?" },
+  { label: "Delivery", question: "do you deliver today?" }
+];
 
 export function StorefrontPreviewCard({
   businessName,
-  products,
   grogoniId,
   onBack,
-  onOpenProfile,
-  onAddToOrder,
-  onSell,
-  onMessage
+  onDraft,
+  onDone
 }: StorefrontPreviewCardProps) {
+  function message(question: string) {
+    onDraft(`Hello ${businessName}, ${question}`);
+    onDone();
+  }
+
+  /** Opens the shop's public address in a new tab, exactly as a customer would land on it. */
+  function tryAsCustomer() {
+    window.open(createStorefrontUrl(grogoniId), "_blank", "noopener");
+  }
+
   return (
     <section
       className="generated-card-message storefront-preview-card"
       aria-label={`${businessName} storefront`}
     >
-      <div className="generated-card-header">
-        <button className="secondary" type="button" onClick={onBack}>
-          Back
-        </button>
-        <span className="mode-badge">Customer view</span>
-      </div>
-      <button className="storefront-preview-heading" type="button" onClick={onOpenProfile}>
-        <span className="storefront-preview-logo">{businessName.slice(0, 1).toUpperCase()}</span>
-        <div>
-          <h2>{businessName}</h2>
-          <p>{commerceAddressFromGrogoniId(grogoniId)}</p>
-        </div>
+      <button className="storefront-preview-back" type="button" onClick={onBack} aria-label="Back">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
       </button>
-      {products.length === 0 ? (
-        <div className="inline-empty-state">
-          <strong>No public products yet</strong>
-          <p>Switch to seller controls and add your first catalogue item.</p>
-        </div>
-      ) : (
-        <div className="storefront-preview-products">
-          {products.slice(0, 8).map((product) => (
-            <article key={product.id}>
-              <strong>{product.name}</strong>
-              <span>{product.quantity > 0 ? "In stock" : "Out of stock"}</span>
-              <p>
-                {product.sellingPrice === null
-                  ? `Sold per ${product.unit}`
-                  : `${formatMoney(product.sellingPrice)} / ${product.unit}`}
-              </p>
-              <button
-                type="button"
-                disabled={product.quantity <= 0}
-                onClick={() => onAddToOrder(product)}
-                title={product.quantity <= 0 ? "This product is out of stock." : undefined}
-              >
-                Add to request
-              </button>
-            </article>
+      <header className="storefront-preview-heading">
+        <h2>{businessName}</h2>
+        <p>{commerceAddressFromGrogoniId(grogoniId)} · what customers see</p>
+      </header>
+      <div className="storefront-preview-frame">
+        <p className="storefront-preview-welcome">Karibu! Ask about stock, prices or delivery.</p>
+        <div className="storefront-preview-chips">
+          {storefrontQuickQuestions.map(({ label, question }) => (
+            <button key={label} type="button" onClick={() => message(question)}>
+              {label}
+            </button>
           ))}
         </div>
-      )}
-      <div className="compact-actions">
-        <button type="button" onClick={onSell}>
-          {products.length === 0 ? "Add products" : "Switch mode"}
-        </button>
-        <button className="secondary" type="button" onClick={onMessage}>
-          Message shop
+        <button className="storefront-preview-composer" type="button" onClick={() => message("")}>
+          Message {businessName}…
         </button>
       </div>
+      <button className="storefront-preview-try" type="button" onClick={tryAsCustomer}>
+        Try it as a customer
+      </button>
     </section>
   );
 }

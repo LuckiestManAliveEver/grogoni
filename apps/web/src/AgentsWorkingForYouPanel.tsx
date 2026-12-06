@@ -7,6 +7,7 @@ import type {
 
 import { deleteJson, getJson } from "./api-helpers";
 import { getErrorMessage } from "./chat-message-plumbing";
+import { ConnectAgentForm } from "./ConnectAgentForm";
 import { formatDate } from "./formatters";
 import { delegableTools } from "./StandingDelegationsPanel";
 
@@ -58,8 +59,8 @@ function accessLabel(token: McpAccessTokenSummary): string {
 /**
  * One place for every agent acting in the shop's name (docs/agents/agents-working-for-you.md):
  * the shop's own agent with its limits and standing grants, and each connected external agent
- * with its access, last use and a revoke. Editing stays where it was: the agent behaviour
- * panels and Agent model settings.
+ * with its access, last use and a revoke, and the form that connects a new one. Changing what the
+ * shop's own agent may do stays in the agent behaviour panels.
  */
 export function AgentsWorkingForYouPanel(props: {
   businessId: string;
@@ -157,9 +158,7 @@ export function AgentsWorkingForYouPanel(props: {
             Loading connected agents…
           </p>
         ) : connected.length === 0 ? (
-          <p className="shell-note">
-            No outside agent can reach this shop. Connect one under Agent model settings.
-          </p>
+          <p className="shell-note">No outside agent can reach this shop yet. Connect one below.</p>
         ) : (
           connected.map((token) => (
             <article className="agent-mandate-card" key={token.id} aria-label={token.name}>
@@ -203,6 +202,14 @@ export function AgentsWorkingForYouPanel(props: {
             </article>
           ))
         )}
+        <ConnectAgentForm
+          businessId={props.businessId}
+          businessName={props.businessName}
+          onConnected={(token) => {
+            setTokens((current) => [token, ...(current ?? [])]);
+            setMessage("");
+          }}
+        />
       </section>
       {message.length > 0 ? (
         <p className="shell-note" role="status">

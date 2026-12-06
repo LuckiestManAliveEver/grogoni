@@ -154,7 +154,7 @@ that already exist and grant nothing:
 - reseller: browse shared catalogues while adding products;
 - online business: share the storefront link;
 - sales representative: ask a shop owner for a staff invitation;
-- external agent: the owner creates an MCP access token under Agent model settings.
+- external agent: the owner uses Connect an agent under Settings, Agents working for you.
 
 ## Not implemented
 

@@ -1,13 +1,16 @@
 import { GuestTypingIndicator } from "./GuestTypingIndicator";
 import { DiscussionMembersButton } from "./DiscussionMembersButton";
 import { RegenerateMenuItem, ReplyVersionRow, useReplyVersions } from "./features/reply-versions";
-import { useMobileChatNavigation } from "./hooks/useMobileChatNavigation";
+import { useComposerHeightVariable } from "./hooks/useComposerHeightVariable";
+import { useSwipeNavigation } from "./hooks/useSwipeNavigation";
+import { chatSwipeEnabled } from "./swipe-navigation";
 import { HomeSuggestionChips } from "./HomeSuggestionChips";
 import { HomeMarketplace } from "./HomeMarketplaceSlot";
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CountryCode } from "libphonenumber-js";
 import type { Scope } from "@grogoni/offline-runtime";
-import { permanentDaemonDisplayName, type ConversationMessageContent } from "@grogoni/shared-types";
+import { permanentDaemonDisplayName } from "@grogoni/shared-types";
+import { capabilityTraceLabel } from "./capability-trace-labels";
 import { readStableDeviceId } from "./lib/api";
 import { detectCapabilitySettings } from "./capability-profile";
 import { recordReadiness } from "./performance";
@@ -68,26 +71,6 @@ const CatalogueNestedCard = lazy(() =>
     () => import("./CatalogueNestedCard")
   ).then((module) => ({ default: module.CatalogueNestedCard }))
 );
-// Grogoni Home's "trace" affordance (hidden by default, toggled by the header's capability-trace
-// button): names the real capability that produced a generated card, instead of the mockup's
-// scripted stand-in text. Content types with no capability behind them (plain text, confirmation
-// prompts, the owner-controls menu) intentionally return null and show no trace.
-const capabilityTraceLabels: Partial<Record<ConversationMessageContent["type"], string>> = {
-  "product-capture-progress": "product.capture",
-  "status-broadcast": "messaging.broadcast",
-  "unified-checkout": "commerce.checkout",
-  "product-management": "product.update",
-  "supplier-management": "supplier.update",
-  "customer-management": "customer.update",
-  "invoice-management": "invoice.draft",
-  "payment-management": "payment.record",
-  "import-management": "document_import.confirm",
-  "logistics-management": "logistics.update_status"
-};
-function capabilityTraceLabel(content: ConversationMessageContent | undefined): string | null {
-  if (content === undefined) return null;
-  return capabilityTraceLabels[content.type] ?? null;
-}
 
 export function ChatSurface({
   activeConversationId,
@@ -142,7 +125,6 @@ export function ChatSurface({
   onRefreshInvoices,
   onBackToChat,
   onCloseMarketplace,
-  onOpenMarketplace,
   onCloseWorkspace,
   onDraftChange,
   onSelectConversation,
@@ -174,6 +156,7 @@ export function ChatSurface({
   onRetryMessages,
   queuedMessageCount,
   onNavigate,
+  onOpenShop,
   onOpenWorkspace,
   onModeChange,
   onOpenAgentProfile,
@@ -222,18 +205,7 @@ export function ChatSurface({
       : null;
 
   const isCompactViewport = useCompactViewport();
-  const { surfaceRef, ...mobileNavigation } = useMobileChatNavigation({
-    isCompactViewport,
-    workspaceOpen,
-    marketplaceShortcutOpen,
-    isInboxOpen,
-    mode,
-    onCloseWorkspace,
-    onCloseMarketplace,
-    onInboxOpenChange,
-    onOpenWorkspace,
-    onOpenMarketplace
-  });
+  const surfaceRef = useComposerHeightVariable();
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const defaultMessageWindow = useRef(detectCapabilitySettings().messageWindowSize).current;
   const [messageWindowSize, setMessageWindowSize] = useState(defaultMessageWindow);
@@ -498,11 +470,46 @@ export function ChatSurface({
     (message) => (!isHomeConversation && !isHumanConversation) || message.id !== "welcome"
   );
 
+  const marketplaceSheetOpen =
+    activeModuleView === null && mode === "marketplace" && marketplaceShortcutOpen;
+  // Left opens the contact book, right opens the shop; only from the bare chat (see
+  // swipe-navigation.ts and docs/frontend/frontend.md "Chat gestures").
+  useSwipeNavigation(surfaceRef, {
+    enabled: chatSwipeEnabled({
+      moduleOpen: activeModuleView !== null || agentJobsView !== null,
+      workspaceOpen,
+      inboxCoversChat: isCompactViewport && showMessageThread && isInboxOpen,
+      overlays: [
+        marketplaceSheetOpen,
+        isRecycleBinOpen,
+        isNewConversationOpen,
+        isNewSessionOpen,
+        smsHandoffRequest !== null,
+        forwardingMessageId !== null,
+        activeMessageMenuId !== null,
+        editingMessageId !== null,
+        participantsOpen,
+        assistantDetailsId !== null
+      ]
+    }),
+    onSwipeLeft: () => onNavigate("network"),
+    onSwipeRight: onOpenShop
+  });
+
+  const storefrontPreview = (onDone: () => void) => (
+    <DeferredPanels.StorefrontPreviewCard
+      businessName={businessName}
+      grogoniId={grogoniId}
+      onBack={() => setWorkspaceCardView("cards")}
+      onDraft={commitDraft}
+      onDone={onDone}
+    />
+  );
+
   return (
     <div
       ref={surfaceRef}
       className={`chat-surface ${showMessageThread && isInboxOpen ? "inbox-open" : ""}`}
-      {...mobileNavigation}
     >
       {showMessageThread ? (
         isCompactViewport ? (
@@ -981,23 +988,12 @@ export function ChatSurface({
           embedded={isCompactViewport}
           moduleId="marketplace"
           className="buy-module"
-          open={activeModuleView === null && mode === "marketplace" && marketplaceShortcutOpen}
+          open={marketplaceSheetOpen}
           title="Marketplace"
           onClose={onCloseMarketplace}
         >
           {workspaceCardView === "storefrontPreview" ? (
-            <DeferredPanels.StorefrontPreviewCard
-              businessName={businessName}
-              products={products}
-              grogoniId={grogoniId}
-              onBack={() => setWorkspaceCardView("cards")}
-              onOpenProfile={onOpenAgentProfile}
-              onAddToOrder={(product) =>
-                commitDraft(`I'd like to request 1 ${product.unit} of ${product.name}.`)
-              }
-              onSell={() => onModeChange("seller")}
-              onMessage={() => commitDraft(`Hello ${businessName}, `)}
-            />
+            storefrontPreview(onCloseMarketplace)
           ) : (
             <DeferredPanels.MarketplaceModeCard
               businessName={businessName}
@@ -1092,18 +1088,7 @@ export function ChatSurface({
               onRefresh={onNetworkRefresh}
             />
           ) : workspaceCardView === "storefrontPreview" ? (
-            <DeferredPanels.StorefrontPreviewCard
-              businessName={businessName}
-              products={products}
-              grogoniId={grogoniId}
-              onBack={() => setWorkspaceCardView("cards")}
-              onOpenProfile={onOpenAgentProfile}
-              onAddToOrder={(product) =>
-                commitDraft(`I'd like to request 1 ${product.unit} of ${product.name}.`)
-              }
-              onSell={() => onModeChange("marketplace")}
-              onMessage={() => commitDraft(`Hello ${businessName}, `)}
-            />
+            storefrontPreview(onCloseWorkspace)
           ) : (
             <LazyModuleErrorBoundary moduleKey={workspaceModuleKeys.catalogue} label="Catalogue">
               <Suspense fallback={<p className="record-form">Opening catalogue…</p>}>

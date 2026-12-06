@@ -23,8 +23,8 @@ import { reportConfirmedChannelDelegation } from "./channel-delegation-result.js
  * domain used to own directly, and the even-older `agentModelAssignments`/
  * `browserInferenceAssignments` tables before it, are gone (see migrations 075 and 076 under
  * infra/db/migrations/); `native-binding-projection.ts` builds the `AgentModelBindingSummary`
- * wire shape `AgentModelPanel.tsx`/`QuickRuntimeSwitcher.tsx` read as a read-through projection of
- * the native graph, not a second persisted representation.
+ * wire shape as a read-through projection of the native graph, not a second persisted
+ * representation.
  *
  * **`mcpAccessTokens`/`mcpTokenIdByHash` deliberately stayed on `Cp2Store`, not here** - despite
  * being declared next to this domain's Maps. Zero code coupling either direction was found
@@ -455,8 +455,7 @@ export class AgentRuntimeDomain {
           capabilities: [...model.capabilities],
           costResponsibility: isPlatformIncludedModel(model) ? "platform-included" : "merchant",
           // The "backend" key is the frontend's stable field name for "is a server-hosted adapter
-          // configured for this model" (apps/web/src/AgentModelPanel.tsx, QuickRuntimeSwitcher.tsx)
-          // - it does not mean the "backend" ModelExecutionTarget literal specifically.
+          // configured for this model" - it does not mean the "backend" ModelExecutionTarget literal specifically.
           // hostedExecutionTarget says which target that adapter actually serves.
           runtimeAvailability: {
             backend: hostedExecutionTarget === undefined ? "unconfigured" : "configured"

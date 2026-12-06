@@ -90,7 +90,6 @@ export interface ChatSurfaceProps {
   onRefreshInvoices: () => void;
   onBackToChat: () => void;
   onCloseMarketplace: () => void;
-  onOpenMarketplace?: () => void;
   onCloseWorkspace: () => void;
   onDraftChange: (draft: string) => void;
   onSelectConversation: (conversationId: string) => void;

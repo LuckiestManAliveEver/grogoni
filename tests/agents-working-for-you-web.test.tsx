@@ -6,7 +6,8 @@ import type { AgentInstructions, McpAccessTokenSummary } from "../packages/share
 
 const api = vi.hoisted(() => ({
   getJson: vi.fn(),
-  deleteJson: vi.fn()
+  deleteJson: vi.fn(),
+  postJson: vi.fn()
 }));
 vi.mock("../apps/web/src/api-helpers", () => api);
 
@@ -113,6 +114,7 @@ describe("AgentsWorkingForYouPanel", () => {
   afterEach(() => {
     api.getJson.mockReset();
     api.deleteJson.mockReset();
+    api.postJson.mockReset();
     document.body.innerHTML = "";
   });
 
@@ -165,7 +167,7 @@ describe("AgentsWorkingForYouPanel", () => {
     expect(api.deleteJson).toHaveBeenCalledWith("/v1/mcp/tokens/token-1");
     const text = view.host.textContent ?? "";
     expect(text).toContain("Bei-Scout can no longer reach Kamau Hardware.");
-    expect(text).toContain("No outside agent can reach this shop.");
+    expect(text).toContain("No outside agent can reach this shop yet. Connect one below.");
   });
 
   it("loads a connected agent's recorded activity on request", async () => {
@@ -204,7 +206,86 @@ describe("AgentsWorkingForYouPanel", () => {
       )
     );
     expect(host.textContent).toContain("Asks you before every record change.");
-    expect(host.textContent).toContain("No outside agent can reach this shop.");
+    expect(host.textContent).toContain(
+      "No outside agent can reach this shop yet. Connect one below."
+    );
     expect(host.textContent).toContain("Draft");
+  });
+
+  function type(input: HTMLInputElement, value: string) {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+
+  function connectForm(host: HTMLElement) {
+    const form = host.querySelector<HTMLFormElement>('form[aria-label="Connect an agent"]')!;
+    const inputs = [...form.querySelectorAll("input")];
+    return {
+      form,
+      name: inputs.find((input) => input.type !== "checkbox" && input.type !== "password")!,
+      act: inputs.filter((input) => input.type === "checkbox")[1]!,
+      pin: inputs.find((input) => input.type === "password")!,
+      submit: form.querySelector<HTMLButtonElement>('button[type="submit"]')!
+    };
+  }
+
+  it("connects a read-only agent and shows its secret once", async () => {
+    const view = await render([]);
+    const created = token({ id: "token-2", name: "Stock bot", scopes: ["mcp:read"] });
+    api.postJson.mockResolvedValue({ accessToken: "gmcp_secret", token: created });
+    const form = connectForm(view.host);
+    expect(form.submit.disabled).toBe(true);
+    type(form.name, "Stock bot");
+    expect(form.submit.disabled).toBe(false);
+    await act(async () => form.submit.click());
+    expect(api.postJson).toHaveBeenCalledTimes(1);
+    expect(api.postJson).toHaveBeenCalledWith("/v1/mcp/tokens", {
+      name: "Stock bot",
+      scopes: ["mcp:read"],
+      shopId: "shop-1",
+      expiresInSeconds: 2_592_000
+    });
+    const text = view.host.textContent ?? "";
+    expect(text).toContain("Stock bot is connected");
+    expect(text).toContain("gmcp_secret");
+    expect(text).toContain("/mcp?shopId=shop-1");
+    expect(text).toContain("Can read only · this shop only");
+    act(() => view.button("Done").click());
+    expect(view.host.textContent).not.toContain("gmcp_secret");
+  });
+
+  it("needs the owner PIN for an agent that may act, and verifies it first", async () => {
+    const view = await render([]);
+    api.postJson.mockImplementation(async (path: string) =>
+      path === "/auth/pin/verify"
+        ? { verified: true }
+        : { accessToken: "gmcp_act", token: token({ id: "token-3", name: "Order bot" }) }
+    );
+    const form = connectForm(view.host);
+    type(form.name, "Order bot");
+    act(() => form.act.click());
+    expect(form.submit.disabled).toBe(true);
+    type(form.pin, "12a34");
+    expect(form.pin.value).toBe("1234");
+    expect(form.submit.disabled).toBe(false);
+    await act(async () => form.submit.click());
+    expect(api.postJson.mock.calls.map((call) => call[0])).toEqual([
+      "/auth/pin/verify",
+      "/v1/mcp/tokens"
+    ]);
+    expect(api.postJson.mock.calls[0]![1]).toEqual({ pin: "1234" });
+    expect(api.postJson.mock.calls[1]![1]).toMatchObject({ scopes: ["mcp:read", "mcp:act"] });
+  });
+
+  it("asks for the PIN when the server requires one", async () => {
+    const view = await render([]);
+    api.postJson.mockRejectedValue(new Error("Login PIN verification is required."));
+    const form = connectForm(view.host);
+    type(form.name, "Stock bot");
+    await act(async () => form.submit.click());
+    expect(view.host.textContent).toContain("Enter your owner PIN to connect an agent.");
   });
 });

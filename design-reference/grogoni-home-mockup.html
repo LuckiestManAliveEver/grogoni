@@ -1036,21 +1036,12 @@
         padding: 14px;
         display: flex;
         flex-direction: column;
-        gap: 9px;
+        gap: 12px;
       }
-      .shoplink-top {
+      .shoplink-chips {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding-bottom: 8px;
-        margin-bottom: 2px;
-        border-bottom: 1px solid var(--line);
-      }
-      .shoplink-name {
-        font-family: var(--font-head);
-        font-weight: 600;
-        font-size: 14px;
-        color: var(--paper);
+        flex-wrap: wrap;
+        gap: 8px;
       }
       .shoplink-composer {
         margin-top: 4px;
@@ -1430,45 +1421,27 @@
                 <path d="M15 18l-6-6 6-6" />
               </svg>
             </div>
-            <div class="m-title">What customers see</div>
-            <div class="m-sub">Opening grogoni/@mwangazacereals</div>
+            <div class="m-title">Mwangaza Cereals</div>
+            <div class="m-sub">grogoni/@mwangazacereals · what customers see</div>
           </div>
           <div class="m-body">
             <div class="shoplink-frame">
-              <div class="shoplink-top">
-                <div class="shoplink-name">Mwangaza Cereals</div>
-                <div class="badge">Ready to serve you</div>
-              </div>
               <div class="row bot">
-                <div class="bubble">Welcome to Mwangaza Cereals. How can I help you today?</div>
+                <div class="bubble">Karibu! Ask about stock, prices or delivery.</div>
               </div>
-              <div class="row me"><div class="bubble">Do you have 2 kg of Pishori rice?</div></div>
-              <div class="row bot"><div class="bubble">Let me check what's available.</div></div>
-              <div class="card" style="align-self: flex-start; width: 100%">
-                <div class="card-top">
-                  <div>
-                    <div class="card-title">Pishori Rice — 2 kg</div>
-                    <div class="card-sub">Mwangaza Cereals</div>
-                  </div>
-                  <div class="badge">In stock</div>
-                </div>
-                <div class="card-price">KSh 420</div>
-                <div class="card-actions">
-                  <button class="btn btn-primary" style="flex: 1" disabled>Order now</button>
-                </div>
+              <div class="shoplink-chips">
+                <button class="chip" data-ask="What do you have in stock?">What's in stock?</button>
+                <button class="chip" data-ask="How much is 50kg maize?">Prices</button>
+                <button class="chip" data-ask="Do you deliver today?">Delivery</button>
               </div>
-              <div class="shoplink-composer">Message this shop…</div>
+              <div class="shoplink-composer">Message Mwangaza Cereals…</div>
             </div>
-            <p class="addr-note" style="margin: 14px 2px 0">
-              Anyone who opens this address lands straight in a conversation with your shop — no
-              account required to ask, browse or check stock.
-            </p>
             <button
               class="btn btn-primary"
               id="tryAsCustomerBtn"
               style="width: 100%; margin-top: 14px"
             >
-              Try it yourself as a customer →
+              Try it as a customer
             </button>
           </div>
         </div>
@@ -2027,10 +2000,16 @@
           }
         });
 
-        document.getElementById("tryAsCustomerBtn").addEventListener("click", () => {
+        function askShop(text) {
           goTo(screenHome);
-          setTimeout(() => handleIntent("@mwangazacereals do you have 2kg of Pishori rice?"), 380);
-        });
+          setTimeout(() => handleIntent("@mwangazacereals " + text), 380);
+        }
+        document
+          .getElementById("tryAsCustomerBtn")
+          .addEventListener("click", () => askShop("do you have 2kg of Pishori rice?"));
+        screenShoplink
+          .querySelectorAll("[data-ask]")
+          .forEach((b) => b.addEventListener("click", () => askShop(b.dataset.ask)));
 
         document.getElementById("sendCodeBtn").addEventListener("click", function () {
           document.getElementById("loginStep1").style.display = "none";

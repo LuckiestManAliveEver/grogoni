@@ -88,8 +88,8 @@ export async function invalidateApiCacheForMutation(path: string): Promise<void>
   const modelSelectionChanged =
     normalized.endsWith("/agent-model") || normalized.endsWith("/ai-model");
   // /api/agents/{agentId} mutations (model activation, removal, ...) live under a different path
-  // prefix than /businesses/{businessId}, but agentId and businessId are the same ID in this system
-  // (AgentModelPanel's canonicalRuntimeAgentId is business.id) - without this, activating or
+  // prefix than /businesses/{businessId}, but agentId and businessId are the same ID in this
+  // system - without this, activating or
   // removing a backend model left the model-binding and runtime/effective GETs serving their
   // pre-mutation cached response for up to staleTimeMs, so the UI silently reverted to the old
   // binding right after a successful activation/removal.
