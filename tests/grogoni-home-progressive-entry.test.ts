@@ -288,8 +288,10 @@ describe("Grogoni Home: suggested requests and capability trace", () => {
   });
 
   it("names the real capability behind a generated card instead of fabricating one", () => {
-    expect(chatSurface).toContain("function capabilityTraceLabel(");
-    expect(chatSurface).toContain('"product-management": "product.update"');
+    const traceLabels = readFileSync("apps/web/src/capability-trace-labels.ts", "utf8");
+    expect(traceLabels).toContain("function capabilityTraceLabel(");
+    expect(traceLabels).toContain('"product-management": "product.update"');
+    expect(chatSurface).toContain("capabilityTraceLabel(message.content)");
   });
 
   it("welcomes with the Grogoni Home framing instead of gating on sign-up", () => {
