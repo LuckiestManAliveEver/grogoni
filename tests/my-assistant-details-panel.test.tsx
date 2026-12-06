@@ -7,6 +7,9 @@ import type * as HelpersModule from "../apps/web/src/api-helpers";
 vi.mock("../apps/web/src/AssistantPermissionsChecklist", () => ({
   AssistantPermissionsChecklist: () => null
 }));
+vi.mock("../apps/web/src/AssistantTasksPanel", () => ({
+  AssistantTasksPanel: () => null
+}));
 
 vi.mock("../apps/web/src/api-helpers", async () => {
   const actual = await vi.importActual<typeof HelpersModule>("../apps/web/src/api-helpers");
