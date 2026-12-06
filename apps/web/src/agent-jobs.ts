@@ -130,7 +130,7 @@ export function changeValue(change: RuntimeActionChange, value: string | number 
   if (value === null || value === "") return "—";
   if (
     typeof value === "number" &&
-    (change.field === "buyingPrice" || change.field === "sellingPrice")
+    (change.field === "buyingPrice" || change.field === "sellingPrice" || change.field === "total")
   )
     return formatMoney(value);
   return String(value);
