@@ -40,6 +40,9 @@ import { useInstallPrompt } from "./misc-browser-utils";
 
 import { BuildIdentity } from "./BuildIdentity";
 import { ShopSign } from "./ShopSign";
+import { useBuyerHome } from "./BuyerHome";
+import { buyerCopy } from "./buyer-copy";
+import { readCachedAuthSession } from "./auth-bootstrap";
 
 export function PublicStorefrontChat(props: { agentId: string; productId?: string | null }) {
   const installPrompt = useInstallPrompt();
@@ -118,6 +121,16 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
       ? null
       : (products.find((product) => product.id === props.productId) ?? null);
   const availableProducts = products.filter((product) => product.available);
+  // What a signed-in buyer usually takes here (docs/commerce/buyer-home.md), one tap each.
+  const buyerHome = useBuyerHome(readCachedAuthSession() !== null);
+  const usualCopy = buyerCopy().usual;
+  const usualProducts =
+    buyerHome?.shops
+      .find((shop) => shop.agentId === props.agentId || shop.agentId === storefront?.agentId)
+      ?.usualItems.flatMap((item) => {
+        const product = availableProducts.find((candidate) => candidate.id === item.productId);
+        return product === undefined ? [] : [product];
+      }) ?? [];
   const firstAvailableProductId = products.find((product) => product.available)?.id ?? "";
   const receiptProductMissing =
     receiptProductId.length > 0 &&
@@ -618,6 +631,27 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
                 businessName={storefront.businessName}
                 mandate={storefront.agentMandate}
               />
+            ) : null}
+
+            {usualProducts.length > 0 ? (
+              <section className="storefront-usual" aria-label={usualCopy.title}>
+                <strong>{usualCopy.title}</strong>
+                <div>
+                  {usualProducts.map((product) => (
+                    <button
+                      type="button"
+                      key={product.id}
+                      aria-label={usualCopy.add(product.name)}
+                      onClick={() => addProductToCart(product)}
+                    >
+                      + {product.name}
+                      {product.sellingPrice === null
+                        ? ""
+                        : ` · ${formatMoney(product.sellingPrice)}`}
+                    </button>
+                  ))}
+                </div>
+              </section>
             ) : null}
 
             {activeProduct !== null ? (

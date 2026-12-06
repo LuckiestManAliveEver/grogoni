@@ -604,6 +604,15 @@ export function registerCommerceRoutes(
     }
   });
 
+  app.get("/buy/home", async (request, reply) => {
+    try {
+      reply.header("cache-control", "no-store");
+      return store.getBuyerHome({ sessionId: readSessionCookie(request.headers.cookie) });
+    } catch (error) {
+      return sendCp2Error(reply, error);
+    }
+  });
+
   app.get(
     "/buy/checkouts/:unifiedCheckoutId",
     async (request: FastifyRequest<{ Params: UnifiedCheckoutParams }>, reply) => {

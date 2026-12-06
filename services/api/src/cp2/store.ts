@@ -1,5 +1,6 @@
 import type { VoiceTranscriber } from "./voice/voice-speech.js";
 import { briefingSince, buildMerchantBriefing } from "./domains/sales/briefing.js";
+import { buildBuyerHome } from "./domains/commerce/buyer-home.js";
 import { parseOfferFilter, parseOfferText, selectOfferAudience } from "./domains/sales/offers.js";
 import {
   customerProfile,
@@ -411,6 +412,7 @@ import type {
   CustomerProfileSummary,
   OfferAudience,
   OfferSendResult,
+  BuyerHomeSummary,
   ProductFieldSchemaSummary,
   ProductSummary,
   ProductPurchasePriceSummary,
@@ -10194,6 +10196,28 @@ export class Cp2Store {
     const updated = { ...order, status: input.status, updatedAt: now.toISOString() };
     this.commerce.buyOrdersMap.set(updated.id, updated);
     return updated;
+  }
+
+  /** The signed-in buyer's Nunua home (domains/commerce/buyer-home.ts). Reads only their own orders. */
+  getBuyerHome(input: { sessionId: string | null; now?: Date }): BuyerHomeSummary {
+    const actor = this.requirePinVerifiedSession(input.sessionId, input.now ?? new Date());
+    const accountId = actor.account.id;
+    const orders = [...this.commerce.buyOrdersMap.values()].filter(
+      (order) => order.buyerAccountId === accountId
+    );
+    const invoiceIds = new Set(orders.map((order) => order.invoiceId));
+    return buildBuyerHome({
+      orders,
+      checkouts: [...this.commerce.unifiedCheckoutsMap.values()].filter(
+        (checkout) => checkout.buyerAccountId === accountId
+      ),
+      businesses: this.businesses,
+      products: this.salesDomain.productsMap,
+      invoices: this.salesDomain.invoicesMap,
+      payments: [...this.salesDomain.paymentsMap.values()].filter((payment) =>
+        invoiceIds.has(payment.invoiceId)
+      )
+    });
   }
 
   getUnifiedCheckout(

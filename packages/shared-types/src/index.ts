@@ -2838,6 +2838,47 @@ export interface PaymentSummary {
   createdAt: string;
 }
 
+/** One product a buyer can add again (docs/commerce/buyer-home.md), priced as it is today. */
+export interface BuyerBasketItem {
+  agentId: string;
+  businessId: string;
+  sourceLabel: string;
+  productId: string;
+  title: string;
+  quantity: number;
+  /** Today's price, or null when the product is gone. */
+  price: number | null;
+  available: boolean;
+}
+
+export interface BuyerShopSummary {
+  businessId: string;
+  agentId: string;
+  name: string;
+  orderCount: number;
+  lastOrderAt: string;
+  /** What this buyer usually takes here, most first. */
+  usualItems: BuyerBasketItem[];
+}
+
+export interface BuyerDebtSummary {
+  businessId: string;
+  agentId: string;
+  businessName: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  balance: number;
+  createdAt: string;
+}
+
+/** The signed-in buyer's Nunua home: the last basket again, their shops, and what they owe. */
+export interface BuyerHomeSummary {
+  lastBasket: { checkoutId: string; createdAt: string; items: BuyerBasketItem[] } | null;
+  shops: BuyerShopSummary[];
+  debts: BuyerDebtSummary[];
+  totalOwed: number;
+}
+
 /** Who should hear an offer (docs/commerce/offers.md). Every set criterion must hold. */
 export interface OfferAudienceFilter {
   /** Bought this product within `withinDays`. */

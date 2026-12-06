@@ -84,7 +84,7 @@ export interface ChatSurfaceProps {
   onSellerPhotoCapture: (file: File) => void;
   onStatusBroadcastPosted: (statusBroadcastId: string) => void;
   onSearchBuyFeed: (query: string) => void;
-  onAddToCart: (result: BuyResultSummary) => void;
+  onAddToCart: (result: BuyResultSummary, quantity?: number) => void;
   onRemoveFromCart: (cartItemId: string) => void;
   onCheckout: () => void;
   onRefreshInvoices: () => void;

@@ -14,6 +14,7 @@ import { shopCategoryLabels, type ShopDirectoryFilter } from "./shop-directory";
 import { StatusResultCard } from "./StatusResultCard";
 import { agentMandateSummary, staffGateSentence } from "./agent-mandate";
 import { ShopSign } from "./ShopSign";
+import { BuyerHome, useBuyerHome } from "./BuyerHome";
 
 import {
   type BuyCartItem,
@@ -40,7 +41,7 @@ export interface MarketplaceModeCardProps {
   onRefreshStorefronts: (filter?: ShopDirectoryFilter) => void;
   onSell: () => void;
   onSearchBuyFeed: (query: string) => void;
-  onAddToCart: (result: BuyResultSummary) => void;
+  onAddToCart: (result: BuyResultSummary, quantity?: number) => void;
   onRemoveFromCart: (cartItemId: string) => void;
   onCheckout: () => void;
   onSignUp: () => void;
@@ -93,6 +94,7 @@ export function MarketplaceModeCard({
       (result) => !result.sourceBusinessId || !mutedShops.has(result.sourceBusinessId)
     ) ?? [];
   // The owner's own shop is listed but has no category or place: nudge them to add both.
+  const buyerHome = useBuyerHome(isAuthenticated && !isIntro);
   const ownStorefront = publicStorefronts.find((storefront) => storefront.grogoniId === grogoniId);
   const unlistedOwnShop =
     hasBusiness && ownStorefront !== undefined && !ownStorefront.category && !ownStorefront.place;
@@ -133,6 +135,7 @@ export function MarketplaceModeCard({
           </button>
         </div>
       )}
+      {buyerHome !== null ? <BuyerHome home={buyerHome} onAddToCart={onAddToCart} /> : null}
       <form
         className="buy-search-form"
         aria-label="Search to buy"

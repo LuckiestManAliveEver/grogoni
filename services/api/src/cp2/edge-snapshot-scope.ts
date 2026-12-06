@@ -359,6 +359,13 @@ export async function createEdgeSnapshotScope(
           : ""
       }
       ${path === "/buy/assistant" && typeof input.shoppingSessionId === "string" && uuid.test(input.shoppingSessionId) ? `union select b.id::text from public.businesses b join public.buyer_shopping_sessions shopping on shopping.account_id = ${actorAccount} and shopping.entity_id = ${escapeLiteral(input.shoppingSessionId)} cross join lateral jsonb_array_elements(coalesce(shopping.record->'pendingCheckout'->'items', '[]'::jsonb)) item where b.grogoni_id = item->>'sourceId' or b.id::text = item->>'sourceId'` : ""}
+      ${
+        // The buyer's Nunua home (domains/commerce/buyer-home.ts) reads the invoices and payments
+        // of the shops they ordered from: the 20 most recent.
+        path === "/buy/home"
+          ? `union select id from (select business_id as id, max(updated_at) last from public.buy_orders where account_id = ${actorAccount} and ${actorAccount} <> '' and business_id is not null group by business_id order by last desc limit 20) buyer_shops`
+          : ""
+      }
       ${checkoutShops.length ? `union select id::text from public.businesses where grogoni_id in (${checkoutShops.join(",")}) or id::text in (${checkoutShops.join(",")})` : ""}
       ${path === "/buy/search" || path === "/buy/assistant" ? `union select id from (select b.id::text as id from public.businesses b where b.id <> ${escapeLiteral(systemShop.businessId)}::uuid and (position(lower(${search}) in lower(b.name)) > 0 or position(lower(${search}) in lower(b.grogoni_id)) > 0 or exists (select 1 from public.products p where p.business_id = b.id and position(lower(${search}) in lower(p.name)) > 0)) order by b.name, b.id limit 50) searched_businesses` : ""}`
     ],
