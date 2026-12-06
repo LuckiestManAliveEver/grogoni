@@ -1,5 +1,4 @@
 import { createNodeAgentTurns } from "../../../node-agent-turns.js";
-import { registerLinkedWhatsAppDeviceRoutes } from "../../../messaging/whatsapp-linked/device-worker-routes.js";
 import { registerLinkedWhatsAppAccountRoutes } from "../../../messaging/whatsapp-linked/account-routes.js";
 /**
  * Thirteenth domain slice of in-process modularization for services/api/src/cp2/routes.ts (see
@@ -257,7 +256,6 @@ export function registerMessagingRoutes(
     undefined,
     attachmentCipherPerRequest ? { attachmentCipherPerRequest } : {}
   );
-  registerLinkedWhatsAppDeviceRoutes(app, store);
   registerLinkedWhatsAppAccountRoutes(app, store);
   app.post("/v1/help", async (request, reply) => {
     try {

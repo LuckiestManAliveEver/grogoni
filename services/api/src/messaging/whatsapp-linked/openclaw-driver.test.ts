@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -167,6 +167,29 @@ describe("OpenClaw linked driver through the connector", () => {
             .snapshot()
             .conversationMessages.some((entry) => entry.providerMessageId === "wa-in-1")
         ).toBe(true)
+      );
+
+      const pdf = Buffer.from("%PDF-1.7\nReceipt");
+      expect(
+        (
+          await inbound({
+            ...message,
+            messageId: "wa-in-2",
+            text: "",
+            media: [
+              {
+                data: pdf.toString("base64"),
+                sha256: createHash("sha256").update(pdf).digest("base64"),
+                size: pdf.length,
+                contentType: "application/pdf",
+                fileName: "receipt.pdf"
+              }
+            ]
+          })
+        ).statusCode
+      ).toBe(202);
+      await vi.waitFor(() =>
+        expect(store.snapshot().conversationAttachments?.[0]?.filename).toBe("receipt.pdf")
       );
 
       const socket = await driver.open({

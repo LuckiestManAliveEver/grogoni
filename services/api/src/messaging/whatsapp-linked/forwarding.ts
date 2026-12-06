@@ -38,7 +38,7 @@ const maxRememberedNonces = 100_000;
 const forwardBodyLimit = 12 * 1024 * 1024;
 
 export type LinkedForwardOp =
-  "status" | "connect" | "disconnect" | "approve" | "revoke" | "groups" | "send";
+  "status" | "connect" | "disconnect" | "approve" | "revoke" | "groups" | "send" | "inbound";
 
 const timeouts: Record<LinkedForwardOp, number> = {
   status: 10_000,
@@ -49,7 +49,9 @@ const timeouts: Record<LinkedForwardOp, number> = {
   approve: 10_000,
   revoke: 10_000,
   groups: 20_000,
-  send: 45_000
+  send: 45_000,
+  // A message the OpenClaw bridge posted to a worker that does not hold the session.
+  inbound: 10_000
 };
 
 function digest(value: string | Buffer): string {
@@ -193,11 +195,6 @@ export interface LinkedRouterOptions {
   directory: LinkedLeaseDirectory;
   holderId: string;
   token: string;
-  /**
-   * Where a business's enrolled remote worker is attached, when nobody holds its lease yet
-   * (remote-driver.ts). A pairing request must reach that host, the only one that can open.
-   */
-  attachment?: (businessId: string) => Promise<{ holderId: string; url: string } | null>;
   fetch?: typeof fetch;
   log?: (event: LinkedForwardLogEvent) => void;
   now?: () => number;
@@ -292,6 +289,10 @@ export class LinkedConnectorRouter implements MessagingChannelAdapter {
       this.options.connector.groups(businessId, ownerId)
     );
   }
+  /** A bridged inbound message: delivered where the business's socket is held. */
+  inbound(businessId: string, payload: unknown, local: () => boolean): Promise<boolean> {
+    return this.route("inbound", businessId, "", [payload], local);
+  }
   sendMessage(request: OutboundChannelMessage): Promise<ChannelSendResult> {
     // The owner is re-derived on the holder from its own vault record, never taken from here.
     return this.route("send", request.businessId, "", [request], () =>
@@ -308,13 +309,9 @@ export class LinkedConnectorRouter implements MessagingChannelAdapter {
     } catch {
       throw new LinkedLeaseUnavailable(); // Cannot tell who runs it: never guess.
     }
-    if (holder) {
-      if (holder.holderId === this.options.holderId) return null;
-      if (!holder.holderUrl) throw new LinkedLeaseUnavailable();
-      return { holderId: holder.holderId, url: holder.holderUrl };
-    }
-    const attached = await this.options.attachment?.(businessId).catch(() => null);
-    return attached && attached.holderId !== this.options.holderId ? attached : null;
+    if (!holder || holder.holderId === this.options.holderId) return null;
+    if (!holder.holderUrl) throw new LinkedLeaseUnavailable();
+    return { holderId: holder.holderId, url: holder.holderUrl };
   }
 
   private async route<T>(
@@ -414,7 +411,8 @@ function parseForward(value: unknown): ForwardRequest | null {
     "approve",
     "revoke",
     "groups",
-    "send"
+    "send",
+    "inbound"
   ];
   if (
     !ops.includes(body.op as LinkedForwardOp) ||
@@ -438,9 +436,15 @@ function stringArg(args: unknown[], index: number): string {
 }
 
 /** Runs one forwarded call against the local connector. Never forwards again. */
-async function execute(connector: ConnectorApi, call: ForwardRequest): Promise<unknown> {
+async function execute(
+  connector: ConnectorApi,
+  call: ForwardRequest,
+  inbound?: (payload: unknown) => boolean
+): Promise<unknown> {
   const { businessId, ownerId, args } = call;
   switch (call.op) {
+    case "inbound":
+      return inbound?.(args[0]) ?? false;
     case "status":
       return connector.status(businessId, ownerId);
     case "connect":
@@ -483,6 +487,8 @@ export function registerLinkedForwardRoute(
     connector: ConnectorApi;
     holderId: string;
     token: string;
+    /** Delivers a forwarded OpenClaw inbound message to this worker's driver. */
+    inbound?: (payload: unknown) => boolean;
     now?: () => number;
   }
 ): void {
@@ -515,7 +521,10 @@ export function registerLinkedForwardRoute(
         if (call.target !== options.holderId)
           return reply.code(409).send({ ok: false, error: { kind: "not_holder" } });
         try {
-          return { ok: true, value: (await execute(options.connector, call)) ?? null };
+          return {
+            ok: true,
+            value: (await execute(options.connector, call, options.inbound)) ?? null
+          };
         } catch (error) {
           const wire = toWire(error);
           const status =

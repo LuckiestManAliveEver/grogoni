@@ -1,14 +1,13 @@
 import type { LinkedReadReceiptKey } from "./read-receipts.js";
 
 /**
- * Durable outbox for a WhatsApp session hosted on the owner's Android phone
- * (docs/architecture/whatsapp-linked-devices.md, "Device outbox").
+ * Durable outbox for a WhatsApp session relayed by the OpenClaw gateway in relay mode
+ * (docs/messaging/openclaw-whatsapp.md).
  *
- * Production runs on Supabase Edge, which cannot hold a WhatsApp socket. When the owner's phone
- * hosts the session, the `whatsapp_linked` gateway send path queues the message here instead of
- * failing; the phone pulls it with the owner's own session (device-worker-routes.ts), sends it
- * through its sidecar, and acknowledges `sent`, `failed` or `uncertain`. Read receipts for
- * phone-hosted chats queue here too, so they survive the per-request Edge store.
+ * Supabase Edge cannot hold a WhatsApp socket. When the gateway relays the session, the
+ * `whatsapp_linked` gateway send path queues the message here instead of failing; the gateway
+ * pulls it on its poll (gateway-host.ts), sends it, and acknowledges `sent`, `failed` or
+ * `uncertain`. Read receipts queue here too, so they survive the per-request Edge store.
  *
  * Everything here is pure: the store owns the map, persistence, authority checks and the
  * canonical message update.
@@ -16,13 +15,13 @@ import type { LinkedReadReceiptKey } from "./read-receipts.js";
 export type LinkedDeviceOutboxKind = "send" | "read";
 
 export type LinkedDeviceOutboxStatus =
-  /** Waiting for the phone. */
+  /** Waiting for the relay. */
   | "pending"
   /** Handed to one device; waiting for its acknowledgement. */
   | "claimed"
   | "sent"
   | "failed"
-  /** The phone may have handed it to WhatsApp. Never offered again. */
+  /** The relay may have handed it to WhatsApp. Never offered again. */
   | "uncertain"
   /** Authority was gone at pull time (STOP, approval removed, owner changed). Nothing sent. */
   | "suppressed";
@@ -32,14 +31,14 @@ export interface LinkedDeviceOutboxEntry {
   id: string;
   kind: LinkedDeviceOutboxKind;
   businessId: string;
-  /** The owner whose phone session sends it. Re-checked at pull time. */
+  /** The owner whose relayed session sends it. Re-checked at pull time. */
   ownerId: string;
   channelId: string;
   conversationId: string;
   chat: string;
   /** Canonical message id: the outbound message (send) or the inbound message read (read). */
   messageId: string;
-  /** send: the gateway idempotency key the phone's connector journal deduplicates on. */
+  /** send: the gateway idempotency key the gateway's send deduplicates on. */
   idempotencyKey: string | null;
   /** read: WhatsApp message id and sender of the message read. */
   providerMessageId: string | null;
@@ -70,7 +69,7 @@ export const linkedDeviceOutboxLimits = {
   maxPendingSends: 200,
   /** Queued read receipts per business; the oldest are dropped beyond this. */
   maxPendingReads: 500,
-  /** A send the phone never picked up within this window fails instead of arriving a day late. */
+  /** A send the relay never picked up within this window fails instead of arriving a day late. */
   sendExpiresAfterMs: 24 * 60 * 60_000,
   /** Same window as server-hosted receipts (read-receipts.ts maxQueuedAgeMs). */
   readExpiresAfterMs: 60 * 60_000,
@@ -78,11 +77,11 @@ export const linkedDeviceOutboxLimits = {
   claimTimeoutMs: 2 * 60_000,
   /** Claims before an unacknowledged send settles as uncertain. */
   maxClaims: 3,
-  /** Retryable failures (phone not connected yet) before the send settles as failed. */
+  /** Retryable failures (relay not connected yet) before the send settles as failed. */
   maxAttempts: 6,
   baseBackoffMs: 15_000,
   maxBackoffMs: 10 * 60_000,
-  /** Per pull: sends handed to the phone, and read entries taken. */
+  /** Per pull: sends handed to the relay, and read entries taken. */
   pullSends: 20,
   pullReads: 200,
   /** Settled sends are kept this long for duplicate suppression and audit, then pruned. */
@@ -250,7 +249,7 @@ export function claimLinkedDeviceSend(
   };
 }
 
-/** A failure the phone reported before anything reached WhatsApp: back off or give up. */
+/** A failure the relay reported before anything reached WhatsApp: back off or give up. */
 export function retryLinkedDeviceSend(
   entry: LinkedDeviceOutboxEntry,
   now: Date,
@@ -289,7 +288,7 @@ export function prunableLinkedDeviceEntry(entry: LinkedDeviceOutboxEntry, now: D
   );
 }
 
-/** One acknowledgement from the phone, validated. */
+/** One acknowledgement from the relay, validated. */
 export interface LinkedDeviceAck {
   id: string;
   claimId: string;
@@ -339,7 +338,7 @@ export function parseLinkedDeviceAcks(value: unknown): LinkedDeviceAck[] | null 
   return acks;
 }
 
-/** What one pull hands to the phone. */
+/** What one pull hands to the relay. */
 export interface LinkedDeviceSendCommand {
   id: string;
   claimId: string;

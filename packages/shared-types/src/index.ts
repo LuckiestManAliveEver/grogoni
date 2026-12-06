@@ -5642,5 +5642,4 @@ export interface ShopCapabilitiesSummary {
   checkedAt: string;
 }
 
-export * from "./whatsapp-linked-worker.js";
 export * from "./sms-gateway.js";

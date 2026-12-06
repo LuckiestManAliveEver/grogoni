@@ -40,14 +40,27 @@ export interface LinkedOwnerStateRecord {
   /** When the current owner dismissed the owner-change notice. */
   acknowledgedAt: string | null;
   /**
-   * Where the session last reported from: the owner's Android phone (device-worker-routes.ts) or
-   * a server connector. Absent on records written before the device outbox (= server).
+   * Where the session last reported from: a server connector, or a relay that pulls the device
+   * outbox - the OpenClaw gateway (gateway-host.ts). `android` is the retired on-phone worker, kept
+   * so old rows still read. Absent on records written before the device outbox (= server).
    */
-  host?: "server" | "android";
-  /** Last time the phone checked in (state report or outbox pull), throttled. */
+  host?: "server" | "android" | "openclaw";
+  /** Last time the relay checked in (state report or outbox pull), throttled. */
   deviceSeenAt?: string | null;
+  /** OpenClaw relay: the owner asked to link; the gateway answers with a QR (gateway-host.ts). */
+  gatewayLinkRequestedAt?: string | null;
+  /** The latest QR image (data URL) the gateway posted for that request. */
+  gatewayQr?: string | null;
+  gatewayQrAt?: string | null;
+  /** The owner unlinked; the gateway logs the account out on its next poll. */
+  gatewayLogoutRequestedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Hosts that pull the device outbox instead of holding a server socket. */
+export function isLinkedRelayHost(host: unknown): host is "android" | "openclaw" {
+  return host === "android" || host === "openclaw";
 }
 
 /** The text the new owner sees. Fixed: it names no person and no account. */
@@ -96,7 +109,10 @@ export function isLinkedOwnerStateRecord(value: unknown): value is LinkedOwnerSt
     nullableText(record.ownerId) &&
     nullableText(record.state) &&
     nullableText(record.acknowledgedAt) &&
-    (record.host === undefined || record.host === "server" || record.host === "android") &&
+    (record.host === undefined ||
+      record.host === "server" ||
+      record.host === "android" ||
+      record.host === "openclaw") &&
     (record.deviceSeenAt === undefined || nullableText(record.deviceSeenAt)) &&
     !Number.isNaN(Date.parse(String(record.createdAt))) &&
     !Number.isNaN(Date.parse(String(record.updatedAt))) &&

@@ -32,7 +32,6 @@ open class MainActivity : ComponentActivity() {
         private set
     private val executor = Executors.newSingleThreadExecutor()
     private val adapter by lazy { DeviceMessagingAdapter(this) }
-    private val sidecarBridge by lazy { market.grogoni.app.whatsapp.sidecar.WhatsAppSidecarBridge(this) }
     private val deviceUnlock = market.grogoni.app.auth.DeviceUnlockGate(this)
     private val screenWake = ScreenWakePolicy()
     private var port: WebMessagePort? = null
@@ -262,7 +261,6 @@ open class MainActivity : ComponentActivity() {
     // Pausing the WebView lets the page see visibility changes (the checklist re-reads grants on return from Settings).
     override fun onResume() {
         super.onResume(); webView.onResume(); IncomingSmsJournal.schedule(this)
-        market.grogoni.app.whatsapp.sidecar.WhatsAppSidecarService.resumeIfEnabled(this)
         applyKeepScreenOn(screenWake.onResume())
     }
     // Background (home, app switch, power button, another activity on top): the flag goes at once,
@@ -370,10 +368,6 @@ open class MainActivity : ComponentActivity() {
                 if (pendingPicker != null) { callback(null, "The attachment picker is already open."); return }
                 pendingPicker = callback
                 picker.launch(arrayOf("image/jpeg", "image/png", "image/gif", "video/mp4", "audio/mpeg", "audio/ogg", "audio/amr"))
-            }
-            in market.grogoni.app.whatsapp.sidecar.WhatsAppSidecarBridge.METHODS -> executor.execute {
-                val result = runCatching { sidecarBridge.execute(method, request.optJSONObject("params") ?: JSONObject()) }
-                runOnUiThread { callback(result.getOrNull(), result.exceptionOrNull()?.message ?: if (result.isFailure) "WhatsApp on this phone failed." else null) }
             }
             else -> {
                 val cookie = CookieManager.getInstance().getCookie("${BuildConfig.GROGONI_API_ORIGIN}/")

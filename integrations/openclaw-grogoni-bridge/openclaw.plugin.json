@@ -6,20 +6,31 @@
   "contracts": {
     "gatewayMethodDispatch": ["authenticated-request"]
   },
-  "activation": { "onStartup": true },
+  "activation": {
+    "onStartup": true
+  },
   "configSchema": {
     "type": "object",
     "additionalProperties": false,
-    "required": ["inboundUrl", "secret"],
+    "required": ["grogoniUrl", "secret", "gatewayToken"],
     "properties": {
-      "inboundUrl": {
+      "grogoniUrl": {
         "type": "string",
-        "description": "Grogoni's inbound route, e.g. https://api.example.com/internal/whatsapp-linked/openclaw/inbound"
+        "description": "Grogoni API origin, e.g. https://api.example.com (Supabase: the functions/v1/api URL)"
       },
       "secret": {
         "type": "string",
         "minLength": 32,
         "description": "Shared HMAC secret; the same value as Grogoni's OPENCLAW_BRIDGE_SECRET"
+      },
+      "gatewayToken": {
+        "type": "string",
+        "description": "This gateway's own token (gateway.auth.token), for its admin RPC and /grogoni/send over loopback"
+      },
+      "gatewayUrl": {
+        "type": "string",
+        "default": "http://127.0.0.1:18789",
+        "description": "This gateway's loopback URL"
       },
       "accountPrefix": {
         "type": "string",

@@ -7,7 +7,6 @@ import type { BusinessRole } from "@grogoni/shared-types";
 import { buildApi } from "../../app.js";
 import { createCp2Store } from "../../cp2/store.js";
 import { registerLinkedWhatsAppRoutes } from "./routes.js";
-import { registerLinkedWhatsAppDeviceRoutes } from "./device-worker-routes.js";
 import type { LinkedDriver } from "./connector.js";
 
 /**
@@ -17,9 +16,7 @@ import type { LinkedDriver } from "./connector.js";
  * here can only come from the role check.
  */
 const chat = "254711111111@s.whatsapp.net";
-const worker = "6f1c1a52-3d0e-4b8f-9a4e-2f1b3c4d5e6f";
-
-type Host = "linked" | "main" | "device";
+type Host = "linked" | "main";
 const routes: Array<{
   group: string;
   host: Host;
@@ -59,16 +56,6 @@ const routes: Array<{
     payload: { chat, consent: true, tools: ["products.list"] }
   },
   { group: "groups", host: "linked", method: "GET", path: "/groups" },
-  { group: "workers", host: "linked", method: "GET", path: "/workers" },
-  {
-    group: "workers",
-    host: "linked",
-    method: "POST",
-    path: "/workers",
-    payload: { name: "Shop PC" }
-  },
-  { group: "workers", host: "linked", method: "POST", path: `/workers/${worker}/rotate` },
-  { group: "workers", host: "linked", method: "DELETE", path: `/workers/${worker}` },
   { group: "account", host: "main", method: "GET", path: "/account" },
   { group: "account", host: "main", method: "POST", path: "/account/owner-change/acknowledge" },
   {
@@ -84,44 +71,6 @@ const routes: Array<{
     method: "POST",
     path: "/chats/read-receipts",
     payload: { chat, enabled: true }
-  },
-  {
-    group: "device",
-    host: "device",
-    method: "POST",
-    path: "/device/scopes",
-    payload: { chat, approved: true }
-  },
-  { group: "device", host: "device", method: "GET", path: "/device/status" },
-  {
-    group: "device",
-    host: "device",
-    method: "POST",
-    path: "/device/state",
-    payload: { state: "CONNECTED" }
-  },
-  { group: "device", host: "device", method: "POST", path: "/device/outbox/pull", payload: {} },
-  {
-    group: "device",
-    host: "device",
-    method: "POST",
-    path: "/device/outbox/ack",
-    payload: { acks: [] }
-  },
-  {
-    group: "device",
-    host: "device",
-    method: "POST",
-    path: "/device/ingress",
-    payload: {
-      message: {
-        id: "m1",
-        chat,
-        sender: chat,
-        text: "Habari",
-        timestamp: new Date().toISOString()
-      }
-    }
   }
 ];
 
@@ -132,9 +81,7 @@ const routeRefusal: Record<string, string> = {
   tools: "Only the business owner can manage this WhatsApp connection.",
   groups: "Only the business owner can manage this WhatsApp connection.",
   account: "Only the business owner can manage this WhatsApp connection.",
-  chats: "Only the business owner can manage this WhatsApp connection.",
-  workers: "Only the business owner can manage WhatsApp workers.",
-  device: "Only the business owner can link WhatsApp on a phone."
+  chats: "Only the business owner can manage this WhatsApp connection."
 };
 
 async function setup() {
@@ -163,11 +110,7 @@ async function setup() {
     { open },
     { transcriber: null }
   );
-  const device = Fastify();
-  registerLinkedWhatsAppDeviceRoutes(device, store, {
-    WHATSAPP_LINKED_DEVICE_WORKER_ENABLED: "true"
-  });
-  await Promise.all([linked.ready(), device.ready()]);
+  await linked.ready();
   const signUp = async (phone: string) => {
     const signup = await main.inject({
       method: "POST",
@@ -209,7 +152,7 @@ async function setup() {
     ).toBe(true);
     return cookie;
   };
-  const hosts: Record<Host, FastifyInstance> = { linked, main, device };
+  const hosts: Record<Host, FastifyInstance> = { linked, main };
   const call = (route: (typeof routes)[number], cookie: string) =>
     hosts[route.host].inject({
       method: route.method,
@@ -218,7 +161,7 @@ async function setup() {
       ...(route.payload ? { payload: route.payload } : {})
     });
   const close = async () => {
-    await Promise.all([linked.close(), device.close(), main.close()]);
+    await Promise.all([linked.close(), main.close()]);
     rmSync(root, { recursive: true, force: true });
   };
   return { store, ownerCookie, member, call, open, close };
@@ -253,7 +196,7 @@ describe("WhatsApp Linked Devices routes refuse non-owner staff", { timeout: 60_
         groups.add(route.group);
       }
       expect([...groups].sort()).toEqual(
-        ["account", "chats", "connection", "device", "groups", "scopes", "tools", "workers"].sort()
+        ["account", "chats", "connection", "groups", "scopes", "tools"].sort()
       );
       // Staff never reached WhatsApp: no socket was opened on their behalf.
       expect(f.open).not.toHaveBeenCalled();

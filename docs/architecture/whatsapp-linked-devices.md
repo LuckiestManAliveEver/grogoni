@@ -30,34 +30,18 @@ external blockers or functionality proven by interface definitions.
 
 ## Connector selection
 
-**Update (OpenClaw transport).** The Node API host no longer opens WhatsApp sockets itself. Its
-default driver is `openclaw-driver.ts`: a self-hosted [OpenClaw](https://docs.openclaw.ai)
-gateway holds the WhatsApp Web session, and the `grogoni-bridge` plugin
-(`integrations/openclaw-grogoni-bridge`) hands messages across. Grogoni keeps approvals, scopes,
-quotas, journals and the agent; OpenClaw is transport only (CP0-D05). Setup and limits are in
-[OpenClaw WhatsApp transport](../messaging/openclaw-whatsapp.md). The Baileys driver described
-below now serves only the Android on-device sidecar and enrolled remote workers.
+**One transport on every platform: OpenClaw.** Grogoni ships no WhatsApp protocol library. A
+self-hosted [OpenClaw](https://docs.openclaw.ai) gateway holds each shop's WhatsApp Web session,
+and the `grogoni-bridge` plugin (`integrations/openclaw-grogoni-bridge`) hands messages across.
+Grogoni keeps approvals, scopes, quotas, journals and the agent; OpenClaw is transport only
+(CP0-D05). The PWA shows the same WhatsApp screen on Android, iOS and desktop. Setup, the two
+host modes (connector and relay) and limits are in
+[OpenClaw WhatsApp transport](../messaging/openclaw-whatsapp.md).
 
-The exact dependency is `baileys@7.0.0-rc14` (MIT), pinned with its transitive graph. This is a
-release candidate; it must pass live-account validation before rollout. Its pinned `libsignal@6.0.0` dependency declares GPL-3.0, while the native `whatsapp-rust-bridge@0.5.4` declares MIT. Distribution license review remains a release prerequisite; Baileys being MIT does not settle its dependency obligations. Its current upstream
-[package manifest](https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/package.json)
-requires Node >=20, while Grogoni pins 22.19.0. Its
-[example](https://github.com/WhiskeySockets/Baileys/blob/master/Example/example.ts) demonstrates
-pairing codes, credential updates, history events and reconnect handling. This implementation
-uses its own encrypted key store, not plaintext `useMultiFileAuthState`.
-
-Baileys supports QR/code authorization and text/group/media protocol primitives. This delivery
-implements pairing **codes and text only**. The driver does not sync histories, enumerate
-contacts, download media, or activate automation. Group messages require explicit approval to
-enter the inbox. Mention/reply metadata is parsed for a future authorized routing layer; it
-currently triggers no execution.
-
-The alternative [whatsapp-web.js](https://docs.wwebjs.dev/) uses Puppeteer and a browser. Avoiding
-that browser is the reason to prefer Baileys for this Node connector; no comparative live-memory
-benchmark was performed. Neither implementation establishes native Kotlin or Android ARM64
-compatibility. Baileys' native Rust dependency loads on the tested Linux x64 Node 22 runtime;
-other ABIs need separate verification. Neither library provides official WhatsApp authorization
-or a guarantee against account restrictions.
+Retired on 2026-12-06: the Baileys driver, the Android on-device sidecar (native Node runtime and
+foreground service) and enrolled remote workers (hub, credentials, enrollment routes). Their
+history is in git and in `whatsapp-linked-implementation-report.md`. Sections below that describe
+them are historical; the connector, vault, journals, leasing and forwarding still apply.
 
 ## Runtime and security boundary
 

@@ -568,66 +568,6 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "DELETE", path: "/businesses/:businessId/channels/whatsapp-linked", websocket: false },
   {
     method: "GET",
-    path: "/businesses/:businessId/channels/whatsapp-linked/workers",
-    websocket: false
-  },
-  {
-    method: "HEAD",
-    path: "/businesses/:businessId/channels/whatsapp-linked/workers",
-    websocket: false
-  },
-  {
-    method: "POST",
-    path: "/businesses/:businessId/channels/whatsapp-linked/workers",
-    websocket: false
-  },
-  {
-    method: "POST",
-    path: "/businesses/:businessId/channels/whatsapp-linked/workers/:workerId/rotate",
-    websocket: false
-  },
-  {
-    method: "DELETE",
-    path: "/businesses/:businessId/channels/whatsapp-linked/workers/:workerId",
-    websocket: false
-  },
-  {
-    method: "POST",
-    path: "/businesses/:businessId/channels/whatsapp-linked/device/scopes",
-    websocket: false
-  },
-  {
-    method: "GET",
-    path: "/businesses/:businessId/channels/whatsapp-linked/device/status",
-    websocket: false
-  },
-  {
-    method: "HEAD",
-    path: "/businesses/:businessId/channels/whatsapp-linked/device/status",
-    websocket: false
-  },
-  {
-    method: "POST",
-    path: "/businesses/:businessId/channels/whatsapp-linked/device/state",
-    websocket: false
-  },
-  {
-    method: "POST",
-    path: "/businesses/:businessId/channels/whatsapp-linked/device/outbox/pull",
-    websocket: false
-  },
-  {
-    method: "POST",
-    path: "/businesses/:businessId/channels/whatsapp-linked/device/outbox/ack",
-    websocket: false
-  },
-  {
-    method: "POST",
-    path: "/businesses/:businessId/channels/whatsapp-linked/device/ingress",
-    websocket: false
-  },
-  {
-    method: "GET",
     path: "/businesses/:businessId/channels/whatsapp-linked/account",
     websocket: false
   },

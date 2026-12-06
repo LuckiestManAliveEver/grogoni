@@ -3,7 +3,6 @@ import { isWhatsAppLinkInProgress, type WhatsAppLinkedState } from "@grogoni/sha
 import { fetchFreshJson, postJson, deleteJson } from "./api-helpers";
 import { deviceMessagingAdapter, isNativeDeviceHost } from "./device-messaging";
 import { getUserFacingErrorMessage } from "./user-facing-error";
-import WhatsAppOnDevicePanel from "./WhatsAppOnDevicePanel";
 
 interface Connection {
   enabled: boolean;
@@ -343,26 +342,7 @@ export default function WhatsAppLinkedConnection({
             </button>
           </div>
         ) : null}
-        {details.optedOut ? (
-          <p>This contact sent STOP. No read receipts are sent.</p>
-        ) : (
-          <p>
-            Read receipts: {details.readReceipts ? "on" : "off"}{" "}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void updateChat(
-                  "chats/read-receipts",
-                  { chat, enabled: !details.readReceipts },
-                  details.readReceipts ? "Read receipts turned off." : "Read receipts turned on."
-                )
-              }
-            >
-              {details.readReceipts ? "Stop read receipts" : "Send read receipts"}
-            </button>
-          </p>
-        )}
+        {details.optedOut ? <p>This contact sent STOP.</p> : null}
       </div>
     );
   }
@@ -413,19 +393,7 @@ export default function WhatsAppLinkedConnection({
       .catch((failure) => setError(getUserFacingErrorMessage(failure)))
       .finally(() => setBusy(false));
   }
-  // Inside the Android app the owner can host the session on this phone instead (production Edge
-  // cannot hold one). The server-hosted controls below stay for hosts that have them.
-  const devicePanel =
-    !startup && isNativeDeviceHost() ? (
-      <WhatsAppOnDevicePanel
-        businessId={businessId}
-        serverLinked={
-          !!connection?.enabled &&
-          ["PAIRING", "CONNECTING", "CONNECTED", "RECONNECTING"].includes(connection.state)
-        }
-      />
-    ) : null;
-  if (!connection?.enabled || (startup && (!installed || dismissed))) return devicePanel;
+  if (!connection?.enabled || (startup && (!installed || dismissed))) return null;
   if (startup && !expanded && !isWhatsAppLinkInProgress(connection.state))
     return (
       <aside aria-label="WhatsApp connection" className="record-form">
@@ -448,7 +416,6 @@ export default function WhatsAppLinkedConnection({
   const pairing = isWhatsAppLinkInProgress(connection.state);
   return (
     <>
-      {devicePanel}
       <section aria-label="WhatsApp Linked Devices" className="record-form">
         {startup ? (
           <button type="button" onClick={() => setExpanded(false)}>

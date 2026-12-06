@@ -74,6 +74,8 @@ async function cluster() {
   const urls: Record<string, string> = {};
   const leases = new MemoryLinkedLeaseStore(Date.now, urls);
   const forwards: string[] = [];
+  /** Bridged inbound messages each worker's driver accepted. */
+  const inbound: Record<string, unknown[]> = {};
   async function worker(name: string) {
     const root = mkdtempSync(join(tmpdir(), "grogoni-wa-forward-"));
     cleanups.push(() => rmSync(root, { recursive: true, force: true }));
@@ -104,7 +106,15 @@ async function cluster() {
       }
     });
     const app: FastifyInstance = Fastify();
-    registerLinkedForwardRoute(app, { connector, holderId: name, token: TOKEN });
+    registerLinkedForwardRoute(app, {
+      connector,
+      holderId: name,
+      token: TOKEN,
+      inbound: (payload) => {
+        (inbound[name] ??= []).push(payload);
+        return true;
+      }
+    });
     await app.listen({ host: "127.0.0.1", port: 0 });
     urls[name] = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;
     const router = new LinkedConnectorRouter({
@@ -125,7 +135,7 @@ async function cluster() {
     cleanups.push(close);
     return { name, connector, router, socket, events, vault, app, close };
   }
-  return { leases, worker, forwards, urls };
+  return { leases, worker, forwards, urls, inbound };
 }
 
 async function paired(c: Awaited<ReturnType<typeof cluster>>) {
@@ -159,6 +169,18 @@ describe("requests that land on the worker without the lease", () => {
     await b.router.revoke(BUSINESS, OWNER, CHAT);
     expect(a.connector.status(BUSINESS, OWNER).scopes).toEqual([]);
     expect(c.forwards.every((entry) => entry.endsWith(":worker-a:ok"))).toBe(true);
+  });
+
+  it("hands a bridged inbound message to the worker holding the session", async () => {
+    const c = await cluster();
+    const { a, b } = await paired(c);
+    const local = vi.fn(() => true);
+    expect(await b.router.inbound(BUSINESS, { messageId: "m1" }, local)).toBe(true);
+    expect(local).not.toHaveBeenCalled();
+    expect(c.inbound["worker-a"]).toEqual([{ messageId: "m1" }]);
+    // On the holder itself it is delivered locally.
+    expect(await a.router.inbound(BUSINESS, { messageId: "m2" }, local)).toBe(true);
+    expect(local).toHaveBeenCalledTimes(1);
   });
 
   it("disconnect from the non-holder logs the session out on the holder and frees the lease", async () => {

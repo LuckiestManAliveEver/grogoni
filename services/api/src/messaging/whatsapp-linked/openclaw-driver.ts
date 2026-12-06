@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import type { LinkedDriver, LinkedInbound, LinkedSocket } from "./connector.js";
+import { linkedMediaMaxBytes, type LinkedMedia } from "./media.js";
 
 /**
  * WhatsApp through an OpenClaw gateway (docs/messaging/openclaw-whatsapp.md).
@@ -39,6 +40,43 @@ export interface OpenClawInboundPayload {
   timestamp?: number;
   isGroup?: boolean;
   replyToId?: string;
+  /** At most one attachment, inline: base64 bytes and their SHA-256 (base64), up to 5 MB. */
+  media?: OpenClawInboundMedia[];
+}
+
+export interface OpenClawInboundMedia {
+  data: string;
+  sha256: string;
+  size: number;
+  contentType: string;
+  fileName?: string;
+}
+
+/** The connector's attachment description for one bridged file (media.ts validates the bytes). */
+export function openClawLinkedMedia(messageId: string, media: OpenClawInboundMedia): LinkedMedia {
+  const mimeType = media.contentType.split(";")[0]!.trim().toLowerCase();
+  const type = mimeType.startsWith("image/")
+    ? "image"
+    : mimeType.startsWith("audio/")
+      ? "audio"
+      : "document";
+  return {
+    type,
+    mimeType,
+    filename: media.fileName ?? `${type}`,
+    size: media.size,
+    directPath: `openclaw:${messageId}`,
+    key: "",
+    sha256: media.sha256
+  };
+}
+
+/** Media-only messages get a short line, as the inbox and the assistant expect text. */
+export function openClawMessageText(text: string, media: LinkedMedia | undefined): string {
+  if (text.trim() || !media) return text;
+  if (media.type === "audio")
+    return "[Voice note received. Speech transcription is unavailable; listen to the attached audio.]";
+  return `[${media.type === "image" ? "Image" : "Document"} attachment received.]`;
 }
 
 /** Marker stored as the connector's `auth`: the session itself lives in OpenClaw. */
@@ -46,6 +84,12 @@ const authMarker = (accountId: string) => JSON.stringify({ provider: "openclaw",
 
 export function openClawAccountId(businessId: string): string {
   return `grogoni-${businessId.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`.slice(0, 64);
+}
+
+/** The business an account id names (business ids are UUIDs, which the account id keeps). */
+export function openClawBusinessId(accountId: string): string | null {
+  const match = /^grogoni-([0-9a-f-]{36})$/.exec(accountId);
+  return match ? match[1]! : null;
 }
 
 /** OpenClaw addresses WhatsApp DMs by E.164 and groups by JID; Grogoni keys chats by JID. */
@@ -93,8 +137,14 @@ interface Listener {
   linked: boolean;
 }
 
+/** Bridged attachment bytes wait here until the connector downloads them (it may retry). */
+const mediaCacheMs = 15 * 60_000;
+const mediaCacheBytes = 64 * 1024 * 1024;
+
 export class OpenClawLinkedDriver implements LinkedDriver {
   private readonly listeners = new Map<string, Listener>();
+  private readonly media = new Map<string, { bytes: Buffer; at: number }>();
+  private mediaBytes = 0;
   private readonly fetcher: typeof fetch;
 
   constructor(private readonly options: OpenClawDriverOptions) {
@@ -108,17 +158,34 @@ export class OpenClawLinkedDriver implements LinkedDriver {
     const chat = openClawChatJid(payload.conversationId ?? payload.senderId, payload.isGroup);
     const sender = openClawChatJid(payload.senderId);
     if (chat === null || sender === null) return false;
+    const attachment = payload.media?.[0];
+    const media = attachment ? [openClawLinkedMedia(payload.messageId, attachment)] : [];
+    if (attachment) this.keepMedia(media[0]!.directPath, attachment.data);
     listener.inbound({
       id: payload.messageId,
       chat,
       sender,
-      text: payload.text,
+      text: openClawMessageText(payload.text, media[0]),
       timestamp: new Date(payload.timestamp ?? Date.now()).toISOString(),
       fromMe: false,
       mentioned: false,
-      ...(payload.replyToId ? { replyTo: payload.replyToId } : {})
+      ...(payload.replyToId ? { replyTo: payload.replyToId } : {}),
+      ...(media.length ? { media } : {})
     });
     return true;
+  }
+
+  private keepMedia(key: string, data: string) {
+    const bytes = Buffer.from(data, "base64");
+    if (bytes.length === 0 || bytes.length > linkedMediaMaxBytes) return;
+    const now = Date.now();
+    for (const [entryKey, entry] of this.media)
+      if (now - entry.at > mediaCacheMs || this.mediaBytes + bytes.length > mediaCacheBytes) {
+        this.media.delete(entryKey);
+        this.mediaBytes -= entry.bytes.length;
+      }
+    this.media.set(key, { bytes, at: now });
+    this.mediaBytes += bytes.length;
   }
 
   async open(input: Parameters<LinkedDriver["open"]>[0]): Promise<LinkedSocket> {
@@ -198,6 +265,11 @@ export class OpenClawLinkedDriver implements LinkedDriver {
         });
         const result = (response as { result?: { messageId?: unknown } }).result;
         return typeof result?.messageId === "string" ? result.messageId : messageId;
+      },
+      downloadMedia: async (media) => {
+        const entry = this.media.get(media.directPath);
+        if (!entry) throw new Error("openclaw_media_expired");
+        return entry.bytes;
       },
       close: () => {
         closed = true;

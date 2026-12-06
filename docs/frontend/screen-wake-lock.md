@@ -108,8 +108,9 @@ The wake lock only stops the display timing out. It does not, and is tested not 
 - Hold the CPU awake. No `PowerManager` wake lock; the window flag needs none.
 - Fake activity. No looping video, no synthetic touch, pointer or mouse events.
 
-The SMS gateway (`sms/`: receivers, WorkManager jobs) and the WhatsApp sidecar (foreground
-service) never read this state, so they work exactly as before with the screen off.
+The SMS gateway (`sms/`: receivers, WorkManager jobs) never reads this state, so it works
+exactly as before with the screen off. WhatsApp runs in the shop's OpenClaw gateway, not on the
+phone.
 
 ## Inactivity audit
 

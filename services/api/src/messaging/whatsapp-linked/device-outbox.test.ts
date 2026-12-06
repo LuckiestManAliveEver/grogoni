@@ -265,7 +265,7 @@ describe("device hosting and the gateway adapter", () => {
     const router = linkedHostRouter(server, device, (businessId) => businessId === "phone-shop");
     expect(router.readiness({ businessId: "phone-shop" }).status).toBe("offline");
     expect(router.readiness({ businessId: "server-shop" }).status).toBe("available");
-    expect(router.executionContext?.("phone-shop").environment).toBe("android-device");
+    expect(router.executionContext?.("phone-shop").environment).toBe("server");
     expect(router.executionContext?.("server-shop").environment).toBe("server");
     await router.sendMessage(request("server-shop"));
     expect(serverSends).toEqual(["server-shop"]);
