@@ -42,3 +42,6 @@ a1ba9213d4906c2fd52aa30e52884d521ce93373:apps/web/src/SokoApplication.tsx:generi
 0846474115a33b623105621548e89ca4d1de2216:.env.example:generic-api-key:41
 0846474115a33b623105621548e89ca4d1de2216:services/ai-runtime/.env.example:generic-api-key:7
 8ee6102a76f17a52590c6a60e96e710fe2b0f546:.env.example:generic-api-key:43
+3fde344a13983dc40e4658235fb19aefca0412d6:services/api/src/cp2/domains/sales/payments.test.ts:generic-api-key:19
+3fde344a13983dc40e4658235fb19aefca0412d6:services/api/src/cp2/domains/sales/payments.test.ts:generic-api-key:155
+3fde344a13983dc40e4658235fb19aefca0412d6:tests/buyer-pay.test.tsx:generic-api-key:193
