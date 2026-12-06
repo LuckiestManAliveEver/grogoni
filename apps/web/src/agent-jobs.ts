@@ -78,6 +78,7 @@ export interface GroupedAgentJobs {
   waiting: AgentJobSummary[];
   doneToday: AgentJobSummary[];
   blockedToday: AgentJobSummary[];
+  earlier: AgentJobSummary[];
 }
 
 function sameLocalDay(left: Date, right: Date): boolean {
@@ -95,7 +96,8 @@ export function groupAgentJobs(jobs: AgentJobSummary[], now: Date = new Date()):
   return {
     waiting: jobs.filter((job) => job.state === "waiting"),
     doneToday: jobs.filter((job) => job.state === "done" && today(job)),
-    blockedToday: jobs.filter((job) => job.state === "blocked" && today(job))
+    blockedToday: jobs.filter((job) => job.state === "blocked" && today(job)),
+    earlier: jobs.filter((job) => job.state !== "waiting" && !today(job))
   };
 }
 
