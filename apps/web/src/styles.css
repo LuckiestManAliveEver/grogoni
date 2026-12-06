@@ -9974,3 +9974,20 @@ body {
   min-height: 40px;
   border-radius: 999px;
 }
+
+/* The basket grouped by shop (UnifiedCartSummary.tsx). */
+.cart-source-heading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.cart-subtotal-row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted, inherit);
+}
+.cart-each-shop {
+  margin: 4px 0 0;
+  color: var(--text-muted, inherit);
+}

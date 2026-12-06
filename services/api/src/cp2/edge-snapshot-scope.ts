@@ -299,7 +299,7 @@ export async function createEdgeSnapshotScope(
     ? `with recursive own_businesses as (
     select business_id::text id from public.business_memberships where user_id = nullif(${actorUser}, '')::uuid
     union select ${requestedBusiness} where ${requestedBusiness} <> ''
-    union select id::text from public.businesses where grogoni_id = ${storefront}
+    union select id::text from public.businesses where grogoni_id = ${storefront} or id::text = ${storefront}
   ), seed as (
     select entity_id, record, business_id from public.cp2_unified_commerce_records where business_id in (select id from own_businesses)
       or record->>'targetBusinessId' in (select id from own_businesses)
@@ -341,7 +341,7 @@ export async function createEdgeSnapshotScope(
       `select business_id::text as id from public.business_memberships where user_id = nullif(${actorUser}, '')::uuid
       union select id::text from public.businesses where id = nullif(${requestedBusiness}, '')::uuid
       union select business_id from public.cp2_staff_invitations where record->>'destination' = ${destination} and ${actorAccount} <> ''
-      union select id::text from public.businesses where grogoni_id = ${storefront}
+      union select id::text from public.businesses where grogoni_id = ${storefront} or id::text = ${storefront}
       union select business_id::text from public.invoices where exists (
         select 1 from jsonb_array_elements(offer_fulfillment) line
         where line->'snapshot'->>'productBusinessId' in (select business_id::text from public.business_memberships where user_id = nullif(${actorUser}, '')::uuid))

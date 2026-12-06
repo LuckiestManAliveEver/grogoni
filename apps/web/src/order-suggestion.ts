@@ -58,7 +58,7 @@ const normalize = (value: string) =>
     .trim();
 
 /** Words a product answers to: its name's main words and the seller's aliases. */
-function productKeys(product: ProductSummary): string[] {
+function productKeys(product: { name: string; aliases?: readonly string[] | null }): string[] {
   const words = normalize(product.name)
     .split(" ")
     .filter((word) => word.length >= 3 && !/^\d/u.test(word));
@@ -165,4 +165,26 @@ function draftReply(
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/**
+ * Something else this shop sells in place of a product it has run out of (customer canvas screen
+ * 3): an available product that shares the most name words (another unga for an unga), the
+ * closest price breaking ties. The buyer chooses; nothing is swapped on its own.
+ */
+export function substituteFor<T extends Pick<ProductSummary, "id" | "name" | "sellingPrice">>(
+  product: T,
+  candidates: readonly (T & { available: boolean })[]
+): T | null {
+  const keys = new Set(productKeys(product));
+  let best: { candidate: T; score: number; gap: number } | null = null;
+  for (const candidate of candidates) {
+    if (candidate.id === product.id || !candidate.available) continue;
+    const score = productKeys(candidate).filter((key) => keys.has(key)).length;
+    if (score === 0) continue;
+    const gap = Math.abs((candidate.sellingPrice ?? 0) - (product.sellingPrice ?? 0));
+    if (best === null || score > best.score || (score === best.score && gap < best.gap))
+      best = { candidate, score, gap };
+  }
+  return best?.candidate ?? null;
 }

@@ -256,6 +256,11 @@
   },
   "clientPathExceptions": [
     {
+      "file": "apps/web/src/CustomerOrderCard.tsx",
+      "path": "voice.downloadUrl",
+      "reason": "The buyer's own voice note's download URL, already built by managedAttachmentUrl (chat-message-plumbing.ts) against the API base for the message's managed attachment route."
+    },
+    {
       "file": "apps/web/src/HelperSuggestion.tsx",
       "path": "voice.downloadUrl",
       "reason": "A voice note's own download URL, already built by managedAttachmentUrl (chat-message-plumbing.ts) against the API base for the message's managed attachment route."
