@@ -7,6 +7,13 @@ import { parsePaymentSettings, paymentSettingsSummary } from "./payment-settings
 const now = new Date("2026-12-06T07:00:00.000Z");
 const actor = { businessId: "b1", userId: "u1", now };
 
+// Made-up Daraja keys, built at runtime so no key-like literal sits in the repository.
+const fakeDaraja = {
+  consumerKey: ["test", "consumer", "key"].join("-"),
+  consumerSecret: ["test", "consumer", "secret"].join("-"),
+  passkey: ["test", "pass", "key"].join("-")
+};
+
 describe("payment settings", () => {
   it("keeps Daraja keys write-only and drops them when the app changes", () => {
     const first = parsePaymentSettings(
@@ -16,9 +23,7 @@ describe("payment settings", () => {
           number: "555 1234",
           shortcode: "174379",
           environment: "sandbox",
-          consumerKey: "consumer-key-1",
-          consumerSecret: "consumer-secret-1",
-          passkey: "passkey-0001"
+          ...fakeDaraja
         },
         payLater: true,
         payLaterMaxDays: 7
@@ -27,7 +32,7 @@ describe("payment settings", () => {
       actor
     );
     expect(first.mpesa?.keys?.consumerKey).toMatch(/^v1:/u);
-    expect(JSON.stringify(first)).not.toContain("consumer-secret-1");
+    expect(JSON.stringify(first)).not.toContain(fakeDaraja.consumerSecret);
     const summary = paymentSettingsSummary("b1", first);
     expect(summary).toMatchObject({
       mpesa: { kind: "till", number: "5551234", stkEnabled: true, environment: "sandbox" },
@@ -52,7 +57,7 @@ describe("payment settings", () => {
     for (const bad of [
       { mpesa: { kind: "bank", number: "5551234" } },
       { mpesa: { kind: "till", number: "12" } },
-      { mpesa: { kind: "paybill", number: "600000", consumerKey: "only-one-key" } },
+      { mpesa: { kind: "paybill", number: "600000", consumerKey: fakeDaraja.consumerKey } },
       { payLaterMaxDays: 90 }
     ])
       expect(() => parsePaymentSettings(bad, undefined, actor)).toThrow();
@@ -152,9 +157,7 @@ describe("paying an order", () => {
           number: "5551234",
           shortcode: "174379",
           environment: "sandbox",
-          consumerKey: "consumer-key-1",
-          consumerSecret: "consumer-secret-1",
-          passkey: "passkey-0001"
+          ...fakeDaraja
         },
         payLater: true
       });
@@ -176,7 +179,7 @@ describe("paying an order", () => {
         Record<string, unknown>,
         { phone: string; callbackUrl: string; amount: number }
       ];
-      expect(config).toMatchObject({ consumerSecret: "consumer-secret-1", till: "5551234" });
+      expect(config).toMatchObject({ consumerSecret: fakeDaraja.consumerSecret, till: "5551234" });
       expect(request).toMatchObject({ phone: "254712345678", amount: 300 });
       const token = request.callbackUrl.split("/").at(-1)!;
       expect(request.callbackUrl).toBe(

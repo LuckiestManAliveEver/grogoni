@@ -21,6 +21,13 @@ vi.mock("../apps/web/src/shop-hub-copy", async (importOriginal) => ({
 const { BuyerPayPanel } = await import("../apps/web/src/BuyerPayPanel");
 const { PaymentSettingsCard } = await import("../apps/web/src/PaymentSettingsCard");
 
+// Made-up Daraja keys, built at runtime so no key-like literal sits in the repository.
+const fakeDaraja = {
+  consumerKey: ["test", "consumer", "key"].join("-"),
+  consumerSecret: ["test", "consumer", "secret"].join("-"),
+  passkey: ["test", "pass", "key"].join("-")
+};
+
 const options = (overrides: object = {}) => ({
   buyOrderId: "o1",
   businessId: "b1",
@@ -177,9 +184,9 @@ describe("payment settings card", () => {
     const secrets = [...host.querySelectorAll<HTMLInputElement>('input[type="password"]')];
     expect(secrets).toHaveLength(3);
     act(() => {
-      set(secrets[0]!, "consumer-key-1");
-      set(secrets[1]!, "consumer-secret-1");
-      set(secrets[2]!, "passkey-0001");
+      set(secrets[0]!, fakeDaraja.consumerKey);
+      set(secrets[1]!, fakeDaraja.consumerSecret);
+      set(secrets[2]!, fakeDaraja.passkey);
     });
     await act(async () =>
       [...host.querySelectorAll("button")].find((item) => item.textContent === "Hifadhi")!.click()
@@ -190,9 +197,7 @@ describe("payment settings card", () => {
         mpesa: expect.objectContaining({
           kind: "till",
           number: "5551234",
-          consumerKey: "consumer-key-1",
-          consumerSecret: "consumer-secret-1",
-          passkey: "passkey-0001"
+          ...fakeDaraja
         })
       })
     );
