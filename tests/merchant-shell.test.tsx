@@ -266,6 +266,40 @@ describe("merchant shell", () => {
     });
   });
 
+  it("refreshes active work on task updates and opens its conversation", async () => {
+    fetchFreshJson.mockResolvedValue({ jobs: [] });
+    apiCloudFetch.mockResolvedValue({
+      tasks: [
+        {
+          id: "task-1",
+          status: "running",
+          payload: {
+            kind: "agent",
+            message: "Count stock",
+            conversation: { id: "chat-1", kind: "reply" }
+          }
+        }
+      ]
+    });
+    const onOpenConversation = vi.fn();
+    await act(async () =>
+      root.render(
+        <AgentJobsPanel
+          business={business}
+          agent={defaultAgentSettings}
+          onAgentChange={vi.fn()}
+          onOpenConversation={onOpenConversation}
+          language="en"
+        />
+      )
+    );
+    await act(async () => button("Open the chat").click());
+    expect(onOpenConversation).toHaveBeenCalledWith("chat-1");
+    fetchFreshJson.mockClear();
+    await act(async () => window.dispatchEvent(new Event("grogoni:daemon-task-updated")));
+    expect(fetchFreshJson).toHaveBeenCalledWith("/businesses/shop-a/runtime/jobs");
+  });
+
   it("adds a helper as standing grants saved through the agent profile", async () => {
     fetchFreshJson.mockResolvedValue({ jobs: [] });
     putJson.mockImplementation(async (_path: string, body: Record<string, unknown>) => ({

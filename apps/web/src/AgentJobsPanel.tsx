@@ -22,6 +22,7 @@ import {
   withInstructionPolicy
 } from "./agent-policy-save";
 import { getErrorMessage } from "./chat-message-plumbing";
+import { daemonTaskUpdatedEvent } from "./daemon-chat";
 import type { ActiveBusiness, AgentSettings } from "./grogoni-application-shared";
 import { merchantCopy, merchantLanguage, type MerchantLanguage } from "./merchant-copy";
 import "./merchant-shell.css";
@@ -87,7 +88,12 @@ export function AgentJobsPanel({
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => void refresh(), pollMs);
-    return () => window.clearInterval(timer);
+    const onTaskUpdate = () => void refresh();
+    window.addEventListener(daemonTaskUpdatedEvent, onTaskUpdate);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener(daemonTaskUpdatedEvent, onTaskUpdate);
+    };
   }, [refresh]);
 
   async function act(key: string, action: () => Promise<void>, done: string) {
@@ -249,6 +255,18 @@ export function AgentJobsPanel({
                 <li key={task.id} className="merchant-job-row working">
                   <span className="merchant-job-pulse" aria-hidden="true" />
                   <span className="merchant-job-row-text">{title}</span>
+                  {task.payload.kind === "agent" && task.payload.conversation ? (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => {
+                        if (task.payload.kind === "agent" && task.payload.conversation)
+                          onOpenConversation(task.payload.conversation.id);
+                      }}
+                    >
+                      {copy.receipt.openChat}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="merchant-stop"
