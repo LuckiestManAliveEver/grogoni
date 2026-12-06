@@ -38,6 +38,7 @@ import {
 } from "./MessageDeliveryMeta";
 import { conversationMessageText, isRedundantAgentErrorMessage } from "./chat-message-plumbing";
 import { ShopSign } from "./ShopSign";
+import { createStorefrontUrl } from "./grogoniid-and-storefront";
 import { KangaAvatar } from "./KangaAvatar";
 import { counterpartShopId } from "./kanga-identity";
 import { ShopHubEntryCard, ShopHubSkeleton } from "./ShopHubEntryCard";
@@ -86,6 +87,11 @@ const capabilityTraceLabels: Partial<Record<ConversationMessageContent["type"], 
   "import-management": "document_import.confirm",
   "logistics-management": "logistics.update_status"
 };
+/** Opens the shop's public address in a new tab, exactly as a customer would land on it. */
+function openStorefrontAsCustomer(grogoniId: string) {
+  window.open(createStorefrontUrl(grogoniId), "_blank", "noopener");
+}
+
 function capabilityTraceLabel(content: ConversationMessageContent | undefined): string | null {
   if (content === undefined) return null;
   return capabilityTraceLabels[content.type] ?? null;
@@ -1004,15 +1010,13 @@ export function ChatSurface({
           {workspaceCardView === "storefrontPreview" ? (
             <DeferredPanels.StorefrontPreviewCard
               businessName={businessName}
-              products={products}
               grogoniId={grogoniId}
               onBack={() => setWorkspaceCardView("cards")}
-              onOpenProfile={onOpenAgentProfile}
-              onAddToOrder={(product) =>
-                commitDraft(`I'd like to request 1 ${product.unit} of ${product.name}.`)
-              }
-              onSell={() => onModeChange("seller")}
-              onMessage={() => commitDraft(`Hello ${businessName}, `)}
+              onMessage={(question) => {
+                commitDraft(`Hello ${businessName}, ${question}`);
+                onCloseMarketplace();
+              }}
+              onTryAsCustomer={() => openStorefrontAsCustomer(grogoniId)}
             />
           ) : (
             <DeferredPanels.MarketplaceModeCard
@@ -1110,15 +1114,13 @@ export function ChatSurface({
           ) : workspaceCardView === "storefrontPreview" ? (
             <DeferredPanels.StorefrontPreviewCard
               businessName={businessName}
-              products={products}
               grogoniId={grogoniId}
               onBack={() => setWorkspaceCardView("cards")}
-              onOpenProfile={onOpenAgentProfile}
-              onAddToOrder={(product) =>
-                commitDraft(`I'd like to request 1 ${product.unit} of ${product.name}.`)
-              }
-              onSell={() => onModeChange("marketplace")}
-              onMessage={() => commitDraft(`Hello ${businessName}, `)}
+              onMessage={(question) => {
+                commitDraft(`Hello ${businessName}, ${question}`);
+                onCloseWorkspace();
+              }}
+              onTryAsCustomer={() => openStorefrontAsCustomer(grogoniId)}
             />
           ) : (
             <LazyModuleErrorBoundary moduleKey={workspaceModuleKeys.catalogue} label="Catalogue">

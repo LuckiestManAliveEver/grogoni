@@ -28,18 +28,53 @@ describe("StorefrontPreviewCard", () => {
       root.render(
         <StorefrontPreviewCard
           businessName="Mama Mboga"
-          products={[]}
           grogoniId="grogoni.mama-mboga"
           onBack={() => {}}
-          onOpenProfile={() => {}}
-          onAddToOrder={() => {}}
-          onSell={() => {}}
           onMessage={() => {}}
+          onTryAsCustomer={() => {}}
         />
       );
     });
 
     expect(host.textContent).toContain("mama-mboga@grogoni.com");
     expect(host.textContent).not.toContain("grogoni.mama-mboga");
+  });
+
+  it("shows only the welcome, three quick questions, a message box and the try-it button", () => {
+    const messages: string[] = [];
+    let tried = 0;
+    act(() => {
+      root = createRoot(host);
+      root.render(
+        <StorefrontPreviewCard
+          businessName="Mama Mboga"
+          grogoniId="grogoni.mama-mboga"
+          onBack={() => {}}
+          onMessage={(question) => messages.push(question)}
+          onTryAsCustomer={() => (tried += 1)}
+        />
+      );
+    });
+
+    expect(host.textContent).toContain("Karibu! Ask about stock, prices or delivery.");
+    const labels = [...host.querySelectorAll("button")].map((b) => b.textContent);
+    expect(labels).toEqual([
+      "",
+      "What's in stock?",
+      "Prices",
+      "Delivery",
+      "Message Mama Mboga…",
+      "Try it as a customer"
+    ]);
+
+    const button = (label: string) =>
+      [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    act(() => button("What's in stock?").click());
+    act(() => button("Delivery").click());
+    act(() => button("Message Mama Mboga…").click());
+    act(() => button("Try it as a customer").click());
+
+    expect(messages).toEqual(["what do you have in stock?", "do you deliver today?", ""]);
+    expect(tried).toBe(1);
   });
 });
