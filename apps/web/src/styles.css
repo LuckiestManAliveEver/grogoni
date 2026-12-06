@@ -1652,9 +1652,10 @@ button:disabled {
 
 .toggle-field input[type="checkbox"],
 .catalogue-browse-item input[type="checkbox"] {
-  height: 18px;
-  min-height: 0;
-  width: 18px;
+  flex: 0 0 24px;
+  height: 24px;
+  min-height: 24px;
+  width: 24px;
 }
 
 .template-vocabulary-panel {
