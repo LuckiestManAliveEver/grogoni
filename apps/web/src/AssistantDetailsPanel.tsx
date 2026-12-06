@@ -7,6 +7,7 @@ import { fetchFreshJson, putJson } from "./api-helpers";
 import { getErrorMessage } from "./chat-message-plumbing";
 import { StackedModule } from "./StackedModule";
 import { AssistantPermissionsChecklist } from "./AssistantPermissionsChecklist";
+import { AssistantTasksPanel } from "./AssistantTasksPanel";
 
 /**
  * Details for the permanent daemon conversation ("My Assistant"): its ID, plus the agent engine
@@ -159,6 +160,7 @@ export function AssistantDetailsPanel({
         </div>
       </dl>
       <AssistantPermissionsChecklist conversationId={conversationId} />
+      <AssistantTasksPanel key={conversationId} conversationId={conversationId} />
       {/* One live region that stays mounted, so screen readers announce each change. */}
       <p role="status" className="assistant-details-status">
         {selection === null && !error
