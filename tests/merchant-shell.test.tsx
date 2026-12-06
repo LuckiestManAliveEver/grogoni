@@ -27,7 +27,7 @@ const { MerchantTabBar } = await import("../apps/web/src/MerchantTabBar");
 const { SellerToday } = await import("../apps/web/src/SellerToday");
 const { AgentJobsPanel, hireJobTools } = await import("../apps/web/src/AgentJobsPanel");
 const { HelperQuickSettings } = await import("../apps/web/src/HelperQuickSettings");
-const { agentJobTitle, groupAgentJobs } = await import("../apps/web/src/agent-jobs");
+const { agentJobTitle, changeValue, groupAgentJobs } = await import("../apps/web/src/agent-jobs");
 const { merchantCopy } = await import("../apps/web/src/merchant-copy");
 const { createDefaultAgent } = await import("../apps/web/src/owner-app-bootstrap");
 
@@ -314,6 +314,22 @@ describe("merchant shell", () => {
     expect(grouped.waiting.map((item) => item.turnId)).toEqual(["turn-2"]);
     expect(grouped.doneToday.map((item) => item.turnId)).toEqual(["turn-1"]);
     expect(grouped.earlier.map((item) => item.turnId)).toEqual(["old"]);
+  });
+
+  it("formats invoice receipt totals as money", () => {
+    expect(
+      changeValue(
+        {
+          entity: "invoice",
+          entityId: "inv",
+          label: "INV-42",
+          field: "total",
+          before: null,
+          after: 1250
+        },
+        1250
+      )
+    ).toMatch(/1,250/u);
   });
 
   it("lets the owner allow a waiting job, then open a receipt and undo it", async () => {

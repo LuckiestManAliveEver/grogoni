@@ -16,10 +16,11 @@ export type RuntimeActionChangeField =
   | "sellingPrice"
   | "phone"
   | "email"
+  | "total"
   | "notes";
 
 export interface RuntimeActionChange {
-  entity: "product" | "customer";
+  entity: "product" | "customer" | "invoice";
   entityId: string;
   /** The record's name when the change was made, for display. */
   label: string;

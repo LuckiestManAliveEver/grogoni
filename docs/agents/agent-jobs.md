@@ -26,7 +26,7 @@ at most 50 (`?limit=` lowers it).
   - `done`: the tool executed (`plan.executedAt` set).
   - `blocked`: the tool did not execute.
 - `label` is the tool's Shop Hub label (`{ en, sw }`) from the canonical registry, when it has one.
-- `receipt` is present for executed product and customer tools (below).
+- `receipt` is present for supported product, customer and invoice tools (below).
 
 Answering a confirmation (confirm or reject) now sets `approvalResolvedAt` on the turn that asked,
 so it leaves "waiting" at once instead of after expiry.
@@ -55,14 +55,15 @@ confirmed approvals record the same thing. It snapshots the target record before
 and reads it again after. The receipt is stored on the turn record (`cp2_runtime_turns.record`,
 JSON), so no migration was needed.
 
-| Tool                   | Changes recorded       | Undo                                 |
-| ---------------------- | ---------------------- | ------------------------------------ |
-| `product.create`       | the new product        | delete it, if unchanged since        |
-| `product.update`       | each changed field     | restore the previous values          |
-| `product.stock_adjust` | stock before and after | adjust stock back, if still the same |
-| `product.delete`       | the removed product    | none (no restore exists)             |
-| `customer.create`      | the new customer       | none (no customer delete exists)     |
-| `customer.update`      | each changed field     | restore the previous values          |
+| Tool                   | Changes recorded         | Undo                                 |
+| ---------------------- | ------------------------ | ------------------------------------ |
+| `product.create`       | the new product          | delete it, if unchanged since        |
+| `product.update`       | each changed field       | restore the previous values          |
+| `product.stock_adjust` | stock before and after   | adjust stock back, if still the same |
+| `product.delete`       | the removed product      | none (no restore exists)             |
+| `customer.create`      | the new customer         | none (no customer delete exists)     |
+| `customer.update`      | each changed field       | restore the previous values          |
+| `invoice.draft`        | invoice number and total | none (no safe reversal exists)       |
 
 Every inverse first checks that the record still matches what the helper left. A later edit by
 anyone wins: the undo is refused with `agent_job_changed_since` rather than overwriting it. A

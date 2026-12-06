@@ -195,6 +195,7 @@ const en = {
       quantity: "Stock",
       buyingPrice: "Buying price",
       sellingPrice: "Selling price",
+      total: "Total",
       phone: "Phone",
       email: "Email",
       notes: "Notes"
@@ -472,6 +473,7 @@ const sw: typeof en = {
       quantity: "Stoo",
       buyingPrice: "Bei ya kununua",
       sellingPrice: "Bei ya kuuza",
+      total: "Jumla",
       phone: "Simu",
       email: "Barua pepe",
       notes: "Maelezo"
