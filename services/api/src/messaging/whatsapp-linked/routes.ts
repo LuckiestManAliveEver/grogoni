@@ -22,7 +22,12 @@ import {
   type LinkedInbound
 } from "./connector.js";
 import { LinkedSessionVault } from "./vault.js";
-import { baileysLinkedDriver } from "./baileys-driver.js";
+import {
+  OpenClawLinkedDriver,
+  openClawLinkedDriverFromEnvironment,
+  verifyOpenClawSignature,
+  type OpenClawInboundPayload
+} from "./openclaw-driver.js";
 import { createLinkedTranscriber, type LinkedTranscriber } from "./transcriber.js";
 import type { LinkedDelegationDrainReport } from "./delegation-outbox.js";
 import {
@@ -152,7 +157,7 @@ export function registerLinkedWhatsAppRoutes(
   app: FastifyInstance,
   store: Cp2Store,
   environment = process.env,
-  driver: LinkedDriver = baileysLinkedDriver,
+  driver: LinkedDriver = openClawLinkedDriverFromEnvironment(environment),
   options: LinkedWhatsAppRouteOptions = {}
 ): LinkedWhatsAppRoutesHandle | undefined {
   const enabled = environment.WHATSAPP_LINKED_ENABLED === "true";
@@ -485,6 +490,9 @@ export function registerLinkedWhatsAppRoutes(
       }
     });
   }
+  const bridgeSecret = environment.OPENCLAW_BRIDGE_SECRET ?? "";
+  if (enabled && driver instanceof OpenClawLinkedDriver && bridgeSecret.length >= 32)
+    registerOpenClawInboundRoute(app, driver, bridgeSecret);
   if (enabled && (environment.DAEMON_SERVICE_TOKEN?.length ?? 0) >= 32)
     app.post<{ Body: unknown }>("/internal/whatsapp-linked/turn", async (request, reply) => {
       reply.header("cache-control", "no-store");
@@ -831,4 +839,62 @@ function delegatedResultDrain(
       clearTimeout(timeout);
     }
   };
+}
+
+/**
+ * The OpenClaw grogoni-bridge plugin posts each claimed WhatsApp message here, signed with
+ * OPENCLAW_BRIDGE_SECRET over the raw body. The connector's own filters (approved chats, quotas,
+ * size) still apply once the driver hands the message on.
+ */
+function registerOpenClawInboundRoute(
+  app: FastifyInstance,
+  driver: OpenClawLinkedDriver,
+  secret: string
+): void {
+  void app.register(async (scope) => {
+    scope.removeAllContentTypeParsers();
+    scope.addContentTypeParser(
+      "application/json",
+      { parseAs: "string", bodyLimit: 64 * 1024 },
+      (_request, body, done) => done(null, body)
+    );
+    scope.post<{ Body: string }>(
+      "/internal/whatsapp-linked/openclaw/inbound",
+      async (request, reply) => {
+        reply.header("cache-control", "no-store");
+        const raw = typeof request.body === "string" ? request.body : "";
+        const header = request.headers["x-grogoni-signature"];
+        if (
+          !verifyOpenClawSignature({
+            secret,
+            header: Array.isArray(header) ? header[0] : header,
+            body: raw
+          })
+        )
+          return reply.code(401).send({ error: "unauthorized" });
+        let payload: OpenClawInboundPayload;
+        try {
+          const body = parseRequestBody(JSON.parse(raw) as unknown);
+          payload = {
+            accountId: parseString(body.accountId, "accountId"),
+            messageId: parseString(body.messageId, "messageId"),
+            senderId: parseString(body.senderId, "senderId"),
+            text: typeof body.text === "string" ? body.text : "",
+            ...(typeof body.conversationId === "string"
+              ? { conversationId: body.conversationId }
+              : {}),
+            ...(typeof body.timestamp === "number" ? { timestamp: body.timestamp } : {}),
+            ...(body.isGroup === true ? { isGroup: true } : {}),
+            ...(typeof body.replyToId === "string" ? { replyToId: body.replyToId } : {})
+          };
+        } catch {
+          return reply.code(400).send({ error: "invalid_body" });
+        }
+        // Not held here (another worker holds the session, or it is not linked): 409 so the
+        // bridge logs it instead of the message vanishing silently.
+        if (!driver.deliver(payload)) return reply.code(409).send({ error: "not_held" });
+        return reply.code(202).send({ accepted: true });
+      }
+    );
+  });
 }

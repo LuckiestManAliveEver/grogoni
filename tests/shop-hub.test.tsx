@@ -131,7 +131,7 @@ describe("ShopHub", () => {
 
     act(() => host.querySelector<HTMLButtonElement>('[data-module-id="catalog"]')!.click());
     act(() => buttonNamed("Ask the agent: Add a product").click());
-    expect(onAskAgent).toHaveBeenCalledWith("#product.create ");
+    expect(onAskAgent).toHaveBeenCalledWith("/product.create ");
 
     act(() => host.querySelector<HTMLButtonElement>('[data-module-id="orders"]')!.click());
     act(() => buttonNamed("Today's dashboard").click());
@@ -204,7 +204,7 @@ describe("Shop Hub stays registry-driven", () => {
     for (const module of Object.values(shopModuleRegistry)) {
       expect(hubSources, module.id).not.toContain(module.description.en);
     }
-    expect(askAgentDraft("payment.record")).toBe("#payment.record ");
+    expect(askAgentDraft("payment.record")).toBe("/payment.record ");
   });
 
   it("routes Go to my shop to the hub", () => {

@@ -30,7 +30,7 @@ export const helpGuides = [
   {
     key: "tools",
     title: "Tools",
-    text: "Tool journey: in an ordinary shop chat, type # to browse capabilities. Select a tool, supply its fields (JSON supports multiple fields), review the proposal, and confirm when prompted. Check the result card and saved record. Help only explains tools and examples; pasting a command here does not execute it. Available capabilities:\n"
+    text: "Tool journey: in an ordinary shop chat, type / to browse capabilities. Select a tool, supply its fields (JSON supports multiple fields), review the proposal, and confirm when prompted. Check the result card and saved record. Help only explains tools and examples; pasting a command here does not execute it. Available capabilities:\n"
   },
   {
     key: "troubleshooting",
@@ -48,7 +48,7 @@ export function helpGuideText(topic: string): string {
   return (
     guide.text +
     (topic === "tools"
-      ? "Hashtags: " +
+      ? "Commands: " +
         runtimeHashtagCapabilities.map((tool) => tool.hashtag).join(", ") +
         "\n\n" +
         runtimeHashtagCapabilities

@@ -1,0 +1,31 @@
+{
+  "id": "grogoni-bridge",
+  "name": "Grogoni bridge",
+  "description": "Hands WhatsApp messages to Grogoni and sends Grogoni's replies. OpenClaw's own agent never answers grogoni-* accounts.",
+  "categories": ["channels"],
+  "contracts": {
+    "gatewayMethodDispatch": ["authenticated-request"]
+  },
+  "activation": { "onStartup": true },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["inboundUrl", "secret"],
+    "properties": {
+      "inboundUrl": {
+        "type": "string",
+        "description": "Grogoni's inbound route, e.g. https://api.example.com/internal/whatsapp-linked/openclaw/inbound"
+      },
+      "secret": {
+        "type": "string",
+        "minLength": 32,
+        "description": "Shared HMAC secret; the same value as Grogoni's OPENCLAW_BRIDGE_SECRET"
+      },
+      "accountPrefix": {
+        "type": "string",
+        "default": "grogoni-",
+        "description": "Only WhatsApp accounts whose id starts with this are bridged"
+      }
+    }
+  }
+}

@@ -464,9 +464,9 @@ export function createRuntimeResponse(input: {
     !input.plan.toolName.startsWith("computer.")
   ) {
     const formatted = formatCapabilityReadResult(input.plan.toolName, input.toolResult);
-    // An explicit "#tool" command echoes its name above the result. A read the model chose is
+    // An explicit "/tool" command echoes its name above the result. A read the model chose is
     // answered by the result itself: never by the model's plan and "Done." with the data dropped.
-    if (input.proposalReason.startsWith("Explicit chat capability #")) return formatted;
+    if (/^Explicit chat capability [/#]/.test(input.proposalReason)) return formatted;
     const lines = formatted.split("\n").slice(1);
     return lines.length > 0 ? lines.join("\n") : input.proposalReason;
   }
@@ -532,7 +532,7 @@ function formatCapabilityReadResult(toolName: RuntimeToolName, value: unknown): 
   };
   visit(value, "", 0);
   return [
-    `#${toolName}`,
+    `/${toolName}`,
     ...lines,
     ...(lines.length >= 40 ? ["Results shortened. Refine the command to see more."] : [])
   ].join("\n");

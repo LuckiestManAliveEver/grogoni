@@ -30,6 +30,14 @@ external blockers or functionality proven by interface definitions.
 
 ## Connector selection
 
+**Update (OpenClaw transport).** The Node API host no longer opens WhatsApp sockets itself. Its
+default driver is `openclaw-driver.ts`: a self-hosted [OpenClaw](https://docs.openclaw.ai)
+gateway holds the WhatsApp Web session, and the `grogoni-bridge` plugin
+(`integrations/openclaw-grogoni-bridge`) hands messages across. Grogoni keeps approvals, scopes,
+quotas, journals and the agent; OpenClaw is transport only (CP0-D05). Setup and limits are in
+[OpenClaw WhatsApp transport](../messaging/openclaw-whatsapp.md). The Baileys driver described
+below now serves only the Android on-device sidecar and enrolled remote workers.
+
 The exact dependency is `baileys@7.0.0-rc14` (MIT), pinned with its transitive graph. This is a
 release candidate; it must pass live-account validation before rollout. Its pinned `libsignal@6.0.0` dependency declares GPL-3.0, while the native `whatsapp-rust-bridge@0.5.4` declares MIT. Distribution license review remains a release prerequisite; Baileys being MIT does not settle its dependency obligations. Its current upstream
 [package manifest](https://raw.githubusercontent.com/WhiskeySockets/Baileys/master/package.json)

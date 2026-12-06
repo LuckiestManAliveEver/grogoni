@@ -62,7 +62,7 @@ export function resolveAgentHelpDestination(command: string): ShellView | null {
 }
 
 export function createAgentHelpReply(): string {
-  return "Tell me where you want to go or give me a command. I can open Products, POS terminal, Suppliers, Customers, Invoices, Payments, My Network, Purchase receipts, Reports, or Alerts. Try “#pos”, “help me open products”, or “help me add product Sugar.” I’ll navigate or prepare the command for your review.";
+  return "Tell me where you want to go or give me a command. I can open Products, POS terminal, Suppliers, Customers, Invoices, Payments, My Network, Purchase receipts, Reports, or Alerts. Try “/pos”, “help me open products”, or “help me add product Sugar.” I’ll navigate or prepare the command for your review.";
 }
 
 export type AgentRuntimeDecision =

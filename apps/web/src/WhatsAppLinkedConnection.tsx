@@ -477,9 +477,9 @@ export default function WhatsAppLinkedConnection({
                 onChange={(event) => setConsent(event.target.checked)}
               />
               I own this WhatsApp account and approve linking. This unofficial connection can stop
-              working or put my account at risk. Encrypted device credentials are stored on this
-              Grogoni host. Only conversations I approve will be imported; automatic replies stay
-              off.
+              working or put my account at risk. The WhatsApp session is held by this shop's
+              OpenClaw gateway. Only conversations I approve will be imported; automatic replies
+              stay off.
             </label>
             <button type="button" disabled={busy || !consent} onClick={() => void connect()}>
               Connect WhatsApp
@@ -488,13 +488,31 @@ export default function WhatsAppLinkedConnection({
         ) : null}
         {connection.pairingCode ? (
           <div role="status">
-            <p>
-              Pairing code: <strong>{connection.pairingCode}</strong>
-            </p>
-            <p>
-              In WhatsApp, open Linked devices → Link a device → Link with phone number. Approve
-              this code before it expires.
-            </p>
+            {connection.pairingCode.startsWith("data:image/") ? (
+              <>
+                <img
+                  className="whatsapp-link-qr"
+                  src={connection.pairingCode}
+                  alt="WhatsApp link QR code"
+                  width={240}
+                  height={240}
+                />
+                <p>
+                  In WhatsApp on your phone, open Linked devices → Link a device and scan this code
+                  before it expires.
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  Pairing code: <strong>{connection.pairingCode}</strong>
+                </p>
+                <p>
+                  In WhatsApp, open Linked devices → Link a device → Link with phone number. Approve
+                  this code before it expires.
+                </p>
+              </>
+            )}
             {installed ? (
               <button
                 type="button"

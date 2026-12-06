@@ -101,16 +101,16 @@ describe("replies to read tools the agent chose", () => {
     );
     expect(reply).not.toMatch(/Done\.|Look up the invoices/u);
     expect(reply).toContain("INV-7");
-    expect(reply).not.toMatch(/^#invoices\.list/u);
+    expect(reply).not.toMatch(/^[/#]invoices\.list/u);
   });
 
-  it("keeps the #tool header for an explicit command", () => {
+  it("keeps the /tool header for an explicit command", () => {
     const reply = respond(
       "invoices.list",
       {},
       [{ number: "INV-7" }],
-      "Explicit chat capability #invoices.list"
+      "Explicit chat capability /invoices.list"
     );
-    expect(reply.split("\n")[0]).toBe("#invoices.list");
+    expect(reply.split("\n")[0]).toBe("/invoices.list");
   });
 });

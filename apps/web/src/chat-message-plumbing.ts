@@ -679,7 +679,7 @@ export function dataUrlPayload(dataUrl: string): string {
 export function requestRequiresServerTool(message: string): boolean {
   return (
     parseInventoryTaskObjective(message).kind !== "OTHER" ||
-    /^\s*#/.test(message) ||
+    /^\s*[/#]/.test(message) ||
     /\b(create|add|delete|remove|update|change|refund|pay|send|invite|sync|order|receipt)\b/i.test(
       message
     )

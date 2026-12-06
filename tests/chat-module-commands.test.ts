@@ -7,7 +7,7 @@ describe("seller chat module commands", () => {
   it("exposes the POS terminal in the hashtag picker registry", () => {
     expect(chatModuleCommands).toContainEqual(
       expect.objectContaining({
-        hashtag: "#pos",
+        hashtag: "/pos",
         module: "pos",
         toolName: "module.pos.open",
         view: "pos"
@@ -16,7 +16,7 @@ describe("seller chat module commands", () => {
   });
 
   it("matches only an exact POS module command", () => {
-    expect(parseChatModuleCommand("  #POS ")?.view).toBe("pos");
+    expect(parseChatModuleCommand("  /POS ")?.view).toBe("pos");
     expect(parseChatModuleCommand("#pos-terminal")?.view).toBe("pos");
     expect(parseChatModuleCommand("send #pos to a customer")).toBeNull();
     expect(parseChatModuleCommand("#pos {}")).toBeNull();

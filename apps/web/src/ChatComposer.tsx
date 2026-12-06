@@ -322,7 +322,7 @@ export function ChatComposer({
           onAttachFiles={() => runMessageAction(() => fileInputRef.current?.click())}
           {...voiceNote.actionProps(runMessageAction)}
           {...(agentControlsAvailable
-            ? { onOpenCommand: () => runMessageAction(() => updateLiveDraft("#")) }
+            ? { onOpenCommand: () => runMessageAction(() => updateLiveDraft("/")) }
             : {})}
           onSendSms={() =>
             runMessageAction(() =>

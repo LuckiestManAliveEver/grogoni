@@ -131,7 +131,7 @@ for (const width of [320, 1440]) {
         committed = true;
         return route.fulfill({ json: { turn: { status: "completed" } } });
       }
-      approvedInput = JSON.parse(String(body.message).slice("#procurement.submit ".length));
+      approvedInput = JSON.parse(String(body.message).slice("/procurement.submit ".length));
       return route.fulfill({
         json: {
           session: { id: "order-runtime", businessId },
@@ -349,8 +349,8 @@ for (const width of [320, 1440]) {
           }
         });
       } else {
-        expect(body.message).toMatch(/^#procurement\.quote\.record /);
-        quote = JSON.parse(body.message.slice("#procurement.quote.record ".length));
+        expect(body.message).toMatch(/^\/procurement\.quote\.record /);
+        quote = JSON.parse(body.message.slice("/procurement.quote.record ".length));
         expect(quote).toMatchObject({
           productId: "rice",
           supplierId: "supplier",
@@ -917,7 +917,7 @@ test("Ask the agent pre-fills the chat with the tool's command", async ({ page }
     .getByRole("button", { name: "Ask the agent: Record a payment" })
     .click();
   await expect(page.getByRole("dialog", { name: "Your shop" })).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("#payment.record ");
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("/payment.record ");
 });
 
 for (const locale of ["en-US", "sw-KE"] as const) {
