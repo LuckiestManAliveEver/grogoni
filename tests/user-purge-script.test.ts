@@ -71,8 +71,10 @@ describe("registered-user purge script", () => {
     // cp2_broadcast_preferences, classified DELETE - a customer's own turned-off shops.
     // Pay later (infra/db/migrations/149_credit_requests.sql) added cp2_credit_requests,
     // classified DELETE - business-scoped requests naming a customer.
-    expect(plan.size).toBe(213);
-    expect([...plan.values()].filter((value) => value === "DELETE")).toHaveLength(206);
+    // Payments (infra/db/migrations/150_payments.sql) added cp2_payment_settings and
+    // cp2_mpesa_payments, both DELETE - shop credentials and business-scoped payment requests.
+    expect(plan.size).toBe(215);
+    expect([...plan.values()].filter((value) => value === "DELETE")).toHaveLength(208);
     expect(
       [...plan.entries()]
         .filter(([, classification]) => classification === "PRESERVE")

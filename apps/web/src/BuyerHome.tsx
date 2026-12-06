@@ -1,10 +1,18 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { BuyerBasketItem, BuyerHomeSummary, BuyResultSummary } from "@grogoni/shared-types";
 
 import { fetchFreshJson } from "./api-helpers";
 import { buyerCopy } from "./buyer-copy";
 import { formatMoney } from "./formatters";
 import { routes } from "./routes";
+import { buyerPayCopy } from "./buyer-pay-copy";
+import { loadLazyModuleWithRecovery, workspaceModuleKeys } from "./lazy-module-recovery";
+// Opened only to pay: kept out of the first load (web bundle budget).
+const BuyerPayPanel = lazy(() =>
+  loadLazyModuleWithRecovery(workspaceModuleKeys.buyerPay, () => import("./BuyerPayPanel")).then(
+    (module) => ({ default: module.BuyerPayPanel })
+  )
+);
 
 /** A basket line as a search result, so it joins the same cart as anything the buyer found. */
 export function basketItemResult(item: BuyerBasketItem): BuyResultSummary {
@@ -54,12 +62,19 @@ export function BuyerHome({
   onAddToCart: (result: BuyResultSummary, quantity?: number) => void;
 }) {
   const copy = buyerCopy().home;
+  const orderCopy = buyerPayCopy().orders;
   const [added, setAdded] = useState(false);
+  const [paying, setPaying] = useState<string | null>(null);
   const basket = home.lastBasket;
   const ready = basket?.items.filter((item) => item.available) ?? [];
   const shopsInBasket = [...new Set(basket?.items.map((item) => item.sourceLabel) ?? [])];
 
-  if (basket === null && home.shops.length === 0 && home.debts.length === 0)
+  if (
+    basket === null &&
+    home.shops.length === 0 &&
+    home.debts.length === 0 &&
+    (home.orders ?? []).length === 0
+  )
     return <p className="buyer-home-empty">{copy.nothing}</p>;
 
   return (
@@ -92,6 +107,52 @@ export function BuyerHome({
           >
             {added ? copy.added : copy.addAll(ready.length)}
           </button>
+        </article>
+      ) : null}
+      {(home.orders ?? []).length > 0 ? (
+        <article className="buyer-orders">
+          <h3>{orderCopy.title}</h3>
+          <ul>
+            {home.orders.map((order) => (
+              <li key={order.buyOrderId}>
+                <div className="buyer-order-row">
+                  <span>
+                    <strong>{order.businessName}</strong>
+                    <small>
+                      {orderCopy.status[order.status] ?? order.status}
+                      {order.invoiceNumber ? ` · ${order.invoiceNumber}` : ""}
+                    </small>
+                  </span>
+                  <span>
+                    {order.balance > 0
+                      ? orderCopy.left(formatMoney(order.balance))
+                      : orderCopy.paid}
+                  </span>
+                  {order.balance > 0 &&
+                  order.status !== "rejected" &&
+                  order.status !== "cancelled" ? (
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-expanded={paying === order.buyOrderId}
+                      onClick={() =>
+                        setPaying((current) =>
+                          current === order.buyOrderId ? null : order.buyOrderId
+                        )
+                      }
+                    >
+                      {paying === order.buyOrderId ? orderCopy.close : orderCopy.pay}
+                    </button>
+                  ) : null}
+                </div>
+                {paying === order.buyOrderId ? (
+                  <Suspense fallback={null}>
+                    <BuyerPayPanel buyOrderId={order.buyOrderId} />
+                  </Suspense>
+                ) : null}
+              </li>
+            ))}
+          </ul>
         </article>
       ) : null}
       {home.debts.length > 0 ? (

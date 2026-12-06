@@ -1166,6 +1166,57 @@ export class SalesDomain {
     };
   }
 
+  /**
+   * A payment the provider itself confirmed (an M-Pesa STK callback, docs/commerce/payments.md):
+   * no session, so no one can type it in. Capped at the balance; anything over is noted, not lost.
+   * Returns null when the invoice is gone, not confirmed, or already paid.
+   */
+  recordProviderPayment(input: {
+    businessId: string;
+    invoiceId: string;
+    method: "mpesa";
+    amount: number;
+    reference: string | null;
+    note: string | null;
+    actorId: string;
+    now: Date;
+  }): PaymentSummary | null {
+    const invoice = this.invoices.get(input.invoiceId);
+    if (invoice?.businessId !== input.businessId || invoice.status !== "confirmed") return null;
+    const balance = this.buildInvoicePaymentSummary(invoice).balanceDue;
+    if (balance <= 0) return null;
+    const amount = Math.min(balance, Math.round(input.amount * 100) / 100);
+    const over = Math.round((input.amount - amount) * 100) / 100;
+    const payment: PaymentSummary = {
+      id: randomUUID(),
+      businessId: input.businessId,
+      invoiceId: invoice.id,
+      invoiceNumber: invoice.invoiceNumber,
+      customerId: invoice.customerId,
+      customerName: invoice.customerName,
+      method: input.method,
+      amount,
+      reference: input.reference,
+      note:
+        over > 0
+          ? [input.note, `Paid ${over} more than was due.`].filter(Boolean).join(" ")
+          : input.note,
+      actorId: input.actorId,
+      createdAt: input.now.toISOString()
+    };
+    this.payments.set(payment.id, payment);
+    this.deps.appendBusinessEvent(
+      paymentRecordedEvent({
+        id: randomUUID(),
+        payment,
+        invoicePayment: this.buildInvoicePaymentSummary(invoice),
+        actorId: input.actorId,
+        occurredAt: payment.createdAt
+      })
+    );
+    return payment;
+  }
+
   listInvoicePaymentSummaries(input: {
     sessionId: string | null;
     businessId: string;

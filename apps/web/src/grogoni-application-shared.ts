@@ -767,7 +767,7 @@ export interface ConfirmInvoiceResponse {
 }
 
 export type PaymentMethod =
-  "cash" | "bank_transfer" | "mobile_money_manual" | "card_manual" | "other_manual";
+  "cash" | "bank_transfer" | "mobile_money_manual" | "card_manual" | "other_manual" | "mpesa";
 
 export interface PaymentSummary {
   id: string;

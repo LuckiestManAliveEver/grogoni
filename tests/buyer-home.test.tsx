@@ -69,7 +69,8 @@ describe("buyer home", () => {
                 createdAt: "2026-11-20T08:00:00Z"
               }
             ],
-            totalOwed: 350
+            totalOwed: 350,
+            orders: []
           }}
         />
       )
@@ -95,7 +96,7 @@ describe("buyer home", () => {
       root.render(
         <BuyerHome
           onAddToCart={vi.fn()}
-          home={{ lastBasket: null, shops: [], debts: [], totalOwed: 0 }}
+          home={{ lastBasket: null, shops: [], debts: [], totalOwed: 0, orders: [] }}
         />
       )
     );

@@ -157,6 +157,7 @@ describe("buyer home", () => {
       expect((await call("GET", "/buy/home", buyer)).json()).toEqual({
         lastBasket: null,
         shops: [],
+        orders: [],
         debts: [],
         totalOwed: 0
       });
@@ -178,6 +179,14 @@ describe("buyer home", () => {
         })
       ]);
       expect(home.shops).toEqual([expect.objectContaining({ name: "Duka Home", orderCount: 1 })]);
+      expect(home.orders).toEqual([
+        expect.objectContaining({
+          businessName: "Duka Home",
+          total: 300,
+          balance: 300,
+          confirmed: false
+        })
+      ]);
       expect((await call("GET", "/buy/home", other)).json().shops).toEqual([]);
       expect((await app.inject({ method: "GET", url: "/buy/home" })).statusCode).toBe(401);
     } finally {

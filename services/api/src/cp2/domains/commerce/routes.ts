@@ -604,6 +604,98 @@ export function registerCommerceRoutes(
     }
   });
 
+  // Paying an order (docs/commerce/payments.md).
+  app.get(
+    "/buy/orders/:buyOrderId/pay",
+    async (request: FastifyRequest<{ Params: { buyOrderId: string } }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.getBuyerPayOptions({
+          sessionId: readSessionCookie(request.headers.cookie),
+          buyOrderId: request.params.buyOrderId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/buy/orders/:buyOrderId/pay/mpesa",
+    async (
+      request: FastifyRequest<{ Params: { buyOrderId: string }; Body: { phone?: unknown } }>,
+      reply
+    ) => {
+      try {
+        return await store.startBuyerMpesaPayment({
+          sessionId: readSessionCookie(request.headers.cookie),
+          buyOrderId: request.params.buyOrderId,
+          phone: request.body?.phone
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/buy/orders/:buyOrderId/pay/on-delivery",
+    async (request: FastifyRequest<{ Params: { buyOrderId: string } }>, reply) => {
+      try {
+        return store.chooseBuyerPayOnDelivery({
+          sessionId: readSessionCookie(request.headers.cookie),
+          buyOrderId: request.params.buyOrderId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/buy/orders/:buyOrderId/pay/later",
+    async (
+      request: FastifyRequest<{
+        Params: { buyOrderId: string };
+        Body: { dueAt?: unknown; note?: unknown };
+      }>,
+      reply
+    ) => {
+      try {
+        return store.requestBuyerPayLater({
+          sessionId: readSessionCookie(request.headers.cookie),
+          buyOrderId: request.params.buyOrderId,
+          dueAt: request.body?.dueAt,
+          note: request.body?.note
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.get(
+    "/buy/payments/mpesa/:paymentId",
+    async (request: FastifyRequest<{ Params: { paymentId: string } }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.getBuyerMpesaPayment({
+          sessionId: readSessionCookie(request.headers.cookie),
+          paymentId: request.params.paymentId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  // Daraja posts each STK result here; the one-time token in the path names the request.
+  app.post(
+    "/public/payments/mpesa/callback/:token",
+    async (request: FastifyRequest<{ Params: { token: string }; Body: unknown }>) =>
+      store.completeMpesaCallback({ token: request.params.token, body: request.body })
+  );
+
   app.get("/buy/home", async (request, reply) => {
     try {
       reply.header("cache-control", "no-store");

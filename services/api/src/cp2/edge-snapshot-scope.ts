@@ -245,6 +245,10 @@ export async function createEdgeSnapshotScope(
   const requestedBusiness = escapeLiteral(businessId && uuid.test(businessId) ? businessId : "");
   const systemShopInScope = systemShopScopedRoute(request.method, path);
   const storefront = escapeLiteral(publicAgent ? decodeURIComponent(publicAgent) : recipient);
+  const buyOrderId = /^\/buy\/orders\/([^/]+)\/pay(?:\/|$)/u.exec(path)?.[1] ?? null;
+  const mpesaPaymentId = /^\/buy\/payments\/mpesa\/([^/]+)$/u.exec(path)?.[1] ?? null;
+  const mpesaCallbackToken =
+    /^\/public\/payments\/mpesa\/callback\/([A-Za-z0-9_-]{16,64})$/u.exec(path)?.[1] ?? null;
   const search = escapeLiteral(
     new URL(request.url).searchParams.get("query")?.trim().slice(0, 120) ?? ""
   );
@@ -359,6 +363,18 @@ export async function createEdgeSnapshotScope(
           : ""
       }
       ${path === "/buy/assistant" && typeof input.shoppingSessionId === "string" && uuid.test(input.shoppingSessionId) ? `union select b.id::text from public.businesses b join public.buyer_shopping_sessions shopping on shopping.account_id = ${actorAccount} and shopping.entity_id = ${escapeLiteral(input.shoppingSessionId)} cross join lateral jsonb_array_elements(coalesce(shopping.record->'pendingCheckout'->'items', '[]'::jsonb)) item where b.grogoni_id = item->>'sourceId' or b.id::text = item->>'sourceId'` : ""}
+      ${
+        // Paying an order (docs/commerce/payments.md): the buyer's own order's shop, the shop of
+        // the buyer's own M-Pesa request, or, for Daraja's callback, the shop whose request holds
+        // that one-time token's hash.
+        buyOrderId !== null
+          ? `union select business_id from public.buy_orders where entity_id = ${escapeLiteral(buyOrderId)} and account_id = ${actorAccount} and ${actorAccount} <> ''`
+          : mpesaPaymentId !== null
+            ? `union select business_id from public.cp2_mpesa_payments where entity_id = ${escapeLiteral(mpesaPaymentId)} and account_id = ${actorAccount} and ${actorAccount} <> ''`
+            : mpesaCallbackToken !== null
+              ? `union select business_id from public.cp2_mpesa_payments where record->>'callbackTokenHash' = encode(sha256(convert_to(${escapeLiteral(mpesaCallbackToken)}, 'UTF8')), 'hex')`
+              : ""
+      }
       ${
         // The buyer's Nunua home (domains/commerce/buyer-home.ts) reads the invoices and payments
         // of the shops they ordered from: the 20 most recent.

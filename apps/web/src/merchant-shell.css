@@ -1232,3 +1232,16 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 .customer-order-card > button:not(.helper-suggestion-dismiss) {
   min-height: 44px;
 }
+
+/* How buyers pay (PaymentSettingsCard.tsx). */
+.payment-settings fieldset label,
+.payment-settings > label:not(.offer-check),
+.payment-settings-stk label {
+  display: grid;
+  gap: 4px;
+}
+.payment-settings-stk {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}

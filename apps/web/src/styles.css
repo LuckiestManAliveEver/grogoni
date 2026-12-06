@@ -9991,3 +9991,41 @@ body {
   margin: 4px 0 0;
   color: var(--text-muted, inherit);
 }
+
+/* Paying an order (BuyerPayPanel.tsx, docs/commerce/payments.md). */
+.buyer-orders li {
+  display: grid;
+  gap: 8px;
+}
+.buyer-order-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.buyer-order-row > span:first-child {
+  display: grid;
+}
+.buyer-pay {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-muted, transparent);
+}
+.buyer-pay h4,
+.buyer-pay p {
+  margin: 0;
+}
+.buyer-pay-mpesa,
+.buyer-pay-later {
+  display: grid;
+  gap: 6px;
+}
+.buyer-pay label {
+  display: grid;
+  gap: 4px;
+}
+.buyer-pay button {
+  min-height: 44px;
+}

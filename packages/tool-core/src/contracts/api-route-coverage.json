@@ -157,6 +157,10 @@
       "status": "exempt",
       "reason": "Device sync plumbing."
     },
+    "payment-settings": {
+      "status": "gap",
+      "reason": "Where the shop's money goes: its till or paybill and its Daraja keys (docs/commerce/payments.md). The owner sets them on the screen; a helper tool should at most read whether M-Pesa is set up, never change it."
+    },
     "payment-summaries": {
       "status": "tool",
       "tools": ["payments.debtors", "reports.summary"]
