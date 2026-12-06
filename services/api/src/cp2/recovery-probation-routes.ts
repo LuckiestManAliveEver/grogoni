@@ -113,6 +113,9 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /buy/orders/:buyOrderId/pay/mpesa",
   "POST /buy/orders/:buyOrderId/pay/on-delivery",
   "POST /public/payments/mpesa/callback/:token",
+  "POST /public/pay/:token/mpesa",
+  // A pay link takes money only into the till the owner already set; it changes no setting.
+  "POST /businesses/:businessId/invoices/:invoiceId/pay-link",
   "POST /businesses/:businessId/customers",
   "POST /businesses/:businessId/documents/extract",
   "POST /businesses/:businessId/fulfillment/corridors",

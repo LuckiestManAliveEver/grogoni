@@ -59,6 +59,13 @@ const PublicStorefront = lazy(() =>
   ).then((module) => ({ default: module.PublicStorefrontChat }))
 );
 
+// A pay link's page: loaded on its own, like a storefront, for customers without the app.
+const PublicPay = lazy(() =>
+  loadLazyModuleWithRecovery(appRouteModuleKeys.publicPay, () => import("./PublicPayPage")).then(
+    (module) => ({ default: module.PublicPayPage })
+  )
+);
+
 function loadGrogoniApplication() {
   return (
     initialGrogoniApplicationModule ??
@@ -80,6 +87,17 @@ export function AppRouter() {
       <Suspense fallback={<p>Opening messages…</p>}>
         <DeviceMessagingPage />
       </Suspense>
+    );
+  }
+
+  const payToken = /^\/pay\/([A-Za-z0-9_-]{16,64})\/?$/u.exec(window.location.pathname)?.[1];
+  if (payToken !== undefined) {
+    return (
+      <LazyRoute
+        moduleKey={appRouteModuleKeys.publicPay}
+        label="This payment"
+        page={<PublicPay token={payToken} />}
+      />
     );
   }
 

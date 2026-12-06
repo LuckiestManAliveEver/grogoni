@@ -38,7 +38,9 @@ export interface ShopPaymentSettingsRecord {
 }
 
 export interface MpesaPaymentRecord extends MpesaPaymentSummary {
-  buyerAccountId: string;
+  /** The signed-in buyer who asked, or null for a pay link opened by anyone. */
+  buyerAccountId: string | null;
+  payLinkId?: string | null;
   checkoutRequestId: string | null;
   /** sha256 of the one-time callback token in the callback URL; the token itself is never kept. */
   callbackTokenHash: string;
@@ -212,5 +214,28 @@ export function isMpesaPaymentRecord(value: unknown): value is MpesaPaymentRecor
     typeof record.businessId === "string" &&
     typeof record.invoiceId === "string" &&
     typeof record.callbackTokenHash === "string"
+  );
+}
+
+/** A pay link (docs/commerce/pay-links.md): only the token's sha256 is kept. */
+export interface PayLinkRecord {
+  id: string;
+  businessId: string;
+  invoiceId: string;
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: string;
+  createdByUserId: string;
+}
+
+export const payLinkDays = 30;
+
+export function isPayLinkRecord(value: unknown): value is PayLinkRecord {
+  const record = value as PayLinkRecord | null;
+  return (
+    typeof record?.id === "string" &&
+    typeof record.businessId === "string" &&
+    typeof record.invoiceId === "string" &&
+    typeof record.tokenHash === "string"
   );
 }

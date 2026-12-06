@@ -6,11 +6,14 @@ import {
   hashCallbackToken,
   isMpesaPaymentRecord,
   isPaymentSettingsRecord,
+  isPayLinkRecord,
   maskPhone,
+  payLinkDays,
   newCallbackToken,
   parsePaymentSettings,
   paymentSettingsSummary,
   type MpesaPaymentRecord,
+  type PayLinkRecord,
   type ShopPaymentSettingsRecord
 } from "./domains/sales/payment-settings.js";
 import {
@@ -433,7 +436,10 @@ import type {
   OfferSendResult,
   BuyerHomeSummary,
   BuyerPayOptions,
+  BuyerOrderDetail,
   MpesaPaymentSummary,
+  PayLinkSummary,
+  PublicPayPage,
   ShopPaymentSettingsSummary,
   ProductFieldSchemaSummary,
   ProductSummary,
@@ -995,6 +1001,7 @@ export interface Cp2Snapshot
   creditRequests?: CreditRequestSummary[];
   paymentSettings?: ShopPaymentSettingsRecord[];
   mpesaPayments?: MpesaPaymentRecord[];
+  payLinks?: PayLinkRecord[];
   /** WhatsApp Linked Devices outbox for phone-hosted sessions (device-outbox.ts). */
   whatsappLinkedDeviceOutbox?: LinkedDeviceOutboxEntry[];
   accountDeletionRequests: AccountDeletionRequestSummary[];
@@ -2865,6 +2872,7 @@ export class Cp2Store {
   /** Per shop (domains/sales/payment-settings.ts), keyed by business id. */
   private readonly paymentSettings = new Map<string, ShopPaymentSettingsRecord>();
   private readonly mpesaPayments = new Map<string, MpesaPaymentRecord>();
+  private readonly payLinks = new Map<string, PayLinkRecord>();
   // WhatsApp read receipts waiting for the connector host, keyed by canonical message id. Never
   // persisted: delivery is at most once (read-receipts.ts).
   private readonly linkedReadReceipts = new Map<string, LinkedReadReceiptEntry>();
@@ -10773,7 +10781,46 @@ export class Cp2Store {
     if (found.invoice?.status !== "confirmed")
       throw new Cp2Error(409, "order_not_confirmed", "Wait for the shop to accept the order.");
     if (found.balance <= 0) throw new Cp2Error(409, "order_paid", "This order is already paid.");
-    const config = darajaConfig(found.settings);
+    return this.pushMpesa({
+      businessId: found.business.id,
+      businessName: found.business.name,
+      invoiceId: found.order.invoiceId,
+      invoiceNumber: found.invoice.invoiceNumber,
+      balance: found.balance,
+      settings: found.settings,
+      phone: input.phone,
+      buyOrderId: found.order.id,
+      payLinkId: null,
+      buyerAccountId: found.actor.account.id,
+      actorId: found.actor.user.id,
+      now,
+      onStart: () => this.setBuyOrderPaymentChoice(found.order, "mpesa", now)
+    });
+  }
+
+  /**
+   * One M-Pesa prompt for an invoice's balance into the shop's own till or paybill, for a
+   * buyer's order or a pay link. A pending prompt for the same order or link in the last minute
+   * is returned instead of prompting the phone again.
+   */
+  private async pushMpesa(input: {
+    businessId: string;
+    businessName: string;
+    invoiceId: string;
+    invoiceNumber: string;
+    balance: number;
+    settings: ShopPaymentSettingsRecord | undefined;
+    phone: unknown;
+    buyOrderId: string | null;
+    payLinkId: string | null;
+    buyerAccountId: string | null;
+    actorId: string;
+    now: Date;
+    onStart?: () => void;
+  }): Promise<MpesaPaymentSummary> {
+    const now = input.now;
+    if (input.balance <= 0) throw new Cp2Error(409, "order_paid", "This order is already paid.");
+    const config = darajaConfig(input.settings);
     if (config === null)
       throw new Cp2Error(409, "mpesa_not_set_up", "This shop does not take M-Pesa prompts yet.");
     const phone = normalizeMpesaPhone(typeof input.phone === "string" ? input.phone : "");
@@ -10791,7 +10838,9 @@ export class Cp2Store {
       );
     const recent = [...this.mpesaPayments.values()].find(
       (payment) =>
-        payment.buyOrderId === found.order.id &&
+        payment.invoiceId === input.invoiceId &&
+        (payment.buyOrderId ?? null) === input.buyOrderId &&
+        (payment.payLinkId ?? null) === input.payLinkId &&
         payment.status === "pending" &&
         now.getTime() - Date.parse(payment.createdAt) < 60_000
     );
@@ -10801,11 +10850,12 @@ export class Cp2Store {
     const at = now.toISOString();
     const record: MpesaPaymentRecord = {
       id: randomUUID(),
-      businessId: found.business.id,
-      invoiceId: found.order.invoiceId,
-      buyOrderId: found.order.id,
-      buyerAccountId: found.actor.account.id,
-      amount: found.balance,
+      businessId: input.businessId,
+      invoiceId: input.invoiceId,
+      buyOrderId: input.buyOrderId,
+      payLinkId: input.payLinkId,
+      buyerAccountId: input.buyerAccountId,
+      amount: input.balance,
       phone: maskPhone(phone),
       status: "pending",
       receipt: null,
@@ -10816,13 +10866,13 @@ export class Cp2Store {
       updatedAt: at
     };
     this.mpesaPayments.set(record.id, record);
-    this.setBuyOrderPaymentChoice(found.order, "mpesa", now);
+    input.onStart?.();
     try {
       const accepted = await this.mpesaGateway.stkPush(config, {
         phone,
-        amount: found.balance,
-        accountReference: found.settings?.mpesa?.accountReference ?? found.invoice.invoiceNumber,
-        description: found.business.name,
+        amount: input.balance,
+        accountReference: input.settings?.mpesa?.accountReference ?? input.invoiceNumber,
+        description: input.businessName,
         callbackUrl: `${base}/public/payments/mpesa/callback/${callback.token}`,
         now
       });
@@ -10839,16 +10889,212 @@ export class Cp2Store {
       type: "mpesa_payment.requested",
       aggregateType: "mpesa_payment",
       aggregateId: record.id,
-      actorId: found.actor.user.id,
+      actorId: input.actorId,
       occurredAt: at,
       payload: {
         businessId: record.businessId,
         invoiceId: record.invoiceId,
         amount: record.amount,
-        status: record.status
+        status: record.status,
+        via: input.payLinkId === null ? "order" : "pay_link"
       }
     });
     return this.mpesaSummary(record);
+  }
+
+  /** One of the buyer's orders to follow: steps, items, payments, and the same items today. */
+  getBuyerOrderDetail(input: {
+    sessionId: string | null;
+    buyOrderId: string;
+    now?: Date;
+  }): BuyerOrderDetail {
+    const found = this.requireBuyerOrder(
+      input.sessionId,
+      input.buyOrderId,
+      input.now ?? new Date()
+    );
+    const { order, business, invoice } = found;
+    const payments = [...this.salesDomain.paymentsMap.values()]
+      .filter((payment) => payment.invoiceId === order.invoiceId)
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+    const ended = order.status === "rejected" || order.status === "cancelled" ? order.status : null;
+    const accepted =
+      invoice?.confirmedAt ??
+      (order.status === "accepted" || order.status === "completed" ? order.updatedAt : null);
+    const paidAt =
+      found.balance <= 0 && payments.length > 0 ? payments[payments.length - 1]!.createdAt : null;
+    const home = buildBuyerHome({
+      orders: [order],
+      checkouts: [],
+      businesses: this.businesses,
+      products: this.salesDomain.productsMap,
+      invoices: this.salesDomain.invoicesMap,
+      payments: []
+    });
+    return {
+      buyOrderId: order.id,
+      businessId: business.id,
+      agentId: business.grogoniId,
+      businessName: business.name,
+      status: order.status,
+      invoiceNumber: invoice?.invoiceNumber ?? null,
+      createdAt: order.createdAt,
+      items: order.items.map((line) => ({
+        productId: line.productId,
+        title: line.productName,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        lineTotal: Math.round(line.quantity * line.unitPrice * 100) / 100
+      })),
+      total: found.total,
+      balance: found.balance,
+      paymentChoice: order.paymentChoice ?? null,
+      payments: payments.map((payment) => ({
+        method: payment.method,
+        amount: payment.amount,
+        reference: payment.reference,
+        createdAt: payment.createdAt
+      })),
+      steps: [
+        { key: "placed", at: order.createdAt },
+        { key: "accepted", at: ended ? null : accepted },
+        { key: "paid", at: paidAt },
+        { key: "delivered", at: order.status === "completed" ? order.updatedAt : null }
+      ],
+      ended,
+      reorder: home.shops[0]?.usualItems ?? []
+    };
+  }
+
+  /**
+   * A link that lets anyone holding it pay one confirmed invoice by M-Pesa (docs/commerce/
+   * pay-links.md), for a customer who ordered by chat or WhatsApp. Only the token's hash is kept.
+   */
+  createPayLink(input: {
+    sessionId: string | null;
+    businessId: string;
+    invoiceId: string;
+    now?: Date;
+  }): PayLinkSummary {
+    const now = input.now ?? new Date();
+    const actor = this.requireAuthorizedActor(
+      input.sessionId,
+      input.businessId,
+      "payment:write",
+      now
+    );
+    const invoice = this.salesDomain.invoicesMap.get(input.invoiceId);
+    if (invoice?.businessId !== input.businessId)
+      throw new Cp2Error(404, "invoice_not_found", "Order not found.");
+    if (invoice.status !== "confirmed")
+      throw new Cp2Error(
+        409,
+        "invoice_not_confirmed",
+        "Confirm the order before sending a pay link."
+      );
+    const token = newCallbackToken();
+    const record: PayLinkRecord = {
+      id: randomUUID(),
+      businessId: input.businessId,
+      invoiceId: invoice.id,
+      tokenHash: token.hash,
+      createdAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + payLinkDays * 86_400_000).toISOString(),
+      createdByUserId: actor.user.id
+    };
+    this.payLinks.set(record.id, record);
+    this.recordAuditEvent({
+      type: "pay_link.created",
+      aggregateType: "pay_link",
+      aggregateId: record.id,
+      actorId: actor.user.id,
+      occurredAt: record.createdAt,
+      payload: { businessId: record.businessId, invoiceId: record.invoiceId }
+    });
+    return {
+      id: record.id,
+      invoiceId: record.invoiceId,
+      path: `/pay/${token.token}`,
+      expiresAt: record.expiresAt
+    };
+  }
+
+  private requirePayLink(token: string, now: Date) {
+    const hash = hashCallbackToken(token);
+    const link = [...this.payLinks.values()].find((candidate) => candidate.tokenHash === hash);
+    const invoice = link ? this.salesDomain.invoicesMap.get(link.invoiceId) : undefined;
+    const business = link ? this.businesses.get(link.businessId) : undefined;
+    if (
+      link === undefined ||
+      invoice === undefined ||
+      business === undefined ||
+      Date.parse(link.expiresAt) <= now.getTime() ||
+      this.quarantinedBusinessIds.has(business.id)
+    )
+      throw new Cp2Error(404, "pay_link_not_found", "This pay link is not valid any more.");
+    const paid = [...this.salesDomain.paymentsMap.values()]
+      .filter((payment) => payment.invoiceId === invoice.id)
+      .reduce((sum, payment) => sum + payment.amount, 0);
+    return {
+      link,
+      invoice,
+      business,
+      balance: Math.max(0, Math.round((invoice.total - paid) * 100) / 100),
+      settings: this.paymentSettings.get(business.id)
+    };
+  }
+
+  /** What anyone holding a pay link sees: the shop, the order, what is left to pay, and how. */
+  getPublicPayPage(input: { token: string; now?: Date }): PublicPayPage {
+    const found = this.requirePayLink(input.token, input.now ?? new Date());
+    const latest = [...this.mpesaPayments.values()]
+      .filter((payment) => payment.payLinkId === found.link.id)
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
+    return {
+      businessName: found.business.name,
+      invoiceNumber: found.invoice.invoiceNumber,
+      items: found.invoice.items.map((line) => ({
+        title: line.productName,
+        quantity: line.quantity,
+        lineTotal: line.lineTotal
+      })),
+      total: found.invoice.total,
+      balance: found.balance,
+      mpesa: paymentSettingsSummary(found.business.id, found.settings).mpesa,
+      latestMpesa: latest
+        ? { id: latest.id, status: latest.status, receipt: latest.receipt, message: latest.message }
+        : null,
+      expiresAt: found.link.expiresAt
+    };
+  }
+
+  async startPayLinkMpesa(input: {
+    token: string;
+    phone: unknown;
+    now?: Date;
+  }): Promise<Pick<MpesaPaymentSummary, "id" | "status" | "receipt" | "message">> {
+    const now = input.now ?? new Date();
+    const found = this.requirePayLink(input.token, now);
+    const started = await this.pushMpesa({
+      businessId: found.business.id,
+      businessName: found.business.name,
+      invoiceId: found.invoice.id,
+      invoiceNumber: found.invoice.invoiceNumber,
+      balance: found.balance,
+      settings: found.settings,
+      phone: input.phone,
+      buyOrderId: null,
+      payLinkId: found.link.id,
+      buyerAccountId: null,
+      actorId: `pay_link:${found.link.id}`,
+      now
+    });
+    return {
+      id: started.id,
+      status: started.status,
+      receipt: started.receipt,
+      message: started.message
+    };
   }
 
   getBuyerMpesaPayment(input: {
@@ -13977,6 +14223,7 @@ export class Cp2Store {
       creditRequests: [...this.creditRequests.values()],
       paymentSettings: [...this.paymentSettings.values()],
       mpesaPayments: [...this.mpesaPayments.values()],
+      payLinks: [...this.payLinks.values()],
       whatsappLinkedDeviceOutbox: [...this.linkedDeviceOutbox.values()],
       accountDeletionRequests: [...this.accountDeletionRequests.values()],
       accountDeletionProofs: [...this.accountDeletionProofs.values()],
@@ -14082,6 +14329,7 @@ export class Cp2Store {
     this.creditRequests.clear();
     this.paymentSettings.clear();
     this.mpesaPayments.clear();
+    this.payLinks.clear();
     this.linkedReadReceipts.clear();
     this.linkedDeviceOutbox.clear();
     this.accountDeletionRequests.clear();
@@ -14284,6 +14532,8 @@ export class Cp2Store {
       if (isPaymentSettingsRecord(record)) this.paymentSettings.set(record.id, record);
     for (const record of snapshot.mpesaPayments ?? [])
       if (isMpesaPaymentRecord(record)) this.mpesaPayments.set(record.id, record);
+    for (const record of snapshot.payLinks ?? [])
+      if (isPayLinkRecord(record)) this.payLinks.set(record.id, record);
     for (const entry of snapshot.whatsappLinkedDeviceOutbox ?? [])
       if (isLinkedDeviceOutboxEntry(entry)) this.linkedDeviceOutbox.set(entry.id, entry);
 
@@ -18342,6 +18592,8 @@ export class Cp2Store {
     this.paymentSettings.delete(businessId);
     for (const [id, payment] of this.mpesaPayments)
       if (payment.businessId === businessId) this.mpesaPayments.delete(id);
+    for (const [id, link] of this.payLinks)
+      if (link.businessId === businessId) this.payLinks.delete(id);
     for (const [id, entry] of this.linkedReadReceipts.entries()) {
       if (entry.businessId === businessId) this.linkedReadReceipts.delete(id);
     }
@@ -18629,6 +18881,7 @@ export class Cp2Store {
       deletedRecordCount += deleteScopedMapRecords(this.creditRequests, scope);
       deletedRecordCount += deleteScopedMapRecords(this.paymentSettings, scope);
       deletedRecordCount += deleteScopedMapRecords(this.mpesaPayments, scope);
+      deletedRecordCount += deleteScopedMapRecords(this.payLinks, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedDeviceOutbox, scope);
       deletedRecordCount += deleteScopedMapRecords(this.accountDeletionRequests, scope);
       deletedRecordCount += deleteScopedMapRecords(this.shopPresences, scope);

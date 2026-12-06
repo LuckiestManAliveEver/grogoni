@@ -46,7 +46,11 @@ describe("helper suggestion", () => {
 
   it("drafts a reply and an order the owner can change, use and make", async () => {
     const onUseReply = vi.fn();
-    postJson.mockResolvedValue({ invoiceNumber: "INV-7" });
+    postJson.mockImplementation(async (path: string) =>
+      path.endsWith("/pay-link")
+        ? { path: "/pay/tok_abcdefghijklmnopqrstuvwxyz" }
+        : { id: "inv-7", invoiceNumber: "INV-7", total: 1340 }
+    );
     await act(async () =>
       root.render(
         <HelperSuggestion
@@ -70,6 +74,15 @@ describe("helper suggestion", () => {
       source: "GROGONI_CHAT"
     });
     expect(host.textContent).toContain("Oda INV-7 imetengenezwa");
+    // Confirm and send a pay link (docs/commerce/pay-links.md).
+    await act(async () => button("Thibitisha, tuma kiungo cha kulipa").click());
+    expect(postJson).toHaveBeenCalledWith("/businesses/shop-a/invoices/inv-7/confirm", {});
+    expect(postJson).toHaveBeenCalledWith("/businesses/shop-a/invoices/inv-7/pay-link", {});
+    expect(onUseReply).toHaveBeenLastCalledWith(
+      expect.stringMatching(
+        /^Oda INV-7: .*1,340.*\. Lipa kwa M-Pesa hapa: http.*\/pay\/tok_abcdefghijklmnopqrstuvwxyz$/u
+      )
+    );
   });
 
   it("stays out of the way once the shop answered, and turns a voice note into text on tap", async () => {
