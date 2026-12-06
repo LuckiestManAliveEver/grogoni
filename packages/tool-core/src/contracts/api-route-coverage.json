@@ -18,6 +18,10 @@
       "status": "exempt",
       "reason": "Beta program, feature flags, device tests and support telemetry; operator surface."
     },
+    "briefing": {
+      "status": "exempt",
+      "reason": "Leo's home-screen counts since the owner last looked; derived from orders, payments and chats that reports.summary and the messaging tools already expose."
+    },
     "capabilities": {
       "status": "exempt",
       "reason": "Read-only capability discovery used by clients to build their UI."
@@ -68,6 +72,10 @@
     "datasets": {
       "status": "exempt",
       "reason": "Model template evaluation datasets; self-modification."
+    },
+    "directory-listing": {
+      "status": "gap",
+      "reason": "Setting the shop's directory category and place has no tool."
     },
     "documents": {
       "status": "exempt",
@@ -149,10 +157,6 @@
       "status": "tool",
       "tools": ["payment.record"]
     },
-    "directory-listing": {
-      "status": "gap",
-      "reason": "Setting the shop's directory category and place has no tool."
-    },
     "presence": {
       "status": "gap",
       "reason": "Setting the shop online, busy or offline has no tool."
@@ -205,6 +209,10 @@
       "status": "exempt",
       "reason": "Destructive; requires the owner's explicit confirmation by design."
     },
+    "skills": {
+      "status": "exempt",
+      "reason": "Owner capability governance: portable instruction package lifecycle, review and publication. Skill installation never grants business tools or schedules execution."
+    },
     "social-accounts": {
       "status": "exempt",
       "reason": "Linked sign-in identities; owner-only."
@@ -236,10 +244,6 @@
     "vocabulary": {
       "status": "exempt",
       "reason": "Reviewing the agent's learned vocabulary; owner governance of the agent."
-    },
-    "skills": {
-      "status": "exempt",
-      "reason": "Owner capability governance: portable instruction package lifecycle, review and publication. Skill installation never grants business tools or schedules execution."
     }
   },
   "clientPathExceptions": [

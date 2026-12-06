@@ -2838,6 +2838,23 @@ export interface PaymentSummary {
   createdAt: string;
 }
 
+/** Leo's "while you were away" counts (GET /businesses/:businessId/briefing). */
+export interface MerchantBriefing {
+  businessId: string;
+  since: string;
+  until: string;
+  /** Customer chats the shop's helper replied in. */
+  customersAnswered: number;
+  helperReplies: number;
+  /** Customer chats with at least one inbound message in the window. */
+  customersWriting: number;
+  newOrders: number;
+  /** New orders still in draft: waiting for the owner. */
+  unconfirmedOrders: number;
+  paidOrders: number;
+  paidAmount: number;
+}
+
 export interface InvoicePaymentSummary {
   invoiceId: string;
   businessId: string;

@@ -34,7 +34,35 @@ const en = {
     review: "Review",
     sellNow: "Sell now",
     photoProduct: "Photograph a product",
-    loading: "Loading today…"
+    loading: "Loading today…",
+    away: {
+      title: "While you were away",
+      answered: "customers answered",
+      newOrders: "new orders",
+      paid: "paid",
+      summary: (answered: number, unconfirmed: number) =>
+        [
+          answered > 0
+            ? `Your helper answered ${answered === 1 ? "1 customer" : `${answered} customers`}.`
+            : "",
+          unconfirmed > 0
+            ? `${unconfirmed === 1 ? "1 new order is" : `${unconfirmed} new orders are`} waiting for you to confirm.`
+            : ""
+        ]
+          .filter(Boolean)
+          .join(" ")
+    }
+  },
+  inbox: {
+    importantFirst: "Important first",
+    newestFirst: "Newest first",
+    sortLabel: "Sort chats",
+    intent: {
+      order: "Wants to buy",
+      payment: "About a payment",
+      question: "Asking",
+      chat: ""
+    }
   },
   kazi: {
     title: "Helpers at work",
@@ -201,7 +229,35 @@ const sw: typeof en = {
     review: "Ona",
     sellNow: "Uza sasa",
     photoProduct: "Piga picha bidhaa",
-    loading: "Inapakia leo…"
+    loading: "Inapakia leo…",
+    away: {
+      title: "Ukiwa mbali",
+      answered: "wateja wamejibiwa",
+      newOrders: "oda mpya",
+      paid: "imelipwa",
+      summary: (answered: number, unconfirmed: number) =>
+        [
+          answered > 0
+            ? `Msaidizi amejibu ${answered === 1 ? "mteja 1" : `wateja ${answered}`}.`
+            : "",
+          unconfirmed > 0
+            ? `${unconfirmed === 1 ? "Oda 1 mpya inasubiri" : `Oda ${unconfirmed} mpya zinasubiri`} uthibitishe.`
+            : ""
+        ]
+          .filter(Boolean)
+          .join(" ")
+    }
+  },
+  inbox: {
+    importantFirst: "Muhimu kwanza",
+    newestFirst: "Mpya kwanza",
+    sortLabel: "Panga mazungumzo",
+    intent: {
+      order: "Anataka kununua",
+      payment: "Kuhusu malipo",
+      question: "Anauliza",
+      chat: ""
+    }
   },
   kazi: {
     title: "Wasaidizi kazini",

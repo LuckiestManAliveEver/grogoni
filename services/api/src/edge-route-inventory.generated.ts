@@ -832,6 +832,8 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "POST", path: "/businesses/:businessId/invoices", websocket: false },
   { method: "PATCH", path: "/businesses/:businessId/invoices/:invoiceId", websocket: false },
   { method: "POST", path: "/businesses/:businessId/invoices/:invoiceId/confirm", websocket: false },
+  { method: "GET", path: "/businesses/:businessId/briefing", websocket: false },
+  { method: "HEAD", path: "/businesses/:businessId/briefing", websocket: false },
   { method: "GET", path: "/businesses/:businessId/payments", websocket: false },
   { method: "HEAD", path: "/businesses/:businessId/payments", websocket: false },
   { method: "POST", path: "/businesses/:businessId/payments", websocket: false },

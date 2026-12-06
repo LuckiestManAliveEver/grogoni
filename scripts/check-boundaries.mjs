@@ -260,7 +260,8 @@ const lineBudgets = new Map([
   // wake-lock/screen-wake-lock.ts (docs/frontend/screen-wake-lock.md).
   // +42 (2026-12-06): the merchant shell's Leo home and Kazi module props; their logic lives in
   // SellerToday.tsx and AgentJobsModule.tsx (docs/frontend/frontend.md, "Merchant bottom bar").
-  ["apps/web/src/ChatSurface.tsx", 1254],
+  // +1 (2026-12-06): Leo's briefing needs the shop id (SellerToday businessId).
+  ["apps/web/src/ChatSurface.tsx", 1255],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).

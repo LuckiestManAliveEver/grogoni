@@ -192,6 +192,53 @@ describe("merchant shell", () => {
     expect(onSell).toHaveBeenCalled();
   });
 
+  it("shows what happened while the owner was away, from where they last looked", async () => {
+    localStorage.setItem("grogoni:leo-seen:shop-a", "2026-12-05T20:00:00.000Z");
+    fetchFreshJson.mockResolvedValue({
+      businessId: "shop-a",
+      since: "2026-12-05T20:00:00.000Z",
+      until: now.toISOString(),
+      customersAnswered: 14,
+      helperReplies: 20,
+      customersWriting: 16,
+      newOrders: 3,
+      unconfirmedOrders: 1,
+      paidOrders: 2,
+      paidAmount: 4500
+    });
+    await act(async () =>
+      root.render(
+        <SellerToday
+          businessName="Mama Wanjiru Duka"
+          businessId="shop-a"
+          invoices={[]}
+          products={[]}
+          waitingJobs={0}
+          onOpenJobs={vi.fn()}
+          onOpenInvoices={vi.fn()}
+          onOpenCatalogue={vi.fn()}
+          onOpenReports={vi.fn()}
+          onSell={vi.fn()}
+          onProductPhoto={vi.fn()}
+          now={now}
+          language="sw"
+        />
+      )
+    );
+    expect(fetchFreshJson).toHaveBeenCalledWith(
+      "/businesses/shop-a/briefing?since=2026-12-05T20%3A00%3A00.000Z"
+    );
+    const away = host.querySelector(".seller-today-away")!;
+    expect(away.textContent).toContain("Ukiwa mbali");
+    expect(away.textContent).toContain("wateja wamejibiwa14");
+    expect(away.textContent).toMatch(/4,500/u);
+    expect(away.textContent).toContain(
+      "Msaidizi amejibu wateja 14. Oda 1 mpya inasubiri uthibitishe."
+    );
+    // Seen: the next visit starts here.
+    expect(localStorage.getItem("grogoni:leo-seen:shop-a")).toBe(now.toISOString());
+  });
+
   it("titles jobs by the record they changed and groups today's work", () => {
     const copy = merchantCopy("en");
     expect(agentJobTitle(stockJob, copy, "en")).toBe("Sugar · Stock");
