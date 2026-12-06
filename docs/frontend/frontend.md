@@ -1,6 +1,6 @@
 # Grogoni conversation-first frontend: architecture and migration roadmap
 
-Status: roadmap adopted and fully implemented — Phases 1-3, 4a-4m (all ShellViews audited), 5 (architectural enforcement), and 6 (permanent tab bar removed) all shipped
+Status: roadmap adopted and fully implemented — Phases 1-3, 4a-4m (all ShellViews audited), 5 (architectural enforcement), and 6 (permanent tab bar removed) all shipped; Phase 8 (merchant bottom bar, 2026-12-06) brings back a four-item bar for shop owners only, built from modules rather than pages
 Date: 2026-08-21
 Design contract: three mockups reviewed as one product system —
 `grogoni-shell-mockup.html`, `grogoni-sell-status-mockup.html`,
@@ -1086,6 +1086,66 @@ Session/runtime restoration failure (`useAuthState.ts`'s
 bootstrap failure and surfaces the failure as a small, dismissable
 `app-action-notice` status line rather than a blocking screen; this
 phase relied on that existing behavior rather than changing it.
+
+## Merchant bottom bar (Phase 8 — implemented)
+
+Date: 2026-12-06. Design: the "simplified merchant UX" canvas (eight phone screens; not committed).
+
+Phase 6 removed a six-item tab bar that exposed domain pages (Stock, Sales, Docs, Reports,
+Settings). Merchants testing the conversation-only shell still lost their way: the shop's helpers
+did work they could not see in one place, and Shop Hub, agent settings and runtime details used
+words they did not use. This phase brings back a **four-item bar for shop owners only**, built
+differently from the one Phase 6 removed:
+
+- **Leo · Kazi · Duka · Mimi** (Today, Jobs, Shop, Me). None is a domain page. Each opens a
+  surface that already existed or a new module, with no route and no history entry, so the
+  "secondary modules preserve the conversation URL" certification still holds. Duka is the Shop
+  Hub (its existing `/sell/shop` panel URL is unchanged).
+- It renders only when `setupComplete && mode === "seller"`: never for buyers, signed-out
+  visitors, or the auth and setup screens. Phase 7's customer home is untouched.
+- `MerchantTabBar.tsx` is portalled to `<body>`: an open `StackedModule` makes `#root` inert, and
+  the bar must stay usable over modules. `body[data-merchant-tabs]` gives the frame and module
+  backdrops room for it.
+- No `ShellView` was added (`check-shellview-boundary` is unchanged). Kazi is module state in
+  `GrogoniApplication.tsx`, like the Shop Hub's.
+
+What each tab is:
+
+- **Leo** (`SellerToday.tsx`): a shop owner's empty chat home shows today's sales and orders,
+  what waits for them (the helper's questions, unconfirmed orders, products running out) and two
+  big actions (Sell now, Photograph a product). The composer stays: typing starts the
+  conversation. Choosing Leo from the bar shows it again over an existing chat until the next
+  send. It replaces the seller suggestion chips; buyers keep theirs. Every number is derived from
+  records already loaded (`merchant-workspace-dashboard.ts`).
+- **Kazi** (`AgentJobsPanel.tsx`): the helpers' jobs, receipts with Undo, and "Add a helper". See
+  `docs/agents/agent-jobs.md`. The bar shows a badge with the number waiting.
+- **Duka**: the Shop Hub opens on six quick jobs (Sell, Products, Money, Customers, Deliveries,
+  Report), each an existing surface, then "Needs attention" as a numbered list, then the
+  registry modules under "More tools". `tests/workspace-hub-coverage.test.ts` still passes: every
+  navigable view stays reachable from a module.
+- **Mimi**: account and agent settings in three groups: My helper (three switches written as
+  sentences, saved on tap through the agent-profile PUT, plus "Agents working for you"), Shop,
+  Account. Agent behaviour, model templates, AI providers, native companions, offline runtime and
+  protected files sit in one "For developers" group, which the menu's "Agent settings" link
+  opens automatically.
+
+First run (`MarketplaceOnboardingCard.tsx`) asks one question with three picture answers (Buy,
+Sell, Work at a shop: `customer`, `small_business`, `sales_representative`); the other roles stay
+under "Other ways to use Grogoni". Terms acceptance is unchanged.
+
+Not changed: the composer. It already matched the design (the model switcher left it before this
+phase, and voice is a standalone button), and `e2e/responsive-accessibility.spec.ts` certifies the
+action sheet's contents.
+
+All new chrome is English and Swahili (`merchant-copy.ts`), following the device language like the
+Shop Hub.
+
+Regression tests: `tests/merchant-shell.test.tsx` (new), `tests/agent-jobs.test.ts` (new),
+`tests/shop-hub.test.tsx`, `tests/grogoni-home-progressive-entry.test.ts` (seller chips replaced
+by Leo), `tests/marketplace-onboarding-web.test.tsx` (one-question first run).
+
+Not done: an e2e certification for the bar itself (the Playwright suite needs the stack running),
+and per-tab deep links.
 
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)
 

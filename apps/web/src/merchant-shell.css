@@ -1,0 +1,797 @@
+/* Merchant shell (docs/frontend/frontend.md, "Merchant bottom bar"): the bottom bar, Leo, Kazi,
+   job receipts and adding a helper. Colours come only from the --grogoni-* palette so light mode
+   follows the generated theme tokens. */
+
+:root {
+  --merchant-tab-bar-height: 64px;
+  /* The buy green lifted toward ink, so small text and marks keep contrast on the dark paper. */
+  --merchant-done: color-mix(in srgb, var(--grogoni-buy) 50%, var(--grogoni-ink));
+}
+
+body[data-merchant-tabs="on"] .app-frame:not(.auth-frame) {
+  padding-bottom: calc(var(--merchant-tab-bar-height) + env(safe-area-inset-bottom, 0px));
+}
+
+body[data-merchant-tabs="on"] .app-frame:not(.auth-frame) > .app-credits {
+  display: none;
+}
+
+/* Modules sit above the bar's row, so the bar stays reachable over any of them. */
+body[data-merchant-tabs="on"] .stacked-module-backdrop {
+  padding-bottom: calc(var(--merchant-tab-bar-height) + env(safe-area-inset-bottom, 0px) + 12px);
+}
+
+.merchant-tab-bar {
+  background: var(--grogoni-bezel);
+  border-top: 1px solid var(--grogoni-line);
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  left: 0;
+  padding: 4px 6px env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  right: 0;
+  z-index: 45;
+}
+
+.merchant-tab {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--grogoni-ink-soft);
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 3px;
+  justify-content: center;
+  min-height: 56px;
+  padding: 6px 0;
+}
+
+.merchant-tab.active {
+  color: var(--grogoni-accent);
+}
+
+.merchant-tab:focus-visible {
+  outline: 2px solid var(--grogoni-accent);
+  outline-offset: -4px;
+}
+
+.merchant-tab-icon {
+  display: inline-flex;
+  position: relative;
+}
+
+.merchant-tab-badge {
+  background: var(--grogoni-sell);
+  border-radius: 999px;
+  color: var(--grogoni-ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  min-width: 18px;
+  padding: 0 5px;
+  position: absolute;
+  right: -12px;
+  text-align: center;
+  top: -6px;
+}
+
+/* Leo */
+.seller-today {
+  display: grid;
+  gap: 16px;
+  margin: 0 auto;
+  max-width: 560px;
+  padding: 8px 4px 12px;
+  width: 100%;
+}
+
+.seller-today-greeting {
+  display: grid;
+  gap: 2px;
+}
+
+.seller-today-greeting span {
+  color: var(--grogoni-ink-soft);
+  font-size: 14px;
+}
+
+.seller-today-greeting h1 {
+  color: var(--grogoni-ink);
+  font-family: var(--grogoni-display-font);
+  font-size: 22px;
+  margin: 0;
+}
+
+.seller-today-numbers {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 20px;
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.seller-today h2 {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.seller-today-waiting h2 {
+  color: var(--grogoni-ink);
+  font-family: var(--grogoni-display-font);
+  font-size: 17px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.seller-today-numbers dl {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.seller-today-numbers dt {
+  color: var(--grogoni-ink-soft);
+  font-size: 14px;
+}
+
+.seller-today-numbers dd {
+  color: var(--grogoni-ink);
+  font-family: var(--grogoni-display-font);
+  font-size: 24px;
+  font-weight: 700;
+  margin: 2px 0 0;
+}
+
+.seller-today-link {
+  background: transparent;
+  border: 0;
+  color: var(--grogoni-accent);
+  font-size: 15px;
+  font-weight: 700;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+}
+
+.seller-today-waiting {
+  display: grid;
+  gap: 10px;
+}
+
+.seller-today-item {
+  align-items: center;
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  color: var(--grogoni-ink);
+  display: flex;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.seller-today-item.ask {
+  background: var(--grogoni-accent-soft);
+  border-color: color-mix(in srgb, var(--grogoni-accent) 45%, transparent);
+}
+
+.seller-today-item.urgent {
+  background: var(--grogoni-sell-tint);
+  border-color: var(--grogoni-sell-soft);
+}
+
+.seller-today-item-text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.seller-today-item-text strong {
+  font-size: 16px;
+}
+
+.seller-today-item-text small {
+  color: var(--grogoni-ink-soft);
+  font-size: 14px;
+}
+
+.seller-today-item-action {
+  color: var(--grogoni-accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.seller-today-actions {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.seller-today-action {
+  align-items: flex-start;
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 18px;
+  color: var(--grogoni-ink);
+  display: flex;
+  flex-direction: column;
+  font-family: var(--grogoni-display-font);
+  font-size: 17px;
+  font-weight: 700;
+  gap: 10px;
+  min-height: 92px;
+  padding: 16px;
+  text-align: left;
+}
+
+.seller-today-action svg {
+  color: var(--grogoni-accent);
+}
+
+.seller-today-action.primary {
+  background: var(--grogoni-accent);
+  border-color: var(--grogoni-accent);
+  color: var(--grogoni-accent-ink);
+}
+
+.seller-today-action.primary svg {
+  color: currentColor;
+}
+
+/* Kazi, receipts, adding a helper */
+.merchant-jobs,
+.merchant-receipt,
+.merchant-hire {
+  display: grid;
+  gap: 14px;
+  padding: 4px 2px 12px;
+}
+
+.merchant-jobs-title,
+.merchant-receipt h3,
+.merchant-hire h3 {
+  color: var(--grogoni-ink);
+  font-family: var(--grogoni-display-font);
+  font-size: 21px;
+  margin: 0;
+}
+
+.merchant-note {
+  color: var(--grogoni-ink-soft);
+  font-size: 14px;
+  margin: 0;
+}
+
+.merchant-note:empty {
+  display: none;
+}
+
+.merchant-jobs-group {
+  display: grid;
+  gap: 8px;
+}
+
+.merchant-jobs-group h4,
+.merchant-receipt h4 {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.merchant-jobs-group.waiting h4 {
+  color: var(--grogoni-accent);
+}
+
+.merchant-job-card {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 18px;
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+}
+
+.merchant-job-card.waiting {
+  background: var(--grogoni-accent-soft);
+  border-color: color-mix(in srgb, var(--grogoni-accent) 45%, transparent);
+}
+
+.merchant-job-card strong {
+  color: var(--grogoni-ink);
+  font-size: 16px;
+}
+
+.merchant-job-card p {
+  color: var(--grogoni-ink-soft);
+  font-size: 14px;
+  margin: 0;
+}
+
+.merchant-job-card small {
+  color: var(--grogoni-ink-faint);
+  font-size: 13px;
+}
+
+.merchant-job-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.merchant-job-actions button {
+  flex: 1;
+  min-height: 46px;
+}
+
+.merchant-allow,
+.merchant-primary {
+  background: var(--grogoni-buy);
+  border: 0;
+  border-radius: 12px;
+  color: var(--grogoni-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.merchant-primary {
+  background: var(--grogoni-accent);
+  border-radius: 16px;
+  color: var(--grogoni-accent-ink);
+  min-height: 54px;
+}
+
+.merchant-job-list {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.merchant-job-list > li + li {
+  border-top: 1px solid var(--grogoni-line);
+}
+
+.merchant-job-row {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: var(--grogoni-ink);
+  display: flex;
+  font-size: 15px;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  text-align: left;
+  width: 100%;
+}
+
+.merchant-job-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.merchant-job-row small {
+  color: var(--grogoni-ink-faint);
+  font-size: 13px;
+}
+
+.merchant-job-mark {
+  color: var(--merchant-done);
+  font-weight: 800;
+  width: 18px;
+}
+
+.merchant-job-row.blocked .merchant-job-mark {
+  color: var(--grogoni-sell);
+}
+
+.merchant-job-pulse {
+  animation: merchant-pulse 1.4s ease-in-out infinite;
+  background: var(--grogoni-accent);
+  border-radius: 999px;
+  height: 10px;
+  width: 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .merchant-job-pulse {
+    animation: none;
+  }
+}
+
+@keyframes merchant-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.merchant-stop {
+  background: transparent;
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 12px;
+  color: var(--grogoni-ink);
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+.merchant-add-helper {
+  background: transparent;
+  border: 1px dashed var(--grogoni-line-strong);
+  border-radius: 16px;
+  color: var(--grogoni-ink);
+  font-size: 15px;
+  font-weight: 700;
+  min-height: 52px;
+}
+
+.merchant-add-helper span {
+  color: var(--grogoni-accent);
+}
+
+.merchant-receipt-state {
+  color: var(--merchant-done);
+  font-size: 13px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.merchant-receipt-state.undone,
+.merchant-receipt-state.blocked {
+  color: var(--grogoni-ink-soft);
+}
+
+.merchant-receipt-asked {
+  color: var(--grogoni-ink-soft);
+  font-size: 15px;
+  margin: 0;
+}
+
+.merchant-receipt-asked span {
+  color: var(--grogoni-ink-faint);
+}
+
+.merchant-receipt-changes {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+  margin: 8px 0 0;
+}
+
+.merchant-receipt-changes > div {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+
+.merchant-receipt-changes > div + div {
+  border-top: 1px solid var(--grogoni-line);
+}
+
+.merchant-receipt-changes dt {
+  color: var(--grogoni-ink);
+  font-size: 15px;
+}
+
+.merchant-receipt-changes dd {
+  color: var(--grogoni-ink);
+  font-size: 15px;
+  margin: 0;
+  text-align: right;
+}
+
+.merchant-receipt-changes s {
+  color: var(--grogoni-ink-faint);
+}
+
+.merchant-undo {
+  background: var(--grogoni-sell-tint);
+  border: 1px solid var(--grogoni-sell-soft);
+  border-radius: 16px;
+  color: var(--grogoni-ink);
+  font-size: 16px;
+  font-weight: 700;
+  min-height: 54px;
+}
+
+.merchant-wide {
+  min-height: 48px;
+}
+
+.merchant-hire-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.merchant-hire-option {
+  align-content: start;
+  background: var(--grogoni-paper-dim);
+  border: 2px solid var(--grogoni-line);
+  border-radius: 18px;
+  color: var(--grogoni-ink);
+  display: grid;
+  font-family: var(--grogoni-display-font);
+  font-size: 16px;
+  gap: 6px;
+  min-height: 88px;
+  padding: 14px;
+  text-align: left;
+}
+
+.merchant-hire-option[aria-pressed="true"] {
+  background: var(--grogoni-accent-soft);
+  border-color: var(--grogoni-accent);
+}
+
+.merchant-on {
+  color: var(--merchant-done);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.merchant-hire-detail {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 18px;
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.merchant-hire-detail h4 {
+  color: var(--grogoni-ink);
+  font-size: 17px;
+  margin: 0;
+}
+
+.merchant-hire-detail ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.merchant-hire-detail li {
+  color: var(--grogoni-ink);
+  font-size: 15px;
+  padding-left: 26px;
+  position: relative;
+}
+
+.merchant-hire-detail li::before {
+  left: 0;
+  position: absolute;
+}
+
+.merchant-hire-detail li.does::before {
+  color: var(--merchant-done);
+  content: "✓";
+  font-weight: 800;
+}
+
+.merchant-hire-detail li.asks {
+  color: var(--grogoni-ink-soft);
+}
+
+.merchant-hire-detail li.asks::before {
+  color: var(--grogoni-accent);
+  content: "!";
+  font-weight: 800;
+  left: 6px;
+}
+
+.merchant-field {
+  color: var(--grogoni-ink-soft);
+  display: grid;
+  font-size: 14px;
+  gap: 6px;
+}
+
+.merchant-field input {
+  min-height: 48px;
+}
+
+/* Duka quick jobs (ShopHub.tsx) */
+.shop-hub-quick-section {
+  display: grid;
+  gap: 8px;
+}
+
+.shop-hub-quick {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.shop-hub-quick-tile {
+  align-content: start;
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 18px;
+  color: var(--grogoni-ink);
+  display: grid;
+  gap: 4px;
+  min-height: 96px;
+  padding: 14px;
+  text-align: left;
+}
+
+.shop-hub-quick-tile strong {
+  font-family: var(--grogoni-display-font);
+  font-size: 18px;
+}
+
+.shop-hub-quick-tile small {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+}
+
+.shop-hub-quick-tile.primary {
+  background: var(--grogoni-accent);
+  border-color: var(--grogoni-accent);
+  color: var(--grogoni-accent-ink);
+}
+
+.shop-hub-quick-tile.primary small {
+  color: var(--grogoni-accent-ink);
+}
+
+.shop-hub-more {
+  border: 1px dashed var(--grogoni-line-strong);
+  border-radius: 14px;
+}
+
+.shop-hub-more > summary {
+  color: var(--grogoni-ink-soft);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  min-height: 48px;
+  padding: 14px 16px;
+}
+
+.shop-hub-more[open] > summary {
+  border-bottom: 1px solid var(--grogoni-line);
+}
+
+.shop-hub-more > .shop-hub-more-body {
+  display: grid;
+  gap: 16px;
+  padding: 12px;
+}
+
+.shop-hub-attention ol {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+/* Mimi groups (AgentProfileSurface.tsx) */
+.mimi-heading {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin: 12px 0 0;
+  text-transform: uppercase;
+}
+
+.mimi-switches {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+}
+
+.mimi-switch {
+  align-items: center;
+  color: var(--grogoni-ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 15px;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+}
+
+.mimi-switch + .mimi-switch {
+  border-top: 1px solid var(--grogoni-line);
+}
+
+.mimi-switch span {
+  flex: 1;
+}
+
+.mimi-switch input {
+  accent-color: var(--grogoni-buy);
+  height: 22px;
+  width: 22px;
+}
+
+/* First run (MarketplaceOnboardingCard.tsx): one question, three picture answers. */
+.marketplace-onboarding-question {
+  color: var(--grogoni-ink);
+  font-family: var(--grogoni-display-font);
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.marketplace-onboarding-hint {
+  color: var(--grogoni-ink-soft);
+  margin: 0;
+}
+
+.marketplace-onboarding-answers {
+  display: grid;
+  gap: 10px;
+}
+
+.marketplace-onboarding-answer {
+  align-items: center;
+  background: var(--grogoni-paper-dim);
+  border: 2px solid var(--grogoni-line);
+  border-radius: 18px;
+  color: var(--grogoni-ink);
+  display: flex;
+  gap: 14px;
+  min-height: 80px;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.marketplace-onboarding-answer svg {
+  color: var(--grogoni-accent);
+  flex-shrink: 0;
+}
+
+.marketplace-onboarding-answer span {
+  display: grid;
+  gap: 2px;
+}
+
+.marketplace-onboarding-answer strong {
+  font-family: var(--grogoni-display-font);
+  font-size: 18px;
+}
+
+.marketplace-onboarding-answer small {
+  color: var(--grogoni-ink-soft);
+  font-size: 14px;
+}
+
+.marketplace-onboarding-answer[aria-pressed="true"] {
+  background: var(--grogoni-accent-soft);
+  border-color: var(--grogoni-accent);
+}
+
+.marketplace-onboarding-more > summary {
+  color: var(--grogoni-ink-soft);
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 0;
+}

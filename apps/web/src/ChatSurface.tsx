@@ -52,6 +52,8 @@ import { ReadAloudButton } from "./ReadAloudButton";
 import { AgentTitleRow } from "./AgentTitleRow";
 import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
+import { SellerToday } from "./SellerToday";
+import { AgentJobsModule } from "./AgentJobsModule";
 export type { ChatSurfaceProps } from "./chat-surface-contracts";
 const ShopHub = lazy(() =>
   loadLazyModuleWithRecovery(workspaceModuleKeys.shopHub, () => import("./ShopHub")).then(
@@ -119,6 +121,11 @@ export function ChatSurface({
   publicStorefrontsLoading,
   shopPresenceStatus,
   workspaceOpen,
+  agentJobsView = null,
+  waitingJobs = 0,
+  leoDashboard = false,
+  onOpenAgentJobs,
+  onCloseAgentJobs,
   buyFeed,
   isSearchingBuyFeed,
   buyCart,
@@ -481,6 +488,11 @@ export function ChatSurface({
     !isHumanConversation &&
     visibleMessages.every((message) => message.id === "welcome");
 
+  // Leo: a shop owner's empty home opens on today's answers (SellerToday) instead of the welcome.
+  const sellerHome = mode === "seller" && hasBusiness;
+  const showSellerToday =
+    sellerHome && isHomeConversation && !isHumanConversation && (isHomeEmpty || leoDashboard);
+
   const homeMessages = windowedMessages.filter(
     (message) => (!isHomeConversation && !isHumanConversation) || message.id !== "welcome"
   );
@@ -633,7 +645,23 @@ export function ChatSurface({
               agentName={threadAgentName}
             />
           ) : null}
-          {isHomeEmpty ? (
+          {showSellerToday ? (
+            <SellerToday
+              businessName={businessName}
+              invoices={invoices}
+              products={products}
+              waitingJobs={waitingJobs}
+              onOpenJobs={() => onOpenAgentJobs?.("list")}
+              onOpenInvoices={() => onNavigate("invoices")}
+              onOpenCatalogue={() => {
+                setWorkspaceCardView("catalogue");
+                onOpenWorkspace();
+              }}
+              onOpenReports={() => onNavigate("reports")}
+              onSell={() => onNavigate("pos")}
+              onProductPhoto={onSellerPhotoCapture}
+            />
+          ) : isHomeEmpty ? (
             <div className="home-welcome" data-testid="home-welcome">
               <h1>Karibu. What do you need?</h1>
               <p>Find products, shops, services, deliveries — or just ask.</p>
@@ -669,7 +697,7 @@ export function ChatSurface({
               Load {Math.min(hiddenMessageCount, defaultMessageWindow)} older messages
             </button>
           ) : null}
-          {homeMessages.map((message) =>
+          {(showSellerToday ? [] : homeMessages).map((message) =>
             message.system ? (
               // Server-authored notes (a voice call's record, a member added) belong to no one.
               <p className="message-system" role="note" key={message.id}>
@@ -1113,6 +1141,17 @@ export function ChatSurface({
             </LazyModuleErrorBoundary>
           )}
         </StackedModule>
+        {business !== null ? (
+          <AgentJobsModule
+            view={agentJobsView}
+            embedded={isCompactViewport}
+            business={business}
+            agent={agentSettings}
+            onAgentChange={setAgentSettings}
+            onClose={() => onCloseAgentJobs?.()}
+            onOpenConversation={onSelectConversation}
+          />
+        ) : null}
         {isRecycleBinOpen ? (
           <DeferredPanels.ChatRecycleBinPanel
             mode={mode}
@@ -1132,7 +1171,10 @@ export function ChatSurface({
               hasBusiness={hasBusiness}
               onCreateShop={() => onModeChange("seller")}
             />
-            <HomeSuggestionChips onSelect={commitDraft} seller={mode === "seller" && hasBusiness} />
+            {/* A seller's home has Leo's own actions; typed suggestion chips are for buyers. */}
+            {mode === "seller" && hasBusiness ? null : (
+              <HomeSuggestionChips onSelect={commitDraft} seller={false} />
+            )}
           </>
         ) : null}
         {assistantDetailsId !== null ? (

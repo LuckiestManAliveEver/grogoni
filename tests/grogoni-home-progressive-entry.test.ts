@@ -269,8 +269,11 @@ describe("Grogoni Home: suggested requests and capability trace", () => {
       expect(html).toContain(prompt);
   });
 
-  it("swaps in seller chips on an empty seller thread for a shop owner", () => {
-    expect(chatSurface).toContain('seller={mode === "seller" && hasBusiness}');
+  it("opens a shop owner's empty home on Leo instead of chips, and keeps seller chips renderable", () => {
+    // Leo (SellerToday) replaces typed suggestions for a shop owner: today's numbers, what waits
+    // for them, and two big actions (docs/frontend/frontend.md, "Merchant bottom bar").
+    expect(chatSurface).toContain("<SellerToday");
+    expect(chatSurface).toContain('{mode === "seller" && hasBusiness ? null : (');
     const html = renderToStaticMarkup(
       createElement(HomeSuggestionChips, { onSelect: () => {}, seller: true })
     );

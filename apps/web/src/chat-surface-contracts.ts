@@ -66,6 +66,14 @@ export interface ChatSurfaceProps {
   publicStorefrontsLoading: boolean;
   shopPresenceStatus: ShopPresenceStatus;
   workspaceOpen: boolean;
+  /** Kazi, the helpers' jobs module (docs/agents/agent-jobs.md); null while closed. */
+  agentJobsView?: "list" | "hire" | null;
+  /** Jobs waiting for the owner's Allow/Refuse, for the seller home. */
+  waitingJobs?: number;
+  /** Leo was chosen from the bottom bar: show today's screen even over an existing chat. */
+  leoDashboard?: boolean;
+  onOpenAgentJobs?: (view?: "list" | "hire") => void;
+  onCloseAgentJobs?: () => void;
   buyFeed: BuyFeedSummary | null;
   isSearchingBuyFeed: boolean;
   buyCart: BuyCartItem[];

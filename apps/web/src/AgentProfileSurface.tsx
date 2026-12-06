@@ -60,6 +60,8 @@ import {
 
 import { postJson, putJson, getJson } from "./api-helpers";
 import { createStorefrontUrl, normalizeGrogoniId } from "./grogoniid-and-storefront";
+import { HelperQuickSettings } from "./HelperQuickSettings";
+import { merchantCopy } from "./merchant-copy";
 import { agentSettingsFromBusinessProfile } from "./owner-app-bootstrap";
 import { getErrorMessage } from "./chat-message-plumbing";
 import { buildAgentProfileUpdate } from "./agent-profile-payload";
@@ -177,6 +179,9 @@ export function AgentProfileSurface({
           ? "settings-group-agent-behavior"
           : "settings-group-login-security";
     const target = document.getElementById(sectionId);
+    // A group inside "For developers" needs its wrapper open too, or it stays hidden.
+    const wrapper = target?.parentElement?.closest("details");
+    if (wrapper instanceof HTMLDetailsElement) wrapper.open = true;
     if (target instanceof HTMLDetailsElement) {
       target.open = true;
       target.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -354,6 +359,7 @@ export function AgentProfileSurface({
   }
 
   const hasUnsavedRuntimeChanges = JSON.stringify(draftAgent) !== JSON.stringify(agent);
+  const mimiCopy = merchantCopy().mimi;
 
   return (
     <main className="agent-profile-surface">
@@ -442,7 +448,34 @@ export function AgentProfileSurface({
       </p>
 
       <section className="agent-settings-grid">
-        <OfflineRuntimeSettings accountId={accountId} businessId={business.id} />
+        {/* Mimi (docs/frontend/frontend.md, "Merchant bottom bar"): three plain groups - my helper,
+            shop, account - and everything technical under one "For developers" group. */}
+        <h3 className="mimi-heading">{mimiCopy.myHelper}</h3>
+        <HelperQuickSettings business={business} agent={agent} onAgentChange={onAgentChange} />
+        <SettingsGroup
+          id="settings-group-agents"
+          title="Agents working for you"
+          description="Your shop's agent, connected agents, and what each may do"
+        >
+          <AgentsWorkingForYouPanel
+            businessId={business.id}
+            businessName={business.name}
+            agentName={agent.name}
+            agentStatus={agent.status}
+            instructionPolicy={agent.instructionPolicy}
+            onEditAgent={() => {
+              const target = document.getElementById("settings-group-agent-behavior");
+              const developers = document.getElementById("settings-group-developers");
+              if (developers instanceof HTMLDetailsElement) developers.open = true;
+              if (target instanceof HTMLDetailsElement) {
+                target.open = true;
+                target.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            }}
+          />
+        </SettingsGroup>
+
+        <h3 className="mimi-heading">{mimiCopy.shop}</h3>
         <SettingsGroup
           id="settings-group-business"
           title="Business"
@@ -489,129 +522,7 @@ export function AgentProfileSurface({
           />
         </SettingsGroup>
 
-        <SettingsGroup
-          id="settings-group-agents"
-          title="Agents working for you"
-          description="Your shop's agent, connected agents, and what each may do"
-        >
-          <AgentsWorkingForYouPanel
-            businessId={business.id}
-            businessName={business.name}
-            agentName={agent.name}
-            agentStatus={agent.status}
-            instructionPolicy={agent.instructionPolicy}
-            onEditAgent={() => {
-              const target = document.getElementById("settings-group-agent-behavior");
-              if (target instanceof HTMLDetailsElement) {
-                target.open = true;
-                target.scrollIntoView({ behavior: "smooth", block: "start" });
-              }
-            }}
-          />
-        </SettingsGroup>
-
-        <SettingsGroup
-          id="settings-group-agent-behavior"
-          title="Agent behavior"
-          description="Identity, voice, sales policy, context, and memory"
-        >
-          <AgentIdentityPanel
-            draftAgent={draftAgent}
-            isEditing={isEditing}
-            updateAgent={updateAgent}
-            activeAiModelId={agent.model}
-            activeAiModel={undefined}
-            // Agent-runtime readiness describes Grogoni's bounded prompt/tool runtime. It does not
-            // prove that arbitrary repository source has a configured isolated backend adapter.
-            backendAvailable={false}
-          />
-
-          <VoiceAndCarePanel
-            draftAgent={draftAgent}
-            isEditing={isEditing}
-            updateAgent={updateAgent}
-          />
-
-          <SalesPricingEscalationPanel
-            draftAgent={draftAgent}
-            isEditing={isEditing}
-            updateAgent={updateAgent}
-          />
-
-          <StandingDelegationsPanel
-            draftAgent={draftAgent}
-            isEditing={isEditing}
-            updateAgent={updateAgent}
-          />
-
-          <AgentRuntimeAccessPanel
-            draftAgent={draftAgent}
-            isEditing={isEditing}
-            updateAgent={updateAgent}
-            runtimeContextSources={runtimeContextSources}
-            runtimeDetailsLoading={runtimeDetailsLoading}
-            contextSourceTitle={contextSourceTitle}
-            setContextSourceTitle={setContextSourceTitle}
-            contextSourceType={contextSourceType}
-            setContextSourceType={setContextSourceType}
-            contextSourceContent={contextSourceContent}
-            setContextSourceContent={setContextSourceContent}
-            contextSourceSensitivity={contextSourceSensitivity}
-            setContextSourceSensitivity={setContextSourceSensitivity}
-            contextSourceCustomerVisible={contextSourceCustomerVisible}
-            setContextSourceCustomerVisible={setContextSourceCustomerVisible}
-            pendingProfileAction={pendingProfileAction}
-            runProfileAction={runProfileAction}
-            submitContextSource={submitContextSource}
-          />
-
-          <AgentRetentionPanel
-            draftAgent={draftAgent}
-            isEditing={isEditing}
-            updateAgent={updateAgent}
-            evaluationSummary={evaluationSummary}
-            correctionDraft={correctionDraft}
-            setCorrectionDraft={setCorrectionDraft}
-            correctionCategory={correctionCategory}
-            setCorrectionCategory={setCorrectionCategory}
-            promoteCorrection={promoteCorrection}
-            setPromoteCorrection={setPromoteCorrection}
-            pendingProfileAction={pendingProfileAction}
-            runProfileAction={runProfileAction}
-            submitOwnerCorrection={submitOwnerCorrection}
-            ownerCorrections={ownerCorrections}
-            disableOwnerCorrection={disableOwnerCorrection}
-          />
-        </SettingsGroup>
-
-        <SettingsGroup title="Model templates" description="Reports, workbench, and governance">
-          <ModelTemplateReportCardPanel businessId={business.id} />
-          <ModelTemplateWorkbenchPanel businessId={business.id} />
-          <ModelTemplateGovernancePanel businessId={business.id} />
-        </SettingsGroup>
-
-        {business.role === "owner" ? (
-          <SettingsGroup
-            id="settings-group-native-companions"
-            title="Native companions"
-            description="Send and receive SMS in Grogoni through your Android phone"
-          >
-            <Suspense fallback={<div className="inline-loading-card">Opening SMS phone…</div>}>
-              <AndroidSmsGatewayCard businessId={business.id} />
-            </Suspense>
-          </SettingsGroup>
-        ) : null}
-
-        <SettingsGroup
-          id="settings-group-ai-providers"
-          title="AI providers"
-          description="Ollama on the Grogoni machine and on-device models"
-        >
-          <Suspense fallback={<div className="inline-loading-card">Opening AI providers…</div>}>
-            <AiProvidersPanel businessId={business.id} />
-          </Suspense>
-        </SettingsGroup>
-
+        <h3 className="mimi-heading">{mimiCopy.account}</h3>
         <SettingsGroup
           id="settings-group-login-security"
           title="Login & security"
@@ -657,29 +568,143 @@ export function AgentProfileSurface({
           <DisplaySettings />
         </SettingsGroup>
 
-        <SettingsGroup title="Advanced" description="Protected context files and account deletion">
-          <ProtectedContextFilesPanel
-            draftAgent={draftAgent}
-            isEditing={isEditing}
-            isSaving={isSaving}
-            updateAgent={updateAgent}
-            saveAgent={saveAgent}
-            contextPassword={contextPassword}
-            setContextPassword={setContextPassword}
-            contextUnlocked={contextUnlocked}
-            setContextUnlocked={setContextUnlocked}
-            contextUnlockError={contextUnlockError}
-            setContextUnlockError={setContextUnlockError}
-          />
+        <details id="settings-group-developers" className="settings-group mimi-developers">
+          <summary className="settings-group-summary">
+            <span className="settings-group-title">{mimiCopy.forDevelopers}</span>
+            <span className="settings-group-description">{mimiCopy.forDevelopersHint}</span>
+          </summary>
+          <div className="settings-group-body">
+            <OfflineRuntimeSettings accountId={accountId} businessId={business.id} />
+            <SettingsGroup
+              id="settings-group-agent-behavior"
+              title="Agent behavior"
+              description="Identity, voice, sales policy, context, and memory"
+            >
+              <AgentIdentityPanel
+                draftAgent={draftAgent}
+                isEditing={isEditing}
+                updateAgent={updateAgent}
+                activeAiModelId={agent.model}
+                activeAiModel={undefined}
+                // Agent-runtime readiness describes Grogoni's bounded prompt/tool runtime. It does not
+                // prove that arbitrary repository source has a configured isolated backend adapter.
+                backendAvailable={false}
+              />
 
-          <DeleteAccountPanel
-            business={business}
-            pendingProfileAction={pendingProfileAction}
-            runProfileAction={runProfileAction}
-            setProfileMessage={setProfileMessage}
-            onScheduleAccountDeletion={onScheduleAccountDeletion}
-          />
-        </SettingsGroup>
+              <VoiceAndCarePanel
+                draftAgent={draftAgent}
+                isEditing={isEditing}
+                updateAgent={updateAgent}
+              />
+
+              <SalesPricingEscalationPanel
+                draftAgent={draftAgent}
+                isEditing={isEditing}
+                updateAgent={updateAgent}
+              />
+
+              <StandingDelegationsPanel
+                draftAgent={draftAgent}
+                isEditing={isEditing}
+                updateAgent={updateAgent}
+              />
+
+              <AgentRuntimeAccessPanel
+                draftAgent={draftAgent}
+                isEditing={isEditing}
+                updateAgent={updateAgent}
+                runtimeContextSources={runtimeContextSources}
+                runtimeDetailsLoading={runtimeDetailsLoading}
+                contextSourceTitle={contextSourceTitle}
+                setContextSourceTitle={setContextSourceTitle}
+                contextSourceType={contextSourceType}
+                setContextSourceType={setContextSourceType}
+                contextSourceContent={contextSourceContent}
+                setContextSourceContent={setContextSourceContent}
+                contextSourceSensitivity={contextSourceSensitivity}
+                setContextSourceSensitivity={setContextSourceSensitivity}
+                contextSourceCustomerVisible={contextSourceCustomerVisible}
+                setContextSourceCustomerVisible={setContextSourceCustomerVisible}
+                pendingProfileAction={pendingProfileAction}
+                runProfileAction={runProfileAction}
+                submitContextSource={submitContextSource}
+              />
+
+              <AgentRetentionPanel
+                draftAgent={draftAgent}
+                isEditing={isEditing}
+                updateAgent={updateAgent}
+                evaluationSummary={evaluationSummary}
+                correctionDraft={correctionDraft}
+                setCorrectionDraft={setCorrectionDraft}
+                correctionCategory={correctionCategory}
+                setCorrectionCategory={setCorrectionCategory}
+                promoteCorrection={promoteCorrection}
+                setPromoteCorrection={setPromoteCorrection}
+                pendingProfileAction={pendingProfileAction}
+                runProfileAction={runProfileAction}
+                submitOwnerCorrection={submitOwnerCorrection}
+                ownerCorrections={ownerCorrections}
+                disableOwnerCorrection={disableOwnerCorrection}
+              />
+            </SettingsGroup>
+
+            <SettingsGroup title="Model templates" description="Reports, workbench, and governance">
+              <ModelTemplateReportCardPanel businessId={business.id} />
+              <ModelTemplateWorkbenchPanel businessId={business.id} />
+              <ModelTemplateGovernancePanel businessId={business.id} />
+            </SettingsGroup>
+
+            {business.role === "owner" ? (
+              <SettingsGroup
+                id="settings-group-native-companions"
+                title="Native companions"
+                description="Send and receive SMS in Grogoni through your Android phone"
+              >
+                <Suspense fallback={<div className="inline-loading-card">Opening SMS phone…</div>}>
+                  <AndroidSmsGatewayCard businessId={business.id} />
+                </Suspense>
+              </SettingsGroup>
+            ) : null}
+
+            <SettingsGroup
+              id="settings-group-ai-providers"
+              title="AI providers"
+              description="Ollama on the Grogoni machine and on-device models"
+            >
+              <Suspense fallback={<div className="inline-loading-card">Opening AI providers…</div>}>
+                <AiProvidersPanel businessId={business.id} />
+              </Suspense>
+            </SettingsGroup>
+
+            <SettingsGroup
+              title="Advanced"
+              description="Protected context files and account deletion"
+            >
+              <ProtectedContextFilesPanel
+                draftAgent={draftAgent}
+                isEditing={isEditing}
+                isSaving={isSaving}
+                updateAgent={updateAgent}
+                saveAgent={saveAgent}
+                contextPassword={contextPassword}
+                setContextPassword={setContextPassword}
+                contextUnlocked={contextUnlocked}
+                setContextUnlocked={setContextUnlocked}
+                contextUnlockError={contextUnlockError}
+                setContextUnlockError={setContextUnlockError}
+              />
+
+              <DeleteAccountPanel
+                business={business}
+                pendingProfileAction={pendingProfileAction}
+                runProfileAction={runProfileAction}
+                setProfileMessage={setProfileMessage}
+                onScheduleAccountDeletion={onScheduleAccountDeletion}
+              />
+            </SettingsGroup>
+          </div>
+        </details>
       </section>
     </main>
   );

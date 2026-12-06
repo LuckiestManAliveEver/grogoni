@@ -147,6 +147,8 @@ import {
 import ShellNotices from "./ShellNotices";
 import { permissionsForOpenShop } from "./active-shop-permissions";
 import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen-wake-lock";
+import { MerchantTabBar, type MerchantTab } from "./MerchantTabBar";
+import { useWaitingJobs } from "./hooks/useWaitingJobs";
 
 const AgentProfileSurface = lazy(() =>
   loadLazyModuleWithRecovery(
@@ -245,6 +247,11 @@ export function OwnerApp() {
   // Grogoni Home's hamburger menu drawer and which of AgentProfileSurface's own settings groups it
   // should open+scroll to on arrival - both purely local UI state, reset once consumed.
   const [isMenuDrawerOpen, setIsMenuDrawerOpen] = useState(false);
+  // Kazi (the helpers' jobs module) and Leo (the seller's today screen): ephemeral module state
+  // like the Shop Hub's, opened from the merchant bottom bar (MerchantTabBar.tsx).
+  const [agentJobsView, setAgentJobsView] = useState<"list" | "hire" | null>(null);
+  const [agentJobsRevision, setAgentJobsRevision] = useState(0);
+  const [leoDashboard, setLeoDashboard] = useState(false);
   const [agentProfileInitialSection, setAgentProfileInitialSection] = useState<
     "business" | "agent" | "security" | null
   >(null);
@@ -821,6 +828,10 @@ export function OwnerApp() {
   // sign-in screen and every authentication prompt keep the phone's normal screen timeout.
   useWakeLockAuthentication(session !== null && !isAuthScreen);
   useScreenWakeLock("app-foreground");
+  // The merchant shell's bottom bar shows for a signed-in shop in seller mode, outside the auth,
+  // restoration and setup screens (docs/frontend/frontend.md, "Merchant bottom bar").
+  const showsMerchantTabs = setupComplete && !isAuthScreen && mode === "seller";
+  const waitingJobs = useWaitingJobs(business?.id ?? null, showsMerchantTabs, agentJobsRevision);
   const {
     businessName,
     setBusinessName,
@@ -1578,6 +1589,35 @@ export function OwnerApp() {
     chatThreadState: { setChatMessages, setRuntimeSessionId }
   };
 
+  const activeMerchantTab: MerchantTab =
+    agentJobsView !== null
+      ? "kazi"
+      : isWorkspacePanelOpen
+        ? "duka"
+        : view === "agent"
+          ? "mimi"
+          : "leo";
+
+  function closeAgentJobs() {
+    setAgentJobsView(null);
+    setAgentJobsRevision((revision) => revision + 1);
+  }
+
+  function selectMerchantTab(tab: MerchantTab) {
+    setIsMenuDrawerOpen(false);
+    if (tab !== "kazi" && agentJobsView !== null) closeAgentJobs();
+    if (tab !== "duka" && isWorkspacePanelOpen) closeShopHub();
+    if (tab === "mimi") {
+      setAgentProfileInitialSection(null);
+      openAgentProfile();
+      return;
+    }
+    if (view !== "chat" && view !== "home") returnToChat();
+    if (tab === "leo") setLeoDashboard(true);
+    else if (tab === "kazi") setAgentJobsView("list");
+    else openShopHub();
+  }
+
   return (
     <OwnerCoreProvider value={ownerCoreValue}>
       <Surface title="Grogoni">
@@ -1903,6 +1943,11 @@ export function OwnerApp() {
                 publicStorefrontsLoading={publicStorefrontsLoading}
                 shopPresenceStatus={shopPresenceStatus}
                 workspaceOpen={isWorkspacePanelOpen}
+                agentJobsView={agentJobsView}
+                waitingJobs={waitingJobs}
+                leoDashboard={showsMerchantTabs && leoDashboard}
+                onOpenAgentJobs={(jobsView = "list") => setAgentJobsView(jobsView)}
+                onCloseAgentJobs={closeAgentJobs}
                 buyFeed={buyFeed}
                 isSearchingBuyFeed={isPending("buy-search")}
                 buyCart={buyCart}
@@ -1926,7 +1971,10 @@ export function OwnerApp() {
                   void runAction("runtime-confirm", () => rejectRuntimeAction(token))
                 }
                 onDraftChange={(draft) => void signalTyping(draft)}
-                onSelectConversation={(conversationId) => void selectConversation(conversationId)}
+                onSelectConversation={(conversationId) => {
+                  setLeoDashboard(false);
+                  void selectConversation(conversationId);
+                }}
                 onCreateConversation={(recipient, title) =>
                   void runAction("conversation-create", () =>
                     createDirectConversation(recipient, title)
@@ -2042,11 +2090,12 @@ export function OwnerApp() {
                 marketplaceShortcutOpen={isMarketplaceShortcutOpen}
                 onOpenMarketplace={() => setIsMarketplaceShortcutOpen(true)}
                 onCloseMarketplace={() => setIsMarketplaceShortcutOpen(false)}
-                onSend={(draft, provider, subject, invoiceId, options) =>
+                onSend={(draft, provider, subject, invoiceId, options) => {
+                  setLeoDashboard(false);
                   void runAction("chat-send", () =>
                     sendChatDraft(draft, provider, subject, invoiceId, options)
-                  )
-                }
+                  );
+                }}
                 channelEndpoints={activeConversation?.channels ?? []}
                 onCancelGeneration={() => cancelGeneration()}
                 onSmsHandoff={recordSmsHandoff}
@@ -2111,6 +2160,13 @@ export function OwnerApp() {
               </ChatSurface>
             </main>
           )}
+          {showsMerchantTabs && !isBusinessSetupOpen ? (
+            <MerchantTabBar
+              active={activeMerchantTab}
+              waitingCount={waitingJobs}
+              onSelect={selectMerchantTab}
+            />
+          ) : null}
           <footer className="app-credits">
             <span>Karibu Grogoni</span>
             <BuildIdentity />

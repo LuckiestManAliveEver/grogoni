@@ -111,11 +111,16 @@ import type {
   RuntimeTurnResult,
   RuntimeTurnSummary,
   RuntimeActionReceipt,
-  AgentJobSummary,
   ShopAgentRuntime
 } from "@grogoni/shared-types";
 import type { PublishedCommerceOffer } from "@grogoni/shared-types";
-import { agentJobListLimit, agentJobStateForTurn } from "@grogoni/shared-types";
+import {
+  listAgentJobs,
+  markRuntimeApprovalResolved,
+  runtimeApprovalLifetimeMs,
+  undoAgentJob,
+  type AgentJobsInput
+} from "./agent-jobs.js";
 import {
   defaultAgentDefinitionId,
   isModelExecutionTarget,
@@ -183,10 +188,7 @@ import {
   type ExecutionTargetResolutionSource
 } from "./native-runtime-routing.js";
 import { projectActiveNativeBinding, projectNativeBinding } from "./native-binding-projection.js";
-import {
-  applyRuntimeActionUndo,
-  executeRuntimeCapabilityWithReceipt
-} from "./runtime-action-receipts.js";
+import { executeRuntimeCapabilityWithReceipt } from "./runtime-action-receipts.js";
 import { runtimeActionPolicyErrors } from "./runtime-action-policy.js";
 import {
   createRuntimeDocumentImportProposal,
@@ -289,9 +291,6 @@ function runtimeExecutionEventTypeForTelemetry(
       return null;
   }
 }
-
-/** How long a runtime confirmation can be answered. */
-const runtimeApprovalLifetimeMs = 15 * 60 * 1000;
 
 export class AgentRuntimeDomain {
   private readonly activeAiModels = new Map<string, ActiveAiModelSummary>();
@@ -2014,30 +2013,8 @@ export class AgentRuntimeDomain {
       input,
       this.runtimeTurns.values()
     );
-    this.markRuntimeApprovalResolved(input.confirmationToken, new Date());
+    markRuntimeApprovalResolved(this.runtimeTurns, input.confirmationToken, new Date());
     return result;
-  }
-
-  /** Marks the turn that asked for this confirmation as answered, so it leaves "waiting". */
-  private markRuntimeApprovalResolved(confirmationToken: string, now: Date) {
-    for (const turn of this.runtimeTurns.values()) {
-      if (
-        turn.status === "needs_confirmation" &&
-        turn.plan.confirmationToken === confirmationToken &&
-        turn.approvalResolvedAt === undefined
-      ) {
-        this.runtimeTurns.set(turn.id, { ...turn, approvalResolvedAt: now.toISOString() });
-      }
-    }
-  }
-
-  /** A confirmation stays answerable for 15 minutes (see createRuntimeTurn) unless answered. */
-  private isRuntimeApprovalPending(turn: RuntimeTurnSummary, now: Date): boolean {
-    return (
-      turn.approvalResolvedAt === undefined &&
-      turn.plan.confirmationToken !== null &&
-      Date.parse(turn.createdAt) + runtimeApprovalLifetimeMs > now.getTime()
-    );
   }
 
   listRuntimeSessions(input: {
@@ -2084,130 +2061,13 @@ export class AgentRuntimeDomain {
       .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
   }
 
-  /**
-   * The owner's agent jobs (docs/agents/agent-jobs.md): turns in the caller's own runtime sessions
-   * that proposed or ran a tool that changes the shop, newest first. Read-only lookups and
-   * clarifying questions are conversation, not jobs, and are left out.
-   */
-  listAgentJobs(input: {
-    sessionId: string | null;
-    businessId: string;
-    limit?: number;
-    now?: Date;
-  }): AgentJobSummary[] {
-    const session = this.deps.requireAuthorizedSession(
-      input.sessionId,
-      input.businessId,
-      "business:read",
-      input.now
-    );
-    const ownSessions = new Map(
-      [...this.runtimeSessions.values()]
-        .filter(
-          (runtimeSession) =>
-            runtimeSession.businessId === input.businessId &&
-            runtimeSession.userId === session.user.id
-        )
-        .map((runtimeSession) => [runtimeSession.id, runtimeSession])
-    );
-    const limit = Math.min(Math.max(input.limit ?? agentJobListLimit, 1), agentJobListLimit);
-    const jobs: AgentJobSummary[] = [];
-    const turns = [...this.runtimeTurns.values()]
-      .filter((turn) => turn.businessId === input.businessId && ownSessions.has(turn.sessionId))
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
-    for (const turn of turns) {
-      const definition = runtimeToolRegistry[turn.plan.toolName];
-      const state = agentJobStateForTurn({
-        status: turn.status,
-        toolName: turn.plan.toolName,
-        readOnly: definition?.readOnly ?? false,
-        executedAt: turn.plan.executedAt
-      });
-      if (state === null) continue;
-      // A confirmation that was later confirmed or rejected is no longer waiting.
-      if (state === "waiting" && !this.isRuntimeApprovalPending(turn, input.now ?? new Date()))
-        continue;
-      jobs.push({
-        turnId: turn.id,
-        runtimeSessionId: turn.sessionId,
-        conversationId: ownSessions.get(turn.sessionId)?.conversationId ?? null,
-        state,
-        toolName: turn.plan.toolName,
-        label: definition?.hub?.label ?? null,
-        risk: turn.plan.risk,
-        message: turn.message,
-        response: turn.response,
-        createdAt: turn.createdAt,
-        executedAt: turn.plan.executedAt,
-        confirmationToken: state === "waiting" ? turn.plan.confirmationToken : null,
-        receipt: turn.receipt ?? null
-      });
-      if (jobs.length >= limit) break;
-    }
-    return jobs;
+  /** Agent jobs and their undo: docs/agents/agent-jobs.md, logic in agent-jobs.ts. */
+  listAgentJobs(input: AgentJobsInput) {
+    return listAgentJobs(this.deps, this.runtimeTurns, this.runtimeSessions, input);
   }
 
-  /** Undoes a finished job from its receipt; see runtime-action-receipts.ts for the guards. */
-  undoAgentJob(input: {
-    sessionId: string | null;
-    businessId: string;
-    turnId: string;
-    now?: Date;
-  }): AgentJobSummary {
-    const now = input.now ?? new Date();
-    const session = this.deps.requireAuthorizedSession(
-      input.sessionId,
-      input.businessId,
-      "business:read",
-      now
-    );
-    const turn = this.runtimeTurns.get(input.turnId);
-    const runtimeSession =
-      turn === undefined ? undefined : this.runtimeSessions.get(turn.sessionId);
-    if (
-      turn === undefined ||
-      runtimeSession === undefined ||
-      turn.businessId !== input.businessId ||
-      runtimeSession.userId !== session.user.id
-    ) {
-      throw new Cp2Error(404, "agent_job_not_found", "That job was not found.");
-    }
-    if (turn.receipt === undefined) {
-      throw new Cp2Error(409, "agent_job_not_undoable", "This job cannot be undone.");
-    }
-    applyRuntimeActionUndo(this.deps, {
-      sessionId: input.sessionId,
-      businessId: input.businessId,
-      receipt: turn.receipt,
-      now
-    });
-    const updated: RuntimeTurnSummary = {
-      ...turn,
-      receipt: { ...turn.receipt, undoneAt: now.toISOString(), undoneBy: session.user.id }
-    };
-    this.runtimeTurns.set(updated.id, updated);
-    this.deps.recordAuditEvent({
-      type: "runtime.turn_undone",
-      aggregateType: "runtime_turn",
-      aggregateId: updated.id,
-      actorId: session.user.id,
-      occurredAt: now.toISOString(),
-      payload: {
-        businessId: updated.businessId,
-        runtimeSessionId: updated.sessionId,
-        toolName: updated.plan.toolName,
-        undoKind: turn.receipt.undo?.kind ?? null
-      }
-    });
-    const job = this.listAgentJobs({
-      sessionId: input.sessionId,
-      businessId: input.businessId,
-      now
-    }).find((item) => item.turnId === updated.id);
-    if (job === undefined) {
-      throw new Cp2Error(500, "agent_job_projection_failed", "The undone job could not be read.");
-    }
-    return job;
+  undoAgentJob(input: AgentJobsInput & { turnId: string }) {
+    return undoAgentJob(this.deps, this.runtimeTurns, this.runtimeSessions, input);
   }
 
   createCustomerCatalogueRuntimeTurn(input: {
@@ -3285,7 +3145,7 @@ export class AgentRuntimeDomain {
     }
     // Consume before dispatch, including in-memory mode. A timeout is not proof of no write.
     this.pendingRuntimeActions.delete(input.token);
-    this.markRuntimeApprovalResolved(input.token, input.now);
+    markRuntimeApprovalResolved(this.runtimeTurns, input.token, input.now);
 
     const action: RuntimePlannedAction = {
       ...pending.action,

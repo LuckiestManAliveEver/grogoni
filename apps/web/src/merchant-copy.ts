@@ -1,0 +1,344 @@
+import { shopHubLanguage, type ShopHubLanguage } from "./shop-hub-copy";
+
+// English and Swahili chrome for the merchant shell: the bottom bar, Leo (today), Kazi (the
+// helpers' jobs), adding a helper, the Duka quick jobs and the plain-words settings. Follows the
+// device language like the Shop Hub (shop-hub-copy.ts). See docs/frontend/frontend.md, "Merchant
+// bottom bar".
+
+const en = {
+  tabs: {
+    label: "Main",
+    leo: "Today",
+    kazi: "Jobs",
+    duka: "Shop",
+    mimi: "Me"
+  },
+  leo: {
+    greeting: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" },
+    today: "Today",
+    sales: "Sales",
+    orders: "Orders",
+    draftOrders: (count: number) =>
+      count === 1 ? "1 order is not confirmed" : `${count} orders are not confirmed`,
+    lowStock: (count: number) =>
+      count === 1 ? "1 product is running out" : `${count} products are running out`,
+    confirm: "Confirm",
+    restock: "Restock",
+    fullReport: "See the full report",
+    waitingForYou: (count: number) =>
+      count === 1 ? "1 thing is waiting for you" : `${count} things are waiting for you`,
+    nothingWaiting: "Nothing is waiting for you.",
+    approvals: (count: number) =>
+      count === 1 ? "Your helper is asking you" : `Your helper is asking you ${count} things`,
+    approvalsHint: "Allow or refuse in Jobs",
+    review: "Review",
+    sellNow: "Sell now",
+    photoProduct: "Photograph a product",
+    loading: "Loading today…"
+  },
+  kazi: {
+    title: "Helpers at work",
+    waiting: "Waiting for you",
+    working: "Working",
+    done: "Done today",
+    blocked: "Could not finish",
+    allow: "Allow",
+    refuse: "Refuse",
+    open: "Open",
+    stop: "Stop",
+    stopLabel: (title: string) => `Stop: ${title}`,
+    empty: "Your helpers have no jobs yet. Ask in chat, or add a helper below.",
+    loading: "Loading jobs…",
+    loadFailed: "Jobs could not load.",
+    retry: "Try again",
+    addHelper: "Add a helper",
+    reminder: "Reminder",
+    replying: "Writing a reply",
+    workingOn: (text: string) => `Working on: ${text}`,
+    allowed: "Allowed. Your helper did it.",
+    refused: "Refused. Nothing was changed.",
+    stopped: "Stopped."
+  },
+  receipt: {
+    back: "Back",
+    done: "Done",
+    undone: "Undone",
+    whatChanged: "What changed",
+    noChanges: "Nothing in your shop changed.",
+    created: "Added",
+    removed: "Removed",
+    undo: "Undo",
+    undoing: "Undoing…",
+    undoneNote: "This was undone. Your shop is back as it was.",
+    notUndoable: "This cannot be undone here.",
+    openChat: "Open the chat",
+    youAsked: "Asked",
+    helperSaid: "Helper said",
+    field: {
+      record: "Record",
+      name: "Name",
+      unit: "Unit",
+      quantity: "Stock",
+      buyingPrice: "Buying price",
+      sellingPrice: "Selling price",
+      phone: "Phone",
+      email: "Email",
+      notes: "Notes"
+    } as Record<string, string>
+  },
+  hire: {
+    title: "What do you need help with?",
+    intro: "Pick one job. You can add more later.",
+    willDo: "Will do",
+    willAsk: "Always asks you first",
+    discountLabel: "Biggest discount without asking (%)",
+    days: "For how many days",
+    start: "Start the job",
+    saving: "Starting…",
+    started: (job: string) => `${job} is on. Your helper will do it without asking each time.`,
+    alreadyOn: "On",
+    asksFirst: "Payments, messages to people and deletions always wait for you.",
+    jobs: {
+      answer: {
+        title: "Answer customers",
+        does: ["Replies with prices and stock", "Takes orders and drafts invoices"],
+        asks: "Never gives credit without asking"
+      },
+      stock: {
+        title: "Keep stock records",
+        does: ["Updates products and stock counts", "Reads supplier receipts"],
+        asks: "Never deletes a product"
+      },
+      customers: {
+        title: "Keep customer records",
+        does: ["Adds new customers", "Updates phone numbers and notes"],
+        asks: "Never messages a customer without asking"
+      },
+      invoices: {
+        title: "Prepare invoices",
+        does: ["Drafts invoices from orders"],
+        asks: "Never records a payment without asking"
+      }
+    }
+  },
+  duka: {
+    quickJobs: "Quick jobs",
+    sell: "Sell",
+    sellHint: "Make a sale",
+    products: "Products",
+    productsHint: "Products & stock",
+    money: "Money",
+    moneyHint: "Payments & invoices",
+    people: "Customers",
+    peopleHint: "Customers & suppliers",
+    deliveries: "Deliveries",
+    deliveriesHint: "Send orders",
+    report: "Report",
+    reportHint: "How business is going",
+    moreTools: "More tools"
+  },
+  mimi: {
+    myHelper: "My helper",
+    shop: "Shop",
+    account: "Account",
+    forDevelopers: "For developers",
+    forDevelopersHint: "Behaviour details, model templates, AI providers, runtime and files",
+    askBeforePrices: "Ask me before changing products or prices",
+    answerWhenBusy: "Answer customers for me",
+    discountWithoutAsking: "Give discounts without asking me",
+    saved: "Saved.",
+    saving: "Saving…"
+  },
+  firstRun: {
+    question: "What brings you here today?",
+    changeAnytime: "You can change this any time.",
+    buy: "Buy",
+    buyHint: "Find goods across all shops",
+    sell: "Sell",
+    sellHint: "Open your shop in a minute",
+    work: "Work at a shop",
+    workHint: "A shop owner invited me",
+    otherWays: "Other ways to use Grogoni"
+  }
+};
+
+const sw: typeof en = {
+  tabs: {
+    label: "Kuu",
+    leo: "Leo",
+    kazi: "Kazi",
+    duka: "Duka",
+    mimi: "Mimi"
+  },
+  leo: {
+    greeting: {
+      morning: "Habari ya asubuhi",
+      afternoon: "Habari ya mchana",
+      evening: "Habari ya jioni"
+    },
+    today: "Leo",
+    sales: "Mauzo",
+    orders: "Oda",
+    draftOrders: (count: number) =>
+      count === 1 ? "Oda 1 haijathibitishwa" : `Oda ${count} hazijathibitishwa`,
+    lowStock: (count: number) =>
+      count === 1 ? "Bidhaa 1 inakaribia kuisha" : `Bidhaa ${count} zinakaribia kuisha`,
+    confirm: "Thibitisha",
+    restock: "Agiza",
+    fullReport: "Ona ripoti yote",
+    waitingForYou: (count: number) =>
+      count === 1 ? "Jambo 1 linakusubiri" : `Mambo ${count} yanakusubiri`,
+    nothingWaiting: "Hakuna kinachokusubiri.",
+    approvals: (count: number) =>
+      count === 1 ? "Msaidizi wako anakuuliza" : `Msaidizi wako anakuuliza mambo ${count}`,
+    approvalsHint: "Ruhusu au kataa kwenye Kazi",
+    review: "Ona",
+    sellNow: "Uza sasa",
+    photoProduct: "Piga picha bidhaa",
+    loading: "Inapakia leo…"
+  },
+  kazi: {
+    title: "Wasaidizi kazini",
+    waiting: "Inakusubiri",
+    working: "Inaendelea",
+    done: "Imekamilika leo",
+    blocked: "Haikukamilika",
+    allow: "Ruhusu",
+    refuse: "Kataa",
+    open: "Ona",
+    stop: "Simamisha",
+    stopLabel: (title: string) => `Simamisha: ${title}`,
+    empty: "Wasaidizi wako hawana kazi bado. Uliza kwenye chat, au ongeza msaidizi hapa chini.",
+    loading: "Kazi zinapakia…",
+    loadFailed: "Kazi hazikuweza kupakia.",
+    retry: "Jaribu tena",
+    addHelper: "Ongeza msaidizi",
+    reminder: "Kikumbusho",
+    replying: "Anaandika jibu",
+    workingOn: (text: string) => `Anashughulikia: ${text}`,
+    allowed: "Umeruhusu. Msaidizi amefanya.",
+    refused: "Umekataa. Hakuna kilichobadilishwa.",
+    stopped: "Imesimamishwa."
+  },
+  receipt: {
+    back: "Rudi",
+    done: "Imekamilika",
+    undone: "Imerudishwa",
+    whatChanged: "Kilichobadilika",
+    noChanges: "Hakuna kilichobadilika dukani.",
+    created: "Imeongezwa",
+    removed: "Imeondolewa",
+    undo: "Rudisha",
+    undoing: "Inarudisha…",
+    undoneNote: "Hii imerudishwa. Duka lako liko kama lilivyokuwa.",
+    notUndoable: "Hii haiwezi kurudishwa hapa.",
+    openChat: "Fungua mazungumzo",
+    youAsked: "Ombi",
+    helperSaid: "Msaidizi alisema",
+    field: {
+      record: "Rekodi",
+      name: "Jina",
+      unit: "Kipimo",
+      quantity: "Stoo",
+      buyingPrice: "Bei ya kununua",
+      sellingPrice: "Bei ya kuuza",
+      phone: "Simu",
+      email: "Barua pepe",
+      notes: "Maelezo"
+    }
+  },
+  hire: {
+    title: "Unahitaji msaada na nini?",
+    intro: "Chagua kazi moja. Unaweza kuongeza zaidi baadaye.",
+    willDo: "Atafanya",
+    willAsk: "Atakuuliza kwanza",
+    discountLabel: "Punguzo kubwa zaidi bila kukuuliza (%)",
+    days: "Kwa siku ngapi",
+    start: "Anza kazi",
+    saving: "Inaanza…",
+    started: (job: string) => `${job} imewashwa. Msaidizi atafanya bila kukuuliza kila mara.`,
+    alreadyOn: "Imewashwa",
+    asksFirst: "Malipo, ujumbe kwa watu na kufuta vitu vinakusubiri wewe kila mara.",
+    jobs: {
+      answer: {
+        title: "Jibu wateja",
+        does: ["Anajibu bei na stoo", "Anaandika oda na ankara"],
+        asks: "Hatoi mkopo bila kukuuliza"
+      },
+      stock: {
+        title: "Fuatilia stoo",
+        does: ["Anasasisha bidhaa na idadi ya stoo", "Anasoma risiti za wasambazaji"],
+        asks: "Hafuti bidhaa"
+      },
+      customers: {
+        title: "Andika wateja",
+        does: ["Anaongeza wateja wapya", "Anasasisha simu na maelezo"],
+        asks: "Hamtumii mteja ujumbe bila kukuuliza"
+      },
+      invoices: {
+        title: "Andaa ankara",
+        does: ["Anaandaa ankara kutoka kwa oda"],
+        asks: "Haandiki malipo bila kukuuliza"
+      }
+    }
+  },
+  duka: {
+    quickJobs: "Kazi za haraka",
+    sell: "Uza",
+    sellHint: "Fanya mauzo",
+    products: "Bidhaa",
+    productsHint: "Bidhaa na stoo",
+    money: "Pesa",
+    moneyHint: "Malipo na ankara",
+    people: "Watu",
+    peopleHint: "Wateja na wasambazaji",
+    deliveries: "Usafirishaji",
+    deliveriesHint: "Tuma oda",
+    report: "Ripoti",
+    reportHint: "Biashara inaendeleaje",
+    moreTools: "Zana zaidi"
+  },
+  mimi: {
+    myHelper: "Msaidizi wangu",
+    shop: "Duka",
+    account: "Akaunti",
+    forDevelopers: "Kwa wataalamu",
+    forDevelopersHint: "Tabia kwa undani, violezo, watoa AI, mfumo na faili",
+    askBeforePrices: "Niulize kabla ya kubadilisha bidhaa au bei",
+    answerWhenBusy: "Jibu wateja kwa niaba yangu",
+    discountWithoutAsking: "Toa punguzo bila kuniuliza",
+    saved: "Imehifadhiwa.",
+    saving: "Inahifadhi…"
+  },
+  firstRun: {
+    question: "Unakuja kufanya nini leo?",
+    changeAnytime: "Unaweza kubadilisha wakati wowote.",
+    buy: "Kununua",
+    buyHint: "Tafuta bidhaa kwa maduka yote",
+    sell: "Kuuza",
+    sellHint: "Fungua duka lako kwa dakika moja",
+    work: "Kufanya kazi kwa duka",
+    workHint: "Nimealikwa na mwenye duka",
+    otherWays: "Njia nyingine za kutumia Grogoni"
+  }
+};
+
+export type MerchantCopy = typeof en;
+export type MerchantLanguage = ShopHubLanguage;
+
+export function merchantLanguage(): MerchantLanguage {
+  return shopHubLanguage();
+}
+
+export function merchantCopy(language: MerchantLanguage = merchantLanguage()): MerchantCopy {
+  return language === "sw" ? sw : en;
+}
+
+export function greetingFor(copy: MerchantCopy, now: Date = new Date()): string {
+  const hour = now.getHours();
+  return hour < 12
+    ? copy.leo.greeting.morning
+    : hour < 17
+      ? copy.leo.greeting.afternoon
+      : copy.leo.greeting.evening;
+}
