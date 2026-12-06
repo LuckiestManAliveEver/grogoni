@@ -31,8 +31,6 @@ catalogue model being downloadable does not mean a backend adapter is configured
    Edge Function (`vercel.json` rewrite), and hosted models are reached through the configured
    OpenRouter integration. There is no separate inference service to probe. Never expose provider
    credentials or database URLs in output.
-10. Add a regression scenario to `tests/ai-eval/backend-runtime-status-scenarios.ts` whenever a new
-    runtime error code reaches the UI.
 
 No hosted inference service of Grogoni's own is deployed. `services/ai-runtime` (the old Vercel
 inference deployment) and Render (`render.yaml`) are both gone, and the API refuses to boot with

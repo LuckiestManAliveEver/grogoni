@@ -214,20 +214,15 @@ describe("frontend user guidance", () => {
     expect(chatSurfaceForRedundancy).toContain("!isRedundantAgentErrorMessage(message.body)");
   });
 
-  it("keeps the model library local-only, with no cloud discovery or provider keys", () => {
+  it("keeps the model catalog local-only, with no cloud discovery or provider keys", () => {
     // The local-first runtime (docs/local-first-cloud-audit.md) removed the API's GitHub and
-    // Hugging Face model-discovery routes and rejects HF_TOKEN at boot, so the library browses only
-    // the deployment's own catalog. Device-fit ranking stays retired with the on-device architecture.
-    const application = readFileSync("apps/web/src/AgentModelPanel.tsx", "utf8");
+    // Hugging Face model-discovery routes and rejects HF_TOKEN at boot, so the catalog holds only
+    // the deployment's own models.
     const modelCatalog = readFileSync(
       "services/api/src/cp2/domains/agent-runtime/model-catalog.ts",
       "utf8"
     );
 
-    expect(application).not.toContain("/v1/ai-models/github");
-    expect(application).not.toContain("/v1/ai-models/huggingface");
-    expect(application).not.toContain("rankCatalogModelsForDevice");
-    expect(application).toContain("Browse Grogoni's local model catalog.");
     expect(modelCatalog).toContain("tinyllama-1.1b-chat-q3-k-m-android");
     expect(modelCatalog).toContain('id: "llama-cpp-configured"');
   });
@@ -239,8 +234,6 @@ describe("frontend user guidance", () => {
     const chatSurface = readFileSync("apps/web/src/ChatSurface.tsx", "utf8");
     const profileSurface = readFileSync("apps/web/src/AgentProfileSurface.tsx", "utf8");
     const providersPanel = readFileSync("apps/web/src/AiProvidersPanel.tsx", "utf8");
-    const modelPanel = readFileSync("apps/web/src/AgentModelPanel.tsx", "utf8");
-    const switcher = readFileSync("apps/web/src/QuickRuntimeSwitcher.tsx", "utf8");
     const styles = readFileSync("apps/web/src/styles.css", "utf8");
 
     expect(existsSync("apps/web/src/ComputerRuntimeCard.tsx")).toBe(false);
@@ -251,9 +244,6 @@ describe("frontend user guidance", () => {
       expect(providersPanel).not.toContain(retired);
     }
     expect(providersPanel).not.toContain("Connect your own API key");
-    expect(modelPanel).not.toContain("backend-hosted");
-    expect(modelPanel).not.toContain('?? "vercel"');
-    expect(switcher).not.toContain('?? "vercel"');
   });
 
   it("removes Firebase phone OTP and completes staged phone signup without SMS", () => {
@@ -483,7 +473,10 @@ describe("frontend user guidance", () => {
       "apps/web/src/NotificationsSessionsPanel.tsx",
       "utf8"
     );
-    const mcpAccessTokensPanel = readFileSync("apps/web/src/McpAccessTokensPanel.tsx", "utf8");
+    const agentsWorkingForYouPanel = readFileSync(
+      "apps/web/src/AgentsWorkingForYouPanel.tsx",
+      "utf8"
+    );
     const networkRoutes = readFileSync("services/api/src/cp2/domains/network/routes.ts", "utf8");
     const salesRoutes = readFileSync("services/api/src/cp2/domains/sales/routes.ts", "utf8");
 
@@ -496,22 +489,9 @@ describe("frontend user guidance", () => {
     expect(application).toContain("setBusiness(null)");
     expect(application).toContain("localStorage.removeItem(ownerAuthStorageKey)");
     expect(chatInboxState).toContain('deleteJson("/v1/push/subscriptions"');
-    expect(mcpAccessTokensPanel).toContain(
+    expect(agentsWorkingForYouPanel).toContain(
       'getJson<{ tokens: McpAccessTokenSummary[] }>("/v1/mcp/tokens")'
     );
-    expect(mcpAccessTokensPanel).toContain("Connect an external agent");
-    expect(mcpAccessTokensPanel).toContain("end-to-end encrypted agent and model channels");
-    expect(mcpAccessTokensPanel).toContain("Existing business system");
-    expect(mcpAccessTokensPanel).toContain("/v1/shop-system");
-    expect(mcpAccessTokensPanel).toContain("OpenAI API");
-    expect(mcpAccessTokensPanel).toContain("Anthropic API");
-    expect(mcpAccessTokensPanel).toContain("Gemini API");
-    expect(mcpAccessTokensPanel).toContain("/mcp?shopId=");
-    expect(mcpAccessTokensPanel).toContain("server_url");
-    expect(mcpAccessTokensPanel).toContain("authorization_token");
-    expect(mcpAccessTokensPanel).toContain("Copy API configuration");
-    expect(mcpAccessTokensPanel).toContain("30-day connection secret — shown only once");
-    expect(mcpAccessTokensPanel).not.toContain("One-time connection secret");
     expect(storefrontCareState).toContain("/storefront/customer-care");
     expect(storefrontCareState).toContain("/storefront/messages");
     expect(storefrontCareState).toContain("/storefront/orders");

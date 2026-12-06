@@ -303,7 +303,7 @@ describe("onboarding role guidance", () => {
     const lines = onboardingRoleGuidance(["external_agent", "sales_representative"]);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toContain("ask its owner to invite you as staff");
-    expect(lines[1]).toContain("access token");
+    expect(lines[1]).toContain("Connect an agent under Settings, Agents working for you");
     expect(onboardingRoleGuidance([])[0]).toContain("search every shop");
   });
 });

@@ -1148,6 +1148,9 @@ What each tab is:
   Account. Agent behaviour, model templates, AI providers, native companions, offline runtime and
   protected files sit in one "For developers" group, which the menu's "Agent settings" link
   opens automatically.
+  "Agents working for you" also connects outside agents ("Connect an agent", owner PIN for act
+  access, secret shown once). AI providers holds "Allow another signed-in shop device", shown only
+  where `VITE_INFERENCE_OWNER_NODE_ENABLED` turns the owner-node route on.
 
 First run (`MarketplaceOnboardingCard.tsx`) asks one question with three picture answers (Buy,
 Sell, Work at a shop: `customer`, `small_business`, `sales_representative`); the other roles stay

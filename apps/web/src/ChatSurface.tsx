@@ -1,7 +1,9 @@
 import { GuestTypingIndicator } from "./GuestTypingIndicator";
 import { DiscussionMembersButton } from "./DiscussionMembersButton";
 import { RegenerateMenuItem, ReplyVersionRow, useReplyVersions } from "./features/reply-versions";
-import { useMobileChatNavigation } from "./hooks/useMobileChatNavigation";
+import { useComposerHeightVariable } from "./hooks/useComposerHeightVariable";
+import { useSwipeNavigation } from "./hooks/useSwipeNavigation";
+import { chatSwipeEnabled } from "./swipe-navigation";
 import { HomeSuggestionChips } from "./HomeSuggestionChips";
 import { HomeMarketplace } from "./HomeMarketplaceSlot";
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
@@ -142,7 +144,6 @@ export function ChatSurface({
   onRefreshInvoices,
   onBackToChat,
   onCloseMarketplace,
-  onOpenMarketplace,
   onCloseWorkspace,
   onDraftChange,
   onSelectConversation,
@@ -174,6 +175,7 @@ export function ChatSurface({
   onRetryMessages,
   queuedMessageCount,
   onNavigate,
+  onOpenShop,
   onOpenWorkspace,
   onModeChange,
   onOpenAgentProfile,
@@ -222,18 +224,7 @@ export function ChatSurface({
       : null;
 
   const isCompactViewport = useCompactViewport();
-  const { surfaceRef, ...mobileNavigation } = useMobileChatNavigation({
-    isCompactViewport,
-    workspaceOpen,
-    marketplaceShortcutOpen,
-    isInboxOpen,
-    mode,
-    onCloseWorkspace,
-    onCloseMarketplace,
-    onInboxOpenChange,
-    onOpenWorkspace,
-    onOpenMarketplace
-  });
+  const surfaceRef = useComposerHeightVariable();
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const defaultMessageWindow = useRef(detectCapabilitySettings().messageWindowSize).current;
   const [messageWindowSize, setMessageWindowSize] = useState(defaultMessageWindow);
@@ -498,11 +489,36 @@ export function ChatSurface({
     (message) => (!isHomeConversation && !isHumanConversation) || message.id !== "welcome"
   );
 
+  const marketplaceSheetOpen =
+    activeModuleView === null && mode === "marketplace" && marketplaceShortcutOpen;
+  // Left opens the contact book, right opens the shop; only from the bare chat (see
+  // swipe-navigation.ts and docs/frontend/frontend.md "Chat gestures").
+  useSwipeNavigation(surfaceRef, {
+    enabled: chatSwipeEnabled({
+      moduleOpen: activeModuleView !== null || agentJobsView !== null,
+      workspaceOpen,
+      inboxCoversChat: isCompactViewport && showMessageThread && isInboxOpen,
+      overlays: [
+        marketplaceSheetOpen,
+        isRecycleBinOpen,
+        isNewConversationOpen,
+        isNewSessionOpen,
+        smsHandoffRequest !== null,
+        forwardingMessageId !== null,
+        activeMessageMenuId !== null,
+        editingMessageId !== null,
+        participantsOpen,
+        assistantDetailsId !== null
+      ]
+    }),
+    onSwipeLeft: () => onNavigate("network"),
+    onSwipeRight: onOpenShop
+  });
+
   return (
     <div
       ref={surfaceRef}
       className={`chat-surface ${showMessageThread && isInboxOpen ? "inbox-open" : ""}`}
-      {...mobileNavigation}
     >
       {showMessageThread ? (
         isCompactViewport ? (
@@ -981,7 +997,7 @@ export function ChatSurface({
           embedded={isCompactViewport}
           moduleId="marketplace"
           className="buy-module"
-          open={activeModuleView === null && mode === "marketplace" && marketplaceShortcutOpen}
+          open={marketplaceSheetOpen}
           title="Marketplace"
           onClose={onCloseMarketplace}
         >
