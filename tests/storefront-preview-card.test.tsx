@@ -30,8 +30,8 @@ describe("StorefrontPreviewCard", () => {
           businessName="Mama Mboga"
           grogoniId="grogoni.mama-mboga"
           onBack={() => {}}
-          onMessage={() => {}}
-          onTryAsCustomer={() => {}}
+          onDraft={() => {}}
+          onDone={() => {}}
         />
       );
     });
@@ -41,8 +41,14 @@ describe("StorefrontPreviewCard", () => {
   });
 
   it("shows only the welcome, three quick questions, a message box and the try-it button", () => {
-    const messages: string[] = [];
-    let tried = 0;
+    const drafts: string[] = [];
+    let closed = 0;
+    const opened: string[] = [];
+    const originalOpen = window.open;
+    window.open = ((url?: string | URL) => {
+      opened.push(String(url));
+      return null;
+    }) as typeof window.open;
     act(() => {
       root = createRoot(host);
       root.render(
@@ -50,8 +56,8 @@ describe("StorefrontPreviewCard", () => {
           businessName="Mama Mboga"
           grogoniId="grogoni.mama-mboga"
           onBack={() => {}}
-          onMessage={(question) => messages.push(question)}
-          onTryAsCustomer={() => (tried += 1)}
+          onDraft={(text) => drafts.push(text)}
+          onDone={() => (closed += 1)}
         />
       );
     });
@@ -74,7 +80,15 @@ describe("StorefrontPreviewCard", () => {
     act(() => button("Message Mama Mboga…").click());
     act(() => button("Try it as a customer").click());
 
-    expect(messages).toEqual(["what do you have in stock?", "do you deliver today?", ""]);
-    expect(tried).toBe(1);
+    window.open = originalOpen;
+
+    expect(drafts).toEqual([
+      "Hello Mama Mboga, what do you have in stock?",
+      "Hello Mama Mboga, do you deliver today?",
+      "Hello Mama Mboga, "
+    ]);
+    expect(closed).toBe(3);
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toContain("mama-mboga");
   });
 });

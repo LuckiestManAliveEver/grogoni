@@ -1,12 +1,15 @@
 import { commerceAddressFromGrogoniId } from "@grogoni/shared-types";
 
+import { createStorefrontUrl } from "./grogoniid-and-storefront";
+
 export interface StorefrontPreviewCardProps {
   businessName: string;
   grogoniId: string;
   onBack: () => void;
-  /** Starts a message to the shop; `question` is empty when the customer just opens the composer. */
-  onMessage: (question: string) => void;
-  onTryAsCustomer: () => void;
+  /** Puts a message to the shop in the chat composer. */
+  onDraft: (text: string) => void;
+  /** Closes the sheet so the person lands back in the chat with that draft. */
+  onDone: () => void;
 }
 
 export const storefrontQuickQuestions: ReadonlyArray<{ label: string; question: string }> = [
@@ -19,9 +22,19 @@ export function StorefrontPreviewCard({
   businessName,
   grogoniId,
   onBack,
-  onMessage,
-  onTryAsCustomer
+  onDraft,
+  onDone
 }: StorefrontPreviewCardProps) {
+  function message(question: string) {
+    onDraft(`Hello ${businessName}, ${question}`);
+    onDone();
+  }
+
+  /** Opens the shop's public address in a new tab, exactly as a customer would land on it. */
+  function tryAsCustomer() {
+    window.open(createStorefrontUrl(grogoniId), "_blank", "noopener");
+  }
+
   return (
     <section
       className="generated-card-message storefront-preview-card"
@@ -46,16 +59,16 @@ export function StorefrontPreviewCard({
         <p className="storefront-preview-welcome">Karibu! Ask about stock, prices or delivery.</p>
         <div className="storefront-preview-chips">
           {storefrontQuickQuestions.map(({ label, question }) => (
-            <button key={label} type="button" onClick={() => onMessage(question)}>
+            <button key={label} type="button" onClick={() => message(question)}>
               {label}
             </button>
           ))}
         </div>
-        <button className="storefront-preview-composer" type="button" onClick={() => onMessage("")}>
+        <button className="storefront-preview-composer" type="button" onClick={() => message("")}>
           Message {businessName}…
         </button>
       </div>
-      <button className="storefront-preview-try" type="button" onClick={onTryAsCustomer}>
+      <button className="storefront-preview-try" type="button" onClick={tryAsCustomer}>
         Try it as a customer
       </button>
     </section>
