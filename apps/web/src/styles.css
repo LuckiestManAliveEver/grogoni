@@ -9039,6 +9039,28 @@ body {
   padding-left: 18px;
 }
 
+/* Connect an agent (ConnectAgentForm) */
+.agent-connect-form,
+.agent-connect-result {
+  border-top: 1px solid var(--gc-344636);
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.agent-connect-result span {
+  color: var(--gc-9daea4);
+  font-size: 12px;
+}
+
+.agent-connect-result code {
+  background: var(--gc-242424);
+  border: 1px solid var(--gc-3a473e);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+}
+
 /* Android SMS Gateway companion (AndroidSmsGatewayCard, composer SMS hints). */
 .sms-app-offer {
   display: grid;

@@ -20,8 +20,13 @@ Agent settings, so the owner can see who can do what and disconnect an agent.
 - **Connected agents**: every MCP access token from `GET /v1/mcp/tokens` that is unrevoked,
   unexpired, and scoped to this shop or to all the account's shops (`shopId: null`). Each shows
   read or read-and-act access, last use and expiry.
-  - Disconnect takes two taps, then calls `DELETE /v1/mcp/tokens/:tokenId`, the same route the
-    Agent model settings use.
+  - Disconnect takes two taps, then calls `DELETE /v1/mcp/tokens/:tokenId`.
+- **Connect an agent** (`ConnectAgentForm.tsx`): a name, read access, and optionally act access
+  (sync catalogue, update order status), which needs the owner PIN. The PIN is verified with
+  `POST /auth/pin/verify` first (the API only lets a PIN-verified session create a connection when
+  the account has a PIN), then `POST /v1/mcp/tokens` creates a 30-day connection for this shop.
+  The shop's MCP link, the secret and a ready MCP client configuration are shown once, with copy
+  buttons; the new agent joins the list at once.
 - The platform rule, always: payments, messages to people, deletions and supplier orders wait for
   a person, whatever the owner allows.
 

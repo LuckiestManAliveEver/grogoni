@@ -18,7 +18,7 @@ const guidance: Record<MarketplaceParticipantRole, string> = {
   sales_representative:
     "To work for a shop, ask its owner to invite you as staff; the invitation appears here.",
   external_agent:
-    "To connect an agent, the shop owner creates an access token under Agent model settings, MCP access."
+    "To connect an agent, the shop owner uses Connect an agent under Settings, Agents working for you."
 };
 
 export function onboardingRoleGuidance(roles: readonly MarketplaceParticipantRole[]): string[] {
