@@ -60,6 +60,7 @@ import { usePaymentsState } from "./hooks/usePaymentsState";
 import { useSuppliersState } from "./hooks/useSuppliersState";
 import { useNotificationsState } from "./hooks/useNotificationsState";
 import { useOssAgentSelectionState } from "./hooks/useOssAgentSelectionState";
+import { useOrdersFollowShopChats } from "./hooks/useOrdersFollowShopChats";
 import { useBusinessViewRefresh, useViewRefreshRegistry } from "./hooks/useViewRefresh";
 import { surfaceForShellView } from "./cross-device-session-context";
 import { clearPersistentApiRequestCache } from "./api-request-cache";
@@ -1328,6 +1329,11 @@ export function OwnerApp() {
   }, [business?.id, session?.account.id, setupComplete, view]);
 
   useBusinessViewRefresh(business?.id ?? null, setupComplete, view, allRefreshers);
+  useOrdersFollowShopChats(
+    setupComplete ? (business?.id ?? null) : null,
+    conversationInbox,
+    loadInvoices
+  );
 
   useEffect(() => {
     if (!setupComplete || view !== "chat" || business === null) return;
