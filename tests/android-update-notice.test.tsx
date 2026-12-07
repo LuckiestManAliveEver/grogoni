@@ -80,6 +80,16 @@ describe("Android browser update notice", () => {
     await render();
     expect(loadAndroidRelease).not.toHaveBeenCalled();
   });
+  it("does not offer the update to a customer opening a shop's link", async () => {
+    window.history.pushState({}, "", "/agent/grogoni.mwangaza");
+    try {
+      await render();
+      expect(loadAndroidRelease).not.toHaveBeenCalled();
+      expect(host.textContent).toBe("");
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
   it("hides the prompt when there is no verified release", async () => {
     vi.mocked(loadAndroidRelease).mockResolvedValue({
       available: false,

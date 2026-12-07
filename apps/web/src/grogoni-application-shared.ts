@@ -477,6 +477,8 @@ export interface StorefrontChatMessage {
   /** "shop" is a person at the shop replying from their inbox. */
   author: "agent" | "customer" | "shop";
   body: string;
+  /** A product the answer is about, shown with an Add button. */
+  productId?: string;
 }
 
 export interface StorefrontCartItem {

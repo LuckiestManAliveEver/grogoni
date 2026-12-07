@@ -8,6 +8,14 @@ const abilities = [
 ] as const;
 
 /**
+ * Whether the shop let its agent do more than quote catalogue prices and take orders. Every shop
+ * has a person confirm payments and the like, so those alone are not worth a box on the page.
+ */
+export function storefrontMandateHasDetail(mandate: PublicAgentMandate): boolean {
+  return abilities.some((ability) => mandate[ability.key]);
+}
+
+/**
  * What a shop let its agent do, shown to a buyer on the shop's own page
  * (docs/marketplace/agent-mandates.md). Collapsed by default so the chat stays first.
  */

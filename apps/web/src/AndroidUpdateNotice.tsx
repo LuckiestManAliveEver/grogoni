@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { loadAndroidRelease, type AndroidRelease } from "./android-release";
 import { isNativeDeviceHost } from "./device-messaging";
+import { matchStorefrontRoute } from "./app-route-matching";
 import "./android-update-notice.css";
 
 const dismissalKey = "grogoni.android-update-dismissed-version.v1";
@@ -17,7 +18,7 @@ export function AndroidUpdateNotice() {
   const [release, setRelease] = useState<AndroidRelease | null>(null);
 
   useEffect(() => {
-    if (!/Android/i.test(navigator.userAgent) || isNativeDeviceHost()) return;
+    if (!/Android/i.test(navigator.userAgent) || isNativeDeviceHost() || onShopLink()) return;
     let active = true;
     let pending = false;
     async function check() {
@@ -46,7 +47,8 @@ export function AndroidUpdateNotice() {
     };
   }, []);
 
-  if (release === null) return null;
+  // A customer opening a shop's link has not installed Grogoni; the update offer is for app users.
+  if (release === null || onShopLink()) return null;
 
   function dismiss() {
     try {
@@ -76,4 +78,8 @@ export function AndroidUpdateNotice() {
       </div>
     </aside>
   );
+}
+
+function onShopLink(): boolean {
+  return matchStorefrontRoute(window.location.pathname) !== null;
 }
