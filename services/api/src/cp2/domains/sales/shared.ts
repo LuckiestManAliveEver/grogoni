@@ -77,7 +77,7 @@ export interface ProductMediaRecord extends ProductMediaSummary {
 export function defaultProductFieldDefinitions(): ProductFieldDefinition[] {
   return [
     { id: "name", label: "Name", inputType: "text", required: true },
-    { id: "sku", label: "SKU", inputType: "text", required: true },
+    { id: "sku", label: "SKU", inputType: "text", required: false },
     { id: "unit", label: "Unit", inputType: "select", required: true },
     { id: "quantity", label: "Quantity", inputType: "number", required: true },
     { id: "selling-price", label: "Selling Price", inputType: "number", required: true }

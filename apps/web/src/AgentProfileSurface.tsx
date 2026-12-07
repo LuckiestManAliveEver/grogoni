@@ -373,39 +373,9 @@ export function AgentProfileSurface({
         <div>
           <p className="eyebrow">{business.name}</p>
           <h2>{draftAgent.name}</h2>
-          <p aria-live="polite">AI business attendant · {runtimeHandoff.status}</p>
-          <p className="shell-note">{runtimeHandoff.reason}</p>
+          <p>Your shop helper</p>
         </div>
         <div className="agent-profile-actions">
-          <button
-            className="secondary"
-            type="button"
-            disabled={runtimeHandoff.disabled || isSaving || isLoggingOut}
-            aria-busy={runtimeHandoff.busy}
-            aria-describedby="runtime-handoff-guidance"
-            title={runtimeHandoff.reason}
-            onClick={() => void runtimeHandoff.toggle(chatMessages)}
-          >
-            {runtimeHandoff.label}
-          </button>
-          {runtimeHandoff.needsRecovery && (
-            <button
-              className="secondary"
-              type="button"
-              disabled={runtimeHandoff.busy}
-              onClick={() => void runtimeHandoff.recover()}
-            >
-              Resume handoff
-            </button>
-          )}
-          <button
-            className="secondary"
-            type="button"
-            disabled={runtimeHandoff.busy}
-            onClick={runtimeHandoff.refresh}
-          >
-            Refresh runtime
-          </button>
           {isEditing ? (
             <>
               <button
@@ -438,14 +408,6 @@ export function AgentProfileSurface({
           )}
         </div>
       </section>
-      <p
-        id="runtime-handoff-guidance"
-        className="shell-note"
-        role={runtimeHandoff.error ? "alert" : "status"}
-      >
-        {runtimeHandoff.error ||
-          (runtimeHandoff.disabled && !runtimeHandoff.busy ? runtimeHandoff.reason : "")}
-      </p>
 
       <section className="agent-settings-grid">
         {/* Mimi (docs/frontend/frontend.md, "Merchant bottom bar"): three plain groups - my helper,
@@ -479,7 +441,7 @@ export function AgentProfileSurface({
         <SettingsGroup
           id="settings-group-business"
           title="Business"
-          description="Shops, storefront link, and runtime readiness"
+          description="Shops, staff, and your storefront link"
           defaultOpen
         >
           <YourShopsPanel shops={shops} business={business} onSwitchBusiness={onSwitchBusiness} />
@@ -506,19 +468,6 @@ export function AgentProfileSurface({
             isEditing={isEditing}
             updateAgent={updateAgent}
             copyStorefrontValue={copyStorefrontValue}
-          />
-
-          <AgentReadinessPanel
-            business={business}
-            draftAgent={draftAgent}
-            isEditing={isEditing}
-            hasUnsavedRuntimeChanges={hasUnsavedRuntimeChanges}
-            runtimeReadiness={runtimeReadiness}
-            runtimeVersions={runtimeVersions}
-            runtimeDetailsLoading={runtimeDetailsLoading}
-            pendingProfileAction={pendingProfileAction}
-            runProfileAction={runProfileAction}
-            rollbackAgentRuntime={rollbackAgentRuntime}
           />
         </SettingsGroup>
 
@@ -574,6 +523,64 @@ export function AgentProfileSurface({
             <span className="settings-group-description">{mimiCopy.forDevelopersHint}</span>
           </summary>
           <div className="settings-group-body">
+            <SettingsGroup
+              id="settings-group-runtime"
+              title="Runtime"
+              description="Hosted or local runtime, versions, and readiness"
+            >
+              <p aria-live="polite">AI business attendant · {runtimeHandoff.status}</p>
+              <div className="agent-profile-actions">
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={runtimeHandoff.disabled || isSaving || isLoggingOut}
+                  aria-busy={runtimeHandoff.busy}
+                  aria-describedby="runtime-handoff-guidance"
+                  title={runtimeHandoff.reason}
+                  onClick={() => void runtimeHandoff.toggle(chatMessages)}
+                >
+                  {runtimeHandoff.label}
+                </button>
+                {runtimeHandoff.needsRecovery && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={runtimeHandoff.busy}
+                    onClick={() => void runtimeHandoff.recover()}
+                  >
+                    Resume handoff
+                  </button>
+                )}
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={runtimeHandoff.busy}
+                  onClick={runtimeHandoff.refresh}
+                >
+                  Refresh runtime
+                </button>
+              </div>
+              <p
+                id="runtime-handoff-guidance"
+                className="shell-note"
+                role={runtimeHandoff.error ? "alert" : "status"}
+              >
+                {runtimeHandoff.error ||
+                  (runtimeHandoff.disabled && !runtimeHandoff.busy ? runtimeHandoff.reason : "")}
+              </p>
+              <AgentReadinessPanel
+                business={business}
+                draftAgent={draftAgent}
+                isEditing={isEditing}
+                hasUnsavedRuntimeChanges={hasUnsavedRuntimeChanges}
+                runtimeReadiness={runtimeReadiness}
+                runtimeVersions={runtimeVersions}
+                runtimeDetailsLoading={runtimeDetailsLoading}
+                pendingProfileAction={pendingProfileAction}
+                runProfileAction={runProfileAction}
+                rollbackAgentRuntime={rollbackAgentRuntime}
+              />
+            </SettingsGroup>
             <OfflineRuntimeSettings accountId={accountId} businessId={business.id} />
             <SettingsGroup
               id="settings-group-agent-behavior"

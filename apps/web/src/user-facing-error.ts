@@ -12,6 +12,9 @@ export function getUserFacingErrorMessage(
   if (codeMessage !== undefined && codeMessage !== null) {
     return codeMessage;
   }
+  if (isBusyServerStatus(error)) {
+    return busyServerMessage;
+  }
   const message = readErrorMessage(error);
 
   if (message === null) {
@@ -27,6 +30,18 @@ export function getUserFacingErrorMessage(
   }
 
   return message;
+}
+
+export const busyServerMessage = "Grogoni is busy right now. Try again in a moment.";
+
+// Too many requests, or a gateway that found the server overloaded or restarting: the request may
+// well work a moment later, so say that rather than echo technical text. Grogoni's own 5xx answers
+// carry a code (a feature not set up, say) and keep their own explanation.
+function isBusyServerStatus(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("status" in error)) return false;
+  const status = (error as { status?: unknown }).status;
+  if (status === 429) return true;
+  return (status === 502 || status === 503 || status === 504) && readErrorCode(error) === null;
 }
 
 const authenticationErrorMessages: Record<string, string> = {
