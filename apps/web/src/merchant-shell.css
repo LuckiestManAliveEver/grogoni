@@ -1244,3 +1244,15 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
   gap: 8px;
   margin-top: 8px;
 }
+
+/* SellerWaitingStrip: what customers are waiting on, above the owner's assistant chat. */
+.seller-waiting-strip {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.seller-waiting-strip button {
+  justify-content: space-between;
+  text-align: start;
+  width: 100%;
+}
