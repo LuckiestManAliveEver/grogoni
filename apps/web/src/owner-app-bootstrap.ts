@@ -420,7 +420,7 @@ export function productFieldDefinitionsFromDrafts(
 export function createDefaultProductFieldDrafts(): ProductFieldDraft[] {
   return [
     { ...createProductFieldDraft("Name", "text", true), id: "name" },
-    { ...createProductFieldDraft("SKU", "text", true), id: "sku" },
+    { ...createProductFieldDraft("SKU", "text", false), id: "sku" },
     { ...createProductFieldDraft("Unit", "select", true), id: "unit" },
     { ...createProductFieldDraft("Quantity", "number", true), id: "quantity" },
     { ...createProductFieldDraft("Selling Price", "number", true), id: "selling-price" }

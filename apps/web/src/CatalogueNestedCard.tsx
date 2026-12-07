@@ -403,10 +403,10 @@ export function ProductNestedEditor({
           />
         </label>
         <label>
-          SKU *
+          SKU (optional)
           <input
             value={form.sku}
-            placeholder="Enter SKU"
+            placeholder="Leave blank if you don't use codes"
             onChange={(event) => onChangeForm({ ...form, sku: event.target.value })}
           />
         </label>
@@ -421,6 +421,7 @@ export function ProductNestedEditor({
             <option value="kg">kg</option>
             <option value="litre">litre</option>
             <option value="box">box</option>
+            <option value="bag">bag</option>
           </select>
         </label>
         <label>

@@ -2,6 +2,8 @@ import { onboardingRoleGuidance } from "./onboarding-guidance";
 import { useEffect, useRef, useState } from "react";
 import type { MarketplaceOnboardingView, MarketplaceParticipantRole } from "@grogoni/shared-types";
 import { getJson, postJson, putJson } from "./api-helpers";
+import { isRetryableApiRequestError } from "./lib/api";
+import { getUserFacingErrorMessage } from "./user-facing-error";
 import { MarketplaceAdsStrip } from "./MarketplaceAdsStrip";
 import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 import { merchantCopy } from "./merchant-copy";
@@ -57,6 +59,9 @@ const defaultApi: OnboardingApi = {
   handover: () => postJson<MarketplaceOnboardingView>("/v1/onboarding/handover", {})
 };
 
+/** Waits before each automatic retry of a step the server was too busy to answer. */
+export const onboardingRetryDelaysMs = [2_000, 5_000, 10_000];
+
 /**
  * Initial marketplace onboarding, from Grogoni Shop, on the home screen of a signed-in account.
  * Every step is saved on the server, so it resumes on any device; it disappears once complete, and
@@ -66,11 +71,13 @@ const defaultApi: OnboardingApi = {
 export function MarketplaceOnboardingCard({
   hasBusiness,
   onCreateShop,
-  api = defaultApi
+  api = defaultApi,
+  retryDelaysMs = onboardingRetryDelaysMs
 }: {
   hasBusiness: boolean;
   onCreateShop: () => void;
   api?: OnboardingApi;
+  retryDelaysMs?: readonly number[];
 }) {
   // Screen stays awake while open: first-run marketplace guidance (docs/frontend/screen-wake-lock.md).
   useScreenWakeLock("onboarding");
@@ -79,6 +86,7 @@ export function MarketplaceOnboardingCard({
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   // Role pointers are shown once, right after this person finishes; never on later visits.
   const [justCompleted, setJustCompleted] = useState(false);
@@ -101,18 +109,30 @@ export function MarketplaceOnboardingCard({
     // A new shop moves onboarding on; reload then.
   }, [api, hasBusiness]);
 
-  async function run(step: () => Promise<MarketplaceOnboardingView>) {
+  // A busy or unreachable server is retried quietly ("Retrying…") before anything is shown as
+  // failed; other errors, and the last failed retry, show plain words and a Try again button.
+  async function run(step: () => Promise<MarketplaceOnboardingView>, retry = false) {
     setBusy(true);
     setError(null);
     try {
-      const next = await step();
-      setView(next);
-      if (next.status === "completed") setJustCompleted(true);
-      return next;
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "That did not work. Try again.");
-      return null;
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          const next = await step();
+          setView(next);
+          if (next.status === "completed") setJustCompleted(true);
+          return next;
+        } catch (caught) {
+          const delay = retry ? retryDelaysMs[attempt] : undefined;
+          if (delay === undefined || !isRetryableApiRequestError(caught)) {
+            setError(getUserFacingErrorMessage(caught, "That did not work. Try again."));
+            return null;
+          }
+          setRetrying(true);
+          await new Promise((resolve) => setTimeout(resolve, delay));
+        }
+      }
     } finally {
+      setRetrying(false);
       setBusy(false);
     }
   }
@@ -126,7 +146,7 @@ export function MarketplaceOnboardingCard({
     if (autoStep !== "provision_agent" && autoStep !== "handover") return;
     if (autoRan.current.has(autoStep)) return;
     autoRan.current.add(autoStep);
-    void run(autoStep === "provision_agent" ? api.provision : api.handover);
+    void run(autoStep === "provision_agent" ? api.provision : api.handover, true);
     // run is recreated each render; the step is what matters.
   }, [autoStep, busy, error, api]);
 
@@ -273,12 +293,13 @@ export function MarketplaceOnboardingCard({
             Your shop is ready. Its own assistant is taking over: it works only for your shop, and
             Grogoni Shop keeps no access to it.
           </p>
+          {retrying ? <p role="status">Retrying…</p> : null}
           {error ? (
             <button
               type="button"
               disabled={busy}
               onClick={() =>
-                void run(view.nextStep === "provision_agent" ? api.provision : api.handover)
+                void run(view.nextStep === "provision_agent" ? api.provision : api.handover, true)
               }
             >
               Try again

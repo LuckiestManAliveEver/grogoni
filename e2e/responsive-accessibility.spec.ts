@@ -452,7 +452,7 @@ test("chat rejection sends the persisted approval scope and waits for acknowledg
 });
 
 for (const width of [360, 1280]) {
-  test(`runtime handoff is visible before Edit at ${width}px and explains an unavailable host`, async ({
+  test(`runtime handoff sits under For developers at ${width}px and explains an unavailable host`, async ({
     page
   }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -460,16 +460,22 @@ for (const width of [360, 1280]) {
     await page.getByRole("button", { name: "Account and agent settings" }).click();
     const dialog = page.getByRole("dialog", { name: "Account and agent settings" });
     const header = dialog.locator(".agent-profile-header");
-    await expect(header.getByRole("button", { name: "Go offline", exact: true })).toBeVisible();
-    await expect(header.getByRole("button", { name: "Go offline", exact: true })).toBeDisabled();
-    await expect(header.locator(".agent-profile-actions button")).toHaveText([
+    await expect(header.locator(".agent-profile-actions button")).toHaveText(["Edit", "Sign out"]);
+    await expect(header.getByText("Your shop helper", { exact: true })).toBeVisible();
+    await expect(dialog.locator("#runtime-handoff-guidance")).toBeHidden();
+
+    await dialog.locator("#settings-group-developers > summary").click();
+    await dialog.locator("#settings-group-runtime > summary").click();
+    const runtime = dialog.locator("#settings-group-runtime");
+    await expect(runtime.getByRole("button", { name: "Go offline", exact: true })).toBeDisabled();
+    await expect(runtime.locator(".agent-profile-actions button")).toHaveText([
       "Go offline",
-      "Refresh runtime",
-      "Edit",
-      "Sign out"
+      "Refresh runtime"
     ]);
-    await expect(header.getByText("AI business attendant · Hosted", { exact: true })).toBeVisible();
-    await expect(dialog.locator("#runtime-handoff-guidance")).toHaveText(
+    await expect(
+      runtime.getByText("AI business attendant · Hosted", { exact: true })
+    ).toBeVisible();
+    await expect(runtime.locator("#runtime-handoff-guidance")).toHaveText(
       "No compatible local runtime is currently connected."
     );
     await expect
