@@ -78,3 +78,18 @@ export function resolveRestoredPlace(input: {
     navigateTo: null
   };
 }
+
+/**
+ * The mode the app starts in before the server's context arrives. A URL that names a place keeps
+ * its mode; the bare root names none, so an owner reopening the app lands where they last worked
+ * (the device's stored mode) instead of the buyer home.
+ */
+export function initialModeForPath(
+  pathname: string,
+  routeMode: GrogoniMode | null,
+  storedMode: GrogoniMode,
+  hasStoredShop: boolean
+): GrogoniMode {
+  if (readDeepLinkedPlace(pathname) === null && hasStoredShop) return storedMode;
+  return routeMode ?? storedMode;
+}

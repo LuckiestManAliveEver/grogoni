@@ -19,6 +19,7 @@ import {
   readAuthenticationRoutePath,
   readOwnerRoute
 } from "./routes";
+import { initialModeForPath } from "./session-restore-place";
 import {
   initializeOwnerHistory,
   navigateToOwnerRoute,
@@ -212,7 +213,14 @@ export function OwnerApp() {
         ? "agent"
         : (initialOwnerRoute?.view ?? "chat")
   );
-  const [mode, setMode] = useState<GrogoniMode>(initialOwnerRoute?.mode ?? readStoredGrogoniMode());
+  const [mode, setMode] = useState<GrogoniMode>(() =>
+    initialModeForPath(
+      window.location.pathname,
+      initialOwnerRoute?.mode ?? null,
+      readStoredGrogoniMode(),
+      initialBusiness !== null
+    )
+  );
   // Memoized so OwnerCoreContext consumers only re-render when one of these four pieces of state
   // actually changes, not on every OwnerApp render (i.e. every keystroke in any unrelated domain
   // form) - see docs/architecture/frontend-modularization-roadmap.md's OwnerApp decomposition notes.

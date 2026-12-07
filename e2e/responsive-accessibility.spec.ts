@@ -485,6 +485,8 @@ for (const width of [360, 1280]) {
 }
 
 test("secondary modules preserve the conversation URL and browser history", async ({ page }) => {
+  // The bare root reopens an owner in the mode they last used; this test is about the buyer side.
+  await page.addInitScript(() => localStorage.setItem("grogoni.chatFirst.mode", "marketplace"));
   await page.goto("/");
   const initialHistoryLength = await page.evaluate(() => history.length);
 

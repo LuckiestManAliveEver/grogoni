@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { readDeepLinkedPlace, resolveRestoredPlace } from "../apps/web/src/session-restore-place";
+import {
+  initialModeForPath,
+  readDeepLinkedPlace,
+  resolveRestoredPlace
+} from "../apps/web/src/session-restore-place";
 
 const last = { mode: "seller", view: "chat", conversationId: "last-conversation" } as const;
 
@@ -61,5 +65,18 @@ describe("resolveRestoredPlace", () => {
         last: { ...last, mode: "marketplace" }
       })
     ).toEqual({ mode: "marketplace", view: "chat", conversationId: "c1", navigateTo: null });
+  });
+});
+
+describe("initialModeForPath", () => {
+  it("reopens an owner at the bare root in the mode they last used", () => {
+    expect(initialModeForPath("/", "marketplace", "seller", true)).toBe("seller");
+    expect(initialModeForPath("/chat", "marketplace", "seller", true)).toBe("seller");
+  });
+
+  it("keeps the mode a URL names, and the buyer home for someone with no shop", () => {
+    expect(initialModeForPath("/marketplace", "marketplace", "seller", true)).toBe("marketplace");
+    expect(initialModeForPath("/sell", "seller", "marketplace", true)).toBe("seller");
+    expect(initialModeForPath("/", "marketplace", "seller", false)).toBe("marketplace");
   });
 });
