@@ -70,7 +70,8 @@ export function createHandler({
           "x-grogoni-device-name",
           "x-grogoni-platform",
           "x-grogoni-client",
-          "x-grogoni-turn-id"
+          "x-grogoni-turn-id",
+          "x-grogoni-storefront-capability"
         ].join(", ")
       );
       return new Response(null, { status: 204, headers });

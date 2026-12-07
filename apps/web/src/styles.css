@@ -4603,6 +4603,11 @@ details.nested-form-section summary {
   width: auto;
 }
 
+/* A person at the shop replying from their inbox, told apart from the automatic assistant. */
+.public-message-list .message.storefront-shop-reply {
+  border: 1px solid var(--grogoni-accent);
+}
+
 .public-message-list {
   align-content: start;
   display: grid;

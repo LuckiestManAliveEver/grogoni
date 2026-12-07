@@ -1742,6 +1742,33 @@ export function registerMessagingRoutes(
     }
   );
 
+  // The guest's own conversation, so replies the shop writes from its inbox reach the shop-link
+  // page. The capability token travels in a header, never in the URL, so it stays out of access
+  // logs; `after` (a createdAt) limits the answer to newer messages.
+  app.get(
+    "/public/storefronts/:agentId/conversation",
+    async (
+      request: FastifyRequest<{ Params: StorefrontParams; Querystring: { after?: unknown } }>,
+      reply
+    ) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return {
+          messages: store.listPublicStorefrontConversation({
+            agentId: parseString(request.params.agentId, "agentId"),
+            capabilityToken: parseString(
+              request.headers["x-grogoni-storefront-capability"],
+              "capabilityToken"
+            ),
+            after: parseNullableString(request.query?.after)
+          })
+        };
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.get(
     "/businesses/:businessId/storefront/messages",
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
