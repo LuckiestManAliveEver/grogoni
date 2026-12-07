@@ -9845,6 +9845,12 @@ export class Cp2Store {
     return this.messagingDomain.findVoiceGuestCapability(token, now);
   }
 
+  listPublicStorefrontConversation(
+    ...args: Parameters<MessagingDomain["listPublicStorefrontConversation"]>
+  ): ReturnType<MessagingDomain["listPublicStorefrontConversation"]> {
+    return this.messagingDomain.listPublicStorefrontConversation(...args);
+  }
+
   listPublicStorefrontMessages(
     ...args: Parameters<MessagingDomain["listPublicStorefrontMessages"]>
   ): ReturnType<MessagingDomain["listPublicStorefrontMessages"]> {

@@ -336,7 +336,7 @@ export function buildApi(options: BuildApiOptions = {}) {
       reply.header("access-control-allow-methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
       reply.header(
         "access-control-allow-headers",
-        "content-type,x-request-id,idempotency-key,x-grogoni-device-id,x-grogoni-device-name,x-grogoni-platform,x-grogoni-client,x-grogoni-turn-id"
+        "content-type,x-request-id,idempotency-key,x-grogoni-device-id,x-grogoni-device-name,x-grogoni-platform,x-grogoni-client,x-grogoni-turn-id,x-grogoni-storefront-capability"
       );
       reply.header(
         "access-control-expose-headers",

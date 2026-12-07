@@ -33,6 +33,7 @@ import { findBestByName, hasUseVerb } from "./agent-command-engine";
 import { getErrorMessage } from "./chat-message-plumbing";
 import { useVoiceInput } from "./hooks/useVoiceInput";
 import { useStorefrontVoice } from "./hooks/useStorefrontVoice";
+import { useStorefrontConversation } from "./hooks/useStorefrontConversation";
 import { useReadAloud } from "./hooks/useReadAloud";
 import { ReadAloudButton } from "./ReadAloudButton";
 
@@ -54,6 +55,7 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
   const [cart, setCart] = useState<StorefrontCartItem[]>([]);
   const [crmNotes, setCrmNotes] = useState<StorefrontCrmNote[]>([]);
   const [draft, setDraft] = useState("");
+  useStorefrontConversation({ agentId: props.agentId, capabilityToken, setMessages });
   const voice = useStorefrontVoice(props.agentId, capabilityToken);
   const readAloud = useReadAloud(voice.environment);
   const voiceInput = useVoiceInput(
@@ -197,11 +199,11 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
     navigateToBrowserUrl(routes.publicAgent(props.agentId), { replace: true });
   }
 
-  function appendMessage(author: StorefrontChatMessage["author"], body: string) {
+  function appendMessage(author: StorefrontChatMessage["author"], body: string, id?: string) {
     setMessages((currentMessages) => [
       ...currentMessages,
       {
-        id: `${author}-${Date.now()}-${currentMessages.length}`,
+        id: id ?? `${author}-${Date.now()}-${currentMessages.length}`,
         author,
         body
       }
@@ -354,7 +356,8 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
     });
     if (persisted == null) return;
     setDraft("");
-    appendMessage("customer", message);
+    // The stored id, so the conversation check never shows this message twice.
+    appendMessage("customer", message, persisted.id);
 
     const lowerMessage = message.toLowerCase();
     const matchedProduct = findBestPublicProduct(message, availableProducts);
@@ -873,9 +876,21 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
             {messages.map((message) => (
               <div
                 key={message.id}
-                className={`message ${message.author === "agent" ? "grogoniclaw" : "merchant"}`}
+                className={`message ${
+                  message.author === "customer"
+                    ? "merchant"
+                    : message.author === "shop"
+                      ? "grogoniclaw storefront-shop-reply"
+                      : "grogoniclaw"
+                }`}
               >
-                <span>{message.author === "agent" ? "Agent" : "You"}</span>
+                <span>
+                  {message.author === "customer"
+                    ? "You"
+                    : message.author === "shop"
+                      ? (storefront?.businessName ?? "The shop")
+                      : "Agent"}
+                </span>
                 <p>
                   {message.author === "agent" ? (
                     <AuthenticationActionMessage message={message.body} />
@@ -883,7 +898,7 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
                     message.body
                   )}
                 </p>
-                {message.author === "agent" ? (
+                {message.author !== "customer" ? (
                   <ReadAloudButton
                     readAloud={readAloud}
                     messageId={message.id}

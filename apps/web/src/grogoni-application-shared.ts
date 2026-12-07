@@ -474,7 +474,8 @@ export interface ShopPresenceSummary {
 
 export interface StorefrontChatMessage {
   id: string;
-  author: "agent" | "customer";
+  /** "shop" is a person at the shop replying from their inbox. */
+  author: "agent" | "customer" | "shop";
   body: string;
 }
 
