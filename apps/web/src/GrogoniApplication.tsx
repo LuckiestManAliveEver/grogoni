@@ -29,6 +29,7 @@ import {
 } from "./browser-navigation";
 import {
   clearOwnerNavigationSession,
+  navigationSessionForChat,
   readOwnerNavigationSession,
   scheduleOwnerNavigationSessionWrite,
   writeOwnerNavigationSession
@@ -190,8 +191,9 @@ export function OwnerApp() {
       : null;
   const initialCachedSession = readCachedAuthSession();
   const initialOwnerRoute = readOwnerRoute(window.location.pathname);
-  const initialNavigationSession = readOwnerNavigationSession(
-    initialCachedSession?.account.id ?? null
+  const initialNavigationSession = navigationSessionForChat(
+    readOwnerNavigationSession(initialCachedSession?.account.id ?? null),
+    initialOwnerRoute?.conversationId
   );
   const initialCountryCode: CountryDialCode =
     initialOwnerAuth?.countryCode ?? initialSetupDraft?.countryCode ?? "+254";
