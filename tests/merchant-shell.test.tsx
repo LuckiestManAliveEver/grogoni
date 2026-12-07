@@ -333,7 +333,9 @@ describe("merchant shell", () => {
   });
 
   it("lets the owner allow a waiting job, then open a receipt and undo it", async () => {
-    fetchFreshJson.mockResolvedValue({ jobs: [waitingJob, stockJob] });
+    fetchFreshJson.mockResolvedValue({
+      jobs: [waitingJob, { ...stockJob, executedAt: new Date().toISOString() }]
+    });
     postJson.mockResolvedValue({});
     await act(async () =>
       root.render(
