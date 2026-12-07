@@ -20,6 +20,18 @@ const release = {
 };
 let root: Root;
 let host: HTMLDivElement;
+function signedInBefore() {
+  localStorage.setItem(
+    "grogoni.auth-bootstrap.v1",
+    JSON.stringify({
+      authenticated: true,
+      account: { id: "a1" },
+      user: { id: "u1" },
+      session: { id: "s1", expiresAt: "2099-01-01T00:00:00Z" },
+      cachedAt: "2026-12-01T00:00:00Z"
+    })
+  );
+}
 async function render() {
   await act(async () => root.render(<AndroidUpdateNotice />));
 }
@@ -37,6 +49,7 @@ beforeEach(() => {
     release
   });
   localStorage.clear();
+  signedInBefore();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -47,6 +60,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe("Android browser update notice", () => {
+  it("is not shown to someone opening Grogoni for the first time on this device", async () => {
+    localStorage.clear();
+    await render();
+    expect(host.textContent).toBe("");
+    expect(loadAndroidRelease).not.toHaveBeenCalled();
+  });
   it("offers the update even after an earlier install prompt was dismissed", async () => {
     localStorage.setItem("grogoni.android-install-prompt-dismissed.v1", "true");
     await render();
