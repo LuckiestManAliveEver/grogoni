@@ -845,7 +845,6 @@ export function OwnerApp() {
     setShopPhoneNumber,
     isBusinessSetupOpen,
     setIsBusinessSetupOpen,
-    saveOwnerPhoneForShop,
     createBusiness,
     registerShopFromChat
   } = useBusinessSetupState({
@@ -1181,7 +1180,9 @@ export function OwnerApp() {
       countryCode: shopPhoneCountryCode,
       businessName,
       language,
-      completedStep: businessSetupStep === "phone" ? 1 : 2
+      completedStep: businessSetupStep === "phone" ? 1 : 2,
+      ...(isBusinessSetupOpen ? { open: true } : {}),
+      ...(shopPhoneNumber.trim() ? { phoneNumber: shopPhoneNumber } : {})
     };
     localStorage.setItem(setupDraftStorageKey, JSON.stringify(draft));
   }, [
@@ -1190,7 +1191,8 @@ export function OwnerApp() {
     businessSetupStep,
     isBusinessSetupOpen,
     language,
-    shopPhoneCountryCode
+    shopPhoneCountryCode,
+    shopPhoneNumber
   ]);
 
   useEffect(() => {
@@ -1823,7 +1825,11 @@ export function OwnerApp() {
           business?.role === "owner" &&
           session !== null &&
           session.account.identityLevel === "device" ? (
-            <SecureShopPrompt shopName={business.name} onSecured={refreshSession} />
+            <SecureShopPrompt
+              businessId={business.id}
+              shopName={business.name}
+              onSecured={refreshSession}
+            />
           ) : null}
           {!isAuthScreen && session?.account.primaryAuthChannel === "phone" ? (
             <TrustedDeviceApproval key={session.account.id} mode="prompt" />
@@ -1864,7 +1870,6 @@ export function OwnerApp() {
             </Suspense>
           ) : isBusinessSetupOpen && business === null ? (
             <BusinessSetupPanel
-              step={businessSetupStep}
               businessName={businessName}
               language={language}
               phoneCountryCode={shopPhoneCountryCode}
@@ -1875,19 +1880,15 @@ export function OwnerApp() {
               onLanguageChange={setLanguage}
               onPhoneCountryCodeChange={setShopPhoneCountryCode}
               onPhoneNumberChange={setShopPhoneNumber}
-              onContinuePhone={(phoneNumber, country) =>
-                void runAction("owner-phone-save", () =>
-                  saveOwnerPhoneForShop(phoneNumber, country)
-                )
-              }
-              onEditPhone={() => setBusinessSetupStep("phone")}
               onCancel={() => {
                 setIsBusinessSetupOpen(false);
                 setStatusMessage(
                   "Business setup cancelled. You can keep browsing the marketplace."
                 );
               }}
-              onCreateBusiness={() => void runAction("business-create", createBusiness)}
+              onCreateBusiness={(phone) =>
+                void runAction("business-create", () => createBusiness(phone))
+              }
             />
           ) : (
             <main className="chat-workspace-shell">

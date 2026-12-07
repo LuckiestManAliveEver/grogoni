@@ -212,7 +212,11 @@ export function readSetupDraft(): SetupDraft | null {
             : "+254",
         businessName: parsed.businessName,
         language: parsed.language,
-        completedStep: parsed.completedStep === 2 ? 2 : 1
+        completedStep: parsed.completedStep === 2 ? 2 : 1,
+        ...(parsed.open === true ? { open: true } : {}),
+        ...(typeof parsed.phoneNumber === "string" && parsed.phoneNumber.length <= 40
+          ? { phoneNumber: parsed.phoneNumber }
+          : {})
       };
     }
   } catch {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 
 import type { CountryCode } from "libphonenumber-js";
 
@@ -19,7 +19,6 @@ import { getErrorMessage } from "./chat-message-plumbing";
 import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 
 export interface BusinessSetupPanelProps {
-  step: "phone" | "details";
   businessName: string;
   language: SupportedLanguage;
   phoneCountryCode: CountryDialCode;
@@ -30,104 +29,70 @@ export interface BusinessSetupPanelProps {
   onLanguageChange: (language: SupportedLanguage) => void;
   onPhoneCountryCodeChange: (countryCode: CountryDialCode) => void;
   onPhoneNumberChange: (phoneNumber: string) => void;
-  onContinuePhone: (phoneNumber: string, country: CountryCode) => void;
-  onEditPhone: () => void;
   onCancel: () => void;
-  onCreateBusiness: () => void;
+  /** Registers the shop with the owner's phone, both from this one screen. */
+  onCreateBusiness: (phone: { phoneNumber: string; country: CountryCode }) => void;
 }
 
+/**
+ * Opening a shop is one screen: its name and the owner's phone together, one button. The phone is
+ * saved with the shop (POST /businesses takes it), so there is no separate phone step.
+ */
 export function BusinessSetupPanel(props: BusinessSetupPanelProps) {
   // Screen stays awake while open: setting up a shop (docs/frontend/screen-wake-lock.md).
   useScreenWakeLock("onboarding");
   const [phoneError, setPhoneError] = useState("");
+  const selectedCountry = getCountryDialCode(props.phoneCountryCode);
 
-  function continueWithPhone() {
-    const selectedCountry = getCountryDialCode(props.phoneCountryCode);
-
+  function openShop(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    let phoneNumber: string;
     try {
-      const normalizedPhone = normalizeOwnerPhoneInput(
-        props.phoneNumber,
-        selectedCountry.countryCode
-      );
-      setPhoneError("");
-      props.onPhoneNumberChange(normalizedPhone);
-      props.onContinuePhone(normalizedPhone, selectedCountry.countryCode);
+      phoneNumber = normalizeOwnerPhoneInput(props.phoneNumber, selectedCountry.countryCode);
     } catch (error) {
       setPhoneError(getErrorMessage(error));
+      return;
     }
-  }
-
-  if (props.step === "phone") {
-    const selectedCountry = getCountryDialCode(props.phoneCountryCode);
-
-    return (
-      <main className="setup-grid business-setup-grid">
-        <section className="panel auth-card">
-          <div className="section-heading">
-            <p className="eyebrow">FIRST SHOP REGISTRATION</p>
-            <h2>Add your phone number</h2>
-            <p>
-              Add a phone number for shop identity, account recovery, and last-resort customer
-              support. This number will not be shown publicly unless you choose to display it in
-              your shop settings.
-            </p>
-          </div>
-          <PhoneNumberField
-            autoFocus
-            country={selectedCountry.countryCode}
-            countries={phoneCountryOptions}
-            value={props.phoneNumber}
-            error={phoneError}
-            helpText="Your phone number is required to register and recover your shop."
-            onCountryChange={(country) => {
-              props.onPhoneCountryCodeChange(getCountryDialCodeByCountry(country).code);
-              setPhoneError("");
-            }}
-            onValueChange={(value) => {
-              props.onPhoneNumberChange(value);
-              setPhoneError("");
-            }}
-          />
-          <div className="compact-actions">
-            <button
-              type="button"
-              onClick={continueWithPhone}
-              disabled={props.phoneNumber.trim().length === 0 || props.isPending}
-              aria-busy={props.isPending}
-            >
-              {props.isPending ? "Saving…" : "Continue"}
-            </button>
-            <button className="secondary" type="button" onClick={props.onCancel}>
-              Not now
-            </button>
-          </div>
-          <p className="setup-status" role="status" aria-live="polite">
-            <AuthenticationActionMessage message={props.statusMessage} />
-          </p>
-        </section>
-      </main>
-    );
+    setPhoneError("");
+    props.onPhoneNumberChange(phoneNumber);
+    props.onCreateBusiness({ phoneNumber, country: selectedCountry.countryCode });
   }
 
   return (
     <main className="setup-grid business-setup-grid">
-      <section className="panel auth-card">
+      <form className="panel auth-card" onSubmit={openShop}>
         <div className="section-heading">
-          <p className="eyebrow">Start selling</p>
-          <h2>Set up your business</h2>
+          <p className="eyebrow">Open your shop</p>
+          <h2>Your shop&apos;s name and your phone</h2>
           <p>
-            Create your shop once using your signed-in account. You can update these details later.
+            Your phone number is for recovering your shop and for customer support in the last
+            resort. It is not shown to customers unless you choose to in your shop settings.
           </p>
         </div>
         <label>
-          Business name
+          Shop name
           <input
             autoFocus
             value={props.businessName}
             onChange={(event) => props.onBusinessNameChange(event.target.value)}
-            placeholder="Your business name"
+            placeholder="For example, Mwangaza Cereals"
           />
         </label>
+        <PhoneNumberField
+          country={selectedCountry.countryCode}
+          countries={phoneCountryOptions}
+          value={props.phoneNumber}
+          error={phoneError}
+          helpText="Your phone number is required to register and recover your shop."
+          onCountryChange={(country) => {
+            props.onPhoneCountryCodeChange(getCountryDialCodeByCountry(country).code);
+            setPhoneError("");
+          }}
+          onValueChange={(value) => {
+            props.onPhoneNumberChange(value);
+            setPhoneError("");
+          }}
+        />
         <label>
           Language
           <select
@@ -140,24 +105,22 @@ export function BusinessSetupPanel(props: BusinessSetupPanelProps) {
         </label>
         <div className="compact-actions">
           <button
-            type="button"
-            onClick={props.onCreateBusiness}
-            disabled={!props.businessName.trim() || props.isPending}
+            type="submit"
+            disabled={
+              !props.businessName.trim() || props.phoneNumber.trim().length === 0 || props.isPending
+            }
             aria-busy={props.isPending}
           >
-            {props.isPending ? "Creating…" : "Create business"}
+            {props.isPending ? "Opening your shop…" : "Open my shop"}
           </button>
           <button className="secondary" type="button" onClick={props.onCancel}>
             Not now
-          </button>
-          <button className="secondary" type="button" onClick={props.onEditPhone}>
-            Edit phone number
           </button>
         </div>
         <p className="setup-status" role="status" aria-live="polite">
           <AuthenticationActionMessage message={props.statusMessage} />
         </p>
-      </section>
+      </form>
     </main>
   );
 }

@@ -314,13 +314,12 @@ describe("frontend user guidance", () => {
     expect(phoneSignup).toContain('"/auth/signup/start"');
     expect(phoneSignup).not.toContain("Verify your phone");
     expect(phoneSignup).not.toContain("sendFirebasePhoneOtp");
-    expect(shopSetup).toContain("FIRST SHOP REGISTRATION");
-    expect(shopSetup).toContain("Add your phone number");
-    expect(shopSetup).toContain("shop identity, account recovery, and last-resort customer");
+    // One screen: the shop's name and the owner's phone together, one button.
+    expect(shopSetup).toContain("Your shop&apos;s name and your phone");
+    expect(shopSetup).toContain("recovering your shop and for customer support in the last");
     expect(shopSetup).toContain("Your phone number is required to register and recover your shop.");
     expect(shopSetup).not.toContain("Back to login options");
-    expect(shopSetup).toContain('"Saving…" : "Continue"');
-    expect(shopSetup).toContain("Create your shop once using your signed-in account");
+    expect(shopSetup).toContain('"Opening your shop…" : "Open my shop"');
     expect(shopSetup).not.toContain("OTP");
     expect(shopSetup).not.toContain("Send SMS code");
     expect(shopSetup).not.toContain("Firebase");
