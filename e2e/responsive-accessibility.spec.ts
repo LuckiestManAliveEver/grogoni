@@ -2186,10 +2186,10 @@ test("home onboarding finishes with role pointers, and marketplace ads link to t
   await expect(card).toBeVisible();
   // The first-run question's "Work at a shop" answer sets the sales representative role.
   await card.getByRole("button", { name: /^Work at a shop/u }).click();
-  const proceed = card.getByRole("button", { name: "Continue" });
-  await expect(proceed).toBeDisabled(); // nothing is saved before the terms are accepted
-  await card.getByRole("checkbox").check();
-  await proceed.click();
+  // The terms are a line beside Continue, not a box to tick: Continue is the agreement.
+  await expect(card.getByRole("checkbox")).toHaveCount(0);
+  await expect(card.getByText(/^By continuing, you agree/u)).toBeVisible();
+  await card.getByRole("button", { name: "Continue" }).click();
   await expect(card.getByText("ask its owner to invite you as staff")).toBeVisible();
   expect(updates).toEqual([{ participantRoles: ["sales_representative"], acceptTerms: true }]);
   await card.getByRole("button", { name: "Done" }).click();

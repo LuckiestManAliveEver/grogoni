@@ -1873,7 +1873,7 @@ export function OwnerApp() {
               businessName={businessName}
               language={language}
               phoneCountryCode={shopPhoneCountryCode}
-              phoneNumber={shopPhoneNumber}
+              phoneNumber={shopPhoneNumber || (session?.user.phoneNumberE164 ?? "")}
               statusMessage={statusMessage}
               isPending={isPending("business-create") || isPending("owner-phone-save")}
               onBusinessNameChange={setBusinessName}
