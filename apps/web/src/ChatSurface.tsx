@@ -55,6 +55,7 @@ import { ReadAloudButton } from "./ReadAloudButton";
 import { AgentTitleRow } from "./AgentTitleRow";
 import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
+import { SellerWaitingStrip } from "./SellerWaitingStrip";
 import { SellerToday } from "./SellerToday";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
@@ -651,6 +652,15 @@ export function ChatSurface({
                 liveDraft.trim() === ""
               }
               agentName={threadAgentName}
+            />
+          ) : null}
+          {/* An owner sees waiting orders and customers on home in either mode. */}
+          {hasBusiness && isHomeConversation && !isHumanConversation && !showSellerToday ? (
+            <SellerWaitingStrip
+              invoices={invoices}
+              conversations={conversations}
+              onOpenOrders={() => onNavigate("invoices")}
+              onOpenChats={() => onInboxOpenChange(true)}
             />
           ) : null}
           {showSellerToday ? (
