@@ -27,7 +27,8 @@ const receiptTools = new Set([
   "product.stock_adjust",
   "product.delete",
   "customer.create",
-  "customer.update"
+  "customer.update",
+  "invoice.draft"
 ]);
 
 type ExecuteInput = Parameters<typeof executeRuntimeCapability>[1];
@@ -126,6 +127,32 @@ function buildReceipt(
   });
 
   switch (action.toolName) {
+    case "invoice.draft": {
+      const id = idOf(toolResult);
+      const invoice = id === null ? undefined : deps.invoices.get(id);
+      if (invoice === undefined) return null;
+      return receipt(
+        [
+          {
+            entity: "invoice",
+            entityId: invoice.id,
+            label: invoice.invoiceNumber,
+            field: "record",
+            before: null,
+            after: invoice.invoiceNumber
+          },
+          {
+            entity: "invoice",
+            entityId: invoice.id,
+            label: invoice.invoiceNumber,
+            field: "total",
+            before: null,
+            after: invoice.total
+          }
+        ],
+        null
+      );
+    }
     case "product.create": {
       const id = idOf(toolResult);
       const created = id === null ? undefined : deps.products.get(id);

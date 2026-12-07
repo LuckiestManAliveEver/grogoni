@@ -1534,6 +1534,8 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "POST", path: "/v1/mcp/tokens", websocket: false },
   { method: "GET", path: "/v1/mcp/tokens", websocket: false },
   { method: "HEAD", path: "/v1/mcp/tokens", websocket: false },
+  { method: "GET", path: "/v1/mcp/tokens/:tokenId/activity", websocket: false },
+  { method: "HEAD", path: "/v1/mcp/tokens/:tokenId/activity", websocket: false },
   { method: "DELETE", path: "/v1/mcp/tokens/:tokenId", websocket: false },
   { method: "GET", path: "/mcp", websocket: false },
   { method: "HEAD", path: "/mcp", websocket: false },

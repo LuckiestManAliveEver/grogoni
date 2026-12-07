@@ -26,7 +26,7 @@ at most 50 (`?limit=` lowers it).
   - `done`: the tool executed (`plan.executedAt` set).
   - `blocked`: the tool did not execute.
 - `label` is the tool's Shop Hub label (`{ en, sw }`) from the canonical registry, when it has one.
-- `receipt` is present for executed product and customer tools (below).
+- `receipt` is present for supported product, customer and invoice tools (below).
 
 Answering a confirmation (confirm or reject) now sets `approvalResolvedAt` on the turn that asked,
 so it leaves "waiting" at once instead of after expiry.
@@ -55,14 +55,15 @@ confirmed approvals record the same thing. It snapshots the target record before
 and reads it again after. The receipt is stored on the turn record (`cp2_runtime_turns.record`,
 JSON), so no migration was needed.
 
-| Tool                   | Changes recorded       | Undo                                 |
-| ---------------------- | ---------------------- | ------------------------------------ |
-| `product.create`       | the new product        | delete it, if unchanged since        |
-| `product.update`       | each changed field     | restore the previous values          |
-| `product.stock_adjust` | stock before and after | adjust stock back, if still the same |
-| `product.delete`       | the removed product    | none (no restore exists)             |
-| `customer.create`      | the new customer       | none (no customer delete exists)     |
-| `customer.update`      | each changed field     | restore the previous values          |
+| Tool                   | Changes recorded         | Undo                                 |
+| ---------------------- | ------------------------ | ------------------------------------ |
+| `product.create`       | the new product          | delete it, if unchanged since        |
+| `product.update`       | each changed field       | restore the previous values          |
+| `product.stock_adjust` | stock before and after   | adjust stock back, if still the same |
+| `product.delete`       | the removed product      | none (no restore exists)             |
+| `customer.create`      | the new customer         | none (no customer delete exists)     |
+| `customer.update`      | each changed field       | restore the previous values          |
+| `invoice.draft`        | invoice number and total | none (no safe reversal exists)       |
 
 Every inverse first checks that the record still matches what the helper left. A later edit by
 anyone wins: the undo is refused with `agent_job_changed_since` rather than overwriting it. A
@@ -87,11 +88,15 @@ failure to build a receipt never fails the tool; the job simply has no receipt.
   enforces them. Payments, messages to people and deletions still always ask.
 
 - `useWaitingJobs` polls the waiting count every 30 seconds for the Kazi badge and Leo.
+- Owners and managers can see aggregate recent team work and up to 20 completed or blocked
+  activity rows. Those rows contain only the tool's shop label, status and time; they do not expose
+  another member's request, reply, conversation, identity or approval token. The server checks the
+  role before returning the summary. Waiting approvals remain visible only to their own requester.
 
 ## Not implemented
 
-- Jobs from other users' sessions (a manager seeing a cashier's helper). The list follows the
-  existing per-user session rule.
+- Full job details and actions from other users' sessions. The team summary is read-only and
+  deliberately excludes private conversation details and approval tokens.
 - Undo for deletes, payments, invoices, messages and supplier tools. They need restore or reversal
   operations in their domains first.
 - Live push of job changes; Kazi polls.

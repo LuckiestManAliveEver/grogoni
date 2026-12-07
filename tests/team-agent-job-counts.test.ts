@@ -39,10 +39,10 @@ function deps(role: string) {
 }
 describe("team agent work counts", () => {
   it("lets managers see only aggregate completed and blocked work for their shop", () => {
-    expect(listTeamAgentJobCounts(deps("manager"), turns, sessions, input)).toEqual({
-      done: 1,
-      blocked: 1
-    });
+    const summary = listTeamAgentJobCounts(deps("manager"), turns, sessions, input);
+    expect(summary).toMatchObject({ done: 1, blocked: 1 });
+    expect(summary.recent.map((item) => item.state)).toEqual(["done", "blocked"]);
+    expect(JSON.stringify(summary)).not.toMatch(/private|secret|u1|u2|s1|s2/);
   });
   it("rejects other staff roles", () => {
     expect(() => listTeamAgentJobCounts(deps("cashier"), turns, sessions, input)).toThrow(

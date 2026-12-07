@@ -27,7 +27,7 @@ const { MerchantTabBar } = await import("../apps/web/src/MerchantTabBar");
 const { SellerToday } = await import("../apps/web/src/SellerToday");
 const { AgentJobsPanel, hireJobTools } = await import("../apps/web/src/AgentJobsPanel");
 const { HelperQuickSettings } = await import("../apps/web/src/HelperQuickSettings");
-const { agentJobTitle, groupAgentJobs } = await import("../apps/web/src/agent-jobs");
+const { agentJobTitle, changeValue, groupAgentJobs } = await import("../apps/web/src/agent-jobs");
 const { merchantCopy } = await import("../apps/web/src/merchant-copy");
 const { createDefaultAgent } = await import("../apps/web/src/owner-app-bootstrap");
 
@@ -316,8 +316,26 @@ describe("merchant shell", () => {
     expect(grouped.earlier.map((item) => item.turnId)).toEqual(["old"]);
   });
 
+  it("formats invoice receipt totals as money", () => {
+    expect(
+      changeValue(
+        {
+          entity: "invoice",
+          entityId: "inv",
+          label: "INV-42",
+          field: "total",
+          before: null,
+          after: 1250
+        },
+        1250
+      )
+    ).toMatch(/1,250/u);
+  });
+
   it("lets the owner allow a waiting job, then open a receipt and undo it", async () => {
-    fetchFreshJson.mockResolvedValue({ jobs: [waitingJob, stockJob] });
+    fetchFreshJson.mockResolvedValue({
+      jobs: [waitingJob, { ...stockJob, executedAt: new Date().toISOString() }]
+    });
     postJson.mockResolvedValue({});
     await act(async () =>
       root.render(
@@ -377,7 +395,21 @@ describe("merchant shell", () => {
 
   it("shows the team summary to owners but does not request it for cashiers", async () => {
     fetchFreshJson.mockImplementation(async (path: string) =>
-      path.includes("scope=team") ? { team: { done: 3, blocked: 1 } } : { jobs: [] }
+      path.includes("scope=team")
+        ? {
+            team: {
+              done: 3,
+              blocked: 1,
+              recent: [
+                {
+                  label: { en: "Update a product", sw: "Badilisha bidhaa" },
+                  state: "done",
+                  occurredAt: now.toISOString()
+                }
+              ]
+            }
+          }
+        : { jobs: [] }
     );
     await act(async () =>
       root.render(
@@ -391,6 +423,7 @@ describe("merchant shell", () => {
       )
     );
     expect(host.textContent).toContain("3 completed · 1 could not finish");
+    expect(host.textContent).toContain("Update a product · Done");
     fetchFreshJson.mockClear();
     const cashier = { ...business, role: "cashier" };
     await act(async () =>
@@ -442,6 +475,34 @@ describe("merchant shell", () => {
     fetchFreshJson.mockClear();
     await act(async () => window.dispatchEvent(new Event("grogoni:daemon-task-updated")));
     expect(fetchFreshJson).toHaveBeenCalledWith("/businesses/shop-a/runtime/jobs");
+  });
+
+  it("does not replace a newer job refresh with an older response", async () => {
+    let resolveOld!: (value: { jobs: AgentJobSummary[] }) => void;
+    const oldRequest = new Promise<{ jobs: AgentJobSummary[] }>((resolve) => {
+      resolveOld = resolve;
+    });
+    fetchFreshJson.mockImplementation((path: string) =>
+      path.includes("scope=team") ? Promise.resolve({ team: { done: 0, blocked: 0 } }) : oldRequest
+    );
+    await act(async () =>
+      root.render(
+        <AgentJobsPanel
+          business={business}
+          agent={defaultAgentSettings}
+          onAgentChange={vi.fn()}
+          onOpenConversation={vi.fn()}
+          language="en"
+        />
+      )
+    );
+    fetchFreshJson.mockImplementation(async (path: string) =>
+      path.includes("scope=team") ? { team: { done: 0, blocked: 0 } } : { jobs: [waitingJob] }
+    );
+    await act(async () => window.dispatchEvent(new Event("grogoni:daemon-task-updated")));
+    expect(host.textContent).toContain("Waiting for you (1)");
+    await act(async () => resolveOld({ jobs: [] }));
+    expect(host.textContent).toContain("Waiting for you (1)");
   });
 
   it("adds a helper as standing grants saved through the agent profile", async () => {

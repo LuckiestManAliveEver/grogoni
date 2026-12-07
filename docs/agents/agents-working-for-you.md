@@ -1,6 +1,6 @@
 # Agents working for you
 
-Status: implemented and tested (web), 2026-12-04. Not deployed. No API change.
+Status: implemented in web and API. Deployment follows the merged release.
 
 An owner can let several agents act in the shop's name: the shop's own agent, and outside agents
 connected with an MCP access token. **Agents working for you** puts all of them in one place, in
@@ -30,12 +30,19 @@ Agent settings, so the owner can see who can do what and disconnect an agent.
 - The platform rule, always: payments, messages to people, deletions and supplier orders wait for
   a person, whatever the owner allows.
 
-## Not implemented
+## Activity
 
-- ~~A list of actions waiting for the owner across conversations.~~ Done in Kazi
-  (`docs/agents/agent-jobs.md`), for the owner's own runtime sessions.
-- Per-token activity (what a connected agent did). The panel shows last use only.
+Activity before the feature is deployed is not available. A token's activity panel shows at
+most its 50 most recent recorded tool responses, with the tool name, response/error and time.
+A response does not mean a proposed action was executed: it may be awaiting confirmation.
+Arguments and results are not recorded in these activity entries. Calls that fail before a tool
+returns a result are not recorded. The activity endpoint requires a PIN-verified session for the
+token's account and returns 404 to other accounts.
+
+Actions waiting for the owner across their own conversations appear in Kazi
+(`docs/agents/agent-jobs.md`).
 
 ## Deploy and rollback
 
-Web only. Rollback: redeploy the previous web build.
+Deploy API and web. Rollback: redeploy the previous API and web builds; the older API ignores
+the new audit records.

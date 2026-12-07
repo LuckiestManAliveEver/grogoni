@@ -16,10 +16,11 @@ export type RuntimeActionChangeField =
   | "sellingPrice"
   | "phone"
   | "email"
+  | "total"
   | "notes";
 
 export interface RuntimeActionChange {
-  entity: "product" | "customer";
+  entity: "product" | "customer" | "invoice";
   entityId: string;
   /** The record's name when the change was made, for display. */
   label: string;
@@ -103,6 +104,19 @@ export interface AgentJobSummary {
 
 export interface AgentJobsView {
   jobs: AgentJobSummary[];
+}
+
+/** A privacy-preserving team activity row: no requester, chat, arguments or approval token. */
+export interface TeamAgentWorkItem {
+  label: { en: string; sw: string } | null;
+  state: "done" | "blocked";
+  occurredAt: string;
+}
+
+export interface TeamAgentWorkSummary {
+  done: number;
+  blocked: number;
+  recent: TeamAgentWorkItem[];
 }
 
 export const agentJobListLimit = 50;

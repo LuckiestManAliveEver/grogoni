@@ -18,6 +18,51 @@ interface McpTokenResponse {
 }
 
 describe("CP23 MCP tool gateway", () => {
+  it("records scoped tool activity without arguments and restricts it to the token account", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    const owner = await createSession(app, "254700000521");
+    const other = await createSession(app, "254700000522");
+    const token = await postJson<McpTokenResponse>(
+      app,
+      "/v1/mcp/tokens",
+      {
+        name: "Activity agent",
+        scopes: ["mcp:read"]
+      },
+      owner,
+      { origin: "http://localhost:5173" }
+    );
+    const initialized = await mcpPost(app, token.accessToken, initializeRequest());
+    const session = String(initialized.headers["mcp-session-id"]);
+    await mcpPost(
+      app,
+      token.accessToken,
+      toolCall(1, "grogoni.get_profile", { privateValue: "do not record" }),
+      session
+    );
+    await mcpPost(app, token.accessToken, toolCall(2, "grogoni.unknown", {}), session);
+    const path = `/v1/mcp/tokens/${token.token.id}/activity`;
+    const ownResponse = await app.inject({ method: "GET", url: path, headers: { cookie: owner } });
+    expect(ownResponse.statusCode).toBe(200);
+    expect(ownResponse.json().activity).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ toolName: "grogoni.get_profile", outcome: "responded" }),
+        expect.objectContaining({ toolName: "grogoni.unknown", outcome: "error" })
+      ])
+    );
+    expect(ownResponse.body).not.toContain("do not record");
+    const events = store.snapshot().auditEvents.filter((event) => event.type === "mcp.tool_called");
+    expect(events).toHaveLength(2);
+    expect(JSON.stringify(events)).not.toContain("do not record");
+    const otherResponse = await app.inject({
+      method: "GET",
+      url: path,
+      headers: { cookie: other }
+    });
+    expect(otherResponse.statusCode).toBe(404);
+    await app.close();
+  });
   it("supports authenticated E2EE communication between external agents and model runtimes", async () => {
     const app = buildApi();
     const senderCookie = await createSession(app, "254700000241");
