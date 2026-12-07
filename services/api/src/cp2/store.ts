@@ -1552,6 +1552,7 @@ export class Cp2Store {
         this.commercialRecordsDomain.recordProductPriceMutation(input),
       onInvoiceConfirmed: (invoice, actorId) =>
         this.notifyFulfillmentIntake(invoice.businessId, invoice.id, actorId),
+      nameStorefrontGuest: (input) => this.messagingDomain.nameStorefrontGuest(input),
       onPublicOrderCreated: (order, now) => {
         this.systemShopDomain.completePublicOrder(order, now);
       },

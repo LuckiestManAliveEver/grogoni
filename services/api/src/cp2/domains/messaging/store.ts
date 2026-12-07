@@ -6486,6 +6486,58 @@ export class MessagingDomain {
     };
   }
 
+  /**
+   * A shop-link guest who checks out has told the shop who they are. Their conversation, the
+   * participant and the platform identity take that name, so the owner's inbox shows "Amina"
+   * instead of "<shop> storefront customer". A title the owner chose is kept.
+   */
+  nameStorefrontGuest(input: {
+    platformIdentityId: string;
+    conversationId: string;
+    displayName: string;
+    now: Date;
+  }): void {
+    const displayName = normalizeOptionalBoundedText(input.displayName, 120);
+    if (displayName === null) return;
+    const updatedAt = input.now.toISOString();
+    const identity = this.platformIdentities.get(input.platformIdentityId);
+    if (identity !== undefined && identity.displayName !== displayName) {
+      this.platformIdentities.set(identity.id, { ...identity, displayName, updatedAt });
+    }
+    for (const participant of this.conversationParticipants.values()) {
+      if (
+        participant.conversationId !== input.conversationId ||
+        participant.externalIdentityId !== input.platformIdentityId ||
+        participant.displayName === displayName
+      ) {
+        continue;
+      }
+      const named = { ...participant, displayName };
+      this.conversationParticipants.set(participant.id, named);
+      this.recordConversationSyncForParticipants(
+        input.conversationId,
+        "conversation_participants",
+        named.id,
+        named,
+        input.now
+      );
+    }
+    const conversation = this.conversations.get(input.conversationId);
+    const title = conversation?.title?.trim() ?? "";
+    const placeholder =
+      title === "" || title.endsWith(" storefront customer") || title === identity?.displayName;
+    if (conversation === undefined || !placeholder || title === displayName) return;
+    const renamed = { ...conversation, title: displayName, updatedAt };
+    this.conversations.set(conversation.id, renamed);
+    this.recordConversationSyncForParticipants(
+      conversation.id,
+      "conversations",
+      conversation.id,
+      renamed,
+      input.now
+    );
+  }
+
   async createPublicStorefrontMessage(input: {
     agentId: string;
     capabilityToken: string;

@@ -107,6 +107,13 @@ export interface SalesDomainDeps {
   quarantinedBusinessIds: Set<string>;
   /** Called after an invoice is confirmed, on every confirmation path (fulfillment intake). */
   onInvoiceConfirmed?: (invoice: InvoiceSummary, actorId: string) => void;
+  /** Gives a shop-link guest's conversation the name they gave at checkout. */
+  nameStorefrontGuest?: (input: {
+    platformIdentityId: string;
+    conversationId: string;
+    displayName: string;
+    now: Date;
+  }) => void;
   /** Called once a storefront visitor's order is stored (system shop automation). */
   onPublicOrderCreated?: (order: PublicOrderSummary, now: Date) => void;
   /** A reason to refuse a storefront visitor's order (system shop daily cap). */
@@ -1408,6 +1415,13 @@ export class SalesDomain {
         itemCount: order.items.length
       }
     });
+    this.nameGuestCustomer(identity, order.customerName, order.phone, now);
+    this.deps.nameStorefrontGuest?.({
+      platformIdentityId: identity.id,
+      conversationId: principal.conversationId,
+      displayName: order.customerName,
+      now
+    });
     this.deps.onPublicOrderCreated?.(order, now);
     return this.publicOrders.get(order.id) ?? order;
   }
@@ -1446,6 +1460,32 @@ export class SalesDomain {
     return customer;
   }
 
+  /**
+   * Checkout tells the shop who a shop-link guest is. Their customer record takes that name while
+   * it still has the generated placeholder (or the name from an earlier checkout), and the phone
+   * when none is saved. A name or phone the owner typed in is kept.
+   */
+  private nameGuestCustomer(
+    identity: PlatformIdentitySummary,
+    name: string,
+    phone: string,
+    now: Date
+  ): void {
+    if (identity.customerId === null) return;
+    const customer = this.customers.get(identity.customerId);
+    if (customer === undefined || customer.businessId !== identity.businessId) return;
+    const placeholder =
+      customer.name === guestCustomerPlaceholder(identity.provider, identity.externalUserId) ||
+      customer.name === identity.displayName;
+    const next = {
+      ...customer,
+      name: placeholder ? name : customer.name,
+      phone: customer.phone ?? phone
+    };
+    if (next.name === customer.name && next.phone === customer.phone) return;
+    this.customers.set(customer.id, { ...next, updatedAt: now.toISOString() });
+  }
+
   createGuestCustomer(input: {
     businessId: string;
     displayName?: string | null;
@@ -1455,7 +1495,7 @@ export class SalesDomain {
   }): CustomerSummary {
     const name =
       normalizeOptionalBoundedText(input.displayName ?? null, 120) ??
-      `${input.provider} customer ${input.externalUserId.slice(-6)}`;
+      guestCustomerPlaceholder(input.provider, input.externalUserId);
     const customer: CustomerSummary = {
       id: randomUUID(),
       businessId: input.businessId,
@@ -1709,4 +1749,8 @@ export class SalesDomain {
         : right.balanceDue - left.balanceDue
     );
   }
+}
+
+function guestCustomerPlaceholder(provider: string, externalUserId: string): string {
+  return `${provider} customer ${externalUserId.slice(-6)}`;
 }

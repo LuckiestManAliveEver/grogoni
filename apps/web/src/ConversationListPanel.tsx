@@ -317,6 +317,8 @@ export function ConversationListPanel({
                   {valueSortAvailable && inboxCopy.intent[conversationIntent(conversation)] ? (
                     <em className={`inbox-intent ${conversationIntent(conversation)}`}>
                       {inboxCopy.intent[conversationIntent(conversation)]}
+                      {/* Keeps the label apart from the preview: "Wants to buy · add rice". */}
+                      {" · "}
                     </em>
                   ) : null}
                   {conversation.lastMessage === null
