@@ -477,6 +477,34 @@ describe("merchant shell", () => {
     expect(fetchFreshJson).toHaveBeenCalledWith("/businesses/shop-a/runtime/jobs");
   });
 
+  it("does not replace a newer job refresh with an older response", async () => {
+    let resolveOld!: (value: { jobs: AgentJobSummary[] }) => void;
+    const oldRequest = new Promise<{ jobs: AgentJobSummary[] }>((resolve) => {
+      resolveOld = resolve;
+    });
+    fetchFreshJson.mockImplementation((path: string) =>
+      path.includes("scope=team") ? Promise.resolve({ team: { done: 0, blocked: 0 } }) : oldRequest
+    );
+    await act(async () =>
+      root.render(
+        <AgentJobsPanel
+          business={business}
+          agent={defaultAgentSettings}
+          onAgentChange={vi.fn()}
+          onOpenConversation={vi.fn()}
+          language="en"
+        />
+      )
+    );
+    fetchFreshJson.mockImplementation(async (path: string) =>
+      path.includes("scope=team") ? { team: { done: 0, blocked: 0 } } : { jobs: [waitingJob] }
+    );
+    await act(async () => window.dispatchEvent(new Event("grogoni:daemon-task-updated")));
+    expect(host.textContent).toContain("Waiting for you (1)");
+    await act(async () => resolveOld({ jobs: [] }));
+    expect(host.textContent).toContain("Waiting for you (1)");
+  });
+
   it("adds a helper as standing grants saved through the agent profile", async () => {
     fetchFreshJson.mockResolvedValue({ jobs: [] });
     putJson.mockImplementation(async (_path: string, body: Record<string, unknown>) => ({

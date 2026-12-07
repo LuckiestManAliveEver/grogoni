@@ -72,8 +72,10 @@ export function AgentJobsPanel({
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const refreshSequence = useRef(0);
 
   const refresh = useCallback(async () => {
+    const sequence = ++refreshSequence.current;
     try {
       const [nextJobs, workingResult] = await Promise.all([
         loadAgentJobs(business.id),
@@ -82,21 +84,27 @@ export function AgentJobsPanel({
           () => ({ tasks: [] as PublicDaemonTask[], failed: true })
         )
       ]);
+      if (sequence !== refreshSequence.current) return;
       setJobs(nextJobs);
       if (!workingResult.failed) setWorking(workingResult.tasks);
       setWorkingUnavailable(workingResult.failed);
       setLoadState("ready");
     } catch {
+      if (sequence !== refreshSequence.current) return;
       setLoadState((state) => (state === "ready" ? state : "error"));
     }
   }, [business.id]);
 
   useEffect(() => {
+    setJobs(null);
+    setWorking([]);
+    setLoadState("loading");
     void refresh();
     const timer = window.setInterval(() => void refresh(), pollMs);
     const onTaskUpdate = () => void refresh();
     window.addEventListener(daemonTaskUpdatedEvent, onTaskUpdate);
     return () => {
+      refreshSequence.current++;
       window.clearInterval(timer);
       window.removeEventListener(daemonTaskUpdatedEvent, onTaskUpdate);
     };
@@ -345,17 +353,21 @@ function TeamWorkSummary({
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
+    let sequence = 0;
+    setTeam(null);
+    setFailed(false);
     async function refresh() {
+      const request = ++sequence;
       try {
         const result = await fetchFreshJson<{ team: TeamAgentWorkSummary }>(
           `/businesses/${encodeURIComponent(businessId)}/runtime/jobs?scope=team`
         );
-        if (alive && result.team) {
+        if (alive && request === sequence && result.team) {
           setTeam(result.team);
           setFailed(false);
         }
       } catch {
-        if (alive) setFailed(true);
+        if (alive && request === sequence) setFailed(true);
       }
     }
     void refresh();
