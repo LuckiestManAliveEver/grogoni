@@ -413,6 +413,10 @@ export interface SetupDraft {
   businessName: string;
   language: SupportedLanguage;
   completedStep: 1 | 2;
+  /** Setup was on screen, so a reload brings the owner back to it. */
+  open?: boolean;
+  /** The phone typed so far, so a reload does not lose it. */
+  phoneNumber?: string;
 }
 
 export interface OwnerAuthRecord {

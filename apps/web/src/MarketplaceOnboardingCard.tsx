@@ -1,5 +1,5 @@
 import { onboardingRoleGuidance } from "./onboarding-guidance";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MarketplaceOnboardingView, MarketplaceParticipantRole } from "@grogoni/shared-types";
 import { getJson, postJson, putJson } from "./api-helpers";
 import { MarketplaceAdsStrip } from "./MarketplaceAdsStrip";
@@ -77,7 +77,6 @@ export function MarketplaceOnboardingCard({
   const [view, setView] = useState<MarketplaceOnboardingView | null>(null);
   const [roles, setRoles] = useState<MarketplaceParticipantRole[]>([]);
   const [description, setDescription] = useState("");
-  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
@@ -109,12 +108,27 @@ export function MarketplaceOnboardingCard({
       const next = await step();
       setView(next);
       if (next.status === "completed") setJustCompleted(true);
+      return next;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "That did not work. Try again.");
+      return null;
     } finally {
       setBusy(false);
     }
   }
+
+  // Once the shop exists, its assistant is set up and takes over without two more taps. Each step
+  // runs once per visit; if one fails, its button is shown so the owner can try again.
+  const autoRan = useRef(new Set<string>());
+  const autoStep = view?.status === "completed" ? null : (view?.nextStep ?? null);
+  useEffect(() => {
+    if (busy || error !== null) return;
+    if (autoStep !== "provision_agent" && autoStep !== "handover") return;
+    if (autoRan.current.has(autoStep)) return;
+    autoRan.current.add(autoStep);
+    void run(autoStep === "provision_agent" ? api.provision : api.handover);
+    // run is recreated each render; the step is what matters.
+  }, [autoStep, busy, error, api]);
 
   if (view === null || dismissed) return null;
   if (view.status === "completed" && view.introduction === null && !justCompleted) return null;
@@ -157,7 +171,10 @@ export function MarketplaceOnboardingCard({
                   ? { businessDescription: description.trim() || null }
                   : {})
               })
-            );
+            ).then((next) => {
+              // Someone who chose Sell goes straight on to open their shop.
+              if (next?.nextStep === "create_shop" && !hasBusiness) onCreateShop();
+            });
           }}
         >
           <p className="marketplace-onboarding-question">{firstRun.question}</p>
@@ -233,19 +250,15 @@ export function MarketplaceOnboardingCard({
               />
             </label>
           ) : null}
-          <label className="marketplace-onboarding-consent">
-            <input
-              type="checkbox"
-              checked={accepted}
-              onChange={(event) => setAccepted(event.target.checked)}
-            />
-            I understand that shops are listed for buyers to find, that my shop's assistant works
-            only for me with the permissions I give it, and that Grogoni Shop cannot see or run my
-            shop.
-          </label>
-          <button type="submit" disabled={busy || roles.length === 0 || !accepted}>
-            Continue
-          </button>
+          <div className="marketplace-onboarding-submit">
+            <button type="submit" disabled={busy || roles.length === 0}>
+              Continue
+            </button>
+            <p className="marketplace-onboarding-consent">
+              By continuing, you agree that shops are listed for buyers to find, your shop&apos;s
+              assistant works only for you, and Grogoni Shop cannot see or run your shop.
+            </p>
+          </div>
         </form>
       ) : view.nextStep === "create_shop" ? (
         <>
@@ -254,22 +267,23 @@ export function MarketplaceOnboardingCard({
             Set up my shop
           </button>
         </>
-      ) : view.nextStep === "provision_agent" ? (
-        <>
-          <p>Your shop is ready. Now it gets its own assistant, which works only for your shop.</p>
-          <button type="button" disabled={busy} onClick={() => void run(api.provision)}>
-            Set up my shop's assistant
-          </button>
-        </>
-      ) : view.nextStep === "handover" ? (
+      ) : view.nextStep === "provision_agent" || view.nextStep === "handover" ? (
         <>
           <p>
-            Your shop's assistant takes over from here: it will learn your products, prices and
-            customers. Grogoni Shop steps back and keeps no access to your shop.
+            Your shop is ready. Its own assistant is taking over: it works only for your shop, and
+            Grogoni Shop keeps no access to it.
           </p>
-          <button type="button" disabled={busy} onClick={() => void run(api.handover)}>
-            Hand over to my shop's assistant
-          </button>
+          {error ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(view.nextStep === "provision_agent" ? api.provision : api.handover)
+              }
+            >
+              Try again
+            </button>
+          ) : null}
         </>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}

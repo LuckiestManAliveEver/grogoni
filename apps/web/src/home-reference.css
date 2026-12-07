@@ -328,9 +328,18 @@
   font-weight: 600;
   outline: 2px solid currentColor;
 }
-.marketplace-onboarding-consent {
+/* The terms sit beside Continue as plain text: tapping Continue is the agreement. */
+.marketplace-onboarding-submit {
   display: flex;
-  gap: 8px;
+  gap: 12px;
   align-items: flex-start;
-  font-size: 13px;
+}
+.marketplace-onboarding-submit button {
+  flex: none;
+  width: auto;
+}
+.marketplace-onboarding-consent {
+  font-size: 12px;
+  margin: 0;
+  opacity: 0.8;
 }

@@ -8,7 +8,7 @@ const guestSession = {
   deviceSession: { id: "guest-device" }
 };
 
-async function mockGuest(page: Page) {
+async function mockGuest(page: Page, invoices: unknown[] = []) {
   const created: Array<Record<string, unknown>> = [];
   await page.route("http://127.0.0.1:4000/**", async (route) => {
     const request = route.request();
@@ -42,6 +42,7 @@ async function mockGuest(page: Page) {
     if (path === "/account/phone") {
       return json({ user: { ...guestSession.user, phoneNumberE164: "+254712345678" } });
     }
+    if (path === "/businesses/guest-shop/invoices") return json(invoices);
     if (path === "/businesses" && request.method() === "POST") {
       created.push(request.postDataJSON() as Record<string, unknown>);
       return json({
@@ -61,15 +62,17 @@ test("a guest registers a shop from navigation, with no signup", async ({ page }
   const created = await mockGuest(page);
   await page.goto("/marketplace");
   await page.getByTestId("shop-entry-button").click();
-  await expect(page.getByRole("heading", { name: "Add your phone number" })).toBeVisible();
+  // One screen: the shop's name and the owner's phone together.
+  const heading = page.getByRole("heading", { name: "Your shop's name and your phone" });
+  await expect(heading).toBeVisible();
+  await page.getByLabel("Shop name").fill("Mama Mboga");
   await page.getByLabel("Phone number").fill("254712345678");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Set up your business" })).toBeVisible();
-  await page.getByLabel("Business name").fill("Mama Mboga");
-  await page.getByRole("button", { name: "Create business" }).click();
+  await page.getByRole("button", { name: "Open my shop" }).click();
   await expect.poll(() => created.length).toBe(1);
-  expect(created[0]).toMatchObject({ name: "Mama Mboga" });
-  await expect(page.getByRole("heading", { name: "Set up your business" })).toBeHidden();
+  expect(created[0]).toMatchObject({ name: "Mama Mboga", phoneNumber: "+254712345678" });
+  await expect(heading).toBeHidden();
+  // The new shop has no orders yet, so it is not covered by a request to add a PIN.
+  await expect(page.getByRole("region", { name: "Secure your shop" })).toHaveCount(0);
 });
 
 test("a guest registers a shop by asking the marketplace agent", async ({ page }) => {
@@ -118,8 +121,8 @@ test("a reminder ends a pending registration, so its answer creates nothing", as
   expect(created).toHaveLength(0);
 });
 
-test("a guest shop owner is asked to add a way back in", async ({ page }) => {
-  await mockGuest(page);
+test("a guest shop owner is asked to add a way back in once an order arrives", async ({ page }) => {
+  await mockGuest(page, [{ id: "invoice-1" }]);
   const pins: unknown[] = [];
   await page.route("http://127.0.0.1:4000/auth/pin/setup", async (route) => {
     pins.push(route.request().postDataJSON());
@@ -133,10 +136,9 @@ test("a guest shop owner is asked to add a way back in", async ({ page }) => {
   });
   await page.goto("/marketplace");
   await page.getByTestId("shop-entry-button").click();
+  await page.getByLabel("Shop name").fill("Mama Mboga");
   await page.getByLabel("Phone number").fill("254712345678");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.getByLabel("Business name").fill("Mama Mboga");
-  await page.getByRole("button", { name: "Create business" }).click();
+  await page.getByRole("button", { name: "Open my shop" }).click();
   const prompt = page.getByRole("region", { name: "Secure your shop" });
   await expect(prompt).toBeVisible();
   await prompt.getByLabel("Or create a 4-digit PIN").fill("4826");

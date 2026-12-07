@@ -42,7 +42,12 @@ interface UseBusinessSetupStateDeps {
   setActiveConversationId: Dispatch<SetStateAction<string | null>>;
   loadConversationThread: (conversationId: string) => Promise<void>;
   setStatusMessage: (message: string) => void;
-  initialSetupDraft: { businessName?: string; language?: SupportedLanguage } | null;
+  initialSetupDraft: {
+    businessName?: string;
+    language?: SupportedLanguage;
+    open?: boolean;
+    phoneNumber?: string;
+  } | null;
   initialCountryCode: CountryDialCode;
   registerReset: (domainKey: string, fn: () => void) => void;
 }
@@ -60,9 +65,12 @@ export function useBusinessSetupState(deps: UseBusinessSetupStateDeps) {
     const initialOwnerAuth = readStoredOwnerAuth();
     return initialOwnerAuth !== null && !initialOwnerAuth.contact.includes("@")
       ? initialOwnerAuth.contact
-      : "";
+      : (deps.initialSetupDraft?.phoneNumber ?? "");
   });
-  const [isBusinessSetupOpen, setIsBusinessSetupOpen] = useState(false);
+  // A reload during setup reopens it with what was typed (the draft is saved as it changes).
+  const [isBusinessSetupOpen, setIsBusinessSetupOpen] = useState(
+    deps.initialSetupDraft?.open === true && deps.business === null
+  );
 
   async function saveOwnerPhoneForShop(phoneNumber: string, country: CountryCode) {
     if (deps.session === null) {
@@ -130,7 +138,21 @@ export function useBusinessSetupState(deps: UseBusinessSetupStateDeps) {
     }
   }
 
-  async function createBusiness() {
+  /**
+   * A new shop's own assistant is set up and takes over straight away, rather than as two more
+   * taps on the home card. Both calls are idempotent; if either fails (say, the owner never went
+   * through marketplace onboarding), the home card offers it again.
+   */
+  async function handOverToShopAssistant() {
+    try {
+      await postJson("/v1/onboarding/provision", {});
+      await postJson("/v1/onboarding/handover", {});
+    } catch {
+      // The shop is open either way.
+    }
+  }
+
+  async function createBusiness(phone?: { phoneNumber: string; country: CountryCode }) {
     if (deps.business !== null) {
       setIsBusinessSetupOpen(false);
       deps.setStatusMessage("This account has already registered a store.");
@@ -153,8 +175,10 @@ export function useBusinessSetupState(deps: UseBusinessSetupStateDeps) {
         await registerBusiness({
           name: businessName.trim(),
           language,
-          phoneNumber: normalizeOwnerPhoneInput(shopPhoneNumber, selectedPhoneCountry.countryCode),
-          phoneCountry: selectedPhoneCountry.countryCode
+          phoneNumber:
+            phone?.phoneNumber ??
+            normalizeOwnerPhoneInput(shopPhoneNumber, selectedPhoneCountry.countryCode),
+          phoneCountry: phone?.country ?? selectedPhoneCountry.countryCode
         })
       );
     } catch (error) {
@@ -221,7 +245,10 @@ export function useBusinessSetupState(deps: UseBusinessSetupStateDeps) {
     localStorage.setItem(activeAgentStorageKey, JSON.stringify(nextAgent));
     localStorage.removeItem(setupDraftStorageKey);
     await deps.refreshSession();
-    if (isNew) await createInitialOwnerControlsMessage(nextBusiness.id);
+    if (isNew) {
+      await handOverToShopAssistant();
+      await createInitialOwnerControlsMessage(nextBusiness.id);
+    }
     deps.setView("chat");
   }
 
