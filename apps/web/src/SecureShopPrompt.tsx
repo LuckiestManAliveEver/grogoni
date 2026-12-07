@@ -8,6 +8,27 @@ import "./secure-shop-prompt.css";
 /** How often a new shop checks whether its first order has come in. */
 export const firstOrderCheckMs = 60_000;
 
+/** How long "Not now" keeps the prompt away on this device before asking once more. */
+export const secureShopSnoozeMs = 3 * 24 * 60 * 60_000;
+const snoozeKey = (businessId: string) => `grogoni.secure-shop-snoozed:${businessId}`;
+
+function isSnoozed(businessId: string, now = Date.now()): boolean {
+  try {
+    const at = Number(localStorage.getItem(snoozeKey(businessId)));
+    return Number.isFinite(at) && at > 0 && now - at < secureShopSnoozeMs;
+  } catch {
+    return false;
+  }
+}
+
+function snooze(businessId: string) {
+  try {
+    localStorage.setItem(snoozeKey(businessId), String(Date.now()));
+  } catch {
+    // Private mode without storage: "Not now" then lasts for this visit only.
+  }
+}
+
 /**
  * Whether the shop has had an order (an invoice, from its shop link or a sale). Checked until the
  * first one arrives; false while unknown, so nothing is shown on a failed check.
@@ -53,7 +74,8 @@ export function SecureShopPrompt({
   onSecured: () => void | Promise<void>;
 }) {
   const hasOrder = useHasFirstOrder(businessId);
-  const [dismissed, setDismissed] = useState(false);
+  // "Not now" is remembered on this device, so the prompt does not return on every reload.
+  const [dismissed, setDismissed] = useState(() => isSnoozed(businessId));
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -110,7 +132,10 @@ export function SecureShopPrompt({
         type="button"
         className="secondary"
         disabled={pending}
-        onClick={() => setDismissed(true)}
+        onClick={() => {
+          snooze(businessId);
+          setDismissed(true);
+        }}
       >
         Not now
       </button>
