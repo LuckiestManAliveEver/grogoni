@@ -53,13 +53,14 @@ export async function deleteJson<TResponse>(
 
 export async function getJson<TResponse>(
   path: string,
-  onBackgroundUpdate?: (value: TResponse) => void
+  onBackgroundUpdate?: (value: TResponse) => void,
+  options: { force?: boolean } = {}
 ): Promise<TResponse> {
   if (isExplicitOfflineMode()) return apiFetch<TResponse>(path);
-  return getCachedJson<TResponse>(
-    path,
-    onBackgroundUpdate === undefined ? {} : { onBackgroundUpdate }
-  );
+  return getCachedJson<TResponse>(path, {
+    ...(onBackgroundUpdate === undefined ? {} : { onBackgroundUpdate }),
+    ...(options.force === true ? { force: true } : {})
+  });
 }
 
 /**

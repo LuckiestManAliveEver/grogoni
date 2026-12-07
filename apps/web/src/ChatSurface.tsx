@@ -55,7 +55,7 @@ import { ReadAloudButton } from "./ReadAloudButton";
 import { AgentTitleRow } from "./AgentTitleRow";
 import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
-import { SellerWaitingStrip } from "./SellerWaitingStrip";
+import { SellerWaitingStrip, waitingChatCount } from "./SellerWaitingStrip";
 import { SellerToday } from "./SellerToday";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
@@ -615,9 +615,9 @@ export function ChatSurface({
                   ? "Help · Ask your agent"
                   : showBlankSessionState
                     ? "Not started yet"
-                    : `${mode === "seller" ? "Sell session" : "Buy session"} · ${
-                        isContactTyping ? "typing…" : securityLabel
-                      }`}
+                    : isContactTyping
+                      ? "typing…"
+                      : securityLabel}
               </small>
             </div>
             {ownShopSignVisible ? (
@@ -670,6 +670,8 @@ export function ChatSurface({
               invoices={invoices}
               products={products}
               waitingJobs={waitingJobs}
+              waitingChats={waitingChatCount(conversations)}
+              onOpenChats={() => onInboxOpenChange(true)}
               onOpenJobs={() => onOpenAgentJobs?.("list")}
               onOpenInvoices={() => onNavigate("invoices")}
               onOpenCatalogue={() => {

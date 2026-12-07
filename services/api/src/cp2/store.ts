@@ -16695,14 +16695,22 @@ export class Cp2Store {
       return existing;
     }
 
-    const context = this.buildDefaultSessionContext(session.account.id, conversation.id, now);
+    const base = this.buildDefaultSessionContext(session.account.id, conversation.id, now);
+    // A chat of a shop this person works in (a shop-link customer's, say) opens on the shop's side:
+    // defaulting it to the marketplace turned the owner into a buyer the moment they replied, and
+    // the app then reopened on the buyer home.
+    const shopId = conversation.activeShopId;
+    const context: StoredGrogoniSessionContext =
+      shopId !== null && this.hasActiveMembership(shopId, session.user.id)
+        ? { ...base, activeShopId: shopId, mode: "seller" }
+        : base;
     this.sessionContexts.set(key, context);
     this.recordSyncChange({
       accountId: session.account.id,
       collection: "session_context",
       entityId: context.conversationId,
       operation: "upsert",
-      shopId: null,
+      shopId: context.activeShopId,
       entity: context,
       now
     });

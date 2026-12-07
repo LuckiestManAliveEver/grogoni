@@ -1,0 +1,23 @@
+/* The shop assistant's per-chat switch, folded into one small line under the chat header. */
+.business-agent-controls {
+  font-size: 0.875rem;
+  margin: 0 0 8px;
+}
+.business-agent-controls > summary {
+  color: var(--grogoni-ink-soft);
+  cursor: pointer;
+  list-style: none;
+  padding: 4px 0;
+}
+.business-agent-controls > summary::-webkit-details-marker {
+  display: none;
+}
+.business-agent-controls-body {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+.business-agent-controls-body form {
+  display: grid;
+  gap: 6px;
+}

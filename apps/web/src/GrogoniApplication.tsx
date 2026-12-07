@@ -19,6 +19,7 @@ import {
   readAuthenticationRoutePath,
   readOwnerRoute
 } from "./routes";
+import { initialModeForPath } from "./session-restore-place";
 import {
   initializeOwnerHistory,
   navigateToOwnerRoute,
@@ -28,6 +29,7 @@ import {
 } from "./browser-navigation";
 import {
   clearOwnerNavigationSession,
+  navigationSessionForChat,
   readOwnerNavigationSession,
   scheduleOwnerNavigationSessionWrite,
   writeOwnerNavigationSession
@@ -60,6 +62,7 @@ import { usePaymentsState } from "./hooks/usePaymentsState";
 import { useSuppliersState } from "./hooks/useSuppliersState";
 import { useNotificationsState } from "./hooks/useNotificationsState";
 import { useOssAgentSelectionState } from "./hooks/useOssAgentSelectionState";
+import { useOrdersFollowShopChats } from "./hooks/useOrdersFollowShopChats";
 import { useBusinessViewRefresh, useViewRefreshRegistry } from "./hooks/useViewRefresh";
 import { surfaceForShellView } from "./cross-device-session-context";
 import { clearPersistentApiRequestCache } from "./api-request-cache";
@@ -188,8 +191,9 @@ export function OwnerApp() {
       : null;
   const initialCachedSession = readCachedAuthSession();
   const initialOwnerRoute = readOwnerRoute(window.location.pathname);
-  const initialNavigationSession = readOwnerNavigationSession(
-    initialCachedSession?.account.id ?? null
+  const initialNavigationSession = navigationSessionForChat(
+    readOwnerNavigationSession(initialCachedSession?.account.id ?? null),
+    initialOwnerRoute?.conversationId
   );
   const initialCountryCode: CountryDialCode =
     initialOwnerAuth?.countryCode ?? initialSetupDraft?.countryCode ?? "+254";
@@ -211,7 +215,14 @@ export function OwnerApp() {
         ? "agent"
         : (initialOwnerRoute?.view ?? "chat")
   );
-  const [mode, setMode] = useState<GrogoniMode>(initialOwnerRoute?.mode ?? readStoredGrogoniMode());
+  const [mode, setMode] = useState<GrogoniMode>(() =>
+    initialModeForPath(
+      window.location.pathname,
+      initialOwnerRoute?.mode ?? null,
+      readStoredGrogoniMode(),
+      initialBusiness !== null
+    )
+  );
   // Memoized so OwnerCoreContext consumers only re-render when one of these four pieces of state
   // actually changes, not on every OwnerApp render (i.e. every keystroke in any unrelated domain
   // form) - see docs/architecture/frontend-modularization-roadmap.md's OwnerApp decomposition notes.
@@ -1328,6 +1339,11 @@ export function OwnerApp() {
   }, [business?.id, session?.account.id, setupComplete, view]);
 
   useBusinessViewRefresh(business?.id ?? null, setupComplete, view, allRefreshers);
+  useOrdersFollowShopChats(
+    setupComplete ? (business?.id ?? null) : null,
+    conversationInbox,
+    loadInvoices
+  );
 
   useEffect(() => {
     if (!setupComplete || view !== "chat" || business === null) return;
@@ -1924,9 +1940,11 @@ export function OwnerApp() {
                       ? "Sign in for end-to-end encrypted messaging"
                       : isHumanDirectConversation(activeConversation, session)
                         ? "End-to-end encrypted"
-                        : mode === "seller"
-                          ? "Shop assistant"
-                          : "Marketplace assistant"
+                        : activeConversation?.conversation.kind === "storefront"
+                          ? "Customer from your shop link"
+                          : mode === "seller"
+                            ? "Shop assistant"
+                            : "Marketplace assistant"
                 }
                 replyToMessageId={replyToMessageId}
                 networkGraph={networkGraph}

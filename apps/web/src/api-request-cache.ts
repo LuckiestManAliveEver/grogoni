@@ -56,6 +56,12 @@ export async function getCachedJson<TResponse>(
 
     if (existing.inFlight !== null) {
       recordApiCache(path, "deduplicated");
+      // This caller joins a refresh someone else started; it still needs that refresh's answer,
+      // or a screen fed only through onBackgroundUpdate keeps the stale copy (say, no new order).
+      const onUpdate = options.onBackgroundUpdate;
+      if (onUpdate !== undefined) {
+        void (existing.inFlight as Promise<TResponse>).then(onUpdate, () => undefined);
+      }
       return existing.value as TResponse;
     }
 

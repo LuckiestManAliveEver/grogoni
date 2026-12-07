@@ -28,6 +28,9 @@ export interface SellerTodayProps {
   products: ProductSummary[];
   /** Jobs waiting for the owner's Allow/Refuse. */
   waitingJobs: number;
+  /** Customer chats with unread messages, opened with onOpenChats. */
+  waitingChats?: number;
+  onOpenChats?: () => void;
   onOpenJobs: () => void;
   onOpenInvoices: () => void;
   onOpenCatalogue: () => void;
@@ -51,6 +54,8 @@ export function SellerToday({
   invoices,
   products,
   waitingJobs,
+  waitingChats = 0,
+  onOpenChats,
   onOpenJobs,
   onOpenInvoices,
   onOpenCatalogue,
@@ -78,6 +83,16 @@ export function SellerToday({
           hint: copy.leo.approvalsHint,
           action: copy.leo.review,
           onClick: onOpenJobs
+        }
+      : null,
+    waitingChats > 0 && onOpenChats !== undefined
+      ? {
+          key: "chats",
+          tone: "urgent",
+          title: copy.leo.waitingChats(waitingChats),
+          hint: null,
+          action: copy.leo.openChat,
+          onClick: onOpenChats
         }
       : null,
     drafts > 0

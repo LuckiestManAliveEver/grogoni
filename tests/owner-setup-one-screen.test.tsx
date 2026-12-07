@@ -10,7 +10,11 @@ vi.mock("../apps/web/src/lib/api", async (importOriginal) => ({
 }));
 
 import { BusinessSetupPanel } from "../apps/web/src/BusinessSetupPanel";
-import { SecureShopPrompt, firstOrderCheckMs } from "../apps/web/src/SecureShopPrompt";
+import {
+  SecureShopPrompt,
+  firstOrderCheckMs,
+  secureShopSnoozeMs
+} from "../apps/web/src/SecureShopPrompt";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -76,5 +80,36 @@ describe("asking a new shop owner to add a PIN", () => {
     });
     expect(host.textContent).toContain("Keep Mwangaza Cereals safe");
     expect(host.textContent).toContain("first order");
+  });
+
+  it("remembers Not now on this device, and asks again after a few days", async () => {
+    localStorage.clear();
+    apiFetch.mockResolvedValue([{ id: "invoice-1" }]);
+    const render = async () => {
+      await act(async () => root.render(<div />));
+      await act(async () =>
+        root.render(
+          <SecureShopPrompt businessId="b2" shopName="Baraka Grains" onSecured={() => {}} />
+        )
+      );
+    };
+    await render();
+    expect(host.textContent).toContain("Keep Baraka Grains safe");
+    const notNow = [...host.querySelectorAll("button")].find((b) => b.textContent === "Not now")!;
+    await act(async () => notNow.click());
+    expect(host.textContent).toBe("");
+
+    // A reload: still snoozed.
+    await render();
+    expect(host.textContent).toBe("");
+
+    // Days later it asks once more.
+    const snoozedAt = Number(localStorage.getItem("grogoni.secure-shop-snoozed:b2"));
+    localStorage.setItem(
+      "grogoni.secure-shop-snoozed:b2",
+      String(snoozedAt - secureShopSnoozeMs - 1)
+    );
+    await render();
+    expect(host.textContent).toContain("Keep Baraka Grains safe");
   });
 });

@@ -108,6 +108,8 @@ import { executeInferenceRoute } from "../inference/executor";
 import { readClientInferencePreferences } from "../inference/preferences";
 import { createRemoteInferenceProvider } from "../inference/remote-provider";
 import { withAgentTurnPreview } from "../inference/agent-turn-preview";
+import { retryBusySend } from "../lib/send-retry";
+import { channelMessageBody } from "../channel-message-body";
 import {
   apiFetch,
   isRetryableApiRequestError,
@@ -1075,25 +1077,24 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       }
       handOff();
       try {
-        const sent = await postJson<{
-          message: ConversationMessageSummary;
-        }>(`/businesses/${business.id}/channel-messages`, {
+        const channelBody = channelMessageBody({
           conversationId: activeConversationId,
-          ...(preferredProvider === undefined ? {} : { provider: preferredProvider }),
-          ...(preferredProvider === "email" && emailSubject !== undefined
-            ? { subject: emailSubject }
-            : {}),
-          ...(preferredProvider === "email" && replyToMessageId !== null
-            ? { replyToMessageId }
-            : {}),
-          ...(preferredProvider === "email" && emailInvoiceId !== undefined
-            ? {
-                attachments: [{ resourceType: "invoice", resourceId: emailInvoiceId }]
-              }
-            : {}),
+          provider: preferredProvider,
+          emailSubject,
+          replyToMessageId,
+          emailInvoiceId,
           text: message,
-          idempotencyKey: `web-channel:${clientMessageId}`
+          clientMessageId
         });
+        // Same idempotency key on every attempt: a busy server is retried, never sent twice.
+        const sent = await retryBusySend(
+          () =>
+            postJson<{ message: ConversationMessageSummary }>(
+              `/businesses/${business.id}/channel-messages`,
+              channelBody
+            ),
+          () => setStatusMessage("Retrying…")
+        );
         setChatMessages((messages) =>
           messages.map((item) =>
             item.id === clientMessageId
