@@ -1930,9 +1930,11 @@ export function OwnerApp() {
                       ? "Sign in for end-to-end encrypted messaging"
                       : isHumanDirectConversation(activeConversation, session)
                         ? "End-to-end encrypted"
-                        : mode === "seller"
-                          ? "Shop assistant"
-                          : "Marketplace assistant"
+                        : activeConversation?.conversation.kind === "storefront"
+                          ? "Customer from your shop link"
+                          : mode === "seller"
+                            ? "Shop assistant"
+                            : "Marketplace assistant"
                 }
                 replyToMessageId={replyToMessageId}
                 networkGraph={networkGraph}

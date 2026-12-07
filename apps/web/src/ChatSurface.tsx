@@ -615,9 +615,9 @@ export function ChatSurface({
                   ? "Help · Ask your agent"
                   : showBlankSessionState
                     ? "Not started yet"
-                    : `${mode === "seller" ? "Sell session" : "Buy session"} · ${
-                        isContactTyping ? "typing…" : securityLabel
-                      }`}
+                    : isContactTyping
+                      ? "typing…"
+                      : securityLabel}
               </small>
             </div>
             {ownShopSignVisible ? (
