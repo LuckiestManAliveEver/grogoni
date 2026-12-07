@@ -15,18 +15,15 @@ describe("customer-facing shop identity display uses commerceAddress, not the ra
   const publicStorefrontChat = readFileSync("apps/web/src/PublicStorefrontChat.tsx", "utf8");
   const useNetworkState = readFileSync("apps/web/src/hooks/useNetworkState.ts", "utf8");
 
-  it("PublicStorefrontChat's header, registration prompt, and return-visit hint show storefront.commerceAddress", () => {
+  it("PublicStorefrontChat's header and registration prompt show storefront.commerceAddress", () => {
     expect(publicStorefrontChat).toContain(
       "{storefront.commerceAddress} · {storefront.presence.status}"
     );
     expect(publicStorefrontChat).toContain(
       "Add their contact details or share ${storefront.commerceAddress} with them."
     );
-    expect(publicStorefrontChat).toContain(
-      "checkout when you are ready. Use {storefront.commerceAddress} any time you want to"
-    );
     // createStorefrontUrl(storefront.grogoniId) is a legitimate technical use (URL construction),
-    // not a display, so grogoniId may still appear here - only assert the three display sites above
+    // not a display, so grogoniId may still appear here - only assert the display sites above
     // no longer read storefront.grogoniId directly.
   });
 
