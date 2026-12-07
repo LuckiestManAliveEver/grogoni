@@ -152,6 +152,7 @@ const en = {
     blocked: "Could not finish",
     earlier: "Earlier work",
     teamTitle: "Recent team work",
+    teamTask: "Shop task",
     teamUnavailable: "Team work could not load.",
     teamCounts: (done: number, blocked: number) =>
       `${done} completed · ${blocked} could not finish (up to 50 recent jobs per person)`,
@@ -430,6 +431,7 @@ const sw: typeof en = {
     blocked: "Haikukamilika",
     earlier: "Kazi za awali",
     teamTitle: "Kazi za timu za hivi karibuni",
+    teamTask: "Kazi ya duka",
     teamUnavailable: "Kazi za timu hazikuweza kupakia.",
     teamCounts: (done: number, blocked: number) =>
       `${done} zimekamilika · ${blocked} hazikukamilika (hadi kazi 50 za hivi karibuni kwa kila mtu)`,

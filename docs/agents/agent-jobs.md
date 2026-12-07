@@ -88,11 +88,15 @@ failure to build a receipt never fails the tool; the job simply has no receipt.
   enforces them. Payments, messages to people and deletions still always ask.
 
 - `useWaitingJobs` polls the waiting count every 30 seconds for the Kazi badge and Leo.
+- Owners and managers can see aggregate recent team work and up to 20 completed or blocked
+  activity rows. Those rows contain only the tool's shop label, status and time; they do not expose
+  another member's request, reply, conversation, identity or approval token. The server checks the
+  role before returning the summary. Waiting approvals remain visible only to their own requester.
 
 ## Not implemented
 
-- Jobs from other users' sessions (a manager seeing a cashier's helper). The list follows the
-  existing per-user session rule.
+- Full job details and actions from other users' sessions. The team summary is read-only and
+  deliberately excludes private conversation details and approval tokens.
 - Undo for deletes, payments, invoices, messages and supplier tools. They need restore or reversal
   operations in their domains first.
 - Live push of job changes; Kazi polls.

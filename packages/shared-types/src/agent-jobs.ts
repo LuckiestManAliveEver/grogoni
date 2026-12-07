@@ -106,6 +106,19 @@ export interface AgentJobsView {
   jobs: AgentJobSummary[];
 }
 
+/** A privacy-preserving team activity row: no requester, chat, arguments or approval token. */
+export interface TeamAgentWorkItem {
+  label: { en: string; sw: string } | null;
+  state: "done" | "blocked";
+  occurredAt: string;
+}
+
+export interface TeamAgentWorkSummary {
+  done: number;
+  blocked: number;
+  recent: TeamAgentWorkItem[];
+}
+
 export const agentJobListLimit = 50;
 
 /**

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AgentJobSummary, PublicDaemonTask, RuntimeToolName } from "@grogoni/shared-types";
+import type {
+  AgentJobSummary,
+  PublicDaemonTask,
+  RuntimeToolName,
+  TeamAgentWorkSummary
+} from "@grogoni/shared-types";
 
 import {
   agentJobTitle,
@@ -336,13 +341,13 @@ function TeamWorkSummary({
   language: MerchantLanguage;
 }) {
   const copy = merchantCopy(language);
-  const [team, setTeam] = useState<{ done: number; blocked: number } | null>(null);
+  const [team, setTeam] = useState<TeamAgentWorkSummary | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true;
     async function refresh() {
       try {
-        const result = await fetchFreshJson<{ team: { done: number; blocked: number } }>(
+        const result = await fetchFreshJson<{ team: TeamAgentWorkSummary }>(
           `/businesses/${encodeURIComponent(businessId)}/runtime/jobs?scope=team`
         );
         if (alive && result.team) {
@@ -366,7 +371,20 @@ function TeamWorkSummary({
       {failed ? (
         <p role="status">{copy.kazi.teamUnavailable}</p>
       ) : team ? (
-        <p>{copy.kazi.teamCounts(team.done, team.blocked)}</p>
+        <>
+          <p>{copy.kazi.teamCounts(team.done, team.blocked)}</p>
+          {team.recent?.length ? (
+            <ul>
+              {team.recent.map((item, index) => (
+                <li key={`${item.occurredAt}-${index}`}>
+                  {item.label?.[language] ?? copy.kazi.teamTask} ·{" "}
+                  {item.state === "done" ? copy.receipt.done : copy.kazi.blocked} ·{" "}
+                  {new Date(item.occurredAt).toLocaleString()}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
       ) : (
         <p>{copy.kazi.loading}</p>
       )}
