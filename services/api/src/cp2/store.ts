@@ -2016,6 +2016,28 @@ export class Cp2Store {
       return member && participant ? { ...conversation, accountId: input.accountId } : conversation;
     };
     this.agentRuntimeDomain = new AgentRuntimeDomain({
+      notifyJobChange: (businessId, actorId, now) => {
+        const accountIds = new Set(
+          this.membershipsForBusiness(businessId)
+            .filter(
+              (member) =>
+                member.userId === actorId || member.role === "owner" || member.role === "manager"
+            )
+            .map((member) => this.users.get(member.userId)?.accountId)
+            .filter((id): id is string => id !== undefined)
+        );
+        for (const accountId of accountIds) {
+          this.recordSyncChange({
+            accountId,
+            collection: "runtime_jobs",
+            entityId: businessId,
+            operation: "upsert",
+            shopId: businessId,
+            entity: { businessId },
+            now
+          });
+        }
+      },
       channelToolGrants: (businessId, ref, tool) =>
         this.validateLinkedToolDelegation(businessId, ref, tool),
       deliverChannelDelegationResult: (resolution) =>

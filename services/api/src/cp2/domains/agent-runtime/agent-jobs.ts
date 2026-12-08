@@ -11,6 +11,11 @@ import { runtimeToolRegistry } from "@grogoni/tool-core";
 import { Cp2Error } from "../../cp2-error.js";
 import { applyRuntimeActionUndo } from "./runtime-action-receipts.js";
 import type { AgentRuntimeDomainDeps } from "./store.js";
+import {
+  rejectRuntimeApproval,
+  type RuntimeApprovalRejection
+} from "./runtime-approval-rejection.js";
+import type { PendingRuntimeAction } from "./shared.js";
 
 /**
  * Agent jobs (docs/agents/agent-jobs.md): the projection of runtime turns that the merchant's Kazi
@@ -20,6 +25,47 @@ import type { AgentRuntimeDomainDeps } from "./store.js";
 
 /** How long a runtime confirmation can be answered (createRuntimeTurn stores this expiry). */
 export const runtimeApprovalLifetimeMs = 15 * 60 * 1000;
+
+/** Send an invalidation only when a turn can appear in the job list. */
+export function notifyJobTurn(
+  deps: AgentRuntimeDomainDeps,
+  turn: RuntimeTurnSummary,
+  actorId: string,
+  now: Date
+): void {
+  const definition = runtimeToolRegistry[turn.plan.toolName];
+  if (
+    agentJobStateForTurn({
+      status: turn.status,
+      toolName: turn.plan.toolName,
+      readOnly: definition?.readOnly ?? false,
+      executedAt: turn.plan.executedAt
+    }) !== null
+  )
+    deps.notifyJobChange?.(turn.businessId, actorId, now);
+}
+
+export function notifyJobRejection(
+  deps: AgentRuntimeDomainDeps,
+  sessions: Map<string, RuntimeSessionSummary>,
+  input: { businessId: string; runtimeSessionId: string; now?: Date }
+): void {
+  const actorId = sessions.get(input.runtimeSessionId)?.userId;
+  if (actorId) deps.notifyJobChange?.(input.businessId, actorId, input.now ?? new Date());
+}
+
+export async function rejectJobApproval(
+  deps: AgentRuntimeDomainDeps,
+  sessions: Map<string, RuntimeSessionSummary>,
+  pending: Map<string, PendingRuntimeAction>,
+  turns: Map<string, RuntimeTurnSummary>,
+  input: RuntimeApprovalRejection
+) {
+  const result = await rejectRuntimeApproval(deps, sessions, pending, input, turns.values());
+  markRuntimeApprovalResolved(turns, input.confirmationToken, input.now ?? new Date());
+  notifyJobRejection(deps, sessions, input);
+  return result;
+}
 
 /** Marks the turn that asked for this confirmation as answered, so it leaves "waiting". */
 export function markRuntimeApprovalResolved(
@@ -185,13 +231,16 @@ export function undoAgentJob(
   input: AgentJobsInput & { turnId: string }
 ): AgentJobSummary {
   const now = input.now ?? new Date();
-  return undoAgentJobTurn(deps, turns, sessions, {
+  const job = undoAgentJobTurn(deps, turns, sessions, {
     sessionId: input.sessionId,
     businessId: input.businessId,
     userId: authorizedUserId(deps, input, now),
     turnId: input.turnId,
     now
   });
+  const actorId = sessions.get(job.runtimeSessionId)?.userId;
+  if (actorId) deps.notifyJobChange?.(input.businessId, actorId, now);
+  return job;
 }
 
 /**

@@ -24,7 +24,8 @@ describe("account sync collection compatibility", () => {
       "conversations",
       "conversation_messages",
       "conversation_participants",
-      "conversation_typing"
+      "conversation_typing",
+      "runtime_jobs"
     ]);
   });
 
@@ -40,7 +41,7 @@ describe("account sync collection compatibility", () => {
     const sql = await readFile(migrationPath, "utf8");
     const constraintSql = sql.slice(sql.lastIndexOf("add constraint"));
 
-    for (const collection of ACCOUNT_SYNC_COLLECTIONS) {
+    for (const collection of ACCOUNT_SYNC_COLLECTIONS.filter((name) => name !== "runtime_jobs")) {
       expect(constraintSql).toContain(`'${collection}'`);
     }
   });
@@ -49,11 +50,19 @@ describe("account sync collection compatibility", () => {
     const sql = await readFile(repairMigrationPath, "utf8");
     const constraintSql = sql.slice(sql.lastIndexOf("add constraint"));
 
-    for (const collection of ACCOUNT_SYNC_COLLECTIONS) {
+    for (const collection of ACCOUNT_SYNC_COLLECTIONS.filter((name) => name !== "runtime_jobs")) {
       expect(constraintSql).toContain(`'${collection}'`);
     }
     expect(sql).toContain("drop constraint if exists account_sync_changes_collection_check");
     expect(sql).toContain("refusing to repair account_sync_changes_collection_check");
+  });
+
+  it("adds runtime hints to the current constraint", async () => {
+    const sql = await readFile(
+      resolve(process.cwd(), "infra/db/migrations/152_runtime_job_sync.sql"),
+      "utf8"
+    );
+    for (const collection of ACCOUNT_SYNC_COLLECTIONS) expect(sql).toContain(`'${collection}'`);
   });
 
   it("persists authentication state before the non-critical sync journal", async () => {

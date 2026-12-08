@@ -65,7 +65,7 @@ export async function messageEventStream(
             }
             const result = await transaction((db) =>
               db.query(
-                `select sequence::text, collection, entity_id, entity->>'conversationId' as conversation_id from account_sync_changes where account_id = $1 and sequence > $2::bigint order by sequence limit 100`,
+                `select sequence::text, collection, entity_id, shop_id, entity->>'conversationId' as conversation_id from account_sync_changes where account_id = $1 and sequence > $2::bigint order by sequence limit 100`,
                 [accountId, cursor]
               )
             );
@@ -84,7 +84,16 @@ export async function messageEventStream(
                   )
                 )
               ];
-              emit("changed", { accountId, conversationIds: ids });
+              const runtimeShopIds = [
+                ...new Set(
+                  result.rows.flatMap((row) =>
+                    row.collection === "runtime_jobs" && typeof row.shop_id === "string"
+                      ? [row.shop_id]
+                      : []
+                  )
+                )
+              ];
+              emit("changed", { accountId, conversationIds: ids, runtimeShopIds });
             }
           }
         } catch {

@@ -3,13 +3,13 @@ import { readApiBaseUrl } from "../lib/api";
 /** One cookie-authenticated, identifiers-only stream per account per tab, shared by inbox and
  * sync subscribers. It closes while hidden and reconnects with the journal cursor. */
 interface Subscriber {
-  changed: () => void;
+  changed: (hint?: { runtimeShopIds: string[] }) => void;
   health: (healthy: boolean) => void;
 }
 const channels = new Map<string, { listeners: Set<Subscriber>; stop: () => void }>();
 export function subscribeAccountHints(
   accountId: string,
-  changed: () => void,
+  changed: (hint?: { runtimeShopIds: string[] }) => void,
   health: (healthy: boolean) => void
 ): () => void {
   if (typeof EventSource === "undefined") {
@@ -65,10 +65,13 @@ export function subscribeAccountHints(
       source.addEventListener("changed", (event) => {
         try {
           const message = event as MessageEvent<string>;
-          const data = JSON.parse(message.data) as { accountId?: string };
+          const data = JSON.parse(message.data) as { accountId?: string; runtimeShopIds?: unknown };
           if (data.accountId !== accountId) return;
           cursor = message.lastEventId;
-          for (const listener of listeners) listener.changed();
+          const runtimeShopIds = Array.isArray(data.runtimeShopIds)
+            ? data.runtimeShopIds.filter((value): value is string => typeof value === "string")
+            : [];
+          for (const listener of listeners) listener.changed({ runtimeShopIds });
         } catch {
           /* Invalid hints never carry data into the inbox. */
         }
