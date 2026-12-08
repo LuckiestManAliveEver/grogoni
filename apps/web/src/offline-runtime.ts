@@ -97,6 +97,16 @@ export function currentOfflineScope(): Scope | null {
     return null;
   }
 }
+/** True when this device has chosen offline mode at all, even if the saved session no longer
+ * matches it (signed out, another account). Its saved offline build must be left alone. */
+export function hasOfflineModeSetting(): boolean {
+  try {
+    return localStorage.getItem(modeKey) !== null;
+  } catch {
+    // Offline mode cannot have been chosen without storage.
+    return false;
+  }
+}
 export function isExplicitOfflineMode(): boolean {
   return currentOfflineScope() !== null;
 }
