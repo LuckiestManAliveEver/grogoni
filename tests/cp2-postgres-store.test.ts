@@ -1502,6 +1502,8 @@ describePostgres("CP2 Postgres store", () => {
 
     try {
       await client.query("begin");
+      // Migration 032 predates runtime_jobs; isolate its historical input from newer records.
+      await client.query("delete from account_sync_changes where collection = 'runtime_jobs'");
       await client.query(
         "alter table account_sync_changes drop constraint account_sync_changes_collection_check"
       );
