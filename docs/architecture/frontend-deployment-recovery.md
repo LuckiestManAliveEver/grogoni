@@ -171,6 +171,63 @@ in explicit offline mode) and reloads once on `controllerchange` if this tab was
 by a previous worker - `sw.js` calls `self.skipWaiting()` unconditionally on install, so a new
 worker activates immediately rather than waiting for every tab to close.
 
+## Telling open tabs a new version is ready (`apps/web/src/web-update.ts`)
+
+Deployment recovery only fires when a stale tab happens to lazy-load a chunk that no longer exists.
+A tab, or an installed web app on a phone, that stays open for days otherwise keeps running the old
+build indefinitely, because nothing asks it to reload. Vercel serves `index.html` and
+`build-meta.json` with `public, max-age=0, must-revalidate` and the service worker fetches
+navigations from the network, so one reload is always enough; the missing piece was telling the
+person.
+
+`WebUpdateNotice` (mounted in `apps/web/src/main.tsx`) compares the compiled-in `__GIT_COMMIT_SHA__`
+with `/build-meta.json` (fetched with `cache: "no-store"`, which the service worker does not
+answer):
+
+- **When it checks:** on load, when the window regains focus, when the tab becomes visible, when the
+  device comes back online, and every 10 minutes (`updateCheckIntervalMs`) while visible. A hidden
+  tab, an offline device and a device in offline mode never fetch.
+- **What a check returns** (`checkForWebUpdate`): `update` when both ids are 40-character commit
+  shas that differ, `current` when the deployed build is this tab's own (an earlier offer is then
+  withdrawn, e.g. after a rollback), and `unknown` for anything else (offline, failed or malformed
+  check), which leaves the screen as it is. "Different", not "newer": after a rollback the deployed
+  build is the one to run. Local and test builds never prompt. Vercel preview builds carry real
+  shas, so a preview tab is offered the next push to the same preview URL.
+- **Where it is off:** the Android app (it serves its own signed build; `AndroidUpdateNotice` offers
+  Android updates), development, and offline mode. Offline mode deliberately answers navigations
+  with its saved build (`sw.js` `offlineShellResponse`), so a Refresh there could not change the
+  build and the offer would never go away. "Offline mode" means the device has the setting at all
+  (`hasOfflineModeSetting`), even when the saved session no longer matches it, so Refresh never
+  switches off the offline shell of a signed-out offline setup. This is deliberately wider than
+  `isExplicitOfflineMode` (setting present and matching the signed-in account), which
+  `service-worker.ts` uses to decide whether a new service worker may reload the page.
+- **What it shows:** "An updated version of Grogoni is ready." with **Refresh** and **Later**, at
+  the top of the screen (up to 760px wide, just under the top bar, so the menu button stays
+  reachable), so it never stacks on the Android update offer or covers the composer, and below modal
+  dialogs (z-index 35). It is hidden during a voice call (`onReloadHoldChange`) so it never covers
+  the call controls, and while the device is offline or in offline mode (`offline`, `online` and
+  `offlineModeEvent`), where Refresh could not load the deployed build; it returns when that ends.
+  Offline mode turned on in another tab reaches this one through the `storage` event. It steps aside
+  over sign-in, passkey and trusted-device approval steps and while a header menu
+  (`.shop-sign-choices`, an open `.customer-care-menu`) is open, and so does its screen-reader
+  announcer. **Later** hides it for that build for the rest of the browser session; a different
+  deployment offers again. The text is announced through a live region that is mounted from the
+  start and holds no buttons.
+- **What Refresh does** (`applyWebUpdate`): offline, in offline mode, or when `build-meta.json` does
+  not answer (a dead link that `navigator.onLine` still calls online) it refuses (`"unavailable"`):
+  offline or in offline mode the notice hides until that ends; behind a dead link Refresh is offered
+  again. Otherwise it clears a leftover offline-shell marker (else the service worker would answer
+  the reload with the saved old build even online), then reloads through `reloadWhenSafe`, skipping
+  the reload if the device went offline or into offline mode while a call held it. If the page is
+  still there 15 seconds later, the reload did not happen, and Refresh and Later are offered again.
+
+`reloadWhenSafe` (`apps/web/src/reload-guard.ts`) runs the `registerPreReloadFlush` hooks at the
+moment it reloads, for every reload it makes. When two reloads queue behind a call (Refresh, then a
+new service worker taking over), the last one replaces the first, and drafts are saved either way.
+`frontend.update_applied` is logged as the reload happens, not when Refresh is tapped. This notice
+never reloads on its own: the person chooses when. (A changed `sw.js` still reloads open tabs by
+itself, through the `controllerchange` path described above.)
+
 ## Settings bundle-size audit (why it stays code-split)
 
 Requirement: inspect Account and Agent Settings' bundle size and inline it into the main bundle
@@ -211,6 +268,23 @@ The fix here is making that split safe to hit mid-session, not removing it.
   request, end to end against a running dev server: a stale `AgentProfileSurface` chunk (and,
   separately, its nested `AgentModelPanel`/`IdentitySecurityPanel` chunks) reloads exactly once and
   reopens Settings automatically, with the per-module recovery flag cleared afterward.
+
+- `tests/web-update.test.ts` - which build ids offer an update; offline, offline mode, failed, empty
+  and malformed checks are `unknown` and never fetch where they should not; a rollback to this tab's
+  build is `current`; Refresh refuses offline and in offline mode, clears a leftover offline shell
+  otherwise, still reloads if that fails, waits for a voice call and saves drafts and logs only at
+  the reload; two queued reloads save drafts whichever wins.
+- `tests/web-update-gate.test.tsx` - the real gates the other tests inject: off in development and
+  in the Android app (`grogoni-native-channel`), on in a production web build; what counts as
+  offline mode (`hasOfflineModeSetting`, including another account's setting and blocked storage);
+  the notice with no props checks nothing outside production.
+- `tests/web-update-notice.test.tsx` - the notice appears for a different build and not otherwise; a
+  rollback withdraws it and a failed check keeps it; it never checks in offline mode or where
+  updates do not apply; it finds a deployment that lands while open (interval, tab return,
+  reconnect) and skips interval checks while hidden; it hides during a voice call, offline and in
+  offline mode and returns after; a refused or stalled Refresh is offered again; Refresh applies
+  once however often tapped; Later hides only the current build; the live region is mounted empty
+  first and holds no buttons.
 
 ## Known limitation
 

@@ -122,7 +122,7 @@ function resolveEnvironment(environment: LazyModuleRecoveryEnvironment): Resolve
     isOnline: environment.isOnline ?? defaultIsOnline,
     now: environment.now ?? (() => Date.now()),
     log: environment.log ?? defaultLog,
-    fetchBuildMeta: environment.fetchBuildMeta ?? defaultFetchBuildMeta
+    fetchBuildMeta: environment.fetchBuildMeta ?? fetchDeployedBuildMeta
   };
 }
 
@@ -134,7 +134,8 @@ function defaultLog(event: string, fields: Record<string, unknown>): void {
   console.info(JSON.stringify({ event, ...fields }));
 }
 
-async function defaultFetchBuildMeta(): Promise<BuildMeta | null> {
+/** The deployed build's identity, read past every HTTP and service-worker cache. */
+export async function fetchDeployedBuildMeta(): Promise<BuildMeta | null> {
   const response = await fetch("/build-meta.json", { cache: "no-store" });
   if (!response.ok) return null;
   const data: unknown = await response.json();
@@ -240,7 +241,8 @@ export function registerPreReloadFlush(hook: () => void): () => void {
   };
 }
 
-function runPreReloadFlushes(): void {
+/** Saves recoverable client state before any app-initiated reload (deployment recovery or update). */
+export function runPreReloadFlushes(): void {
   for (const hook of preReloadFlushHooks) {
     try {
       hook();
