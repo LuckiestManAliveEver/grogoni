@@ -125,10 +125,17 @@ export function useConversationVoice(input: {
     setState("opening");
     let module: typeof ConversationVoiceModule;
     try {
-      module = await loadLazyModuleWithRecovery(
-        "conversation-voice",
-        () => import("../messaging/conversation-voice")
-      );
+      [module] = await Promise.all([
+        loadLazyModuleWithRecovery(
+          "conversation-voice",
+          () => import("../messaging/conversation-voice")
+        ),
+        // The call screen (Mute, Finish, the Confirm tap for spoken writes) must exist before the
+        // call does. After a deployment its chunk can be stale while this one is cached: that
+        // fails the call here, and deployment recovery reloads, instead of a live microphone with
+        // only an error box where the call controls belong.
+        loadLazyModuleWithRecovery("voice-call", () => import("../VoiceCallPanel"))
+      ]);
     } catch {
       if (!loading.cancelled) {
         pending.current = null;

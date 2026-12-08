@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { AppRouter } from "./AppRouter";
 import { ConnectivityIndicator } from "./ConnectivityIndicator";
 import { AndroidUpdateNotice } from "./AndroidUpdateNotice";
+import { WebUpdateNotice } from "./WebUpdateNotice";
 import { runDeploymentRecoveryStartupChecks } from "./lazy-module-recovery";
 import { PerformancePanel } from "./PerformancePanel";
 import { recordReadiness, startPerformanceMonitoring } from "./performance";
@@ -38,6 +39,7 @@ function App() {
   return (
     <>
       <AppRouter />
+      <WebUpdateNotice />
       <AndroidUpdateNotice />
       <ConnectivityIndicator />
       <PerformancePanel />

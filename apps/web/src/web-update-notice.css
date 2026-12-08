@@ -1,0 +1,58 @@
+/* Top of the screen, so it never stacks on the Android update offer or the composer at the bottom.
+   Below modal dialogs (z-index 40 and up in styles.css). The fixed prompts and header menus that
+   open near the top sit lower than that, so the notice steps aside while one is open (below). */
+.web-update-notice {
+  position: fixed;
+  z-index: 35;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: max(0.75rem, env(safe-area-inset-right));
+  left: max(0.75rem, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: 0.625rem 0.75rem 0.625rem 1rem;
+  border: 1px solid var(--gc-117a4f);
+  border-radius: 1rem;
+  background: var(--gc-ffffff);
+  color: var(--gc-172b24);
+  box-shadow: 0 8px 32px var(--gc-000000-a20);
+}
+
+.web-update-notice p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.web-update-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.web-update-actions button {
+  min-height: 44px;
+}
+
+/* Until the centred notice clears the header's buttons (it is 34rem wide), sit just under the top
+   bar, so the menu button and header actions stay reachable. */
+@media (max-width: 760px) {
+  .web-update-notice {
+    top: calc(4.25rem + env(safe-area-inset-top));
+  }
+}
+
+/* Never over a sign-in, passkey or device-approval step, or an open header menu. The announcer is
+   hidden with it, so screen readers are not told about an offer nobody can reach. */
+body:has(.auth-onboarding) :is(.web-update-notice, .web-update-announcer),
+body:has(.passkey-step-up) :is(.web-update-notice, .web-update-announcer),
+body:has(.secure-shop-prompt) :is(.web-update-notice, .web-update-announcer),
+body:has(.trusted-device-approval-prompt) :is(.web-update-notice, .web-update-announcer),
+body:has(.identity-security-panel) :is(.web-update-notice, .web-update-announcer),
+body:has(.shop-sign-choices) :is(.web-update-notice, .web-update-announcer),
+body:has(.customer-care-menu[open]) :is(.web-update-notice, .web-update-announcer) {
+  display: none;
+}

@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LazyModuleErrorBoundary } from "../apps/web/src/LazyModuleErrorBoundary";
+import { holdReload, onReloadHoldChange, reloadWhenSafe } from "../apps/web/src/reload-guard";
 
 function BrokenProfile(): never {
   throw new Error("Invalid agent profile");
@@ -124,5 +125,129 @@ describe("lazy module error boundary", () => {
     expect(event).not.toHaveProperty("message");
     expect(event).not.toHaveProperty("stack");
     await act(async () => root.unmount());
+  });
+
+  it("during a voice call, Reload and try again waits for the call and says so", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const endCall = holdReload();
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <LazyModuleErrorBoundary moduleKey="agent-profile" label="Account and agent settings">
+            <StaleChunkProfile />
+          </LazyModuleErrorBoundary>
+        )
+      );
+
+      await act(async () =>
+        host.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+      );
+
+      expect(host.querySelector("button")).toBeNull();
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "The page will reload when your call ends."
+      );
+    } finally {
+      // Swap the queued page reload (jsdom cannot reload) for a no-op before ending the call.
+      reloadWhenSafe(() => undefined);
+      endCall();
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("says the page reloads after the call when recovery already queued one, then brings the button back if it declined", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const endCall = holdReload();
+    // Recovery queued its reload before the rejected chunk reached the boundary; it declines
+    // when the call ends (as it does offline), so the page stays.
+    reloadWhenSafe(() => false);
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <LazyModuleErrorBoundary moduleKey="agent-profile" label="Account and agent settings">
+            <StaleChunkProfile />
+          </LazyModuleErrorBoundary>
+        )
+      );
+      expect(host.querySelector("button")).toBeNull();
+      expect(host.textContent).toContain("The page will reload when your call ends.");
+
+      await act(async () => endCall());
+
+      expect(host.textContent).not.toContain("when your call ends");
+      expect(host.querySelector("button")?.textContent).toBe("Reload and try again");
+    } finally {
+      endCall();
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("never offers the button in the instant between the call ending and the queued reload", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const endCall = holdReload();
+    const buttonsSeen: number[] = [];
+    // A queued reload that goes ahead (jsdom cannot navigate, so it only records the page).
+    reloadWhenSafe(() => {
+      buttonsSeen.push(host.querySelectorAll("button").length);
+    });
+    const root = createRoot(host);
+    const unsubscribe = onReloadHoldChange(() => {
+      buttonsSeen.push(host.querySelectorAll("button").length);
+    });
+    try {
+      await act(async () =>
+        root.render(
+          <LazyModuleErrorBoundary moduleKey="agent-profile" label="Account and agent settings">
+            <StaleChunkProfile />
+          </LazyModuleErrorBoundary>
+        )
+      );
+      await act(async () => endCall());
+
+      expect(buttonsSeen.every((count) => count === 0)).toBe(true);
+      expect(host.querySelector("button")).toBeNull();
+      expect(host.textContent).toContain("The page will reload when your call ends.");
+    } finally {
+      unsubscribe();
+      endCall();
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("offers the button again if the page is still here a while after the reload went ahead", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const endCall = holdReload();
+    // Goes ahead, but the person cancels the navigation (jsdom never navigates anyway).
+    reloadWhenSafe(() => undefined);
+    const root = createRoot(host);
+    try {
+      await act(async () =>
+        root.render(
+          <LazyModuleErrorBoundary moduleKey="agent-profile" label="Account and agent settings">
+            <StaleChunkProfile />
+          </LazyModuleErrorBoundary>
+        )
+      );
+      await act(async () => endCall());
+      expect(host.querySelector("button")).toBeNull();
+
+      await act(async () => vi.advanceTimersByTime(14_000));
+      expect(host.querySelector("button")).toBeNull();
+      await act(async () => vi.advanceTimersByTime(1_000));
+
+      expect(host.textContent).not.toContain("when your call ends");
+      expect(host.querySelector("button")?.textContent).toBe("Reload and try again");
+    } finally {
+      endCall();
+      await act(async () => root.unmount());
+      vi.useRealTimers();
+    }
   });
 });
