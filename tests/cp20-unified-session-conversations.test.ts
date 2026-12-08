@@ -253,10 +253,12 @@ describe("CP20 unified account, conversation, and session foundation", () => {
       `/v1/session/context?conversationId=${storefrontConversation.conversation.id}`,
       ownerCookie
     );
+    // Its own new row (version 1), not the personal one. A chat of the owner's own shop starts on
+    // the shop's side, so replying to a customer never turns the owner into a buyer.
     expect(storefrontContext).toMatchObject({
       conversationId: storefrontConversation.conversation.id,
-      activeShopId: null,
-      mode: "marketplace",
+      activeShopId: shop.business.id,
+      mode: "seller",
       activeSurface: "conversation",
       sessionVersion: 1
     });

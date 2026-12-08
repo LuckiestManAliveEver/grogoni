@@ -3550,7 +3550,8 @@ export interface PublicStorefrontMessageSummary {
   conversationId: string;
   businessId: string;
   visitorId: string;
-  author: "customer" | "agent";
+  /** "shop" is a person at the shop (owner or staff) replying from their inbox. */
+  author: "customer" | "agent" | "shop";
   body: string;
   attachmentNames: string[];
   createdAt: string;

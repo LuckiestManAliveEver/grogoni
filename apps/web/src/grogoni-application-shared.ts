@@ -413,6 +413,10 @@ export interface SetupDraft {
   businessName: string;
   language: SupportedLanguage;
   completedStep: 1 | 2;
+  /** Setup was on screen, so a reload brings the owner back to it. */
+  open?: boolean;
+  /** The phone typed so far, so a reload does not lose it. */
+  phoneNumber?: string;
 }
 
 export interface OwnerAuthRecord {
@@ -474,8 +478,11 @@ export interface ShopPresenceSummary {
 
 export interface StorefrontChatMessage {
   id: string;
-  author: "agent" | "customer";
+  /** "shop" is a person at the shop replying from their inbox. */
+  author: "agent" | "customer" | "shop";
   body: string;
+  /** A product the answer is about, shown with an Add button. */
+  productId?: string;
 }
 
 export interface StorefrontCartItem {

@@ -23,6 +23,11 @@ const en = {
     lowStock: (count: number) =>
       count === 1 ? "1 product is running out" : `${count} products are running out`,
     confirm: "Confirm",
+    waitingChats: (count: number) =>
+      count === 1
+        ? "1 customer is waiting for a reply"
+        : `${count} customers are waiting for a reply`,
+    openChat: "Open",
     restock: "Restock",
     fullReport: "See the full report",
     waitingForYou: (count: number) =>
@@ -300,6 +305,9 @@ const sw: typeof en = {
     lowStock: (count: number) =>
       count === 1 ? "Bidhaa 1 inakaribia kuisha" : `Bidhaa ${count} zinakaribia kuisha`,
     confirm: "Thibitisha",
+    waitingChats: (count: number) =>
+      count === 1 ? "Mteja 1 anasubiri jibu" : `Wateja ${count} wanasubiri jibu`,
+    openChat: "Fungua",
     restock: "Agiza",
     fullReport: "Ona ripoti yote",
     waitingForYou: (count: number) =>

@@ -141,6 +141,7 @@ describe("merchant shell", () => {
 
   it("opens Leo on today's numbers and what waits for the owner", async () => {
     const onOpenJobs = vi.fn();
+    const onOpenChats = vi.fn();
     const onOpenInvoices = vi.fn();
     const onSell = vi.fn();
     await act(async () =>
@@ -167,6 +168,8 @@ describe("merchant shell", () => {
             ] as never
           }
           waitingJobs={1}
+          waitingChats={2}
+          onOpenChats={onOpenChats}
           onOpenJobs={onOpenJobs}
           onOpenInvoices={onOpenInvoices}
           onOpenCatalogue={vi.fn()}
@@ -180,7 +183,8 @@ describe("merchant shell", () => {
     );
     expect(host.textContent).toContain("Mama Wanjiru Duka");
     expect(host.querySelector(".seller-today-numbers dd")?.textContent).toMatch(/1,200/u);
-    expect(host.textContent).toContain("3 things are waiting for you");
+    expect(host.textContent).toContain("4 things are waiting for you");
+    expect(host.textContent).toContain("2 customers are waiting for a reply");
     expect(host.textContent).toContain("Your helper is asking you");
     expect(host.textContent).toContain("1 order is not confirmed");
     expect(host.textContent).toContain("1 product is running out");
@@ -188,6 +192,8 @@ describe("merchant shell", () => {
     expect(onOpenJobs).toHaveBeenCalled();
     await act(async () => button(/order is not confirmed/u).click());
     expect(onOpenInvoices).toHaveBeenCalled();
+    await act(async () => button(/waiting for a reply/u).click());
+    expect(onOpenChats).toHaveBeenCalled();
     await act(async () => button("Sell now").click());
     expect(onSell).toHaveBeenCalled();
   });

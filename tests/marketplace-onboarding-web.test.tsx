@@ -84,18 +84,21 @@ function fakeApi(first: MarketplaceOnboardingView): OnboardingApi & { calls: unk
 }
 
 describe("marketplace onboarding card", () => {
-  it("lets a customer join without a shop, only after accepting the terms", async () => {
+  it("lets a customer join without a shop; Continue is the agreement, stated beside it", async () => {
     const api = fakeApi(view({}));
     const { host, click } = await render(api);
     expect(host.textContent).toContain("From Grogoni Shop");
     // The first-run question's "Buy" answer (its title and hint share one button).
     await click(/^Buy/u);
     const submit = [...host.querySelectorAll("button")].find((b) => b.textContent === "Continue")!;
-    expect(submit.disabled).toBe(true);
+    // No checkbox to tick: the terms are a line of text beside Continue.
+    expect(host.querySelector("input[type=checkbox]")).toBeNull();
+    expect(host.querySelector(".marketplace-onboarding-consent")?.textContent).toContain(
+      "By continuing, you agree"
+    );
+    expect(submit.disabled).toBe(false);
     // No business question for a customer.
     expect(host.querySelector("textarea")).toBeNull();
-    await act(async () => (host.querySelector("input[type=checkbox]") as HTMLInputElement).click());
-    expect(submit.disabled).toBe(false);
     await click("Continue");
     expect(api.calls).toEqual([["update", { participantRoles: ["customer"], acceptTerms: true }]]);
     // Completed: one look at what to do next for the chosen role, then the card goes away.
@@ -105,7 +108,7 @@ describe("marketplace onboarding card", () => {
     expect(host.querySelector(".marketplace-onboarding")).toBeNull();
   });
 
-  it("sends a seller to shop setup, then provisions and hands over to the shop's own agent", async () => {
+  it("sends a seller straight to shop setup", async () => {
     const api = fakeApi(view({}));
     const onCreateShop = vi.fn();
     const { host, click } = await render(api, onCreateShop);
@@ -115,7 +118,6 @@ describe("marketplace onboarding card", () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
       setter.call(textarea, "Phone accessories");
       textarea.dispatchEvent(new Event("input", { bubbles: true }));
-      (host.querySelector("input[type=checkbox]") as HTMLInputElement).click();
     });
     await click("Continue");
     expect(api.calls[0]).toEqual([
@@ -126,15 +128,15 @@ describe("marketplace onboarding card", () => {
         businessDescription: "Phone accessories"
       }
     ]);
-    await click("Set up my shop");
+    // Continue opens setup by itself; the card's button stays as a way back to it.
     expect(onCreateShop).toHaveBeenCalledOnce();
+    expect(host.textContent).toContain("Set up my shop");
   });
 
-  it("resumes at provisioning and introduces the shop's own agent after handover", async () => {
+  it("sets up and hands over to the shop's own agent without a tap, then introduces it", async () => {
     const api = fakeApi(view({ nextStep: "provision_agent", needsShop: true }));
     const { host, click } = await render(api);
-    await click("Set up my shop's assistant");
-    await click("Hand over to my shop's assistant");
+    await act(async () => {});
     expect(api.calls).toEqual([["provision"], ["handover"]]);
     expect(host.textContent).toContain("Amani Cereals is ready.");
     await click("Meet Amani Helper");
@@ -152,5 +154,23 @@ describe("marketplace onboarding card", () => {
       load: () => Promise.reject(new Error("offline"))
     });
     expect(offline.host.innerHTML).toBe("");
+  });
+
+  it("offers to try again when setting up the assistant fails", async () => {
+    let fail = true;
+    const api = {
+      ...fakeApi(view({ nextStep: "provision_agent", needsShop: true })),
+      provision: async () => {
+        if (fail) throw new Error("Server busy");
+        return view({ nextStep: "handover" });
+      }
+    };
+    const { host, click } = await render(api);
+    await act(async () => {});
+    expect(host.textContent).toContain("Server busy");
+    fail = false;
+    await click("Try again");
+    await act(async () => {});
+    expect(host.textContent).toContain("Amani Cereals is ready.");
   });
 });

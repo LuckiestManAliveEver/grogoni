@@ -50,10 +50,12 @@ export function useInvoicesState(deps: UseInvoicesStateDeps) {
     };
   }
 
-  async function loadInvoices(businessId: string) {
+  async function loadInvoices(businessId: string, force = false) {
     try {
       setInvoices(
-        await getJson<InvoiceSummary[]>(`/businesses/${businessId}/invoices`, setInvoices)
+        await getJson<InvoiceSummary[]>(`/businesses/${businessId}/invoices`, setInvoices, {
+          force
+        })
       );
     } catch (error) {
       reportBackgroundLoadError(deps.setStatusMessage, error);
@@ -154,7 +156,12 @@ export function useInvoicesState(deps: UseInvoicesStateDeps) {
     setInvoiceForm(emptyInvoiceForm);
     setInvoicePreview(null);
   });
-  deps.registerRefresh("invoices", ["pos", "invoices", "payments", "logistics"], loadInvoices);
+  // "chat" is the owner's home: Today and the waiting strip count unconfirmed orders from this list.
+  deps.registerRefresh(
+    "invoices",
+    ["chat", "pos", "invoices", "payments", "logistics"],
+    (businessId) => loadInvoices(businessId)
+  );
 
   return {
     invoices,

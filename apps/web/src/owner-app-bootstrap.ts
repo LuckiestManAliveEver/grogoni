@@ -212,7 +212,11 @@ export function readSetupDraft(): SetupDraft | null {
             : "+254",
         businessName: parsed.businessName,
         language: parsed.language,
-        completedStep: parsed.completedStep === 2 ? 2 : 1
+        completedStep: parsed.completedStep === 2 ? 2 : 1,
+        ...(parsed.open === true ? { open: true } : {}),
+        ...(typeof parsed.phoneNumber === "string" && parsed.phoneNumber.length <= 40
+          ? { phoneNumber: parsed.phoneNumber }
+          : {})
       };
     }
   } catch {
@@ -416,7 +420,7 @@ export function productFieldDefinitionsFromDrafts(
 export function createDefaultProductFieldDrafts(): ProductFieldDraft[] {
   return [
     { ...createProductFieldDraft("Name", "text", true), id: "name" },
-    { ...createProductFieldDraft("SKU", "text", true), id: "sku" },
+    { ...createProductFieldDraft("SKU", "text", false), id: "sku" },
     { ...createProductFieldDraft("Unit", "select", true), id: "unit" },
     { ...createProductFieldDraft("Quantity", "number", true), id: "quantity" },
     { ...createProductFieldDraft("Selling Price", "number", true), id: "selling-price" }

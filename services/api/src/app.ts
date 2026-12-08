@@ -55,8 +55,10 @@ export interface BuildApiOptions {
   trustedProxy?: boolean | string[];
   maxRequestBytes?: number;
   perUserRateLimitMax?: number;
+  perUserReadRateLimitMax?: number;
   perUserRateLimitWindowMs?: number;
   perTenantRateLimitMax?: number;
+  perTenantReadRateLimitMax?: number;
   perTenantRateLimitWindowMs?: number;
   cp2?: Cp2RouteOptions;
   agentRuntimeDiagnostic?: (runInference: boolean) => Promise<RuntimeModelDiagnostic>;
@@ -112,8 +114,12 @@ export function buildApi(options: BuildApiOptions = {}) {
   };
   const authUserBudgetMs = options.perUserRateLimitWindowMs ?? 60_000;
   const authUserBudgetMax = options.perUserRateLimitMax ?? 120;
+  // Reads (GET/HEAD) have their own, larger budget: an open app polls its inbox, orders and jobs,
+  // and that background reading must never use up the budget a person's send or confirm needs.
+  const authUserReadBudgetMax = options.perUserReadRateLimitMax ?? 600;
   const authTenantBudgetMs = options.perTenantRateLimitWindowMs ?? 60_000;
   const authTenantBudgetMax = options.perTenantRateLimitMax ?? 300;
+  const authTenantReadBudgetMax = options.perTenantReadRateLimitMax ?? 1_500;
   const userBudgetHits = new Map<string, number[]>();
   const tenantBudgetHits = new Map<string, number[]>();
   const pruneBudgetHits = (store: Map<string, number[]>, cutoff: number) => {
@@ -220,6 +226,28 @@ export function buildApi(options: BuildApiOptions = {}) {
       })
   });
 
+  // Every answer to an allowed origin carries CORS headers, errors included: a 429 or 503 thrown by
+  // an earlier hook otherwise reaches the page as a bare "Failed to fetch", so the app can neither
+  // explain it nor retry it.
+  const applyCorsHeaders = (
+    request: Pick<FastifyRequest, "headers">,
+    reply: { header: (name: string, value: string) => unknown }
+  ) => {
+    const origin = request.headers.origin;
+    if (origin === undefined || !allowedCorsOrigins.has(origin)) return;
+    reply.header("access-control-allow-origin", origin);
+    reply.header("access-control-allow-credentials", "true");
+    reply.header("access-control-allow-methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    reply.header(
+      "access-control-allow-headers",
+      "content-type,x-request-id,idempotency-key,x-grogoni-device-id,x-grogoni-device-name,x-grogoni-platform,x-grogoni-client,x-grogoni-turn-id,x-grogoni-storefront-capability"
+    );
+    reply.header(
+      "access-control-expose-headers",
+      "server-timing,x-grogoni-response-budget-ms,x-grogoni-response-budget-class,retry-after"
+    );
+  };
+
   app.addHook("onRequest", async (request, reply) => {
     if (request.url.startsWith("/health") || request.url === "/metrics") return;
     if (outstandingRequests >= maxConcurrentRequests) {
@@ -254,21 +282,27 @@ export function buildApi(options: BuildApiOptions = {}) {
       const authKey = `auth:user:${getRequestIdentity(request)}`;
       enforceBudget(authKey, userBudgetHits, authUserBudgetMax, authUserBudgetMs, request);
     }
+    const isRead = request.method === "GET" || request.method === "HEAD";
     const sessionId = request.headers.cookie?.match(/(?:^|;\s*)grogoni_session=([^;]+)/)?.[1];
-    if (sessionId) {
-      const userKey = `user:${sessionId}`;
-      enforceBudget(userKey, userBudgetHits, authUserBudgetMax, authUserBudgetMs, request);
+    if (sessionId && request.method !== "OPTIONS") {
+      enforceBudget(
+        isRead ? `user-read:${sessionId}` : `user:${sessionId}`,
+        userBudgetHits,
+        isRead ? authUserReadBudgetMax : authUserBudgetMax,
+        authUserBudgetMs,
+        request
+      );
     }
     const tenantHeader = request.headers["x-grogoni-business-id"];
     const tenantId =
       typeof tenantHeader === "string" && tenantHeader.trim().length > 0
         ? tenantHeader.trim()
         : undefined;
-    if (tenantId) {
+    if (tenantId && request.method !== "OPTIONS") {
       enforceBudget(
-        `tenant:${tenantId}`,
+        isRead ? `tenant-read:${tenantId}` : `tenant:${tenantId}`,
         tenantBudgetHits,
-        authTenantBudgetMax,
+        isRead ? authTenantReadBudgetMax : authTenantBudgetMax,
         authTenantBudgetMs,
         request
       );
@@ -330,19 +364,7 @@ export function buildApi(options: BuildApiOptions = {}) {
     const origin = request.headers.origin;
     const isMutation = !["GET", "HEAD", "OPTIONS"].includes(request.method);
 
-    if (origin !== undefined && allowedCorsOrigins.has(origin)) {
-      reply.header("access-control-allow-origin", origin);
-      reply.header("access-control-allow-credentials", "true");
-      reply.header("access-control-allow-methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
-      reply.header(
-        "access-control-allow-headers",
-        "content-type,x-request-id,idempotency-key,x-grogoni-device-id,x-grogoni-device-name,x-grogoni-platform,x-grogoni-client,x-grogoni-turn-id"
-      );
-      reply.header(
-        "access-control-expose-headers",
-        "server-timing,x-grogoni-response-budget-ms,x-grogoni-response-budget-class"
-      );
-    }
+    applyCorsHeaders(request, reply);
 
     const hasRouteSpecificOriginValidation = request.url.startsWith("/auth/passkeys/");
     if (
@@ -536,6 +558,7 @@ export function buildApi(options: BuildApiOptions = {}) {
   });
 
   app.setErrorHandler((error, request, reply) => {
+    applyCorsHeaders(request, reply);
     if (error instanceof AuthenticationPersistenceUnavailable) {
       reply.removeHeader("set-cookie");
       return reply.code(503).send({

@@ -253,22 +253,6 @@ export function ConversationListPanel({
             </div>
           ) : null}
         </article>
-        {visibleConversations
-          .filter((conversation) => conversation.helpTopic === "home")
-          .map((root) => (
-            <HelpConversations
-              key={root.id}
-              root={root}
-              topics={visibleConversations.filter(
-                (topic) => topic.helpParentConversationId === root.id
-              )}
-              activeId={activeConversationId}
-              onSelect={(id) => {
-                onSelectConversation(id);
-                onInboxOpenChange(false);
-              }}
-            />
-          ))}
         {valueSortAvailable ? (
           <div className="inbox-sort" role="group" aria-label={inboxCopy.sortLabel}>
             <button
@@ -317,6 +301,8 @@ export function ConversationListPanel({
                   {valueSortAvailable && inboxCopy.intent[conversationIntent(conversation)] ? (
                     <em className={`inbox-intent ${conversationIntent(conversation)}`}>
                       {inboxCopy.intent[conversationIntent(conversation)]}
+                      {/* Keeps the label apart from the preview: "Wants to buy · add rice". */}
+                      {" · "}
                     </em>
                   ) : null}
                   {conversation.lastMessage === null
@@ -386,6 +372,23 @@ export function ConversationListPanel({
             ) : null}
           </article>
         ))}
+        {/* Help comes after the chats, so a shop's customers are not pushed below it. */}
+        {visibleConversations
+          .filter((conversation) => conversation.helpTopic === "home")
+          .map((root) => (
+            <HelpConversations
+              key={root.id}
+              root={root}
+              topics={visibleConversations.filter(
+                (topic) => topic.helpParentConversationId === root.id
+              )}
+              activeId={activeConversationId}
+              onSelect={(id) => {
+                onSelectConversation(id);
+                onInboxOpenChange(false);
+              }}
+            />
+          ))}
         {!isSessionListView && devicePhonebook.length > 0 ? (
           <div className="phonebook-chat-contacts" aria-label="Saved contacts">
             <h3>Contacts</h3>

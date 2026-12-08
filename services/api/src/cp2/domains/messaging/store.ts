@@ -6486,6 +6486,58 @@ export class MessagingDomain {
     };
   }
 
+  /**
+   * A shop-link guest who checks out has told the shop who they are. Their conversation, the
+   * participant and the platform identity take that name, so the owner's inbox shows "Amina"
+   * instead of "<shop> storefront customer". A title the owner chose is kept.
+   */
+  nameStorefrontGuest(input: {
+    platformIdentityId: string;
+    conversationId: string;
+    displayName: string;
+    now: Date;
+  }): void {
+    const displayName = normalizeOptionalBoundedText(input.displayName, 120);
+    if (displayName === null) return;
+    const updatedAt = input.now.toISOString();
+    const identity = this.platformIdentities.get(input.platformIdentityId);
+    if (identity !== undefined && identity.displayName !== displayName) {
+      this.platformIdentities.set(identity.id, { ...identity, displayName, updatedAt });
+    }
+    for (const participant of this.conversationParticipants.values()) {
+      if (
+        participant.conversationId !== input.conversationId ||
+        participant.externalIdentityId !== input.platformIdentityId ||
+        participant.displayName === displayName
+      ) {
+        continue;
+      }
+      const named = { ...participant, displayName };
+      this.conversationParticipants.set(participant.id, named);
+      this.recordConversationSyncForParticipants(
+        input.conversationId,
+        "conversation_participants",
+        named.id,
+        named,
+        input.now
+      );
+    }
+    const conversation = this.conversations.get(input.conversationId);
+    const title = conversation?.title?.trim() ?? "";
+    const placeholder =
+      title === "" || title.endsWith(" storefront customer") || title === identity?.displayName;
+    if (conversation === undefined || !placeholder || title === displayName) return;
+    const renamed = { ...conversation, title: displayName, updatedAt };
+    this.conversations.set(conversation.id, renamed);
+    this.recordConversationSyncForParticipants(
+      conversation.id,
+      "conversations",
+      conversation.id,
+      renamed,
+      input.now
+    );
+  }
+
   async createPublicStorefrontMessage(input: {
     agentId: string;
     capabilityToken: string;
@@ -6786,6 +6838,49 @@ export class MessagingDomain {
       attachmentNames: content.attachments?.map((attachment) => attachment.name) ?? [],
       createdAt: message.createdAt
     };
+  }
+
+  /**
+   * The storefront guest's own conversation, oldest first, for the shop-link page to show and to
+   * pick up replies the shop's people write from their inbox. Only the conversation the guest's
+   * capability is bound to is ever read. `after` is the createdAt of the newest message the page
+   * already has; only later messages come back.
+   */
+  listPublicStorefrontConversation(input: {
+    agentId: string;
+    capabilityToken: string;
+    after?: string | null;
+    now?: Date;
+  }): PublicStorefrontMessageSummary[] {
+    const now = input.now ?? new Date();
+    const business = requirePublicStorefrontBusiness(
+      this.deps.businesses,
+      this.deps.quarantinedBusinessIds,
+      input.agentId
+    );
+    const principal = this.requireCustomerCapability(input.capabilityToken, business.id, now);
+    const identity = this.platformIdentities.get(principal.platformIdentityId);
+    if (identity === undefined) {
+      throw new Cp2Error(401, "customer_capability_invalid", "Customer session is invalid.");
+    }
+    const after = input.after ? Date.parse(input.after) : Number.NaN;
+    return [...this.conversationMessages.values()]
+      .filter(
+        (message) =>
+          message.conversationId === principal.conversationId &&
+          message.content.type === "text" &&
+          message.content.text.trim().length > 0 &&
+          (Number.isNaN(after) || Date.parse(message.createdAt) > after)
+      )
+      .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
+      .slice(-200)
+      .map((message) => {
+        const view = this.publicMessageView(message, business.id, identity.externalUserId);
+        // The guest's own messages carry their platform identity; anything else a person wrote in
+        // this conversation came from the shop (the owner or staff replying from their inbox).
+        if (message.author === "agent") return view;
+        return { ...view, author: message.authorId === identity.id ? "customer" : "shop" };
+      });
   }
 
   listPublicStorefrontMessages(input: {

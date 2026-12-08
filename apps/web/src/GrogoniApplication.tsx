@@ -19,6 +19,7 @@ import {
   readAuthenticationRoutePath,
   readOwnerRoute
 } from "./routes";
+import { initialModeForPath } from "./session-restore-place";
 import {
   initializeOwnerHistory,
   navigateToOwnerRoute,
@@ -28,6 +29,7 @@ import {
 } from "./browser-navigation";
 import {
   clearOwnerNavigationSession,
+  navigationSessionForChat,
   readOwnerNavigationSession,
   scheduleOwnerNavigationSessionWrite,
   writeOwnerNavigationSession
@@ -60,6 +62,7 @@ import { usePaymentsState } from "./hooks/usePaymentsState";
 import { useSuppliersState } from "./hooks/useSuppliersState";
 import { useNotificationsState } from "./hooks/useNotificationsState";
 import { useOssAgentSelectionState } from "./hooks/useOssAgentSelectionState";
+import { useOrdersFollowShopChats } from "./hooks/useOrdersFollowShopChats";
 import { useBusinessViewRefresh, useViewRefreshRegistry } from "./hooks/useViewRefresh";
 import { surfaceForShellView } from "./cross-device-session-context";
 import { clearPersistentApiRequestCache } from "./api-request-cache";
@@ -188,8 +191,9 @@ export function OwnerApp() {
       : null;
   const initialCachedSession = readCachedAuthSession();
   const initialOwnerRoute = readOwnerRoute(window.location.pathname);
-  const initialNavigationSession = readOwnerNavigationSession(
-    initialCachedSession?.account.id ?? null
+  const initialNavigationSession = navigationSessionForChat(
+    readOwnerNavigationSession(initialCachedSession?.account.id ?? null),
+    initialOwnerRoute?.conversationId
   );
   const initialCountryCode: CountryDialCode =
     initialOwnerAuth?.countryCode ?? initialSetupDraft?.countryCode ?? "+254";
@@ -211,7 +215,14 @@ export function OwnerApp() {
         ? "agent"
         : (initialOwnerRoute?.view ?? "chat")
   );
-  const [mode, setMode] = useState<GrogoniMode>(initialOwnerRoute?.mode ?? readStoredGrogoniMode());
+  const [mode, setMode] = useState<GrogoniMode>(() =>
+    initialModeForPath(
+      window.location.pathname,
+      initialOwnerRoute?.mode ?? null,
+      readStoredGrogoniMode(),
+      initialBusiness !== null
+    )
+  );
   // Memoized so OwnerCoreContext consumers only re-render when one of these four pieces of state
   // actually changes, not on every OwnerApp render (i.e. every keystroke in any unrelated domain
   // form) - see docs/architecture/frontend-modularization-roadmap.md's OwnerApp decomposition notes.
@@ -845,7 +856,6 @@ export function OwnerApp() {
     setShopPhoneNumber,
     isBusinessSetupOpen,
     setIsBusinessSetupOpen,
-    saveOwnerPhoneForShop,
     createBusiness,
     registerShopFromChat
   } = useBusinessSetupState({
@@ -1181,7 +1191,9 @@ export function OwnerApp() {
       countryCode: shopPhoneCountryCode,
       businessName,
       language,
-      completedStep: businessSetupStep === "phone" ? 1 : 2
+      completedStep: businessSetupStep === "phone" ? 1 : 2,
+      ...(isBusinessSetupOpen ? { open: true } : {}),
+      ...(shopPhoneNumber.trim() ? { phoneNumber: shopPhoneNumber } : {})
     };
     localStorage.setItem(setupDraftStorageKey, JSON.stringify(draft));
   }, [
@@ -1190,7 +1202,8 @@ export function OwnerApp() {
     businessSetupStep,
     isBusinessSetupOpen,
     language,
-    shopPhoneCountryCode
+    shopPhoneCountryCode,
+    shopPhoneNumber
   ]);
 
   useEffect(() => {
@@ -1326,6 +1339,11 @@ export function OwnerApp() {
   }, [business?.id, session?.account.id, setupComplete, view]);
 
   useBusinessViewRefresh(business?.id ?? null, setupComplete, view, allRefreshers);
+  useOrdersFollowShopChats(
+    setupComplete ? (business?.id ?? null) : null,
+    conversationInbox,
+    loadInvoices
+  );
 
   useEffect(() => {
     if (!setupComplete || view !== "chat" || business === null) return;
@@ -1823,7 +1841,11 @@ export function OwnerApp() {
           business?.role === "owner" &&
           session !== null &&
           session.account.identityLevel === "device" ? (
-            <SecureShopPrompt shopName={business.name} onSecured={refreshSession} />
+            <SecureShopPrompt
+              businessId={business.id}
+              shopName={business.name}
+              onSecured={refreshSession}
+            />
           ) : null}
           {!isAuthScreen && session?.account.primaryAuthChannel === "phone" ? (
             <TrustedDeviceApproval key={session.account.id} mode="prompt" />
@@ -1864,30 +1886,25 @@ export function OwnerApp() {
             </Suspense>
           ) : isBusinessSetupOpen && business === null ? (
             <BusinessSetupPanel
-              step={businessSetupStep}
               businessName={businessName}
               language={language}
               phoneCountryCode={shopPhoneCountryCode}
-              phoneNumber={shopPhoneNumber}
+              phoneNumber={shopPhoneNumber || (session?.user.phoneNumberE164 ?? "")}
               statusMessage={statusMessage}
               isPending={isPending("business-create") || isPending("owner-phone-save")}
               onBusinessNameChange={setBusinessName}
               onLanguageChange={setLanguage}
               onPhoneCountryCodeChange={setShopPhoneCountryCode}
               onPhoneNumberChange={setShopPhoneNumber}
-              onContinuePhone={(phoneNumber, country) =>
-                void runAction("owner-phone-save", () =>
-                  saveOwnerPhoneForShop(phoneNumber, country)
-                )
-              }
-              onEditPhone={() => setBusinessSetupStep("phone")}
               onCancel={() => {
                 setIsBusinessSetupOpen(false);
                 setStatusMessage(
                   "Business setup cancelled. You can keep browsing the marketplace."
                 );
               }}
-              onCreateBusiness={() => void runAction("business-create", createBusiness)}
+              onCreateBusiness={(phone) =>
+                void runAction("business-create", () => createBusiness(phone))
+              }
             />
           ) : (
             <main className="chat-workspace-shell">
@@ -1923,9 +1940,11 @@ export function OwnerApp() {
                       ? "Sign in for end-to-end encrypted messaging"
                       : isHumanDirectConversation(activeConversation, session)
                         ? "End-to-end encrypted"
-                        : mode === "seller"
-                          ? "Shop assistant"
-                          : "Marketplace assistant"
+                        : activeConversation?.conversation.kind === "storefront"
+                          ? "Customer from your shop link"
+                          : mode === "seller"
+                            ? "Shop assistant"
+                            : "Marketplace assistant"
                 }
                 replyToMessageId={replyToMessageId}
                 networkGraph={networkGraph}

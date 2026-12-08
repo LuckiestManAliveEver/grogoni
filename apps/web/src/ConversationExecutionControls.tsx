@@ -4,6 +4,7 @@ import { apiCloudFetch } from "./lib/api";
 import { daemonTaskUpdatedEvent } from "./daemon-chat";
 import { daemonLaneWakeEvent } from "./hooks/useDaemonLane";
 import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
+import "./conversation-execution-controls.css";
 
 const executionStatusText: Readonly<Record<ConversationExecutionSummary["status"], string>> = {
   queued: "waiting to start",
@@ -86,7 +87,9 @@ export function BusinessAgentControls({
         body: { agentEnabled: !agentEnabled }
       });
       setAgentEnabled(!agentEnabled);
-      setStatus(agentEnabled ? "Business agent disabled." : "Business agent enabled.");
+      setStatus(
+        agentEnabled ? "The assistant stopped answering here." : "The assistant answers here again."
+      );
       window.dispatchEvent(new Event(daemonTaskUpdatedEvent));
       window.dispatchEvent(new Event("grogoni:conversation-updated"));
     } catch (e) {
@@ -97,7 +100,7 @@ export function BusinessAgentControls({
   }
   async function ask() {
     setBusy(true);
-    setStatus("Business agent is working…");
+    setStatus("The assistant is working…");
     try {
       await apiCloudFetch("/v1/messages", {
         method: "POST",
@@ -109,7 +112,7 @@ export function BusinessAgentControls({
         }
       });
       setQuestion("");
-      setStatus("Business agent replied.");
+      setStatus("The assistant replied.");
       window.dispatchEvent(new Event(daemonTaskUpdatedEvent));
       window.dispatchEvent(new Event("grogoni:conversation-updated"));
     } catch (e) {
@@ -118,33 +121,43 @@ export function BusinessAgentControls({
       setBusy(false);
     }
   }
+  // Folded away: a customer's chat leads with the conversation, not agent plumbing. The owner opens
+  // it to stop or start the shop's assistant answering here, or to ask it something.
   return (
-    <div className="business-agent-controls">
-      <button type="button" onClick={() => void configure()} disabled={busy}>
-        {agentEnabled ? "Disable business agent" : "Enable business agent"}
-      </button>
-      {agentEnabled ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void ask();
-          }}
+    <details className="business-agent-controls">
+      <summary>Assistant: {agentEnabled ? "on" : "off"}</summary>
+      <div className="business-agent-controls-body">
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => void configure()}
+          disabled={busy}
         >
-          <label>
-            Ask business agent
-            <input
-              required
-              value={question}
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-          </label>
-          <button type="submit" disabled={busy || !question.trim()}>
-            Ask agent
-          </button>
-        </form>
-      ) : null}
-      {status ? <small role="status">{status}</small> : null}
-    </div>
+          {agentEnabled ? "Stop the assistant answering here" : "Let the assistant answer here"}
+        </button>
+        {agentEnabled ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void ask();
+            }}
+          >
+            <label>
+              Ask the assistant
+              <input
+                required
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+              />
+            </label>
+            <button type="submit" className="secondary" disabled={busy || !question.trim()}>
+              Ask
+            </button>
+          </form>
+        ) : null}
+        {status ? <small role="status">{status}</small> : null}
+      </div>
+    </details>
   );
 }
 

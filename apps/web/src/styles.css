@@ -4603,6 +4603,51 @@ details.nested-form-section summary {
   width: auto;
 }
 
+/* The shop link's welcome chips and the Add button on a "Do you have…" answer. */
+.storefront-quick-questions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.storefront-quick-questions button {
+  border-radius: 999px;
+  min-height: 40px;
+  width: auto;
+}
+
+.public-message-list .message .storefront-answer-add {
+  justify-self: start;
+  min-height: 40px;
+  width: auto;
+}
+
+.storefront-checkout-lines {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.storefront-checkout-lines li,
+.storefront-order-total {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.storefront-order-total {
+  border-top: 1px solid var(--gc-344636);
+  padding-top: 8px;
+}
+
+/* A person at the shop replying from their inbox, told apart from the automatic assistant. */
+.public-message-list .message.storefront-shop-reply {
+  border: 1px solid var(--grogoni-accent);
+}
+
 .public-message-list {
   align-content: start;
   display: grid;

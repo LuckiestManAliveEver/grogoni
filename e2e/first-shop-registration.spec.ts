@@ -74,18 +74,15 @@ test("a signed-in account registers its first shop without OTP", async ({ page }
   await page.goto("/marketplace");
   await page.getByTestId("shop-entry-button").click();
 
-  await expect(page.getByRole("heading", { name: "Set up your business" })).toBeVisible();
-  await expect(
-    page.getByText(
-      "Create your shop once using your signed-in account. You can update these details later.",
-      { exact: true }
-    )
-  ).toBeVisible();
+  const heading = page.getByRole("heading", { name: "Your shop's name and your phone" });
+  await expect(heading).toBeVisible();
   await expect(page.locator('input[autocomplete="one-time-code"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Send (SMS|email) code/ })).toHaveCount(0);
+  // The phone this account already saved is filled in.
+  await expect(page.getByLabel("Phone number")).toHaveValue(/712\s?345\s?678/u);
 
-  await page.getByLabel("Business name").fill("No OTP Shop");
-  await page.getByRole("button", { name: "Create business" }).click();
+  await page.getByLabel("Shop name").fill("No OTP Shop");
+  await page.getByRole("button", { name: "Open my shop" }).click();
 
   await expect
     .poll(() => createBusinessBody)
@@ -95,13 +92,13 @@ test("a signed-in account registers its first shop without OTP", async ({ page }
       phoneNumber: "+254712345678",
       phoneCountry: "KE"
     });
-  await expect(page.getByRole("heading", { name: "Set up your business" })).toBeHidden();
+  await expect(heading).toBeHidden();
 });
 
-// Mouse clicks and touch taps reach Continue differently. Both used to be at risk of losing the
-// first press: the phone field's blur check inserted a line above Continue and moved it mid-press.
+// Mouse clicks and touch taps reach the button differently. Both used to be at risk of losing the
+// first press: the phone field's blur check inserted a line above the button and moved it mid-press.
 async function captureOwnerPhone(page: Page, press: (target: Locator) => Promise<void>) {
-  let savedPhoneBody: Record<string, unknown> | null = null;
+  let createBusinessBody: Record<string, unknown> | null = null;
   let otpRequests = 0;
   const user = {
     id: "phone-capture-user",
@@ -162,16 +159,12 @@ async function captureOwnerPhone(page: Page, press: (target: Locator) => Promise
     if (path === "/v1/e2ee/devices" && request.method() === "POST") {
       return json({ id: "phone-capture-device", accountId: "phone-capture-account" });
     }
-    if (path === "/account/phone" && request.method() === "PUT") {
-      savedPhoneBody = request.postDataJSON() as Record<string, unknown>;
-      Object.assign(user, {
-        phoneNumberE164: "+254712345678",
-        phoneCountryCode: "KE",
-        phoneNationalNumber: "712345678",
-        phoneVerificationStatus: "unverified",
-        phoneSource: "shop_registration"
+    if (path === "/businesses" && request.method() === "POST") {
+      createBusinessBody = request.postDataJSON() as Record<string, unknown>;
+      return json({
+        business: { id: "phone-shop", name: "Phone Shop", language: "en", grogoniId: "G2" },
+        membership: { role: "owner" }
       });
-      return json({ user });
     }
 
     return json({ message: `The test does not provide ${request.method()} ${path}.` }, 404);
@@ -183,29 +176,41 @@ async function captureOwnerPhone(page: Page, press: (target: Locator) => Promise
   await page.goto("/marketplace");
   await page.getByTestId("shop-entry-button").click();
 
-  await expect(page.getByRole("heading", { name: "Add your phone number" })).toBeVisible();
-  const continueButton = page.getByRole("button", { name: "Continue", exact: true });
-  await expect(continueButton).toBeDisabled();
+  await expect(
+    page.getByRole("heading", { name: "Your shop's name and your phone" })
+  ).toBeVisible();
+  const openShop = page.getByRole("button", { name: "Open my shop", exact: true });
+  await page.getByLabel("Shop name").fill("Phone Shop");
+  await expect(openShop).toBeDisabled();
   await page.getByLabel("Phone number").fill("123");
-  await press(continueButton);
+  await press(openShop);
   await expect(page.getByRole("alert")).toHaveText("The phone number is too short.");
 
   await page.getByLabel("Phone number").fill("254712345678");
-  await press(continueButton);
+  await press(openShop);
 
-  await expect.poll(() => savedPhoneBody).toEqual({ phoneNumber: "+254712345678", country: "KE" });
-  await expect(page.getByRole("heading", { name: "Set up your business" })).toBeVisible();
+  // The phone goes with the shop, in one request.
+  await expect
+    .poll(() => createBusinessBody)
+    .toEqual({
+      name: "Phone Shop",
+      language: "en",
+      phoneNumber: "+254712345678",
+      phoneCountry: "KE"
+    });
   expect(otpRequests).toBe(0);
 }
 
-test("captures and normalizes the compulsory owner phone without SMS", async ({ page }) => {
+test("captures and normalizes the compulsory owner phone with the shop, without SMS", async ({
+  page
+}) => {
   await captureOwnerPhone(page, (target) => target.click());
 });
 
 test.describe("on a touch phone", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  test("captures the owner phone with a single tap on Continue", async ({ page }) => {
+  test("captures the owner phone with a single tap on Open my shop", async ({ page }) => {
     await captureOwnerPhone(page, (target) => target.tap());
   });
 });

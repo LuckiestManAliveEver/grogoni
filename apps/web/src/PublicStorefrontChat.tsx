@@ -27,18 +27,18 @@ import {
 import { postJson, getJson } from "./api-helpers";
 import { formatMoney, formatCareRequestType } from "./formatters";
 import { createStorefrontUrl } from "./grogoniid-and-storefront";
-import { StorefrontAgentMandate } from "./StorefrontAgentMandate";
+import { StorefrontAgentMandate, storefrontMandateHasDetail } from "./StorefrontAgentMandate";
 
-import { findBestByName, hasUseVerb } from "./agent-command-engine";
+import { findBestByName, hasUseVerb, tokenizeSearchText } from "./agent-command-engine";
 import { getErrorMessage } from "./chat-message-plumbing";
 import { useVoiceInput } from "./hooks/useVoiceInput";
 import { useStorefrontVoice } from "./hooks/useStorefrontVoice";
+import { useStorefrontConversation } from "./hooks/useStorefrontConversation";
 import { useReadAloud } from "./hooks/useReadAloud";
 import { ReadAloudButton } from "./ReadAloudButton";
 
 import { useInstallPrompt } from "./misc-browser-utils";
 
-import { BuildIdentity } from "./BuildIdentity";
 import { ShopSign } from "./ShopSign";
 import { useBuyerHome } from "./BuyerHome";
 import { buyerCopy } from "./buyer-copy";
@@ -54,6 +54,7 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
   const [cart, setCart] = useState<StorefrontCartItem[]>([]);
   const [crmNotes, setCrmNotes] = useState<StorefrontCrmNote[]>([]);
   const [draft, setDraft] = useState("");
+  useStorefrontConversation({ agentId: props.agentId, capabilityToken, setMessages });
   const voice = useStorefrontVoice(props.agentId, capabilityToken);
   const readAloud = useReadAloud(voice.environment);
   const voiceInput = useVoiceInput(
@@ -142,6 +143,10 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
       return product === undefined ? null : { ...product, quantity: item.quantity };
     })
     .filter((item): item is PublicStorefrontProductSummary & { quantity: number } => item !== null);
+  const orderTotal = cartProducts.reduce(
+    (total, product) => total + (product.sellingPrice ?? 0) * product.quantity,
+    0
+  );
   const storefrontCardOpen =
     receiptOpen || cartProducts.length > 0 || checkoutOpen || careRequestType !== null;
 
@@ -197,13 +202,19 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
     navigateToBrowserUrl(routes.publicAgent(props.agentId), { replace: true });
   }
 
-  function appendMessage(author: StorefrontChatMessage["author"], body: string) {
+  function appendMessage(
+    author: StorefrontChatMessage["author"],
+    body: string,
+    id?: string,
+    productId?: string
+  ) {
     setMessages((currentMessages) => [
       ...currentMessages,
       {
-        id: `${author}-${Date.now()}-${currentMessages.length}`,
+        id: id ?? `${author}-${Date.now()}-${currentMessages.length}`,
         author,
-        body
+        body,
+        ...(productId === undefined ? {} : { productId })
       }
     ]);
   }
@@ -299,10 +310,7 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
       );
     });
     appendMessage("customer", `Add ${product.name} to my order.`);
-    appendMessage(
-      "agent",
-      `${product.name} is in your order. I will ask for your contact details only when you check out.`
-    );
+    appendMessage("agent", `${product.name} is in your order. Tap Checkout when you're ready.`);
   }
 
   function addReceiptProduct() {
@@ -330,16 +338,12 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
 
   async function handleDraftSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (storefrontCardOpen) return;
+    await sendMessage(draft.trim());
+  }
 
-    if (storefrontCardOpen) {
-      return;
-    }
-
-    const message = draft.trim();
-
-    if (message.length === 0) {
-      return;
-    }
+  async function sendMessage(message: string) {
+    if (message.length === 0) return;
 
     const persisted = await runAction("storefront-message", async () => {
       try {
@@ -354,7 +358,8 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
     });
     if (persisted == null) return;
     setDraft("");
-    appendMessage("customer", message);
+    // The stored id, so the conversation check never shows this message twice.
+    appendMessage("customer", message, persisted.id);
 
     const lowerMessage = message.toLowerCase();
     const matchedProduct = findBestPublicProduct(message, availableProducts);
@@ -373,16 +378,21 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
       });
       appendMessage(
         "agent",
-        `${matchedProduct.name} is in your order. Resend checkout when you are ready to finish.`
+        `${matchedProduct.name} is in your order. Tap Checkout when you're ready.`
       );
       addCrmNote("Product interest", `Customer added ${matchedProduct.name} from chat.`);
       return;
     }
 
     if (matchedProduct !== null) {
+      // "Do you have rice?" is answered with the price and an Add button, not a command to retype.
       appendMessage(
         "agent",
-        `I found ${matchedProduct.name}. Resend with an action, for example: add ${matchedProduct.name} to my order.`
+        matchedProduct.sellingPrice === null
+          ? `Yes, we have ${matchedProduct.name}. ${storefront?.businessName ?? "The shop"} will tell you today's price.`
+          : `Yes, we have ${matchedProduct.name}: ${formatMoney(matchedProduct.sellingPrice)} ${["unit", "piece"].includes(matchedProduct.unit) ? "each" : `per ${matchedProduct.unit}`}.`,
+        undefined,
+        matchedProduct.sellingPrice === null ? undefined : matchedProduct.id
       );
       return;
     }
@@ -398,22 +408,16 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
       return;
     }
 
-    if (
-      lowerMessage.includes("quote") ||
-      lowerMessage.includes("price") ||
-      lowerMessage.includes("estimate")
-    ) {
+    if (lowerMessage.includes("quote") || lowerMessage.includes("estimate")) {
       requestQuote();
       return;
     }
 
     if (
       lowerMessage.includes("support") ||
-      lowerMessage.includes("help") ||
       lowerMessage.includes("complaint") ||
       lowerMessage.includes("return") ||
-      lowerMessage.includes("refund") ||
-      lowerMessage.includes("delivery")
+      lowerMessage.includes("refund")
     ) {
       requestSupport();
       return;
@@ -431,21 +435,25 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
     if (
       lowerMessage.includes("product") ||
       lowerMessage.includes("list") ||
-      lowerMessage.includes("browse")
+      lowerMessage.includes("browse") ||
+      lowerMessage.includes("stock") ||
+      lowerMessage.includes("price") ||
+      lowerMessage.includes("how much")
     ) {
       setCatalogueOpen(true);
       appendMessage(
         "agent",
         products.length === 0
-          ? "There are no available products listed right now."
-          : `I found ${products.length} available product${products.length === 1 ? "" : "s"}. Use the product list above to add items.`
+          ? "There are no products listed right now."
+          : "Here is what we have, with today's prices. Tap Add on anything you want."
       );
       return;
     }
 
+    // The message is stored in the shop's inbox, and their reply shows up on this page.
     appendMessage(
       "agent",
-      "I can help you browse products and prepare checkout. Pick an item above or ask for the product list."
+      `${storefront?.businessName ?? "The shop"} will see your message and reply here.`
     );
   }
 
@@ -466,7 +474,7 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
 
     await runAction("storefront-order", async () => {
       try {
-        const order = await postJson<PublicOrderResponse>(
+        await postJson<PublicOrderResponse>(
           `/public/storefronts/${encodeURIComponent(props.agentId)}/orders`,
           {
             capabilityToken,
@@ -483,9 +491,8 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
         setCart([]);
         appendMessage(
           "agent",
-          `Order ${order.id.slice(0, 8)} was sent to the store with status ${order.status}.`
+          `Your order for ${formatMoney(orderTotal)} is with ${storefront?.businessName ?? "the shop"}. They will confirm it and reply here.`
         );
-        addCrmNote("Order request", `Order ${order.id} was sent to the store.`);
       } catch (caught) {
         appendMessage("agent", getErrorMessage(caught));
       }
@@ -565,7 +572,9 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
       <main className="public-storefront-shell">
         <section className="public-chat-panel" aria-label="Storefront chat">
           <div className="public-chat-header">
-            <span className="agent-avatar">S</span>
+            <span className="agent-avatar" aria-hidden="true">
+              {Array.from(storefront.businessName.trim())[0]?.toUpperCase() ?? "S"}
+            </span>
             <div>
               <strong>{storefront.businessName}</strong>
               <span>
@@ -619,14 +628,25 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
 
           <div className="public-message-list" ref={messageListRef}>
             <div className="message grogoniclaw">
-              <span>Agent</span>
-              <p>
-                Karibu to {storefront.businessName}. I can help you browse products and prepare
-                checkout when you are ready. Use {storefront.commerceAddress} any time you want to
-                return to this shop. Open Catalogue to browse without leaving the conversation.
-              </p>
+              <span>{storefront.businessName}</span>
+              <p>Karibu! Ask about stock, prices or delivery.</p>
             </div>
-            {storefront.agentMandate ? (
+            {messages.length === 0 ? (
+              <div className="storefront-quick-questions" aria-label="Quick questions">
+                {storefrontQuickAsks.map((ask) => (
+                  <button
+                    key={ask.label}
+                    type="button"
+                    className="secondary"
+                    disabled={isPending("storefront-message")}
+                    onClick={() => void sendMessage(ask.message)}
+                  >
+                    {ask.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {storefront.agentMandate && storefrontMandateHasDetail(storefront.agentMandate) ? (
               <StorefrontAgentMandate
                 businessName={storefront.businessName}
                 mandate={storefront.agentMandate}
@@ -838,6 +858,10 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
                     </div>
                   ))}
                 </div>
+                <p className="storefront-order-total">
+                  <span>Total</span>
+                  <strong>{formatMoney(orderTotal)}</strong>
+                </p>
                 <button type="button" onClick={() => setCheckoutOpen(true)}>
                   Checkout
                 </button>
@@ -873,9 +897,21 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
             {messages.map((message) => (
               <div
                 key={message.id}
-                className={`message ${message.author === "agent" ? "grogoniclaw" : "merchant"}`}
+                className={`message ${
+                  message.author === "customer"
+                    ? "merchant"
+                    : message.author === "shop"
+                      ? "grogoniclaw storefront-shop-reply"
+                      : "grogoniclaw"
+                }`}
               >
-                <span>{message.author === "agent" ? "Agent" : "You"}</span>
+                <span>
+                  {message.author === "customer"
+                    ? "You"
+                    : message.author === "shop"
+                      ? (storefront?.businessName ?? "The shop")
+                      : storefront.businessName}
+                </span>
                 <p>
                   {message.author === "agent" ? (
                     <AuthenticationActionMessage message={message.body} />
@@ -883,7 +919,23 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
                     message.body
                   )}
                 </p>
-                {message.author === "agent" ? (
+                {message.productId === undefined
+                  ? null
+                  : (() => {
+                      const product = availableProducts.find(
+                        (item) => item.id === message.productId
+                      );
+                      return product === undefined ? null : (
+                        <button
+                          type="button"
+                          className="storefront-answer-add"
+                          onClick={() => addProductToCart(product)}
+                        >
+                          Add {product.name}
+                        </button>
+                      );
+                    })()}
+                {message.author !== "customer" ? (
                   <ReadAloudButton
                     readAloud={readAloud}
                     messageId={message.id}
@@ -950,7 +1002,7 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
                 <div className="storefront-card-header">
                   <div className="section-heading">
                     <p className="eyebrow">Checkout</p>
-                    <h3>Contact details</h3>
+                    <h3>Your order</h3>
                   </div>
                   <button
                     className="secondary"
@@ -960,6 +1012,20 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
                     Close
                   </button>
                 </div>
+                <ul className="storefront-checkout-lines" aria-label="Order summary">
+                  {cartProducts.map((product) => (
+                    <li key={product.id}>
+                      <span>
+                        {product.quantity} × {product.name}
+                      </span>
+                      <span>{formatMoney((product.sellingPrice ?? 0) * product.quantity)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="storefront-order-total">
+                  <span>Total</span>
+                  <strong>{formatMoney(orderTotal)}</strong>
+                </p>
                 <label>
                   Name
                   <input
@@ -1032,7 +1098,7 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
               placeholder={
                 storefrontCardOpen
                   ? "Close the open card to resume chat"
-                  : "Ask about products or type checkout"
+                  : `Message ${storefront.businessName}…`
               }
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
@@ -1047,13 +1113,19 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
           ) : null}
           <footer className="app-credits">
             <span>Karibu Grogoni</span>
-            <BuildIdentity />
           </footer>
         </section>
       </main>
     </Surface>
   );
 }
+
+/** The welcome's one-tap questions (design-reference/grogoni-home-mockup.html, shop link). */
+const storefrontQuickAsks = [
+  { label: "What's in stock?", message: "What do you have in stock?" },
+  { label: "Prices", message: "What are your prices?" },
+  { label: "Delivery", message: "Do you deliver today?" }
+] as const;
 
 export function readStorefrontVisitorId(): string {
   const storageKey = "grogoni.storefront-visitor.v1";
@@ -1067,9 +1139,29 @@ export function readStorefrontVisitorId(): string {
   return visitorId;
 }
 
+// Words in a product name that say nothing about which product it is.
+const productNameFiller = new Set(["kg", "bag", "bags", "unit", "piece", "pack", "litre", "box"]);
+
+/**
+ * The product a customer's message names. A customer says "rice", not "Pishori rice 2kg", so a
+ * product matches when the message has any of its distinctive name words; the one with the most
+ * such words wins. Falls back to the stricter whole-name match.
+ */
 export function findBestPublicProduct(
   message: string,
   products: PublicStorefrontProductSummary[]
 ): PublicStorefrontProductSummary | null {
-  return findBestByName(message, products, (product) => [product.name, product.unit].join(" "));
+  const words = new Set(tokenizeSearchText(message));
+  let best: { product: PublicStorefrontProductSummary; hits: number } | null = null;
+  for (const product of products) {
+    const hits = tokenizeSearchText(product.name).filter(
+      (token) =>
+        token.length > 2 && !/\d/.test(token) && !productNameFiller.has(token) && words.has(token)
+    ).length;
+    if (hits > 0 && (best === null || hits > best.hits)) best = { product, hits };
+  }
+  return (
+    best?.product ??
+    findBestByName(message, products, (product) => [product.name, product.unit].join(" "))
+  );
 }

@@ -132,3 +132,16 @@ function isChatMessage(value: unknown): value is ChatMessage {
       message.author === "contact")
   );
 }
+
+/**
+ * The saved thread only for the chat it was saved in. A cold load of a URL that names another
+ * chat would otherwise show the last chat's messages (an unsent "Sending…" bubble included) and
+ * its draft in the new one. A URL that names no chat keeps what was saved.
+ */
+export function navigationSessionForChat(
+  saved: OwnerNavigationSession | null,
+  routedConversationId: string | undefined
+): OwnerNavigationSession | null {
+  if (saved === null || routedConversationId === undefined) return saved;
+  return saved.activeConversationId === routedConversationId ? saved : null;
+}
