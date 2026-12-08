@@ -87,7 +87,8 @@ failure to build a receipt never fails the tool; the job simply has no receipt.
   Grants are the existing standing delegations (`docs/agents/delegated-authority.md`); the planner
   enforces them. Payments, messages to people and deletions still always ask.
 
-- `useWaitingJobs` polls the waiting count every 30 seconds for the Kazi badge and Leo.
+- `useWaitingJobs` polls the waiting count every 30 seconds for the Kazi badge and Leo. Job views
+  and the badge also refresh when this tab successfully changes the shop's runtime.
 - Owners and managers can see aggregate counts of available team work and up to 20 completed or blocked
   activity rows. Those rows contain only the tool's shop label, status and time; they do not expose
   another member's request, reply, conversation, identity or approval token. The server checks the
@@ -99,7 +100,7 @@ failure to build a receipt never fails the tool; the job simply has no receipt.
   deliberately excludes private conversation details and approval tokens.
 - Undo for deletes, payments, invoices, messages and supplier tools. They need restore or reversal
   operations in their domains first.
-- Live push of job changes; Kazi polls.
+- Cross-device live push of job changes; Kazi polls for changes made elsewhere.
 
 ## Tests
 
