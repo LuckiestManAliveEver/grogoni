@@ -49,4 +49,16 @@ describe("team agent work counts", () => {
       /owners and managers/
     );
   });
+  it("counts beyond the personal job list limit while returning only 20 recent rows", () => {
+    const manyTurns = new Map(
+      Array.from({ length: 75 }, (_, index) => {
+        const id = `job-${index}`;
+        return [id, turn(id, "s1", "shop", "completed")] as const;
+      })
+    );
+    const summary = listTeamAgentJobCounts(deps("owner"), manyTurns, sessions, input);
+    expect(summary.done).toBe(75);
+    expect(summary.recent).toHaveLength(20);
+    expect(JSON.stringify(summary)).not.toMatch(/private|secret|job-|s1/);
+  });
 });

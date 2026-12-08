@@ -88,7 +88,7 @@ failure to build a receipt never fails the tool; the job simply has no receipt.
   enforces them. Payments, messages to people and deletions still always ask.
 
 - `useWaitingJobs` polls the waiting count every 30 seconds for the Kazi badge and Leo.
-- Owners and managers can see aggregate recent team work and up to 20 completed or blocked
+- Owners and managers can see aggregate counts of available team work and up to 20 completed or blocked
   activity rows. Those rows contain only the tool's shop label, status and time; they do not expose
   another member's request, reply, conversation, identity or approval token. The server checks the
   role before returning the summary. Waiting approvals remain visible only to their own requester.

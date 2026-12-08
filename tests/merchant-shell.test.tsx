@@ -443,7 +443,7 @@ describe("merchant shell", () => {
         />
       )
     );
-    expect(host.textContent).not.toContain("Recent team work");
+    expect(host.textContent).not.toContain("Team work");
     expect(fetchFreshJson.mock.calls.some(([path]) => String(path).includes("scope=team"))).toBe(
       false
     );

@@ -148,27 +148,28 @@ export function listTeamAgentJobCounts(
       "Only owners and managers can view team work."
     );
   }
-  const users = new Set(
+  const shopSessions = new Set(
     [...sessions.values()]
       .filter((session) => session.businessId === input.businessId)
-      .map((session) => session.userId)
+      .map((session) => session.id)
   );
   const counts: TeamAgentWorkSummary = { done: 0, blocked: 0, recent: [] };
-  for (const userId of users) {
-    for (const job of listAgentJobsForUser(turns.values(), sessions.values(), {
-      businessId: input.businessId,
-      userId,
-      now
-    })) {
-      if (job.state === "done") counts.done++;
-      if (job.state === "blocked") counts.blocked++;
-      if (job.state === "done" || job.state === "blocked") {
-        counts.recent.push({
-          label: job.label,
-          state: job.state,
-          occurredAt: job.executedAt ?? job.createdAt
-        });
-      }
+  for (const turn of turns.values()) {
+    if (turn.businessId !== input.businessId || !shopSessions.has(turn.sessionId)) continue;
+    const definition = runtimeToolRegistry[turn.plan.toolName];
+    const state = agentJobStateForTurn({
+      status: turn.status,
+      toolName: turn.plan.toolName,
+      readOnly: definition?.readOnly ?? false,
+      executedAt: turn.plan.executedAt
+    });
+    if (state === "done" || state === "blocked") {
+      counts[state]++;
+      counts.recent.push({
+        label: definition?.hub?.label ?? null,
+        state,
+        occurredAt: turn.plan.executedAt ?? turn.createdAt
+      });
     }
   }
   counts.recent.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
