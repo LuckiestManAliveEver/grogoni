@@ -117,6 +117,39 @@ const databaseUrl = process.env.CP2_POSTGRES_TEST_DATABASE_URL;
 const describePostgres = databaseUrl === undefined ? describe.skip : describe;
 
 describePostgres("CP2 Postgres store", () => {
+  it("persists identifier-only agent job hints with their runtime turn", async () => {
+    const connectionString = databaseUrl ?? "";
+    const store = await createPostgresCp2Store({ databaseUrl: connectionString });
+    const app = buildApi({ cp2: { store }, mutationPersistenceFlush: () => store.flush() });
+    const pool = new Pool({ connectionString });
+    try {
+      const { business, sessionCookie } = await createOwnerBusiness(
+        app,
+        `2547${uniqueTestTag()}101`
+      );
+      await postJson(
+        app,
+        `/businesses/${business.id}/runtime/turns`,
+        { message: "add product sugar" },
+        sessionCookie
+      );
+      await store.flush();
+      const hints = await pool.query(
+        "select entity, shop_id from account_sync_changes where collection = 'runtime_jobs' and shop_id = $1",
+        [business.id]
+      );
+      expect(hints.rows).toHaveLength(1);
+      expect(hints.rows[0]).toMatchObject({
+        entity: { businessId: business.id },
+        shop_id: business.id
+      });
+    } finally {
+      await app.close();
+      await pool.end();
+      await store.close();
+    }
+  }, 30_000);
+
   it(
     "boots createPostgresCp2Store/loadNormalizedSnapshot against the post-065 schema without " +
       "querying any retired Execution Fabric table (regression for the Render startup crash: " +
