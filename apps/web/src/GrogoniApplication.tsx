@@ -89,6 +89,7 @@ import {
 
 import {
   AccountRestorationPanel,
+  BusinessSetupPanel,
   type ActiveBusiness,
   type AgentSettings,
   type CountryDialCode,
@@ -129,7 +130,6 @@ import {
 
 import { useInstallPrompt } from "./misc-browser-utils";
 
-import { BusinessSetupPanel } from "./BusinessSetupPanel";
 import { SecureShopPrompt } from "./SecureShopPrompt";
 import { TrustedDeviceApproval } from "./TrustedDeviceApproval";
 import { WhatsAppLinkedStartupGate } from "./WhatsAppLinkedStartupGate";
@@ -144,6 +144,7 @@ import {
   agentProfileModuleKeys,
   hasPendingLazyModuleRecovery,
   loadLazyModuleWithRecovery,
+  ownerModuleKeys,
   registerPreReloadFlush
 } from "./lazy-module-recovery";
 
@@ -1885,27 +1886,34 @@ export function OwnerApp() {
               />
             </Suspense>
           ) : isBusinessSetupOpen && business === null ? (
-            <BusinessSetupPanel
-              businessName={businessName}
-              language={language}
-              phoneCountryCode={shopPhoneCountryCode}
-              phoneNumber={shopPhoneNumber || (session?.user.phoneNumberE164 ?? "")}
-              statusMessage={statusMessage}
-              isPending={isPending("business-create") || isPending("owner-phone-save")}
-              onBusinessNameChange={setBusinessName}
-              onLanguageChange={setLanguage}
-              onPhoneCountryCodeChange={setShopPhoneCountryCode}
-              onPhoneNumberChange={setShopPhoneNumber}
-              onCancel={() => {
-                setIsBusinessSetupOpen(false);
-                setStatusMessage(
-                  "Business setup cancelled. You can keep browsing the marketplace."
-                );
-              }}
-              onCreateBusiness={(phone) =>
-                void runAction("business-create", () => createBusiness(phone))
-              }
-            />
+            <LazyModuleErrorBoundary
+              moduleKey={ownerModuleKeys.businessSetupPanel}
+              label="Business setup"
+            >
+              <Suspense fallback={<NativeLaunchScreen message="Opening business setup…" />}>
+                <BusinessSetupPanel
+                  businessName={businessName}
+                  language={language}
+                  phoneCountryCode={shopPhoneCountryCode}
+                  phoneNumber={shopPhoneNumber || (session?.user.phoneNumberE164 ?? "")}
+                  statusMessage={statusMessage}
+                  isPending={isPending("business-create") || isPending("owner-phone-save")}
+                  onBusinessNameChange={setBusinessName}
+                  onLanguageChange={setLanguage}
+                  onPhoneCountryCodeChange={setShopPhoneCountryCode}
+                  onPhoneNumberChange={setShopPhoneNumber}
+                  onCancel={() => {
+                    setIsBusinessSetupOpen(false);
+                    setStatusMessage(
+                      "Business setup cancelled. You can keep browsing the marketplace."
+                    );
+                  }}
+                  onCreateBusiness={(phone) =>
+                    void runAction("business-create", () => createBusiness(phone))
+                  }
+                />
+              </Suspense>
+            </LazyModuleErrorBoundary>
           ) : (
             <main className="chat-workspace-shell">
               <WhatsAppLinkedStartupGate

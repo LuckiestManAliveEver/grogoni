@@ -8776,6 +8776,12 @@ body {
 .recipient-picker button {
   min-height: 44px;
 }
+/* Shown while the picker's phone parsing downloads (ConversationListPanel lazy-loads it). */
+.recipient-picker-loading {
+  color: var(--muted, inherit);
+  margin: 0;
+  padding: 1rem;
+}
 @media (max-width: 480px) {
   .messenger-thread-header {
     flex-wrap: wrap;

@@ -2,7 +2,10 @@ import { gzipSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { measureWebBundles } from "./web-bundle-measurements.mjs";
+import {
+  findEagerlyLoadedDeferredLibraries,
+  measureWebBundles
+} from "./web-bundle-measurements.mjs";
 
 const dist = join(process.cwd(), "apps/web/dist");
 const manifest = JSON.parse(readFileSync(join(dist, ".vite/manifest.json"), "utf8"));
@@ -21,13 +24,20 @@ const budgets = {
   // the reload safety net (messaging/preparing-sends.ts).
   // Raised to 210 KiB (approved by the owner 2026-12-04): main measured 189.37 KiB, leaving 0.6 KiB
   // for the next feature. 20 KiB of headroom; deferring stays the first answer to growth.
+  // Main grew back to 209.41 KiB by 2026-12-08. Phone parsing (libphonenumber-js, ~29 KiB gzip),
+  // BusinessSetupPanel and RecipientPicker were then deferred: 175.09 KiB, 34.9 KiB of headroom, and
+  // the deferred-library check below keeps phone parsing from returning unnoticed.
+  // How to find what to defer: docs/performance/owner-route-bundle.md (pnpm analyze:owner-route).
   ownerRouteGzip: 210 * 1024
 };
-const failures = Object.entries(budgets).flatMap(([name, budget]) =>
-  measurements[name] > budget
-    ? [`${name}: ${format(measurements[name])} exceeds ${format(budget)}`]
-    : []
-);
+const failures = [
+  ...Object.entries(budgets).flatMap(([name, budget]) =>
+    measurements[name] > budget
+      ? [`${name}: ${format(measurements[name])} exceeds ${format(budget)}`]
+      : []
+  ),
+  ...findEagerlyLoadedDeferredLibraries(manifest, (file) => readFileSync(join(dist, file), "utf8"))
+];
 
 console.log(
   JSON.stringify(

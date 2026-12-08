@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { measureWebBundles } from "../scripts/web-bundle-measurements.mjs";
+import {
+  findEagerlyLoadedDeferredLibraries,
+  measureWebBundles
+} from "../scripts/web-bundle-measurements.mjs";
 
 // Sizes in the fixture: each file "weighs" the number in its name, so sums are easy to read.
 const weight = (file: string) => Number(file.match(/(\d+)/u)?.[1] ?? 0);
@@ -64,5 +67,37 @@ describe("web bundle budget gate", () => {
     expect(check).toContain("measureWebBundles(manifest, gzipBytes)");
     expect(check).not.toContain("browser-model.worker");
     expect(readFileSync("package.json", "utf8")).toContain("check:web-bundle-budgets");
+    expect(check).toContain("findEagerlyLoadedDeferredLibraries(manifest");
+  });
+});
+
+describe("libraries kept out of the initial page and the owner route", () => {
+  const phoneMetadata = 'var m={"version":4,"country_calling_codes":{"254":["KE"]}}';
+
+  it("flags phone parsing that a static import pulled into an owner-route chunk", () => {
+    const text = (file: string) => (file === "assets/sibling-30.js" ? phoneMetadata : "code");
+    expect(findEagerlyLoadedDeferredLibraries(manifest, text)).toEqual([
+      "libphonenumber-js is in the owner route (assets/sibling-30.js). Load it on demand with loadPhoneTools() in apps/web/src/phone-tools-loader.ts."
+    ]);
+  });
+
+  // The initial budget has room for the whole library, so only this check would notice it there.
+  it("flags phone parsing in the initial page", () => {
+    const text = (file: string) => (file === "assets/shared-20.js" ? phoneMetadata : "code");
+    expect(findEagerlyLoadedDeferredLibraries(manifest, text)).toEqual([
+      "libphonenumber-js is in the initial page (assets/shared-20.js). Load it on demand with loadPhoneTools() in apps/web/src/phone-tools-loader.ts."
+    ]);
+  });
+
+  // An upgrade that renames the marker would otherwise turn the check off without a word.
+  it("fails when the marker is in no built file, instead of passing blind", () => {
+    expect(findEagerlyLoadedDeferredLibraries(manifest, () => "code")).toEqual([
+      'libphonenumber-js: its marker "country_calling_codes" is in no built file. Update deferredWebLibraries in scripts/web-bundle-measurements.mjs.'
+    ]);
+  });
+
+  it("allows it in a lazy chunk, loaded when the person asks", () => {
+    const lazyOnly = (file: string) => (file === "assets/screen-40.js" ? phoneMetadata : "code");
+    expect(findEagerlyLoadedDeferredLibraries(manifest, lazyOnly)).toEqual([]);
   });
 });

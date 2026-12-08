@@ -37,7 +37,12 @@ const nonUiDynamicImports: Record<string, string[]> = {
   "webllm-runtime.ts": ["@mlc-ai/web-llm"],
   "offline-runtime.ts": ["./offline-ocr", "./lib/api"],
   "runtime-handoff.ts": ["./offline-ocr"],
-  "prefetch.ts": ["./ProductCapturePanel", "./AccountBackendControls"],
+  "prefetch.ts": [
+    "./ProductCapturePanel",
+    "./AccountBackendControls",
+    "./phone-tools",
+    "./RecipientPicker"
+  ],
   "inference/agent-turn-preview.ts": ["./agent-turn-companion"],
   "inference/agent-turn-companion.ts": ["../device-model-engine"],
   // A failed import fails that task's device run; the daemon lane then has the server run it.

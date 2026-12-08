@@ -13,7 +13,7 @@ import { navigateToOwnerRoute } from "../browser-navigation";
 import { getErrorMessage } from "../chat-message-plumbing";
 import { getJson, postJson, putJson } from "../api-helpers";
 import { getCountryDialCode } from "../country-dial-codes";
-import { normalizeOwnerPhoneInput } from "../phone-identity";
+import { loadPhoneTools } from "../phone-tools-loader";
 import { createDefaultAgent, readStoredOwnerAuth } from "../owner-app-bootstrap";
 import { ownedShop } from "../stored-shop";
 import {
@@ -171,13 +171,17 @@ export function useBusinessSetupState(deps: UseBusinessSetupStateDeps) {
 
     try {
       const selectedPhoneCountry = getCountryDialCode(shopPhoneCountryCode);
+      const phoneNumber =
+        phone?.phoneNumber ??
+        (await loadPhoneTools()).normalizeOwnerPhoneInput(
+          shopPhoneNumber,
+          selectedPhoneCountry.countryCode
+        );
       deps.setStatusMessage(
         await registerBusiness({
           name: businessName.trim(),
           language,
-          phoneNumber:
-            phone?.phoneNumber ??
-            normalizeOwnerPhoneInput(shopPhoneNumber, selectedPhoneCountry.countryCode),
+          phoneNumber,
           phoneCountry: phone?.country ?? selectedPhoneCountry.countryCode
         })
       );
@@ -189,17 +193,21 @@ export function useBusinessSetupState(deps: UseBusinessSetupStateDeps) {
   /** The same registration the setup form runs, for the marketplace agent's chat. */
   async function registerShopFromChat(input: { name: string; phoneNumber: string | null }) {
     const selectedPhoneCountry = getCountryDialCode(shopPhoneCountryCode);
+    const phoneNumber =
+      input.phoneNumber === null
+        ? null
+        : (await loadPhoneTools()).normalizeOwnerPhoneInput(
+            input.phoneNumber,
+            selectedPhoneCountry.countryCode
+          );
     return registerBusiness({
       name: input.name,
       language,
       viaAssistant: true,
-      ...(input.phoneNumber === null
+      ...(phoneNumber === null
         ? {}
         : {
-            phoneNumber: normalizeOwnerPhoneInput(
-              input.phoneNumber,
-              selectedPhoneCountry.countryCode
-            ),
+            phoneNumber,
             phoneCountry: selectedPhoneCountry.countryCode
           })
     });

@@ -24,7 +24,7 @@ import type {
 
 export type { AiModelSummary } from "@grogoni/shared-types";
 
-import { type PhoneCountryOption } from "./PhoneNumberField";
+import type { PhoneCountryOption } from "./PhoneNumberField";
 
 import { readClientInferenceFeatureFlags } from "./inference/feature-flags";
 
@@ -55,6 +55,14 @@ export const AccountRestorationPanel = lazy(async () => {
     () => import("./features/account-restoration/AccountRestorationPanel")
   );
   return { default: module.AccountRestorationPanel };
+});
+/** One-time shop setup; it carries the phone field and its parser (phone-tools.ts). */
+export const BusinessSetupPanel = lazy(async () => {
+  const module = await loadLazyModuleWithRecovery(
+    ownerModuleKeys.businessSetupPanel,
+    () => import("./BusinessSetupPanel")
+  );
+  return { default: module.BusinessSetupPanel };
 });
 export const SmsHandoffDialog = lazy(async () => {
   const module = await loadLazyModuleWithRecovery(

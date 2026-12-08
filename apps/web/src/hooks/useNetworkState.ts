@@ -33,13 +33,11 @@ import {
   type PhonebookSyncContact
 } from "../phonebook-sync";
 import {
-  canonicalDeviceContactPhone,
-  mergeDevicePhonebook,
   type DevicePhonebookContact,
   clearDevicePhonebooks,
-  readDevicePhonebook,
   writeDevicePhonebook
-} from "../phonebook-device-cache";
+} from "../phonebook-device-storage";
+import { loadPhoneTools } from "../phone-tools-loader";
 import { getUserFacingErrorMessage } from "../user-facing-error";
 import type {
   ActiveBusiness,
@@ -96,14 +94,30 @@ export function useNetworkState(deps: UseNetworkStateDeps) {
   const [networkInvites, setNetworkInvites] = useState<NetworkInviteSummary[]>([]);
   const [devicePhonebook, setDevicePhonebook] = useState<DevicePhonebookContact[]>([]);
   const devicePhonebookUserId = useRef<string | null>(null);
+  // Bumped on sign-out: a contact sync still waiting on the network or on phone parsing must not
+  // write the signed-out account's picked contacts back to the device.
+  const signOuts = useRef(0);
 
   // The device copy of picked contacts belongs to one Grogoni user; load it the first time a graph
-  // tells us who that is.
+  // tells us who that is (again after a failed load).
   function receiveNetworkGraph(graph: NetworkGraphSummary) {
     setNetworkGraph(graph);
     if (graph.ownerUserId !== "" && devicePhonebookUserId.current !== graph.ownerUserId) {
-      devicePhonebookUserId.current = graph.ownerUserId;
-      setDevicePhonebook(readDevicePhonebook(graph.ownerUserId));
+      const userId = graph.ownerUserId;
+      devicePhonebookUserId.current = userId;
+      // Reading the device copy normalizes older entries' numbers, so it waits for phone parsing.
+      void loadPhoneTools()
+        .then(({ readDevicePhonebook }) => {
+          // Signed out, or another account's graph arrived meanwhile: not this list any more.
+          if (devicePhonebookUserId.current === userId) {
+            setDevicePhonebook(readDevicePhonebook(userId));
+          }
+        })
+        .catch(() => {
+          // Phone parsing did not load (offline, or a stale build). Forget the attempt so the next
+          // graph for this account reads the device copy again instead of leaving it empty.
+          if (devicePhonebookUserId.current === userId) devicePhonebookUserId.current = null;
+        });
     }
   }
 
@@ -177,6 +191,7 @@ export function useNetworkState(deps: UseNetworkStateDeps) {
       return null;
     }
 
+    const signOutsAtStart = signOuts.current;
     const result = await syncPhonebookInBatches(
       (body) => postJson<NetworkGraphSummary>("/network/sync/contacts", body),
       contacts,
@@ -190,6 +205,8 @@ export function useNetworkState(deps: UseNetworkStateDeps) {
 
     const graph = normalizeNetworkGraph(result.graph);
     receiveNetworkGraph(graph);
+    const { canonicalDeviceContactPhone, mergeDevicePhonebook, readDevicePhonebook } =
+      await loadPhoneTools();
     // Keep whatever was synced, even when a later batch failed.
     const picked = contacts.slice(0, result.nodeIds.length).map((contact, index) => ({
       name: contact.name,
@@ -209,8 +226,10 @@ export function useNetworkState(deps: UseNetworkStateDeps) {
       nodeId: result.nodeIds[index] ?? null
     }));
     const merged = mergeDevicePhonebook(readDevicePhonebook(graph.ownerUserId), picked);
-    writeDevicePhonebook(graph.ownerUserId, merged);
-    setDevicePhonebook(merged);
+    if (signOuts.current === signOutsAtStart) {
+      writeDevicePhonebook(graph.ownerUserId, merged);
+      setDevicePhonebook(merged);
+    }
     const syncedIds = new Set(result.nodeIds);
     const onGrogoni = graph.nodes.filter(
       (node) => node.degree === 1 && node.grogoniUserId != null && syncedIds.has(node.id)
@@ -549,6 +568,7 @@ export function useNetworkState(deps: UseNetworkStateDeps) {
     setNetworkInvites([]);
     setDevicePhonebook([]);
     devicePhonebookUserId.current = null;
+    signOuts.current += 1;
     clearDevicePhonebooks();
   });
   deps.registerRefresh("network", ["home", "network"], async (businessId) => {

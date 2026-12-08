@@ -46,6 +46,9 @@ export const ownerModuleKeys = {
   smsHandoffDialog: "sms-handoff-dialog",
   phoneFirstAuthentication: "phone-first-authentication",
   phoneSignup: "phone-signup",
+  phoneTools: "phone-tools",
+  businessSetupPanel: "business-setup-panel",
+  recipientPicker: "recipient-picker",
   productCapturePanel: "product-capture-panel",
   accountBackendControls: "account-backend-controls"
 } as const;

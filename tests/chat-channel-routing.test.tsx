@@ -9,6 +9,13 @@ import {
   openExternalMessagingApp
 } from "../apps/web/src/messaging/external-app-handoff";
 import { ExternalMessagingAppPicker } from "../apps/web/src/ExternalMessagingAppPicker";
+
+/** The handoff is built once phone parsing has loaded (phone-tools-loader.ts): wait for it. */
+async function waitForSmsHandoff(read: () => unknown) {
+  for (let tries = 0; tries < 150 && read() === null; tries += 1) {
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  }
+}
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("explicit messaging routes", () => {
@@ -52,6 +59,7 @@ describe("explicit messaging routes", () => {
         );
         if (sms) {
           await act(async () => hook!.acceptSmsAppOffer());
+          await waitForSmsHandoff(() => hook!.smsHandoffRequest);
           expect(hook!.smsHandoffRequest).toEqual({
             recipient: "+254712345678",
             label: "Jane",

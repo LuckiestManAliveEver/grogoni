@@ -1,11 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { CountryCode } from "libphonenumber-js";
 import type { ChannelEndpointSummary } from "@grogoni/shared-types";
 
 import type { SmsHandoffRequest } from "../messaging/SmsHandoffDialog";
-import { buildSmsHandoffRequest } from "../messaging/sms-handoff";
 import { chooseSmsRoute } from "../messaging/sms-transport";
+import { loadPhoneTools } from "../phone-tools-loader";
+import { scheduleMessagingWarmup } from "../prefetch";
 
 type SmsRecipient = { recipient: string; label: string };
 
@@ -22,9 +23,36 @@ export function useSmsComposerRoute(
   const [smsHandoffRequest, setSmsHandoffRequest] = useState<SmsHandoffRequest | null>(null);
   const [smsAppOffer, setSmsAppOffer] = useState<SmsRecipient | null>(null);
 
+  // Each handoff the person asks for gets a number; a newer request, a conversation change or
+  // unmounting retires the older one, so a slow phone-tools load never opens the dialog late
+  // over a different conversation.
+  const handoffRequest = useRef(0);
+  const [smsHandoffFailed, setSmsHandoffFailed] = useState(false);
+
+  // Phone parsing and the new-message picker load on demand. Fetch them once the composer is idle,
+  // so the handoff and the picker, which often run offline, find them in the browser cache.
+  useEffect(() => scheduleMessagingWarmup(), []);
+  useEffect(
+    () => () => {
+      handoffRequest.current += 1;
+    },
+    []
+  );
+
   function openSmsHandoff(recipient: string, label: string) {
-    setSmsHandoffRequest(
-      buildSmsHandoffRequest(recipient, label, liveDraft, input.smsDefaultCountry)
+    const request = ++handoffRequest.current;
+    const country = input.smsDefaultCountry;
+    setSmsHandoffFailed(false);
+    loadPhoneTools().then(
+      ({ buildSmsHandoffRequest }) => {
+        if (request !== handoffRequest.current) return;
+        setSmsHandoffRequest(buildSmsHandoffRequest(recipient, label, liveDraft, country));
+      },
+      () => {
+        // Offline with the code never fetched, or a stale build (deployment recovery reloads
+        // when online). Say so: the person asked for something and must not be left with nothing.
+        if (request === handoffRequest.current) setSmsHandoffFailed(true);
+      }
     );
   }
 
@@ -45,17 +73,25 @@ export function useSmsComposerRoute(
     setSmsAppOffer(null);
   }
 
-  // Stable: the composer clears the offer when the conversation changes.
-  const dismissSmsAppOffer = useCallback(() => setSmsAppOffer(null), []);
+  // Stable: the composer clears the offer when the conversation changes, which also retires a
+  // handoff still waiting for phone parsing and its failure dialog.
+  const dismissSmsAppOffer = useCallback(() => {
+    handoffRequest.current += 1;
+    setSmsAppOffer(null);
+    setSmsHandoffFailed(false);
+  }, []);
+  const dismissSmsHandoffFailure = useCallback(() => setSmsHandoffFailed(false), []);
 
   return {
     acceptSmsAppOffer,
     dismissSmsAppOffer,
+    dismissSmsHandoffFailure,
     offerSmsApp: (recipient: SmsRecipient) => setSmsAppOffer(recipient),
     openSmsHandoff,
     sendAsSms,
     setSmsHandoffRequest,
     smsAppOffer,
+    smsHandoffFailed,
     smsHandoffRequest
   };
 }
