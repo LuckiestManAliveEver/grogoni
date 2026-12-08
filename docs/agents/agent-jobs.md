@@ -112,4 +112,7 @@ helper).
 ## Deploy and rollback
 
 API and web. The API change is additive (two routes, two optional turn fields). Rollback: redeploy
-the previous API and web builds; stored receipts are ignored by the old build.
+the previous API and web builds; stored receipts are ignored by the old build. The runtime job
+sync collection introduced in migration 152 is retained on rollback to preserve history. An API
+build must recognize `runtime_jobs` before it can read that journal; deploy a compatible build when
+rolling back the feature rather than an older build that rejects the collection.
