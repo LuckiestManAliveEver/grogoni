@@ -29,6 +29,7 @@ import {
 import { getErrorMessage } from "./chat-message-plumbing";
 import { fetchFreshJson } from "./api-helpers";
 import { daemonTaskUpdatedEvent } from "./daemon-chat";
+import { subscribeToJobMutations } from "./job-mutation-refresh";
 import type { ActiveBusiness, AgentSettings } from "./grogoni-application-shared";
 import { merchantCopy, merchantLanguage, type MerchantLanguage } from "./merchant-copy";
 import "./merchant-shell.css";
@@ -103,12 +104,14 @@ export function AgentJobsPanel({
     const timer = window.setInterval(() => void refresh(), pollMs);
     const onTaskUpdate = () => void refresh();
     window.addEventListener(daemonTaskUpdatedEvent, onTaskUpdate);
+    const unsubscribe = subscribeToJobMutations(business.id, onTaskUpdate);
     return () => {
       refreshSequence.current++;
+      unsubscribe();
       window.clearInterval(timer);
       window.removeEventListener(daemonTaskUpdatedEvent, onTaskUpdate);
     };
-  }, [refresh]);
+  }, [business.id, refresh]);
 
   async function act(key: string, action: () => Promise<void>, done: string) {
     setBusy(key);
@@ -372,8 +375,10 @@ function TeamWorkSummary({
     }
     void refresh();
     const timer = window.setInterval(() => void refresh(), pollMs);
+    const unsubscribe = subscribeToJobMutations(businessId, () => void refresh());
     return () => {
       alive = false;
+      unsubscribe();
       window.clearInterval(timer);
     };
   }, [businessId]);

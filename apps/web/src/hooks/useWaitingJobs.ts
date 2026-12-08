@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { loadAgentJobs } from "../agent-jobs";
+import { subscribeToJobMutations } from "../job-mutation-refresh";
 
 const pollMs = 30_000;
 
@@ -18,16 +19,22 @@ export function useWaitingJobs(businessId: string | null, enabled: boolean, revi
       return;
     }
     let live = true;
-    const load = () =>
-      loadAgentJobs(businessId)
+    let sequence = 0;
+    const load = () => {
+      const request = ++sequence;
+      return loadAgentJobs(businessId)
         .then((jobs) => {
-          if (live) setCount(jobs.filter((job) => job.state === "waiting").length);
+          if (live && request === sequence)
+            setCount(jobs.filter((job) => job.state === "waiting").length);
         })
         .catch(() => undefined);
+    };
     void load();
     const timer = window.setInterval(() => void load(), pollMs);
+    const unsubscribe = subscribeToJobMutations(businessId, () => void load());
     return () => {
       live = false;
+      unsubscribe();
       window.clearInterval(timer);
     };
   }, [businessId, enabled, revision]);
