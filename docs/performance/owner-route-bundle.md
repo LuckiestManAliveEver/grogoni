@@ -15,7 +15,7 @@ raised before, but only with the owner's approval and only after deferring was t
 | ---------- | ----------- | ------- | ----------------------------------------------------------------- |
 | 2026-12-04 | 189.37 KiB  | 210 KiB | Budget raised with the owner's approval                           |
 | 2026-12-08 | 209.41 KiB  | 210 KiB | Normal feature growth; 0.6 KiB left                               |
-| 2026-12-08 | 175.18 KiB  | 210 KiB | Phone parsing, business setup and the new-message picker deferred |
+| 2026-12-08 | 175.22 KiB  | 210 KiB | Phone parsing, business setup and the new-message picker deferred |
 
 ## Phone parsing loads on demand
 

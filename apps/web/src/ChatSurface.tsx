@@ -25,8 +25,7 @@ import { ChatComposer } from "./ChatComposer";
 import { readCurrentOwnerRoute } from "./browser-navigation";
 import { ConversationAttachmentCard } from "./ConversationAttachmentCard";
 import { ConversationListPanel } from "./ConversationListPanel";
-import { SmsHandoffDialog } from "./grogoni-application-shared";
-import { SmsHandoffUnavailable } from "./messaging/SmsHandoffUnavailable";
+import { SmsHandoffDialog, SmsHandoffUnavailable } from "./grogoni-application-shared";
 import { renderGeneratedSurface } from "./generated-surface-registry";
 import {
   DaemonExecutionStatus,

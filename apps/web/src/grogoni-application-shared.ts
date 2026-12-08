@@ -64,6 +64,8 @@ export const BusinessSetupPanel = lazy(async () => {
   );
   return { default: module.BusinessSetupPanel };
 });
+// Eager, unlike the handoff: it shows exactly when the handoff's phone parsing failed to download.
+export { SmsHandoffUnavailable } from "./messaging/SmsHandoffUnavailable";
 export const SmsHandoffDialog = lazy(async () => {
   const module = await loadLazyModuleWithRecovery(
     ownerModuleKeys.smsHandoffDialog,

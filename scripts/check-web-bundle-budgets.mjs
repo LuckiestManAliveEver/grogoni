@@ -25,7 +25,7 @@ const budgets = {
   // Raised to 210 KiB (approved by the owner 2026-12-04): main measured 189.37 KiB, leaving 0.6 KiB
   // for the next feature. 20 KiB of headroom; deferring stays the first answer to growth.
   // Main grew back to 209.41 KiB by 2026-12-08. Phone parsing (libphonenumber-js, ~29 KiB gzip),
-  // BusinessSetupPanel and RecipientPicker were then deferred: 175.18 KiB, 34.8 KiB of headroom, and
+  // BusinessSetupPanel and RecipientPicker were then deferred: 175.22 KiB, 34.8 KiB of headroom, and
   // the deferred-library check below keeps phone parsing from returning unnoticed.
   // How to find what to defer: docs/performance/owner-route-bundle.md (pnpm analyze:owner-route).
   ownerRouteGzip: 210 * 1024
