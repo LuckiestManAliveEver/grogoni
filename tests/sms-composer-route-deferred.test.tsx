@@ -173,6 +173,7 @@ describe("the SMS handoff could not open", () => {
     await act(async () => surface.render(<SmsHandoffUnavailable open onClose={onClose} />));
     const dialog = host.querySelector('[role="alertdialog"]');
     expect(dialog?.textContent).toContain("Your message is kept");
+    expect(dialog?.textContent).toContain("Try again in a moment");
     const ok = host.querySelector("button");
     expect(document.activeElement).toBe(ok);
     act(() => ok?.click());
@@ -183,6 +184,18 @@ describe("the SMS handoff could not open", () => {
 
     await act(async () => surface.unmount());
     host.remove();
+  });
+
+  // Online, the load fails because a newer build is being set up (a call can hold the reload), so
+  // "once you are online" would be wrong there.
+  it("asks to come back online only when the device is offline", async () => {
+    const host = document.createElement("div");
+    const surface = createRoot(host);
+    const offline = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await act(async () => surface.render(<SmsHandoffUnavailable open onClose={vi.fn()} />));
+    expect(host.textContent).toContain("Try again once you are online");
+    offline.mockRestore();
+    await act(async () => surface.unmount());
   });
 
   it("is wired to the composer's failure state in the chat surface", () => {

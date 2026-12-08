@@ -13,11 +13,22 @@ export function shortModuleId(id) {
   );
 }
 
-/** Every module in the owner route with its gzip size, largest first. */
+/**
+ * Every module in the owner route with its gzip size, largest first. The manifest and the records
+ * must come from the same build: a file the records do not know means they do not, and is refused
+ * rather than counted as empty.
+ */
 export function ownerRouteModules(manifest, modulesByChunk) {
-  return ownerRouteJavaScriptFiles(manifest)
+  const files = ownerRouteJavaScriptFiles(manifest);
+  const unknown = files.filter((file) => modulesByChunk[file] === undefined);
+  if (unknown.length > 0) {
+    throw new Error(
+      `The module records are from another build (no record of ${unknown.join(", ")}). Run pnpm analyze:owner-route without --no-build.`
+    );
+  }
+  return files
     .flatMap((file) =>
-      Object.entries(modulesByChunk[file] ?? {}).map(([id, size]) => ({
+      Object.entries(modulesByChunk[file]).map(([id, size]) => ({
         file,
         id: shortModuleId(id),
         gzip: size.gzip

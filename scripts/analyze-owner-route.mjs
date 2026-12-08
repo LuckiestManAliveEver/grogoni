@@ -9,7 +9,7 @@
  *   pnpm analyze:owner-route --no-build           # reuse the last analysis build
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { copyFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -22,7 +22,13 @@ import {
 const args = process.argv.slice(2);
 const option = (name) => {
   const index = args.indexOf(name);
-  return index === -1 ? undefined : args[index + 1];
+  if (index === -1) return undefined;
+  const value = args[index + 1];
+  if (value === undefined || value.startsWith("--")) {
+    console.error(`${name} needs a value.`);
+    process.exit(2);
+  }
+  return value;
 };
 const dist = join(process.cwd(), "apps/web/dist");
 // Outside dist on purpose: a publish uploads everything in dist (vite.analyze.config.ts).
@@ -51,10 +57,13 @@ if (!args.includes("--no-build")) {
       }
     }
   );
+  // Keep the manifest of the analysed build with its records: a later build into dist renames
+  // chunks, and pairing its manifest with these records would silently drop modules.
+  copyFileSync(join(dist, ".vite/manifest.json"), join(analysis, "manifest.json"));
 }
 
 const read = (directory, path) => JSON.parse(readFileSync(join(directory, path), "utf8"));
-const manifest = read(dist, ".vite/manifest.json");
+const manifest = read(analysis, "manifest.json");
 const modules = ownerRouteModules(manifest, read(analysis, "modules.json"));
 const kib = (bytes) => `${(bytes / 1024).toFixed(2).padStart(7)} KiB`;
 

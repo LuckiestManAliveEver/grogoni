@@ -15,7 +15,7 @@ raised before, but only with the owner's approval and only after deferring was t
 | ---------- | ----------- | ------- | ----------------------------------------------------------------- |
 | 2026-12-04 | 189.37 KiB  | 210 KiB | Budget raised with the owner's approval                           |
 | 2026-12-08 | 209.41 KiB  | 210 KiB | Normal feature growth; 0.6 KiB left                               |
-| 2026-12-08 | 175.09 KiB  | 210 KiB | Phone parsing, business setup and the new-message picker deferred |
+| 2026-12-08 | 175.18 KiB  | 210 KiB | Phone parsing, business setup and the new-message picker deferred |
 
 ## Phone parsing loads on demand
 
@@ -42,8 +42,10 @@ chunks. So the composer fetches both once the page is idle (`scheduleMessagingWa
 `apps/web/src/prefetch.ts`), whatever the data-saving profile: they are in the browser cache before
 the connection drops. Offline mode also precaches them with every other `assets/` chunk. If the
 handoff still cannot load, a dialog says so where it would have opened
-(`messaging/SmsHandoffUnavailable.tsx`, in the main bundle so it can show), and the draft is kept.
-A contact sync that finishes after sign-out does not write the device copy back.
+(`messaging/SmsHandoffUnavailable.tsx`, in the main bundle so it can show), with wording for
+offline and for a newer build being set up, and the draft is kept. A contact sync loads phone
+parsing before it writes to the server, so a failed load syncs nothing rather than syncing behind
+an error, and one that finishes after sign-out does not write the device copy back.
 
 The budget check also fails if phone parsing comes back into the owner route or the initial page
 (`findEagerlyLoadedDeferredLibraries`: it looks for `country_calling_codes`, a key of the phone
@@ -62,8 +64,9 @@ pnpm analyze:owner-route --no-build --trace <package>   # reuse the last analysi
 ```
 
 It builds with `apps/web/vite.analyze.config.ts` (the production config plus a record of every
-chunk's modules and imports, written to `node_modules/.cache/owner-route-analysis/`, never to
-`dist`, which a publish uploads whole). Per-module gzip sizes add up to more than the chunk's real
+chunk's modules and imports, written to `node_modules/.cache/owner-route-analysis/` with a copy of
+that build's manifest, never to `dist`, which a publish uploads whole). `--no-build` reuses those
+records and refuses them if they do not match their manifest. Per-module gzip sizes add up to more than the chunk's real
 gzip, so use them to rank, and the budget check for the total. `--trace` first says whether the
 package actually ships in the owner route: Rollup drops a chain whose functions nothing calls.
 After a change, the budget check is the final word.
@@ -77,11 +80,12 @@ Then defer the largest piece the first screen does not need: a panel through `la
 - `tests/web-bundle-budget.test.ts`: what the budget measures, and the deferred-library check
   (owner route and initial page).
 - `tests/owner-route-analysis.test.ts`: the analysis behind `pnpm analyze:owner-route`, including
-  exact package matching for `--trace`.
+  exact package matching for `--trace` and refusing records from another build.
 - `tests/lazy-phone-panels.test.tsx`: the new-message picker loads when opened and still starts
   a chat.
 - `tests/use-network-state-phonebook.test.tsx`: the device copy appears once phone parsing loads,
-  not after sign-out (also mid-sync), and again on the next graph after a failed load.
+  not after sign-out (also mid-sync), and again on the next graph after a failed load; a sync
+  whose phone parsing fails posts nothing.
 - `tests/business-setup-phone-deferred.test.tsx`: shop registration from the form and from chat
   still sends the normalized number; a failed load on the form says so.
 - `tests/sms-composer-route-deferred.test.tsx`: the SMS handoff opens once loaded, never over a

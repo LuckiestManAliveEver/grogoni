@@ -35,8 +35,9 @@ function UnavailableDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <p id="sms-handoff-unavailable-body">
-          Part of Grogoni that the SMS handoff needs has not downloaded to this device yet. Your
-          message is kept. Try again once you are online.
+          {navigator.onLine === false
+            ? "Part of Grogoni that the SMS handoff needs has not downloaded to this device yet. Your message is kept. Try again once you are online."
+            : "Grogoni could not load what the SMS handoff needs, usually because a newer version is being set up. Your message is kept. Try again in a moment."}
         </p>
         <div className="sms-handoff-actions">
           <button ref={closeRef} type="button" onClick={onClose}>

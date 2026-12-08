@@ -192,6 +192,16 @@ export function useNetworkState(deps: UseNetworkStateDeps) {
     }
 
     const signOutsAtStart = signOuts.current;
+    // Phone parsing first: loaded after the server write, a failed load would leave the contacts
+    // synced while the person sees an error and the device copy is never written.
+    let phoneTools: Awaited<ReturnType<typeof loadPhoneTools>>;
+    try {
+      phoneTools = await loadPhoneTools();
+    } catch (error) {
+      deps.setStatusMessage(getErrorMessage(error));
+      return null;
+    }
+    const { canonicalDeviceContactPhone, mergeDevicePhonebook, readDevicePhonebook } = phoneTools;
     const result = await syncPhonebookInBatches(
       (body) => postJson<NetworkGraphSummary>("/network/sync/contacts", body),
       contacts,
@@ -205,8 +215,6 @@ export function useNetworkState(deps: UseNetworkStateDeps) {
 
     const graph = normalizeNetworkGraph(result.graph);
     receiveNetworkGraph(graph);
-    const { canonicalDeviceContactPhone, mergeDevicePhonebook, readDevicePhonebook } =
-      await loadPhoneTools();
     // Keep whatever was synced, even when a later batch failed.
     const picked = contacts.slice(0, result.nodeIds.length).map((contact, index) => ({
       name: contact.name,

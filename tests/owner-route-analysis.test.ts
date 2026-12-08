@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -56,6 +57,24 @@ describe("owner route analysis", () => {
       },
       { file: "assets/sibling.js", id: "apps/web/src/PhoneField.tsx", gzip: 50 }
     ]);
+  });
+
+  // A rebuild renames hashed chunks: records from an older build would match none of them and
+  // report a near-empty route, or a package as absent when it ships.
+  it("refuses records from another build instead of dropping the chunks it cannot match", () => {
+    const olderBuild: Record<string, Record<string, { gzip: number }>> = { ...modulesByChunk };
+    delete olderBuild["assets/sibling.js"];
+    expect(() => ownerRouteModules(manifest, olderBuild)).toThrow(
+      /another build \(no record of assets\/sibling\.js\)/u
+    );
+  });
+
+  it("reads the manifest saved with the records, not whatever dist holds now", () => {
+    const script = readFileSync("scripts/analyze-owner-route.mjs", "utf8");
+    expect(script).toContain(
+      'copyFileSync(join(dist, ".vite/manifest.json"), join(analysis, "manifest.json"))'
+    );
+    expect(script).toContain('const manifest = read(analysis, "manifest.json");');
   });
 
   it("adds up npm packages, scoped names included", () => {

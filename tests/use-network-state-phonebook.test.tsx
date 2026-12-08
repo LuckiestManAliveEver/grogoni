@@ -118,45 +118,60 @@ describe("useNetworkState phonebook", () => {
     expect(readDevicePhonebook("owner")).toEqual([]);
   });
 
-  // The sync waits on the server, then on phone parsing. Signing out in between must not write
-  // the signed-out account's contacts back to the device.
+  // The sync loads phone parsing, then waits on the server. Signing out while the server works
+  // must not write the signed-out account's contacts back to the device.
   it("does not write picked contacts to the device when sign-out lands mid-sync", async () => {
-    let release!: () => void;
+    let answer!: () => void;
     act(() => root.render(<Probe business={{ id: "shop" }} />));
-    postJson.mockImplementation(async () => {
-      // The server has answered; phone parsing is still on its way.
-      phoneTools.wait = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      return {
-        ownerUserId: "owner",
-        generatedAt: "2026-09-26T00:00:00.000Z",
-        nodes: [],
-        edges: [],
-        sources: [],
-        routes: [],
-        syncedContactNodeIds: ["n-1"]
-      };
-    });
+    postJson.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () =>
+            resolve({
+              ownerUserId: "owner",
+              generatedAt: "2026-09-26T00:00:00.000Z",
+              nodes: [],
+              edges: [],
+              sources: [],
+              routes: [],
+              syncedContactNodeIds: ["n-1"]
+            });
+        })
+    );
 
     let sync!: Promise<unknown>;
     act(() => {
       sync = hook.syncSelectedNetworkPhoneContacts([{ name: ["Wanjiru"], tel: ["0722000101"] }]);
     });
-    await act(async () => {
-      for (let tries = 0; tries < 20 && postJson.mock.calls.length === 0; tries += 1) {
-        await Promise.resolve();
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
+    for (let tries = 0; tries < 100 && postJson.mock.calls.length === 0; tries += 1) {
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+    }
+    expect(postJson).toHaveBeenCalled();
     act(() => resets.forEach((reset) => reset()));
     await act(async () => {
-      release();
+      answer();
       await sync;
     });
 
     expect(readDevicePhonebook("owner")).toEqual([]);
     expect(hook.devicePhonebook).toEqual([]);
+  });
+
+  // Loaded after the server write, a failed load would leave contacts synced behind an error.
+  it("syncs nothing and says so when phone parsing cannot load", async () => {
+    act(() => root.render(<Probe business={{ id: "shop" }} />));
+    phoneTools.failures = 1;
+
+    let outcome: unknown = "unset";
+    await act(async () => {
+      outcome = await hook.syncSelectedNetworkPhoneContacts([
+        { name: ["Wanjiru"], tel: ["0722000101"] }
+      ]);
+    });
+
+    expect(outcome).toBeNull();
+    expect(postJson).not.toHaveBeenCalled();
+    expect(setStatusMessage).toHaveBeenCalledTimes(1);
   });
 
   it("offers the share sheet instead of sending invites when there is no shop", async () => {
