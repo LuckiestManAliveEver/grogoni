@@ -126,18 +126,18 @@ describe("loadLazyModuleWithRecovery", () => {
     ).catch(() => undefined);
     expect(environment.reload).toHaveBeenCalledTimes(1);
 
-    // Same tab, same build id: the "reload" did not really happen in this unit test, so this call
-    // models a second chunk failure still on build-a.
+    // The reloaded page (same tab, same sessionStorage) is still on build-a and fails again.
+    const afterReload = reloadedEnvironment(environment);
     await expect(
       loadLazyModuleWithRecovery(
         "agent-profile",
         async () => Promise.reject(staleChunkError),
-        environment
+        afterReload
       )
     ).rejects.toBe(staleChunkError);
 
-    expect(environment.reload).toHaveBeenCalledTimes(1);
-    const events = environment.log.mock.calls.map(([event]) => event);
+    expect(afterReload.reload).not.toHaveBeenCalled();
+    const events = afterReload.log.mock.calls.map(([event]) => event);
     expect(events).toContain("frontend.recovery_failed");
   });
 

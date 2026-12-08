@@ -7,6 +7,15 @@
  * `LazyModuleErrorBoundary`, so recovery logic lives in exactly one place.
  */
 
+import { hasOfflineModeSetting } from "./offline-runtime";
+import {
+  isReloadHeld,
+  registerPreReloadFlush,
+  reloadWhenSafe,
+  runPreReloadFlushes,
+  type SafeReload
+} from "./reload-guard";
+
 const recoveryKeyPrefix = "grogoni.lazy-module-recovery.v1";
 const deploymentRecoveryMarkerKey = "grogoni.deployment-recovery.v1";
 const deploymentRecoveryMarkerTtlMs = 5 * 60 * 1000;
@@ -89,7 +98,22 @@ export interface LazyModuleRecoveryEnvironment {
   log?: (event: string, fields: Record<string, unknown>) => void;
   /** Defaults to fetching /build-meta.json with `cache: "no-store"`. */
   fetchBuildMeta?: () => Promise<BuildMeta | null>;
+  /**
+   * Defaults to the reload guard (apps/web/src/reload-guard.ts): runs `reload` now, or once a
+   * voice call that holds reloads has ended. Pre-reload flushes run at that moment either way.
+   */
+  reloadWhenSafe?: (reload: SafeReload, superseded?: () => void) => void;
+  /** Defaults to the reload guard's `isReloadHeld`. True means a reload would wait for a call. */
+  isReloadHeld?: () => boolean;
+  /**
+   * Defaults to `hasOfflineModeSetting`. A reload that waited for a call is dropped if the person
+   * chose offline mode meanwhile: it would land on the saved old build, not the deployed one.
+   */
+  offlineModeChosen?: () => boolean;
 }
+
+/** What a recovery reload did: ran now, or is queued until the voice call ends. */
+export type RecoveryReloadTiming = "now" | "after_call";
 
 interface ResolvedEnvironment {
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -99,6 +123,9 @@ interface ResolvedEnvironment {
   now: () => number;
   log: (event: string, fields: Record<string, unknown>) => void;
   fetchBuildMeta: () => Promise<BuildMeta | null>;
+  reloadWhenSafe: (reload: SafeReload, superseded?: () => void) => void;
+  isReloadHeld: () => boolean;
+  offlineModeChosen: () => boolean;
 }
 
 interface DeploymentRecoveryMarker {
@@ -107,11 +134,31 @@ interface DeploymentRecoveryMarker {
   firstAttemptAt: number;
 }
 
+/** One function per page, so `reloadsIssued` can tell this page's recovery reload apart. */
+const browserReload = () => window.location.reload();
+
 function browserRecoveryEnvironment(): LazyModuleRecoveryEnvironment {
   return {
     storage: window.sessionStorage,
-    reload: () => window.location.reload()
+    reload: browserReload
   };
+}
+
+/**
+ * When each page (keyed by its `reload`) issued its recovery reload. Navigation is not instant: a
+ * chunk that fails in the moments before the page goes (a failed call's panel rendering once
+ * more, say) is part of the same recovery, not proof that it failed. Only for those moments: a
+ * reload that never happened (the person pressed Stop or Back, or the page came back from the
+ * back-forward cache) must not switch automatic recovery off for the rest of the page's life.
+ */
+const reloadsIssued = new WeakMap<() => void, number>();
+const reloadUnderwayMs = 30 * 1000;
+
+function recoveryReloadUnderway(env: ResolvedEnvironment): boolean {
+  const issuedAt = reloadsIssued.get(env.reload);
+  if (issuedAt === undefined) return false;
+  const age = env.now() - issuedAt;
+  return age >= 0 && age < reloadUnderwayMs;
 }
 
 function resolveEnvironment(environment: LazyModuleRecoveryEnvironment): ResolvedEnvironment {
@@ -122,7 +169,10 @@ function resolveEnvironment(environment: LazyModuleRecoveryEnvironment): Resolve
     isOnline: environment.isOnline ?? defaultIsOnline,
     now: environment.now ?? (() => Date.now()),
     log: environment.log ?? defaultLog,
-    fetchBuildMeta: environment.fetchBuildMeta ?? fetchDeployedBuildMeta
+    fetchBuildMeta: environment.fetchBuildMeta ?? fetchDeployedBuildMeta,
+    reloadWhenSafe: environment.reloadWhenSafe ?? reloadWhenSafe,
+    isReloadHeld: environment.isReloadHeld ?? isReloadHeld,
+    offlineModeChosen: environment.offlineModeChosen ?? hasOfflineModeSetting
   };
 }
 
@@ -214,43 +264,112 @@ type RecoveryDecision =
   | { action: "reload" }
   | { action: "give_up"; category: "offline" | "loop_guard" | "component_exception" };
 
+/** The marker for this build that is still inside its loop-guard window, if any. */
+function liveMarkerForThisBuild(environment: ResolvedEnvironment): DeploymentRecoveryMarker | null {
+  const marker = readMarker(environment);
+  if (marker === null || marker.buildId !== environment.buildId) return null;
+  const age = environment.now() - marker.firstAttemptAt;
+  // A clock set back makes the age negative: treat that as expired, not as a window that would
+  // block recovery until the clock caught up.
+  const expired = age < 0 || age > deploymentRecoveryMarkerTtlMs;
+  return expired ? null : marker;
+}
+
 function decideRecovery(error: unknown, environment: ResolvedEnvironment): RecoveryDecision {
   if (!isLazyModuleLoadError(error)) return { action: "give_up", category: "component_exception" };
   if (!environment.isOnline()) return { action: "give_up", category: "offline" };
-
-  const marker = readMarker(environment);
-  const expired =
-    marker !== null && environment.now() - marker.firstAttemptAt > deploymentRecoveryMarkerTtlMs;
-  const sameBuildAlreadyAttempted =
-    marker !== null && marker.buildId === environment.buildId && marker.attempts >= 1 && !expired;
-
-  return sameBuildAlreadyAttempted
+  const marker = liveMarkerForThisBuild(environment);
+  return marker !== null && marker.attempts >= 1
     ? { action: "give_up", category: "loop_guard" }
     : { action: "reload" };
 }
 
-/** Registered by whichever part of the app owns recoverable client state (draft text, active
- * conversation, navigation target) so it can flush that state to durable storage the instant
- * before a deployment-recovery reload fires - never blocking recovery on a flush failure. */
-const preReloadFlushHooks = new Set<() => void>();
-
-export function registerPreReloadFlush(hook: () => void): () => void {
-  preReloadFlushHooks.add(hook);
-  return () => {
-    preReloadFlushHooks.delete(hook);
-  };
-}
-
-/** Saves recoverable client state before any app-initiated reload (deployment recovery or update). */
-export function runPreReloadFlushes(): void {
-  for (const hook of preReloadFlushHooks) {
-    try {
-      hook();
-    } catch (error) {
-      console.warn("[Grogoni] A pre-reload state flush failed; continuing recovery.", error);
-    }
+/**
+ * Runs the automatic recovery reload through the reload guard, so a voice call is never cut off:
+ * mid-call, the reload waits until the call ends. The loop-guard marker and the reopen-this-panel
+ * key are written when the reload actually happens, not when the chunk failed. Written early, a
+ * long call would age the marker past its window and the reloaded page could loop; and a reload
+ * that never happens (the device went offline during the call) would leave a reopen key behind.
+ */
+function scheduleRecoveryReload(
+  env: ResolvedEnvironment,
+  moduleKey: string,
+  route: string
+): RecoveryReloadTiming {
+  const timing: RecoveryReloadTiming = env.isReloadHeld() ? "after_call" : "now";
+  if (timing === "after_call") {
+    env.log("frontend.recovery_deferred", {
+      component: moduleKey,
+      route,
+      buildId: env.buildId,
+      reason: "voice_call"
+    });
   }
+  env.reloadWhenSafe(
+    () => {
+      if (!env.isOnline() || env.offlineModeChosen()) {
+        // Reloading offline (or into offline mode's saved build) would not reach the new build.
+        // Declining lets a reload queued earlier run instead; the panel's boundary offers its
+        // button again, and the next chunk failure online starts recovery afresh.
+        env.log("frontend.recovery_failed", {
+          component: moduleKey,
+          route,
+          buildId: env.buildId,
+          reason: "offline_when_due"
+        });
+        return false;
+      }
+      // A live marker means this page already reloaded once for this build; count this attempt.
+      // An expired one starts a fresh window, or a genuinely broken build would reload forever.
+      const marker = liveMarkerForThisBuild(env);
+      const attempts = marker === null ? 1 : marker.attempts + 1;
+      const firstAttemptAt = marker === null ? env.now() : marker.firstAttemptAt;
+      try {
+        writeMarker(env, { buildId: env.buildId, attempts, firstAttemptAt });
+        env.storage.setItem(recoveryKey(moduleKey), "pending");
+      } catch {
+        // Storage full or blocked: without the marker the loop guard cannot work, so an automatic
+        // reload could repeat. Decline; the boundary's manual reload still works.
+        env.log("frontend.recovery_failed", {
+          component: moduleKey,
+          route,
+          buildId: env.buildId,
+          reason: "storage"
+        });
+        return false;
+      }
+      env.log("frontend.recovery_started", {
+        component: moduleKey,
+        route,
+        buildId: env.buildId,
+        attempt: attempts,
+        ...(timing === "after_call" ? { deferredFor: "voice_call" } : {})
+      });
+      reloadsIssued.set(env.reload, env.now());
+      env.reload();
+    },
+    () => {
+      // A newer reload (a service worker update, Refresh, a tap) went ahead instead. It loads the
+      // deployed build just the same, so this recovery's work is done; only the panel to reopen
+      // still has to be noted. No loop-guard marker: this page made no automatic recovery reload.
+      try {
+        env.storage.setItem(recoveryKey(moduleKey), "pending");
+      } catch {
+        // Best effort: the panel just does not reopen by itself.
+      }
+      env.log("frontend.recovery_superseded", {
+        component: moduleKey,
+        route,
+        buildId: env.buildId
+      });
+    }
+  );
+  return timing;
 }
+
+// The pre-reload flush hooks live with the reload guard, which runs them at the moment of every
+// app-initiated reload. Re-exported so existing callers keep one import for recovery concerns.
+export { registerPreReloadFlush, runPreReloadFlushes };
 
 export function logDeploymentRecoveryEvent(
   event: string,
@@ -270,7 +389,8 @@ export function currentDeploymentBuildId(
  * Wraps a lazy `import()` (or a module-warming promise, e.g. `initialIdentitySecurityPanelModule`) with
  * deployment-safe recovery. On a confirmed stale-build chunk failure, while online, and only once
  * per build transition, this flushes recoverable state, marks the panel to reopen after reload,
- * and performs exactly one `reload()` - see docs/architecture/frontend-deployment-recovery.md.
+ * and performs exactly one `reload()`, after the voice call if one is in progress - see
+ * docs/architecture/frontend-deployment-recovery.md.
  */
 export async function loadLazyModuleWithRecovery<T>(
   moduleKey: string,
@@ -284,14 +404,18 @@ export async function loadLazyModuleWithRecovery<T>(
     return module;
   } catch (error) {
     const route = safeRoute();
+    if (recoveryReloadUnderway(env) && isLazyModuleLoadError(error)) {
+      env.log("frontend.chunk_load_failed", {
+        component: moduleKey,
+        route,
+        buildId: env.buildId,
+        category: "reload_in_progress"
+      });
+      throw error;
+    }
     const decision = decideRecovery(error, env);
 
     if (decision.action === "reload") {
-      const marker = readMarker(env);
-      const attempts = marker !== null && marker.buildId === env.buildId ? marker.attempts + 1 : 1;
-      const firstAttemptAt =
-        marker !== null && marker.buildId === env.buildId ? marker.firstAttemptAt : env.now();
-
       env.log("frontend.chunk_load_failed", {
         component: moduleKey,
         route,
@@ -303,16 +427,7 @@ export async function loadLazyModuleWithRecovery<T>(
         route,
         buildId: env.buildId
       });
-      writeMarker(env, { buildId: env.buildId, attempts, firstAttemptAt });
-      env.storage.setItem(recoveryKey(moduleKey), "pending");
-      env.log("frontend.recovery_started", {
-        component: moduleKey,
-        route,
-        buildId: env.buildId,
-        attempt: attempts
-      });
-      runPreReloadFlushes();
-      env.reload();
+      scheduleRecoveryReload(env, moduleKey, route);
     } else {
       env.log("frontend.chunk_load_failed", {
         component: moduleKey,
@@ -321,11 +436,15 @@ export async function loadLazyModuleWithRecovery<T>(
         category: decision.category
       });
       if (decision.category === "loop_guard") {
+        const issuedAt = reloadsIssued.get(env.reload);
         env.log("frontend.recovery_failed", {
           component: moduleKey,
           route,
           buildId: env.buildId,
-          reason: "loop_guard"
+          reason: "loop_guard",
+          // Set when this page issued a recovery reload that has not (yet) navigated away: a
+          // reading from a slow navigation, or a reload the person cancelled, not a broken build.
+          ...(issuedAt === undefined ? {} : { msSinceRecoveryReload: env.now() - issuedAt })
         });
       }
     }
@@ -335,23 +454,44 @@ export async function loadLazyModuleWithRecovery<T>(
 }
 
 /** A user-initiated retry (the boundary's "Reload and try again" button). Always performs one
- * more reload, resetting the automatic loop guard, since an explicit click is not a loop. */
+ * more reload, resetting the automatic loop guard, since an explicit click is not a loop. During a
+ * voice call it waits until the call ends, like every other app-initiated reload; the returned
+ * timing lets the button say so. */
 export function retryLazyModuleLoad(
   moduleKey: string,
   environment: LazyModuleRecoveryEnvironment = browserRecoveryEnvironment()
-): void {
+): RecoveryReloadTiming {
   const env = resolveEnvironment(environment);
-  env.storage.removeItem(recoveryKey(moduleKey));
-  clearMarker(env);
-  env.log("frontend.recovery_started", {
-    component: moduleKey,
-    route: safeRoute(),
-    buildId: env.buildId,
-    attempt: 1,
-    trigger: "manual"
+  const route = safeRoute();
+  const timing: RecoveryReloadTiming = env.isReloadHeld() ? "after_call" : "now";
+  if (timing === "after_call") {
+    env.log("frontend.recovery_deferred", {
+      component: moduleKey,
+      route,
+      buildId: env.buildId,
+      reason: "voice_call",
+      trigger: "manual"
+    });
+  }
+  env.reloadWhenSafe(() => {
+    // An explicit tap always reloads, even if storage refuses (a manual reload is never a loop).
+    try {
+      env.storage.removeItem(recoveryKey(moduleKey));
+      clearMarker(env);
+    } catch {
+      // Best effort.
+    }
+    env.log("frontend.recovery_started", {
+      component: moduleKey,
+      route,
+      buildId: env.buildId,
+      attempt: 1,
+      trigger: "manual",
+      ...(timing === "after_call" ? { deferredFor: "voice_call" } : {})
+    });
+    env.reload();
   });
-  runPreReloadFlushes();
-  env.reload();
+  return timing;
 }
 
 /** Call once at app boot (see apps/web/src/main.tsx). If a prior automatic recovery reload landed
