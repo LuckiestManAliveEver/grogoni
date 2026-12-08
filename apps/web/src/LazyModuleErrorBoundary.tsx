@@ -6,6 +6,12 @@ import {
   logDeploymentRecoveryEvent,
   retryLazyModuleLoad
 } from "./lazy-module-recovery";
+import {
+  hasQueuedReload,
+  isReloadHeld,
+  onQueuedReloadSettled,
+  onReloadHoldChange
+} from "./reload-guard";
 
 export interface LazyModuleErrorBoundaryProps {
   children: ReactNode;
@@ -16,6 +22,16 @@ export interface LazyModuleErrorBoundaryProps {
 interface LazyModuleErrorBoundaryState {
   failed: boolean;
   staleBuild: boolean;
+  /** A reload (automatic or asked for) is queued behind a voice call: it happens when it ends. */
+  reloadAfterCall: boolean;
+}
+
+/** As the update notice's Refresh (WebUpdateNotice.tsx): still here by then, it did not reload. */
+const stillHereAfterReloadMs = 15_000;
+
+/** True while a voice call holds reloads and one is queued to run when it ends. */
+function reloadWaitsForCall(): boolean {
+  return isReloadHeld() && hasQueuedReload();
 }
 
 /**
@@ -26,7 +42,9 @@ interface LazyModuleErrorBoundaryState {
  *
  * - A stale-build chunk error that still reached render (recovery already attempted and either
  *   is offline or already used its one automatic attempt) gets the "app may have been updated"
- *   copy, with a manual reload button.
+ *   copy, with a manual reload button. During a voice call with a reload already queued it says
+ *   the page will reload when the call ends instead. If the call ends and the page is still here
+ *   (the queued reload declined, say offline), the button comes back.
  * - Anything else is a genuine rendering exception in the surface itself, not a deployment issue,
  *   and must say so - reloading would not fix it and would misleadingly blame "an update".
  */
@@ -34,10 +52,51 @@ export class LazyModuleErrorBoundary extends Component<
   LazyModuleErrorBoundaryProps,
   LazyModuleErrorBoundaryState
 > {
-  override state: LazyModuleErrorBoundaryState = { failed: false, staleBuild: false };
+  override state: LazyModuleErrorBoundaryState = {
+    failed: false,
+    staleBuild: false,
+    reloadAfterCall: false
+  };
 
-  static getDerivedStateFromError(error: unknown): LazyModuleErrorBoundaryState {
-    return { failed: true, staleBuild: isLazyModuleLoadError(error) };
+  private unsubscribeGuard: (() => void) | null = null;
+  private stillHereTimer: ReturnType<typeof setTimeout> | undefined;
+
+  static getDerivedStateFromError(error: unknown): Partial<LazyModuleErrorBoundaryState> {
+    const staleBuild = isLazyModuleLoadError(error);
+    return { failed: true, staleBuild, reloadAfterCall: staleBuild && reloadWaitsForCall() };
+  }
+
+  override componentDidMount(): void {
+    const refresh = () => {
+      if (this.state.failed) this.setState({ reloadAfterCall: reloadWaitsForCall() });
+    };
+    const unsubscribeHold = onReloadHoldChange((held) => {
+      // The call just ended with a reload queued: it runs next, so keep saying so until the
+      // queue settles, instead of offering the button for the instant before the page goes.
+      if (!held && hasQueuedReload()) return;
+      refresh();
+    });
+    // Every queued reload declined (say the device is offline): the page stays, the button returns.
+    const unsubscribeSettled = onQueuedReloadSettled((reloaded) => {
+      clearTimeout(this.stillHereTimer);
+      if (!reloaded) {
+        refresh();
+        return;
+      }
+      // A reload went ahead, but the person can still cancel it (Stop, Back). If the page is
+      // still here after a while, the reload did not happen: offer the button again.
+      this.stillHereTimer = setTimeout(refresh, stillHereAfterReloadMs);
+    });
+    this.unsubscribeGuard = () => {
+      unsubscribeHold();
+      unsubscribeSettled();
+    };
+  }
+
+  override componentWillUnmount(): void {
+    clearTimeout(this.stillHereTimer);
+    this.unsubscribeGuard?.();
+    this.unsubscribeGuard = null;
   }
 
   override componentDidCatch(error: unknown, errorInfo: ErrorInfo): void {
@@ -51,11 +110,13 @@ export class LazyModuleErrorBoundary extends Component<
   }
 
   private tryAgain = (): void => {
-    this.setState({ failed: false, staleBuild: false });
+    this.setState({ failed: false, staleBuild: false, reloadAfterCall: false });
   };
 
   private reload = (): void => {
-    retryLazyModuleLoad(this.props.moduleKey);
+    if (retryLazyModuleLoad(this.props.moduleKey) === "after_call") {
+      this.setState({ reloadAfterCall: true });
+    }
   };
 
   override render(): ReactNode {
@@ -66,9 +127,13 @@ export class LazyModuleErrorBoundary extends Component<
         <section className="lazy-module-error" role="alert">
           <strong>{this.props.label} could not open.</strong>
           <p>The app may have been updated while this page was open.</p>
-          <button type="button" onClick={this.reload}>
-            Reload and try again
-          </button>
+          {this.state.reloadAfterCall ? (
+            <p>The page will reload when your call ends.</p>
+          ) : (
+            <button type="button" onClick={this.reload}>
+              Reload and try again
+            </button>
+          )}
         </section>
       );
     }

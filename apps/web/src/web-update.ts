@@ -10,7 +10,7 @@
 import { activateOfflineShell } from "./offline-shell";
 import { hasOfflineModeSetting } from "./offline-runtime";
 import { fetchDeployedBuildMeta } from "./lazy-module-recovery";
-import { reloadWhenSafe } from "./reload-guard";
+import { reloadWhenSafe, type SafeReload } from "./reload-guard";
 
 const commitShaPattern = /^[a-f0-9]{40}$/u;
 
@@ -87,7 +87,7 @@ export interface ApplyWebUpdateEnvironment {
   deploymentReachable: () => Promise<boolean>;
   clearOfflineShell: () => Promise<void>;
   /** Reloads once no voice call holds reloads, saving drafts first (reload-guard.ts). */
-  reloadWhenSafe: (reload: () => void) => void;
+  reloadWhenSafe: (reload: SafeReload) => void;
   reload: () => void;
   log: (event: string, fields: Record<string, unknown>) => void;
 }
@@ -131,7 +131,8 @@ export async function applyWebUpdate(
   }
   environment.reloadWhenSafe(() => {
     // A call that started meanwhile may have ended offline or in offline mode: do not reload then.
-    if (!usable()) return;
+    // Declining lets a reload queued before this one (a service worker update) run instead.
+    if (!usable()) return false;
     // Logged when the reload really happens; the next load's startup check confirms the build.
     environment.log("frontend.update_applied", { buildId: fromBuildId, serverBuildId: toBuildId });
     environment.reload();

@@ -166,8 +166,8 @@ describe("reload-guard", () => {
     const release = holdReload();
     const { calls, environment } = applyEnvironment();
     await applyWebUpdate(oldBuild, newBuild, environment);
-    // service-worker.ts's controllerchange reload replaces the pending one; it passes no flush.
-    reloadWhenSafe(() => calls.push("service-worker-reload"));
+    // service-worker.ts's controllerchange reload is newer, so it runs; it passes no flush.
+    reloadWhenSafe(() => void calls.push("service-worker-reload"));
     release();
     expect(calls.slice(-2)).toEqual(["flush", "service-worker-reload"]);
   });
