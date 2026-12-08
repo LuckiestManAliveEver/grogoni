@@ -1,4 +1,3 @@
-import { RecipientPicker } from "./RecipientPicker";
 import { HelpConversations } from "./HelpConversations";
 import {
   conversationTitle,
@@ -17,7 +16,18 @@ import { KangaAvatar } from "./KangaAvatar";
 import { counterpartShopId } from "./kanga-identity";
 import { conversationIntent, sortInboxByValue } from "./inbox-priority";
 import { merchantCopy } from "./merchant-copy";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { LazyModuleErrorBoundary } from "./LazyModuleErrorBoundary";
+import { loadLazyModuleWithRecovery, ownerModuleKeys } from "./lazy-module-recovery";
+
+/** Opened on demand; it carries phone-number parsing, so it loads when the person asks for it. */
+const RecipientPicker = lazy(async () => {
+  const module = await loadLazyModuleWithRecovery(
+    ownerModuleKeys.recipientPicker,
+    () => import("./RecipientPicker")
+  );
+  return { default: module.RecipientPicker };
+});
 
 export interface ConversationListPanelProps {
   // False inside the compact-viewport StackedModule drawer, which already renders the
@@ -179,21 +189,31 @@ export function ConversationListPanel({
         )}
       </div>
       {isNewConversationOpen && !isSessionListView ? (
-        <RecipientPicker
-          contacts={devicePhonebook}
-          recent={visibleConversations}
-          onChoose={(recipient, title) => {
-            onCreateConversation(recipient, title);
-            setIsNewConversationOpen(false);
-          }}
-          onOpen={(id) => {
-            onSelectConversation(id);
-            setIsNewConversationOpen(false);
-            onInboxOpenChange(false);
-          }}
-          onSms={openSmsHandoff}
-          onClose={() => setIsNewConversationOpen(false)}
-        />
+        <LazyModuleErrorBoundary moduleKey={ownerModuleKeys.recipientPicker} label="New message">
+          <Suspense
+            fallback={
+              <p className="recipient-picker-loading" role="status">
+                Opening contacts…
+              </p>
+            }
+          >
+            <RecipientPicker
+              contacts={devicePhonebook}
+              recent={visibleConversations}
+              onChoose={(recipient, title) => {
+                onCreateConversation(recipient, title);
+                setIsNewConversationOpen(false);
+              }}
+              onOpen={(id) => {
+                onSelectConversation(id);
+                setIsNewConversationOpen(false);
+                onInboxOpenChange(false);
+              }}
+              onSms={openSmsHandoff}
+              onClose={() => setIsNewConversationOpen(false)}
+            />
+          </Suspense>
+        </LazyModuleErrorBoundary>
       ) : null}
       {isNewSessionOpen && isSessionListView ? (
         <form

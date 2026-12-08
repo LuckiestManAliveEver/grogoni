@@ -70,8 +70,38 @@ function prefetchOwnerViewModule(view: ShellView): void {
   }
 }
 
+let messagingWarm: Promise<unknown> | null = null;
+
+/**
+ * Fetches what offline messaging needs but the owner app loads on demand: phone parsing
+ * (apps/web/src/phone-tools.ts, about 30 KiB gzip, for the SMS handoff and contact tools) and the
+ * new-message picker. Run once the page is idle, so both are in the browser cache before the
+ * device goes offline; each deploy renames chunks, so a copy from an older visit does not count.
+ * Unlike the view prefetches this ignores the data-saving profile: it keeps offline messaging
+ * working, it is not a guess at the next screen. Once per page; a failed fetch is forgotten so the
+ * next composer tries again. Returns a cancel for the pending idle callback.
+ */
+export function scheduleMessagingWarmup(): () => void {
+  if (messagingWarm !== null || typeof window === "undefined") return () => undefined;
+  const run = () => {
+    if (messagingWarm !== null) return;
+    messagingWarm = Promise.all([import("./phone-tools"), import("./RecipientPicker")]).catch(
+      () => {
+        messagingWarm = null;
+      }
+    );
+  };
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(run, { timeout: 5_000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = globalThis.setTimeout(run, 2_000);
+  return () => globalThis.clearTimeout(id);
+}
+
 export function resetPrefetchState(): void {
   prefetched.clear();
+  messagingWarm = null;
 }
 
 function lightweightDataForView(view: ShellView, businessId: string): string[] {

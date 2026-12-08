@@ -1,16 +1,9 @@
 import { useState } from "react";
-import { parsePhoneNumberFromString } from "libphonenumber-js";
 import type { ConversationInboxItem } from "@grogoni/shared-types";
 import { deviceContactsAdapter, type ContactsAccessAdapter } from "./contacts-access";
 import { conversationTitle } from "./conversation-title";
+import { normalizedRecipient } from "./recipient-phone";
 import type { DevicePhonebookContact } from "./phonebook-device-cache";
-
-export function normalizedRecipient(input: string): string | null {
-  const text = input.trim();
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(text)) return text.toLowerCase();
-  const number = parsePhoneNumberFromString(/^254\d{9}$/u.test(text) ? `+${text}` : text, "KE");
-  return number?.isValid() ? number.number : null;
-}
 
 /** Contacts stay on this device; choosing a recipient never synchronizes the phonebook. */
 export function RecipientPicker({

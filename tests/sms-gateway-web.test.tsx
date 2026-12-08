@@ -15,6 +15,13 @@ import {
   smsGatewayDisclosure
 } from "../apps/web/src/messaging/sms-gateway-card-model";
 import { chooseSmsRoute, smsDeliveryLabel } from "../apps/web/src/messaging/sms-transport";
+
+/** The handoff is built once phone parsing has loaded (phone-tools-loader.ts): wait for it. */
+async function waitForSmsHandoff(read: () => unknown) {
+  for (let tries = 0; tries < 150 && read() === null; tries += 1) {
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  }
+}
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const smsEndpoint = (status: ChannelEndpointSummary["status"]) =>
@@ -185,6 +192,7 @@ describe("Send as SMS", () => {
         } else {
           expect(send).not.toHaveBeenCalled();
           // The review sheet, not the SMS app: the person still confirms before anything opens.
+          await waitForSmsHandoff(() => hook!.smsHandoffRequest);
           expect(hook!.smsHandoffRequest).toMatchObject({
             recipient: "+254712345678",
             body: "Order ready"

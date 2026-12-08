@@ -14,6 +14,20 @@ vi.mock("../apps/web/src/api-helpers", () => ({
   deleteJson: vi.fn()
 }));
 
+// Phone parsing loads on demand (phone-tools-loader.ts). A test can hold it back to see what the
+// hook does while it is on its way.
+const phoneTools = vi.hoisted(() => ({ wait: null as Promise<void> | null, failures: 0 }));
+vi.mock("../apps/web/src/phone-tools-loader", () => ({
+  loadPhoneTools: async () => {
+    if (phoneTools.wait) await phoneTools.wait;
+    if (phoneTools.failures > 0) {
+      phoneTools.failures -= 1;
+      throw new TypeError("Failed to fetch dynamically imported module");
+    }
+    return import("../apps/web/src/phone-tools");
+  }
+}));
+
 const { useNetworkState } = await import("../apps/web/src/hooks/useNetworkState");
 const { readDevicePhonebook } = await import("../apps/web/src/phonebook-device-cache");
 
@@ -39,6 +53,8 @@ function Probe(props: { business: { id: string } | null }) {
 }
 
 beforeEach(() => {
+  phoneTools.wait = null;
+  phoneTools.failures = 0;
   localStorage.clear();
   postJson.mockReset();
   getJson.mockReset();
@@ -100,6 +116,62 @@ describe("useNetworkState phonebook", () => {
 
     act(() => resets.forEach((reset) => reset()));
     expect(readDevicePhonebook("owner")).toEqual([]);
+  });
+
+  // The sync loads phone parsing, then waits on the server. Signing out while the server works
+  // must not write the signed-out account's contacts back to the device.
+  it("does not write picked contacts to the device when sign-out lands mid-sync", async () => {
+    let answer!: () => void;
+    act(() => root.render(<Probe business={{ id: "shop" }} />));
+    postJson.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = () =>
+            resolve({
+              ownerUserId: "owner",
+              generatedAt: "2026-09-26T00:00:00.000Z",
+              nodes: [],
+              edges: [],
+              sources: [],
+              routes: [],
+              syncedContactNodeIds: ["n-1"]
+            });
+        })
+    );
+
+    let sync!: Promise<unknown>;
+    act(() => {
+      sync = hook.syncSelectedNetworkPhoneContacts([{ name: ["Wanjiru"], tel: ["0722000101"] }]);
+    });
+    for (let tries = 0; tries < 100 && postJson.mock.calls.length === 0; tries += 1) {
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+    }
+    expect(postJson).toHaveBeenCalled();
+    act(() => resets.forEach((reset) => reset()));
+    await act(async () => {
+      answer();
+      await sync;
+    });
+
+    expect(readDevicePhonebook("owner")).toEqual([]);
+    expect(hook.devicePhonebook).toEqual([]);
+  });
+
+  // Loaded after the server write, a failed load would leave contacts synced behind an error.
+  it("syncs nothing and says so when phone parsing cannot load", async () => {
+    act(() => root.render(<Probe business={{ id: "shop" }} />));
+    phoneTools.failures = 1;
+
+    let outcome: unknown = "unset";
+    await act(async () => {
+      outcome = await hook.syncSelectedNetworkPhoneContacts([
+        { name: ["Wanjiru"], tel: ["0722000101"] }
+      ]);
+    });
+
+    expect(outcome).toBeNull();
+    expect(postJson).not.toHaveBeenCalled();
+    expect(setStatusMessage).toHaveBeenCalledTimes(1);
   });
 
   it("offers the share sheet instead of sending invites when there is no shop", async () => {
@@ -258,5 +330,68 @@ describe("useNetworkState phonebook", () => {
     });
     expect(caught).toBeInstanceOf(Error);
     expect(setStatusMessage).toHaveBeenCalledWith(expect.stringContaining("Network down"));
+  });
+
+  describe("the device copy, read once phone parsing has loaded", () => {
+    const stored = [
+      { name: "Wanjiru", phone: "0722000101", email: null, nodeId: "n-1" },
+      { name: "Otieno", phone: null, email: "o@example.com", nodeId: "n-2" }
+    ];
+    const graph = { ownerUserId: "owner", nodes: [], edges: [], sources: [], routes: [] };
+
+    it("shows the owner's picked contacts, older entries' numbers normalized", async () => {
+      localStorage.setItem("grogoni.phonebook.v1:owner", JSON.stringify(stored));
+      fetchFreshJson.mockResolvedValue(graph);
+      act(() => root.render(<Probe business={{ id: "shop" }} />));
+
+      await act(async () => hook.loadNetworkGraph({ fresh: true }));
+
+      expect(hook.devicePhonebook).toEqual([
+        {
+          ...stored[0],
+          phones: [{ e164: "+254722000101", label: "Phone" }]
+        },
+        { ...stored[1], phones: [] }
+      ]);
+    });
+
+    // The read waits for phone parsing. Signing out meanwhile must not bring the list back.
+    it("drops a read that arrives after sign-out", async () => {
+      localStorage.setItem("grogoni.phonebook.v1:owner", JSON.stringify(stored));
+      let release!: () => void;
+      phoneTools.wait = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      fetchFreshJson.mockResolvedValue(graph);
+      act(() => root.render(<Probe business={{ id: "shop" }} />));
+
+      await act(async () => hook.loadNetworkGraph({ fresh: true }));
+      expect(hook.devicePhonebook).toEqual([]);
+      act(() => resets.forEach((reset) => reset()));
+      // Storage that could not be cleared (clearDevicePhonebooks swallows the error) still holds
+      // the signed-out owner's contacts: the late read must not show them.
+      localStorage.setItem("grogoni.phonebook.v1:owner", JSON.stringify(stored));
+      await act(async () => {
+        release();
+        await Promise.resolve();
+      });
+
+      expect(hook.devicePhonebook).toEqual([]);
+    });
+
+    // Offline, or a chunk from an older build: one failed load must not leave the list empty for
+    // the rest of the session. The next graph for the same account tries again.
+    it("reads it again on the next graph after phone parsing failed to load", async () => {
+      localStorage.setItem("grogoni.phonebook.v1:owner", JSON.stringify(stored));
+      phoneTools.failures = 1;
+      fetchFreshJson.mockResolvedValue(graph);
+      act(() => root.render(<Probe business={{ id: "shop" }} />));
+
+      await act(async () => hook.loadNetworkGraph({ fresh: true }));
+      expect(hook.devicePhonebook).toEqual([]);
+
+      await act(async () => hook.loadNetworkGraph({ fresh: true }));
+      expect(hook.devicePhonebook.map((contact) => contact.name)).toEqual(["Wanjiru", "Otieno"]);
+    });
   });
 });

@@ -3,7 +3,8 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import type { ConversationInboxItem } from "@grogoni/shared-types";
-import { RecipientPicker, normalizedRecipient } from "../apps/web/src/RecipientPicker";
+import { RecipientPicker } from "../apps/web/src/RecipientPicker";
+import { normalizedRecipient } from "../apps/web/src/recipient-phone";
 
 describe("new message recipient picker", () => {
   it.each([

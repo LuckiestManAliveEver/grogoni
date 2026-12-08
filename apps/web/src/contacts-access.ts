@@ -1,8 +1,8 @@
 import { deviceMessagingAdapter, isNativeDeviceHost } from "./device-messaging";
-import { contactDestination, parseDevicePhonebook } from "./device-contacts";
 import type { ContactPickerContact, ContactPickerNavigator } from "./grogoni-application-shared";
 import { parseVcardContacts } from "./phonebook-vcard";
 import { parseContactImportContent } from "./contacts-import";
+import { loadPhoneTools } from "./phone-tools-loader";
 
 /** Native hosts can supply this contract without changing contact matching, consent, or storage. */
 export interface ContactsAccessAdapter {
@@ -43,7 +43,11 @@ export const deviceContactsAdapter: ContactsAccessAdapter = {
   async select() {
     if (!isNativeDeviceHost()) return browserContactsAdapter.select();
     await deviceMessagingAdapter.call("requestPermissionGroup", { id: "contacts" });
-    const phonebook = parseDevicePhonebook(await deviceMessagingAdapter.call("listContacts"));
+    const [{ contactDestination, parseDevicePhonebook }, rows] = await Promise.all([
+      loadPhoneTools(),
+      deviceMessagingAdapter.call("listContacts")
+    ]);
+    const phonebook = parseDevicePhonebook(rows);
     // The bridge returns one row per phone and no stable contact ID. Keep those rows
     // separate so two people with the same display name are never merged.
     return phonebook.contacts.map((contact) => ({

@@ -1,5 +1,5 @@
 import { compareConversationMessages } from "../messaging/message-order";
-import { normalizedRecipient } from "../RecipientPicker";
+import { loadPhoneTools } from "../phone-tools-loader";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 import { currentOfflineScope, getOfflineState } from "../offline-runtime";
@@ -413,7 +413,7 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
 
   async function createDirectConversation(recipient: string, title: string) {
     if (!recipient.startsWith("network-node:")) {
-      const normalized = normalizedRecipient(recipient);
+      const normalized = (await loadPhoneTools()).normalizedRecipient(recipient);
       if (!normalized) throw new Error("Enter a valid phone number or email.");
       recipient = normalized;
     }

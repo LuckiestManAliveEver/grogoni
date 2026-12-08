@@ -25,7 +25,7 @@ import { ChatComposer } from "./ChatComposer";
 import { readCurrentOwnerRoute } from "./browser-navigation";
 import { ConversationAttachmentCard } from "./ConversationAttachmentCard";
 import { ConversationListPanel } from "./ConversationListPanel";
-import { SmsHandoffDialog } from "./grogoni-application-shared";
+import { SmsHandoffDialog, SmsHandoffUnavailable } from "./grogoni-application-shared";
 import { renderGeneratedSurface } from "./generated-surface-registry";
 import {
   DaemonExecutionStatus,
@@ -313,7 +313,9 @@ export function ChatSurface({
     liveDraft,
     openPlatformHandoff,
     openSmsHandoff,
+    dismissSmsHandoffFailure,
     setSmsHandoffRequest,
+    smsHandoffFailed,
     smsHandoffRequest
   } = composer;
   const voiceCallOffered =
@@ -1258,6 +1260,7 @@ export function ChatSurface({
             />
           </Suspense>
         ) : null}
+        <SmsHandoffUnavailable open={smsHandoffFailed} onClose={dismissSmsHandoffFailure} />
       </section>
     </div>
   );
