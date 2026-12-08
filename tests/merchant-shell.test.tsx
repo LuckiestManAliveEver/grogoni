@@ -483,6 +483,28 @@ describe("merchant shell", () => {
     expect(fetchFreshJson).toHaveBeenCalledWith("/businesses/shop-a/runtime/jobs");
   });
 
+  it("refreshes jobs after a runtime change in the same shop", async () => {
+    const { invalidateApiCacheForMutation } = await import("../apps/web/src/api-request-cache");
+    fetchFreshJson.mockImplementation(async (path: string) =>
+      path.includes("scope=team") ? { team: { done: 0, blocked: 0, recent: [] } } : { jobs: [] }
+    );
+    await act(async () =>
+      root.render(
+        <AgentJobsPanel
+          business={business}
+          agent={defaultAgentSettings}
+          onAgentChange={vi.fn()}
+          onOpenConversation={vi.fn()}
+          language="en"
+        />
+      )
+    );
+    fetchFreshJson.mockClear();
+    await act(async () => invalidateApiCacheForMutation("/businesses/shop-a/runtime/turns"));
+    expect(fetchFreshJson).toHaveBeenCalledWith("/businesses/shop-a/runtime/jobs");
+    expect(fetchFreshJson).toHaveBeenCalledWith("/businesses/shop-a/runtime/jobs?scope=team");
+  });
+
   it("does not replace a newer job refresh with an older response", async () => {
     let resolveOld!: (value: { jobs: AgentJobSummary[] }) => void;
     const oldRequest = new Promise<{ jobs: AgentJobSummary[] }>((resolve) => {
