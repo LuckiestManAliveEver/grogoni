@@ -19,6 +19,24 @@ export interface GrogoniHistoryState {
 
 export interface OwnerNavigationOptions {
   replace?: boolean | undefined;
+  /**
+   * Only a panel over the chat opens or closes (the Shop Hub): the conversation under it stays,
+   * so a voice call in it goes on. Without this, a route that names no conversation clears it.
+   */
+  keepConversation?: boolean;
+}
+
+/** What an in-app navigation tells its listeners; a browser back or forward tells them nothing. */
+export interface OwnerNavigationDetail {
+  keepConversation: boolean;
+}
+
+/** Whether this navigation leaves the open conversation as it is (see keepConversation). */
+export function navigationKeepsConversation(event: Event | undefined): boolean {
+  return (
+    event instanceof CustomEvent &&
+    (event.detail as OwnerNavigationDetail | null)?.keepConversation === true
+  );
 }
 
 export function initializeOwnerHistory(route: OwnerRoute): GrogoniHistoryState {
@@ -47,7 +65,7 @@ export function navigateToOwnerRoute(
 
   window.history[replace ? "replaceState" : "pushState"](state, "", nextUrl);
   if (!sameUrl || options.replace === true) {
-    dispatchNavigation();
+    dispatchNavigation({ keepConversation: options.keepConversation === true });
   }
   return !sameUrl;
 }
@@ -78,7 +96,7 @@ export function navigateToBrowserUrl(
     "",
     nextUrl
   );
-  dispatchNavigation();
+  dispatchNavigation({ keepConversation: false });
   return true;
 }
 
@@ -106,7 +124,7 @@ export function canNavigateBackWithinApp(): boolean {
   return (readGrogoniHistoryState(window.history.state)?.depth ?? 0) > 0;
 }
 
-export function subscribeToBrowserNavigation(listener: () => void): () => void {
+export function subscribeToBrowserNavigation(listener: (event: Event) => void): () => void {
   window.addEventListener("popstate", listener);
   window.addEventListener(navigationEventName, listener);
   return () => {
@@ -187,8 +205,8 @@ function currentRelativeUrl(): string {
   return `${window.location.pathname}${window.location.search}${window.location.hash}`;
 }
 
-function dispatchNavigation() {
-  window.dispatchEvent(new Event(navigationEventName));
+function dispatchNavigation(detail: OwnerNavigationDetail) {
+  window.dispatchEvent(new CustomEvent(navigationEventName, { detail }));
 }
 
 function createNavigationKey(): string {

@@ -7,7 +7,9 @@ import {
   initializeOwnerHistory,
   navigateToBrowserUrl,
   navigateToOwnerRoute,
-  readGrogoniHistoryState
+  navigationKeepsConversation,
+  readGrogoniHistoryState,
+  subscribeToBrowserNavigation
 } from "../apps/web/src/browser-navigation";
 import {
   readOwnerNavigationSession,
@@ -38,6 +40,27 @@ describe("browser-native navigation", () => {
 
     expect(navigateToOwnerRoute({ mode: "seller", view: "products" })).toBe(false);
     expect(window.history.length).toBe(initialLength + 1);
+  });
+
+  it("tells listeners when only the Shop Hub opens or closes, so the conversation stays", () => {
+    initializeOwnerHistory({ mode: "seller", view: "chat", conversationId: "chat-1" });
+    const kept: boolean[] = [];
+    const unsubscribe = subscribeToBrowserNavigation((event) =>
+      kept.push(navigationKeepsConversation(event))
+    );
+    navigateToOwnerRoute(
+      { mode: "seller", view: "chat", panel: "shop-hub" },
+      { keepConversation: true }
+    );
+    navigateToOwnerRoute(
+      { mode: "seller", view: "chat" },
+      { replace: true, keepConversation: true }
+    );
+    // Any other navigation, and the browser's own back and forward, still set the conversation.
+    navigateToOwnerRoute({ mode: "marketplace", view: "chat" });
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    unsubscribe();
+    expect(kept).toEqual([true, true, false, false]);
   });
 
   it("uses canonical URLs for conversations, products, profiles, and storefront products", () => {

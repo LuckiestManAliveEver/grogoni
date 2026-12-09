@@ -14,6 +14,10 @@ interface FixtureOptions {
   failFirstPosts?: number;
   /** When set, an agent turn completes this long after its message is accepted. */
   replyAfterMs?: number;
+  /** What the microphone is heard saying, utterance by utterance (then the default sentence). */
+  transcripts?: string[];
+  /** The mode the account's session context resumes in (default: seller). */
+  sessionMode?: "seller" | "marketplace";
 }
 
 const business = {
@@ -98,7 +102,7 @@ async function mountFixture(page: Page, options: FixtureOptions = {}) {
     if (path === "/v1/session/context")
       return json({
         accountId: "instant-account",
-        mode: "seller",
+        mode: options.sessionMode ?? "seller",
         activeShopId: business.id,
         activeSurface: "messenger",
         conversationId: conversations[0]!.id,
@@ -255,7 +259,8 @@ async function mountFixture(page: Page, options: FixtureOptions = {}) {
           now: new Date("2026-11-18")
         })
       );
-    if (path === "/v1/voice/transcribe") return json({ text: "Add two crates of soda" });
+    if (path === "/v1/voice/transcribe")
+      return json({ text: options.transcripts?.shift() ?? "Add two crates of soda" });
     if (path === "/v1/voice/speak") {
       spokenTexts.push(String((request.postDataJSON() as { text?: unknown }).text));
       return json({ audioBase64: silentWavBase64, contentType: "audio/wav" });
@@ -300,8 +305,11 @@ async function mountFixture(page: Page, options: FixtureOptions = {}) {
     localStorage.setItem("grogoni.chatFirst.activeBusiness", JSON.stringify(business));
     localStorage.setItem("grogoni.chatFirst.mode", "seller");
   }, business);
-  const open = async (conversationId = conversations[0]!.id) => {
-    await page.goto(`/workspace/conversations/${conversationId}`);
+  const open = async (
+    conversationId = conversations[0]!.id,
+    area: "workspace" | "marketplace" = "workspace"
+  ) => {
+    await page.goto(`/${area}/conversations/${conversationId}`);
     const composer = page.getByRole("textbox", { name: "Message", exact: true });
     await expect(composer).toBeVisible({ timeout: 25_000 });
     return composer;
@@ -636,6 +644,103 @@ test.describe("voice call", () => {
     );
     await page.screenshot({ path: "/tmp/voicecall/critique/e2e-call-ended.png" });
   });
+
+  for (const { who, area, steps } of [
+    {
+      who: "a shop owner",
+      area: "workspace",
+      steps: [
+        ["open products", "Products"],
+        ["go back", null],
+        ["go to my shop", "Your shop"],
+        ["go back", null]
+      ]
+    },
+    {
+      who: "a buyer who owns a shop",
+      area: "marketplace",
+      steps: [
+        ["open the marketplace", "Marketplace"],
+        ["open my messages", "Contacts"],
+        ["go back", null],
+        ["go to my shop", "Your shop"],
+        ["go back", null]
+      ]
+    }
+  ] as const)
+    test(`${who} moves around the app by voice and the call goes on`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "connection", {
+          value: { saveData: true },
+          configurable: true
+        });
+        const voice = { gain: null as GainNode | null };
+        Object.assign(window, {
+          __speak: (on: boolean) => voice.gain?.gain.setValueAtTime(on ? 0.4 : 0, 0)
+        });
+        navigator.mediaDevices.getUserMedia = async () => {
+          const context = new AudioContext();
+          await context.resume();
+          const tone = context.createOscillator();
+          voice.gain = context.createGain();
+          voice.gain.gain.value = 0;
+          const out = context.createMediaStreamDestination();
+          tone.connect(voice.gain).connect(out);
+          tone.start();
+          return out.stream;
+        };
+      });
+      const transcripts = [...steps.map(([command]) => command), "Add two crates of soda"];
+      const fixture = await mountFixture(page, {
+        replyAfterMs: 200,
+        transcripts,
+        sessionMode: area === "marketplace" ? "marketplace" : "seller"
+      });
+      await fixture.open(undefined, area);
+      await expect(page).toHaveURL(new RegExp(`/${area}/conversations/instant-chat$`, "u"));
+      await page
+        .locator(".voice-call-title")
+        .getByRole("button", { name: /^Start voice call with / })
+        .click({ timeout: 20_000 });
+      // A screen over the chat makes the call panel inert, so it is found by its class, not its role.
+      const call = page.locator(".voice-call-panel");
+      await expect(call).toHaveClass(/voice-call-listening/u, { timeout: 15_000 });
+      const say = async () => {
+        const left = transcripts.length - 1;
+        await expect(async () => {
+          await page.evaluate(() =>
+            (window as unknown as { __speak(on: boolean): void }).__speak(true)
+          );
+          await page.waitForTimeout(600);
+          await page.evaluate(() =>
+            (window as unknown as { __speak(on: boolean): void }).__speak(false)
+          );
+          await expect.poll(() => transcripts.length, { timeout: 4_000 }).toBe(left);
+        }).toPass({ timeout: 30_000 });
+      };
+      const screens = page.locator(".mobile-chat-panel, .stacked-module");
+      for (const [command, screen] of steps) {
+        await say();
+        if (screen === null) await expect(screens).toHaveCount(0);
+        else
+          await expect(
+            screens.filter({ has: page.locator("h2", { hasText: screen }) })
+          ).toBeVisible();
+        // The call is still on, and listens again once its confirmation is said.
+        await expect(call, command).toHaveClass(/voice-call-listening/u, { timeout: 15_000 });
+      }
+      // Nothing a command said went to the agent; the next sentence does, in the same chat.
+      expect(fixture.submitted).toHaveLength(0);
+      await say();
+      await expect(page.locator(".message-list")).toContainText("Reply to Add two crates of soda", {
+        timeout: 20_000
+      });
+      expect(
+        fixture.messages.get("instant-chat")!.map((message) => message.content)
+      ).toContainEqual(expect.objectContaining({ text: "Add two crates of soda" }));
+      await expect(call).toHaveClass(/voice-call-listening/u, { timeout: 20_000 });
+    });
 
   test("a chat the agent has not spoken in yet has a title row with the agent's name and the call icon", async ({
     page

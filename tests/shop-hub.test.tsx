@@ -212,8 +212,9 @@ describe("Shop Hub stays registry-driven", () => {
     const onGoToShop = application.slice(application.indexOf("onGoToShop={() => {"));
     expect(onGoToShop.slice(0, 200)).toContain("openShopHub();");
     const navigation = readFileSync("apps/web/src/hooks/useNavigationState.ts", "utf8");
-    expect(navigation).toContain(
-      'navigateToOwnerRoute({ mode: "seller", view: "chat", panel: "shop-hub" })'
+    // Over the chat: the conversation under it stays, and a voice call in it goes on.
+    expect(navigation).toMatch(
+      /navigateToOwnerRoute\(\s*\{ mode: "seller", view: "chat", panel: "shop-hub" \},\s*\{ keepConversation: true \}\s*\)/u
     );
   });
 });

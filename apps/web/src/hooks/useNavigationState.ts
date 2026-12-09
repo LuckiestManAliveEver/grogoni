@@ -352,14 +352,20 @@ export function useNavigationState(deps: UseNavigationStateDeps) {
       switchMode("seller");
       return;
     }
-    navigateToOwnerRoute({ mode: "seller", view: "chat", panel: "shop-hub" });
+    navigateToOwnerRoute(
+      { mode: "seller", view: "chat", panel: "shop-hub" },
+      { keepConversation: true }
+    );
     setIsWorkspacePanelOpen(true);
   }
 
   function closeShopHub() {
     setIsWorkspacePanelOpen(false);
     if (readCurrentOwnerRoute()?.panel === "shop-hub") {
-      navigateToOwnerRoute({ mode: "seller", view: "chat" }, { replace: true });
+      navigateToOwnerRoute(
+        { mode: "seller", view: "chat" },
+        { replace: true, keepConversation: true }
+      );
     }
   }
 

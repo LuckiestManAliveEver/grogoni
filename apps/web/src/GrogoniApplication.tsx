@@ -25,7 +25,8 @@ import {
   navigateToOwnerRoute,
   readCurrentOwnerRoute,
   readGrogoniHistoryState,
-  subscribeToBrowserNavigation
+  subscribeToBrowserNavigation,
+  navigationKeepsConversation
 } from "./browser-navigation";
 import {
   clearOwnerNavigationSession,
@@ -1033,14 +1034,16 @@ export function OwnerApp() {
     const previousScrollRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
 
-    function restoreRoute() {
+    function restoreRoute(event?: Event) {
       const route = readCurrentOwnerRoute();
       if (route === null) return;
       const measurement = startNavigationMeasurement(window.location.pathname);
       setMode(route.mode);
       setView(route.view);
       setRoutedProductId(route.productId ?? null);
-      setActiveConversationId(route.conversationId ?? null);
+      // The Shop Hub opening or closing over the chat keeps its conversation (and a call in it).
+      if (route.conversationId !== undefined || !navigationKeepsConversation(event))
+        setActiveConversationId(route.conversationId ?? null);
       setReplyToMessageId(null);
       setIsWorkspacePanelOpen(route.panel === "shop-hub");
       setIsMarketplaceShortcutOpen(false);

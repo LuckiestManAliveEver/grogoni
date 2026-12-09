@@ -29,8 +29,9 @@ export type VoiceDestination =
   | "menu";
 
 /**
- * A buyer's places, each opened over the chat in the buyer's own (marketplace) mode. A buyer's
- * "go to my shop" or settings are left out: they switch to seller mode, which would end the call.
+ * A buyer's places, each opened over the chat in the buyer's own (marketplace) mode. A buyer who
+ * owns a shop also has "go to my shop" and settings, as the menu offers; both move to seller mode
+ * in the same conversation, so a call goes on (with the shop's assistant).
  */
 export const buyerDestinations = ["marketplace", "messages", "menu"] as const;
 export type BuyerDestination = (typeof buyerDestinations)[number];
@@ -45,7 +46,8 @@ export const merchantTabForVoice = {
 
 /**
  * What a call can open for this person now. The shop's screens are for a seller with a shop; the
- * bottom bar's tabs only where the bar is shown; the marketplace, messages and menu for a buyer;
+ * bottom bar's tabs only where the bar is shown; the marketplace, messages and menu for a buyer (and
+ * their shop and settings, when they own one);
  * "back to the chat" only while a screen is open.
  */
 export function voiceDestinationsFor(input: {
@@ -58,6 +60,7 @@ export function voiceDestinationsFor(input: {
   return [
     ...(input.screenOpen ? (["chat"] as const) : []),
     ...(input.buyer ? buyerDestinations : []),
+    ...(input.buyer && input.hasShop ? (["shop", "settings"] as const) : []),
     ...(input.merchantTabs ? (["today", "jobs", "shop", "settings"] as const) : []),
     ...(input.seller && input.hasShop
       ? ([

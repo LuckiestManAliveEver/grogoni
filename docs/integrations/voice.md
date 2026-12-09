@@ -120,8 +120,10 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     bar adds today, jobs, shop and settings; a buyer has the marketplace ("browse shops",
     "nipeleke sokoni"), their messages ("open my messages", "fungua historia ya ujumbe") and the
     menu; "back to the chat" needs an open screen. A buyer's "open products" or "show me shops
-    that sell sugar" goes to the agent. A buyer's "go to my shop" and settings stay off the list:
-    they switch to seller mode, a different assistant, which would end the call.
+    that sell sugar" goes to the agent. A buyer who owns a shop also has "go to my shop" and
+    settings: they move to seller mode in the same conversation, so the call goes on with the
+    shop's assistant. Opening or closing the Shop Hub keeps the conversation under it
+    (`keepConversation`); before, its route cleared it and that ended the call.
   - **Mute, Type instead.** **Mute** lets the microphone go at once (the browser's indicator turns
     off) and records nothing; a reply already on its way is still spoken, and the call stays muted
     until **Unmute**. **Type instead** ends the call and brings the message box back.

@@ -147,7 +147,7 @@ describe("voice navigation commands", () => {
       "open the cheapest shop",
       "find me rice in the market",
       "what is on the menu",
-      // A shop owner's screens and tabs are not a buyer's.
+      // A shop owner's screens and tabs are not a buyer's (nor a shop, without one).
       "open my stock",
       "open my customers",
       "go to my jobs",
@@ -192,6 +192,26 @@ describe("voice navigation commands", () => {
       shell(true).go("chat");
       expect(calls).toEqual(["close-places"]);
     });
+  });
+
+  it("offers a buyer who owns a shop their shop and settings, as the menu does", () => {
+    const owningBuyer = new Set(
+      voiceDestinationsFor({
+        seller: false,
+        buyer: true,
+        hasShop: true,
+        merchantTabs: false,
+        screenOpen: false
+      })
+    );
+    expect(heard("go to my shop", owningBuyer)).toEqual({ destination: "shop", language: "en" });
+    expect(heard("fungua mipangilio", owningBuyer)).toEqual({
+      destination: "settings",
+      language: "sw"
+    });
+    // Still not the shop's own screens or the owner's bar: those are in seller mode.
+    expect(heard("open my stock", owningBuyer)).toBeNull();
+    expect(heard("go to my jobs", owningBuyer)).toBeNull();
   });
 
   it("does not offer a shop owner the buyer's places", () => {
