@@ -12,7 +12,7 @@ export function RecipientPicker({
   onChoose,
   onOpen,
   onSms,
-  onClose,
+  busy = false,
   adapter = deviceContactsAdapter
 }: {
   contacts: readonly DevicePhonebookContact[];
@@ -20,7 +20,8 @@ export function RecipientPicker({
   onChoose: (recipient: string, name: string) => void;
   onOpen: (id: string) => void;
   onSms: (recipient: string, name: string) => void;
-  onClose: () => void;
+  /** The chosen chat is opening: nothing else can be chosen meanwhile. */
+  busy?: boolean;
   adapter?: ContactsAccessAdapter;
 }) {
   const [search, setSearch] = useState("");
@@ -30,6 +31,21 @@ export function RecipientPicker({
   const destination = normalizedRecipient(search);
   const query = search.trim().toLowerCase();
   const digits = query.replace(/\D/gu, "");
+  const recentMatches = recent
+    .filter(
+      (item) => !item.helpTopic && (conversationTitle(item) ?? "").toLowerCase().includes(query)
+    )
+    .slice(0, 12);
+  const contactMatches = [...contacts, ...picked]
+    .filter(
+      (contact) =>
+        contact.name.toLowerCase().includes(query) ||
+        (digits.length > 0 &&
+          (contact.phones ?? (contact.phone ? [{ e164: contact.phone }] : [])).some((phone) =>
+            phone.e164.replace(/\D/gu, "").includes(digits)
+          ))
+    )
+    .slice(0, 100);
   async function chooseContacts() {
     setChoosing(true);
     try {
@@ -60,8 +76,7 @@ export function RecipientPicker({
     }
   }
   return (
-    <section className="recipient-picker" aria-label="New message recipient">
-      <h3>New message</h3>
+    <section className="recipient-picker" aria-label="New message recipient" inert={busy}>
       <label>
         Name, phone number or email
         <input
@@ -71,7 +86,12 @@ export function RecipientPicker({
           onChange={(event) => setSearch(event.target.value)}
         />
       </label>
-      <button type="button" disabled={choosing} onClick={() => void chooseContacts()}>
+      <button
+        type="button"
+        className="secondary"
+        disabled={choosing}
+        onClick={() => void chooseContacts()}
+      >
         Choose from contacts
       </button>
       {notice && <p role="status">{notice}</p>}
@@ -83,7 +103,7 @@ export function RecipientPicker({
             Open Grogoni chat
           </button>
           {!destination.includes("@") && (
-            <button type="button" onClick={() => onSms(destination, "")}>
+            <button type="button" className="secondary" onClick={() => onSms(destination, "")}>
               Send as SMS
             </button>
           )}
@@ -93,61 +113,59 @@ export function RecipientPicker({
           <p role="status">Choose a contact or enter a valid full phone number or email.</p>
         )
       )}
-      <h4>Recent conversations</h4>
-      {recent
-        .filter(
-          (item) => !item.helpTopic && (conversationTitle(item) ?? "").toLowerCase().includes(query)
-        )
-        .slice(0, 12)
-        .map((item) => (
-          <button type="button" key={item.id} onClick={() => onOpen(item.id)}>
-            {conversationTitle(item) ?? "Conversation"}
-          </button>
-        ))}
-      <h4>Contacts</h4>
-      {[...contacts, ...picked]
-        .filter(
-          (contact) =>
-            contact.name.toLowerCase().includes(query) ||
-            (digits.length > 0 &&
-              (contact.phones ?? (contact.phone ? [{ e164: contact.phone }] : [])).some((phone) =>
-                phone.e164.replace(/\D/gu, "").includes(digits)
-              ))
-        )
-        .slice(0, 100)
-        .map((contact, index) => (
-          <div key={`${contact.name}:${index}`}>
-            <strong>{contact.name}</strong>
-            {(contact.phones?.length
-              ? contact.phones
-              : contact.phone
-                ? [{ e164: contact.phone, label: "Phone" }]
-                : []
-            ).map((phone) => (
-              <button
-                type="button"
-                key={phone.e164}
-                onClick={() => {
-                  const value = normalizedRecipient(phone.e164);
-                  if (value) onChoose(value, contact.name);
-                }}
-              >
-                {phone.label}: {phone.e164}
-              </button>
-            ))}
-            {contact.email && (
-              <button
-                type="button"
-                onClick={() => onChoose(contact.email!.toLowerCase(), contact.name)}
-              >
-                {contact.email}
-              </button>
-            )}
-          </div>
-        ))}
-      <button type="button" onClick={onClose}>
-        Cancel
-      </button>
+      {recentMatches.length > 0 ? <h4>Recent conversations</h4> : null}
+      {recentMatches.map((item) => (
+        <button
+          type="button"
+          className="recipient-row"
+          key={item.id}
+          onClick={() => onOpen(item.id)}
+        >
+          {conversationTitle(item) ?? "Conversation"}
+        </button>
+      ))}
+      {contactMatches.length > 0 ? <h4>Contacts</h4> : null}
+      {contactMatches.map((contact, index) => (
+        <div key={`${contact.name}:${index}`}>
+          <strong>{contact.name}</strong>
+          {(contact.phones?.length
+            ? contact.phones
+            : contact.phone
+              ? [{ e164: contact.phone, label: "Phone" }]
+              : []
+          ).map((phone) => (
+            <button
+              type="button"
+              className="recipient-row"
+              key={phone.e164}
+              onClick={() => {
+                const value = normalizedRecipient(phone.e164);
+                if (value) onChoose(value, contact.name);
+              }}
+            >
+              {phone.label}: {phone.e164}
+            </button>
+          ))}
+          {contact.nodeId && !contact.phone && !contact.phones?.length && !contact.email && (
+            <button
+              type="button"
+              className="recipient-row"
+              onClick={() => onChoose(`network-node:${contact.nodeId}`, contact.name)}
+            >
+              Message on Grogoni
+            </button>
+          )}
+          {contact.email && (
+            <button
+              type="button"
+              className="recipient-row"
+              onClick={() => onChoose(contact.email!.toLowerCase(), contact.name)}
+            >
+              {contact.email}
+            </button>
+          )}
+        </div>
+      ))}
     </section>
   );
 }

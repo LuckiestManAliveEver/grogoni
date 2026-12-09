@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 /**
  * Shown where the SMS handoff would have opened when its phone parsing could not load (offline
  * before it was ever fetched). A dialog, not a composer notice: "Send as SMS" also runs from the
- * new-message picker inside the inbox drawer, where a notice under the composer is hidden. Kept
+ * new-message window, where there is no composer to show a notice under. Kept
  * in the main bundle on purpose, since it has to show exactly when a download just failed.
  */
 export function SmsHandoffUnavailable({ open, onClose }: { open: boolean; onClose: () => void }) {

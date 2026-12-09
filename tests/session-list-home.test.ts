@@ -24,7 +24,7 @@ describe("session-list home screen (Phase 3)", () => {
     expect(chatSurface).toContain("onCreateAgentSession");
     expect(conversationListPanel).toContain("Start session");
     expect(conversationListPanel).toContain("isNewSessionOpen && isSessionListView");
-    expect(conversationListPanel).toContain("isNewConversationOpen && !isSessionListView");
+    expect(conversationListPanel).toContain("onNewMessage()");
   });
 
   it("creates a genuinely new personal conversation, not the login-time singleton", () => {

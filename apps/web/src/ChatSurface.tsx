@@ -13,7 +13,7 @@ import { permanentDaemonDisplayName } from "@grogoni/shared-types";
 import { capabilityTraceLabel } from "./capability-trace-labels";
 import { readStableDeviceId } from "./lib/api";
 import { detectCapabilitySettings } from "./capability-profile";
-import { recordReadiness } from "./performance";
+import { useChatReadiness, useEscapeKey, useScrollThreadToEnd } from "./hooks/useChatThreadView";
 import { AuthenticationActionMessage } from "./AuthenticationActionMessage";
 import { RuntimeConfirmationButtons } from "./RuntimeConfirmationButtons";
 import { useOwnerCore } from "./hooks/OwnerCoreContext";
@@ -25,6 +25,8 @@ import { ChatComposer } from "./ChatComposer";
 import { readCurrentOwnerRoute } from "./browser-navigation";
 import { ConversationAttachmentCard } from "./ConversationAttachmentCard";
 import { ConversationListPanel } from "./ConversationListPanel";
+import { NewMessageWindow } from "./NewMessageWindow";
+import { useFocusComposerAfter, useNewMessage } from "./hooks/useNewMessage";
 import { SmsHandoffDialog, SmsHandoffUnavailable } from "./grogoni-application-shared";
 import { renderGeneratedSurface } from "./generated-surface-registry";
 import {
@@ -109,6 +111,7 @@ export function ChatSurface({
   agentJobsView = null,
   waitingJobs = 0,
   leoDashboard = false,
+  todayTaps = 0,
   onOpenAgentJobs,
   onCloseAgentJobs,
   buyFeed,
@@ -207,7 +210,22 @@ export function ChatSurface({
       : null;
 
   const isCompactViewport = useCompactViewport();
-  const surfaceRef = useComposerHeightVariable();
+  // A new message takes the chat window: the open chat's thread and composer step aside until a
+  // recipient is chosen.
+  const newMessage = useNewMessage({
+    canShow: isAuthenticated && activeView === "chat",
+    activeConversationId,
+    todayTaps,
+    onCreateConversation,
+    onSelectConversation,
+    clearComposer: () => {
+      composer.commitDraft("");
+      onCancelReply();
+      for (const attachment of pendingAttachments) onRemoveAttachment(attachment.id);
+    }
+  });
+  const isNewMessageOpen = newMessage.open;
+  const surfaceRef = useComposerHeightVariable(!isNewMessageOpen);
   const messageListRef = useRef<HTMLDivElement | null>(null);
   const defaultMessageWindow = useRef(detectCapabilitySettings().messageWindowSize).current;
   const [messageWindowSize, setMessageWindowSize] = useState(defaultMessageWindow);
@@ -217,9 +235,6 @@ export function ChatSurface({
   useEffect(() => setAssistantDetailsId(null), [activeConversationId, isAuthenticated]);
   const [inboxSearch, setInboxSearch] = useState("");
   const [editingTopic, setEditingTopic] = useState<string | null>(null);
-  const [isNewConversationOpen, setIsNewConversationOpen] = useState(false);
-  const [newRecipient, setNewRecipient] = useState("");
-  const [newConversationTitle, setNewConversationTitle] = useState("");
   const [isNewSessionOpen, setIsNewSessionOpen] = useState(false);
   const [newSessionTitle, setNewSessionTitle] = useState("");
   const [deletingConversationId, setDeletingConversationId] = useState<string | null>(null);
@@ -305,7 +320,6 @@ export function ChatSurface({
   const {
     commitDraft,
     liveDraft,
-    openPlatformHandoff,
     openSmsHandoff,
     dismissSmsHandoffFailure,
     setSmsHandoffRequest,
@@ -320,6 +334,7 @@ export function ChatSurface({
   // A running call needs only the chat (a failed send refills the composer); starting needs it empty.
   const conversationVoiceAvailable =
     voiceCallOffered &&
+    !isNewMessageOpen &&
     activeConversationId !== null &&
     !composer.sendViaBluetooth &&
     (composer.selectedProvider === null || composer.selectedProvider === "grogoni");
@@ -360,51 +375,38 @@ export function ChatSurface({
     }
   }, [workspaceOpen]);
 
-  useEffect(() => {
-    setWorkspaceCardView("cards");
-  }, [mode]);
+  useEffect(() => setWorkspaceCardView("cards"), [mode]);
 
   useEffect(() => {
     setMessageWindowSize(defaultMessageWindow);
   }, [activeConversationId, defaultMessageWindow]);
 
-  useEffect(() => {
-    setEditingTopic(null);
-  }, [activeConversationId]);
+  useEffect(() => setEditingTopic(null), [activeConversationId]);
 
-  useEffect(() => {
-    recordReadiness("composer");
-  }, []);
+  useChatReadiness(messages.length);
 
-  useEffect(() => {
-    if (messages.length > 0) recordReadiness("chat-first-message");
-  }, [messages.length]);
+  useEscapeKey(() => {
+    setActiveMessageMenuId(null);
+    setForwardingMessageId(null);
+    setEditingMessageId(null);
+    setDeletingMessageId(null);
+    setDeletingConversationId(null);
+  });
 
-  useEffect(() => {
-    function closeMessageMenu(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setActiveMessageMenuId(null);
-        setForwardingMessageId(null);
-        setEditingMessageId(null);
-        setDeletingMessageId(null);
-        setDeletingConversationId(null);
-      }
-    }
-    document.addEventListener("keydown", closeMessageMenu);
-    return () => document.removeEventListener("keydown", closeMessageMenu);
-  }, []);
+  const threadChange = `${activeConversationId} ${messages.length} ${workspaceCardView} ${isNewMessageOpen}`;
+  useScrollThreadToEnd(messageListRef, showMessageThread, threadChange);
 
-  useEffect(() => {
-    if (!showMessageThread) return;
-    const frameId = window.requestAnimationFrame(() => {
-      messageListRef.current?.scrollTo({
-        top: messageListRef.current.scrollHeight,
-        behavior: "auto"
-      });
-    });
-
-    return () => window.cancelAnimationFrame(frameId);
-  }, [activeConversationId, messages.length, showMessageThread, workspaceCardView]);
+  useFocusComposerAfter(isNewMessageOpen, surfaceRef);
+  function startNewMessage() {
+    if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
+    setParticipantsOpen(false);
+    setAssistantDetailsId(null);
+    if (marketplaceSheetOpen) onCloseMarketplace();
+    if (workspaceOpen) onCloseWorkspace();
+    // On a phone the contact list covers the chat window.
+    if (isCompactViewport) onInboxOpenChange(false);
+    newMessage.start();
+  }
 
   const conversationListPanelProps = {
     ownBusinessId: businessId,
@@ -420,28 +422,19 @@ export function ChatSurface({
     devicePhonebook: networkDevicePhonebook,
     inboxSearch,
     setInboxSearch,
-    isNewConversationOpen,
-    setIsNewConversationOpen,
-    newRecipient,
-    setNewRecipient,
-    newConversationTitle,
-    setNewConversationTitle,
+    onNewMessage: startNewMessage,
     isNewSessionOpen,
     setIsNewSessionOpen,
     newSessionTitle,
     setNewSessionTitle,
-    liveDraft,
     visibleConversations,
     activeConversationId,
-    onCreateConversation,
     onCreateAgentSession,
     onRequireSignIn,
     onEnableNotifications,
-    onSelectConversation,
+    ...newMessage.listActions,
     onInboxOpenChange,
     onConversationPreference,
-    openSmsHandoff,
-    openPlatformHandoff,
     onOpenRecycleBin: () => {
       setIsRecycleBinOpen(true);
       onLoadRecycleBin();
@@ -487,7 +480,7 @@ export function ChatSurface({
       overlays: [
         marketplaceSheetOpen,
         isRecycleBinOpen,
-        isNewConversationOpen,
+        isNewMessageOpen,
         isNewSessionOpen,
         smsHandoffRequest !== null,
         forwardingMessageId !== null,
@@ -543,7 +536,16 @@ export function ChatSurface({
         className="messenger-thread"
         aria-label={showBlankSessionState ? "New chat" : (selectedTitle ?? "Chat")}
       >
-        {showMessageThread && !isHomeEmpty && isHumanConversation ? (
+        {isNewMessageOpen ? (
+          <NewMessageWindow
+            contacts={networkDevicePhonebook}
+            recent={conversations}
+            onChoose={newMessage.choose}
+            onOpen={newMessage.select}
+            onSms={(recipient, label) => openSmsHandoff(recipient, label, "")}
+            onClose={newMessage.close}
+          />
+        ) : showMessageThread && !isHomeEmpty && isHumanConversation ? (
           <header className="messenger-thread-header">
             {threadShopId !== null ? (
               <KangaAvatar
@@ -645,6 +647,7 @@ export function ChatSurface({
           className={`message-list${isHomeEmpty ? " home-empty-messages" : ""}`}
           aria-live="polite"
           ref={messageListRef}
+          hidden={isNewMessageOpen}
         >
           {voiceCallOffered ? (
             <VoiceCallTitle
@@ -1075,7 +1078,7 @@ export function ChatSurface({
           ) : workspaceCardView === "networkSync" ? (
             <DeferredPanels.NetworkSyncNestedCard
               onMessageContact={(nodeId, name) => {
-                onCreateConversation(`network-node:${nodeId}`, name);
+                void onCreateConversation(`network-node:${nodeId}`, name);
                 onCloseWorkspace();
               }}
               graph={networkGraph}
@@ -1154,6 +1157,7 @@ export function ChatSurface({
           />
         ) : null}
         {activeModuleView === null &&
+        !isNewMessageOpen &&
         !isHumanConversation &&
         visibleMessages.filter((message) => message.id !== "welcome").length === 0 ? (
           <>
@@ -1184,7 +1188,11 @@ export function ChatSurface({
             onUpdated={onParticipantsUpdated ?? onSelectConversation}
           />
         ) : null}
-        <VoiceCallSlot voice={conversationVoice} agentName={threadAgentName}>
+        <VoiceCallSlot
+          hidden={isNewMessageOpen}
+          voice={conversationVoice}
+          agentName={threadAgentName}
+        >
           <ChatOrderSuggestion
             {...{
               sellerHome,
@@ -1244,7 +1252,7 @@ export function ChatSurface({
               key={`${smsHandoffRequest.recipient}:${smsHandoffRequest.body}`}
               {...smsHandoffRequest}
               defaultCountry={smsDefaultCountry}
-              hasAttachments={pendingAttachments.length > 0}
+              hasAttachments={!isNewMessageOpen && pendingAttachments.length > 0}
               onClose={() => setSmsHandoffRequest(null)}
               onRecord={onSmsHandoff}
             />

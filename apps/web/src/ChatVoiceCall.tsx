@@ -40,12 +40,16 @@ export function VoiceCallButton({
 export function VoiceCallSlot({
   voice,
   agentName,
+  hidden = false,
   children
 }: {
   voice: Voice;
   agentName: string;
+  /** Nothing is shown, and the composer is not there to send from: a new message is open. */
+  hidden?: boolean;
   children: ReactNode;
 }) {
+  if (hidden) return null;
   // During a call, the call panel; after one that ended with a reason, the reason above the
   // composer (the panel's module is loaded: a call ran).
   return voice.enabled || voice.error ? (

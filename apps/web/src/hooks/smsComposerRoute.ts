@@ -39,14 +39,15 @@ export function useSmsComposerRoute(
     []
   );
 
-  function openSmsHandoff(recipient: string, label: string) {
+  /** `body` is the draft unless given: a new message is not what was typed to the open chat. */
+  function openSmsHandoff(recipient: string, label: string, body = liveDraft) {
     const request = ++handoffRequest.current;
     const country = input.smsDefaultCountry;
     setSmsHandoffFailed(false);
     loadPhoneTools().then(
       ({ buildSmsHandoffRequest }) => {
         if (request !== handoffRequest.current) return;
-        setSmsHandoffRequest(buildSmsHandoffRequest(recipient, label, liveDraft, country));
+        setSmsHandoffRequest(buildSmsHandoffRequest(recipient, label, body, country));
       },
       () => {
         // Offline with the code never fetched, or a stale build (deployment recovery reloads

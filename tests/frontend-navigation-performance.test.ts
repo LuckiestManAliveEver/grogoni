@@ -90,7 +90,9 @@ describe("frontend navigation performance contracts", () => {
     expect(chatSurface).toContain("const showMessageThread = true;");
     expect(chatSurface).toContain("const visibleConversations = showMessageThread");
     expect(chatSurface).toContain("showMessageThread && isInboxOpen");
-    expect(chatSurface).toContain('behavior: "auto"');
+    expect(readFileSync("apps/web/src/hooks/useChatThreadView.ts", "utf8")).toContain(
+      'behavior: "auto"'
+    );
   });
 
   it("invalidates related active-model reads after either model selection changes", async () => {

@@ -16,18 +16,7 @@ import { KangaAvatar } from "./KangaAvatar";
 import { counterpartShopId } from "./kanga-identity";
 import { conversationIntent, sortInboxByValue } from "./inbox-priority";
 import { merchantCopy } from "./merchant-copy";
-import { lazy, Suspense, useState } from "react";
-import { LazyModuleErrorBoundary } from "./LazyModuleErrorBoundary";
-import { loadLazyModuleWithRecovery, ownerModuleKeys } from "./lazy-module-recovery";
-
-/** Opened on demand; it carries phone-number parsing, so it loads when the person asks for it. */
-const RecipientPicker = lazy(async () => {
-  const module = await loadLazyModuleWithRecovery(
-    ownerModuleKeys.recipientPicker,
-    () => import("./RecipientPicker")
-  );
-  return { default: module.RecipientPicker };
-});
+import { useState } from "react";
 
 export interface ConversationListPanelProps {
   // False inside the compact-viewport StackedModule drawer, which already renders the
@@ -40,17 +29,12 @@ export interface ConversationListPanelProps {
   isAuthenticated: boolean;
   inboxSearch: string;
   setInboxSearch: Dispatch<SetStateAction<string>>;
-  isNewConversationOpen: boolean;
-  setIsNewConversationOpen: Dispatch<SetStateAction<boolean>>;
-  newRecipient: string;
-  setNewRecipient: Dispatch<SetStateAction<string>>;
-  newConversationTitle: string;
-  setNewConversationTitle: Dispatch<SetStateAction<string>>;
+  /** Starts a new message in the chat window, where its recipient is chosen (NewMessageWindow). */
+  onNewMessage: () => void;
   isNewSessionOpen: boolean;
   setIsNewSessionOpen: Dispatch<SetStateAction<boolean>>;
   newSessionTitle: string;
   setNewSessionTitle: Dispatch<SetStateAction<string>>;
-  liveDraft: string;
   visibleConversations: ConversationInboxItem[];
   /**
    * The owner's saved phonebook contact list. A chat started from Phone Contacts is shown under the
@@ -58,7 +42,7 @@ export interface ConversationListPanelProps {
    */
   devicePhonebook?: readonly DevicePhonebookContact[];
   activeConversationId: string | null;
-  onCreateConversation: (recipient: string, title: string) => void;
+  onCreateConversation: (recipient: string, title: string) => Promise<unknown>;
   onCreateAgentSession: (title?: string) => void;
   onRequireSignIn: () => void;
   onEnableNotifications: () => void;
@@ -68,8 +52,6 @@ export interface ConversationListPanelProps {
     conversationId: string,
     preference: "archive" | "mute" | "pin"
   ) => void;
-  openSmsHandoff: (recipient: string, label: string) => void;
-  openPlatformHandoff: (label: string) => Promise<void>;
   onOpenRecycleBin: () => void;
   deletingConversationId: string | null;
   setDeletingConversationId: Dispatch<SetStateAction<string | null>>;
@@ -96,8 +78,7 @@ export function ConversationListPanel({
   isAuthenticated,
   inboxSearch,
   setInboxSearch,
-  isNewConversationOpen,
-  setIsNewConversationOpen,
+  onNewMessage,
   isNewSessionOpen,
   setIsNewSessionOpen,
   newSessionTitle,
@@ -112,7 +93,6 @@ export function ConversationListPanel({
   onSelectConversation,
   onInboxOpenChange,
   onConversationPreference,
-  openSmsHandoff,
   onOpenRecycleBin,
   deletingConversationId,
   setDeletingConversationId,
@@ -180,41 +160,12 @@ export function ConversationListPanel({
           <button
             type="button"
             className="new-direct-message-link"
-            onClick={() =>
-              isAuthenticated ? setIsNewConversationOpen((open) => !open) : onRequireSignIn()
-            }
+            onClick={() => (isAuthenticated ? onNewMessage() : onRequireSignIn())}
           >
             Message a phone number or email
           </button>
         )}
       </div>
-      {isNewConversationOpen && !isSessionListView ? (
-        <LazyModuleErrorBoundary moduleKey={ownerModuleKeys.recipientPicker} label="New message">
-          <Suspense
-            fallback={
-              <p className="recipient-picker-loading" role="status">
-                Opening contacts…
-              </p>
-            }
-          >
-            <RecipientPicker
-              contacts={devicePhonebook}
-              recent={visibleConversations}
-              onChoose={(recipient, title) => {
-                onCreateConversation(recipient, title);
-                setIsNewConversationOpen(false);
-              }}
-              onOpen={(id) => {
-                onSelectConversation(id);
-                setIsNewConversationOpen(false);
-                onInboxOpenChange(false);
-              }}
-              onSms={openSmsHandoff}
-              onClose={() => setIsNewConversationOpen(false)}
-            />
-          </Suspense>
-        </LazyModuleErrorBoundary>
-      ) : null}
       {isNewSessionOpen && isSessionListView ? (
         <form
           className="new-session-form"
@@ -430,7 +381,7 @@ export function ConversationListPanel({
                         onRequireSignIn();
                         return;
                       }
-                      onCreateConversation(recipient, contact.name);
+                      void onCreateConversation(recipient, contact.name);
                       onInboxOpenChange(false);
                     }}
                   >
@@ -460,7 +411,7 @@ export function ConversationListPanel({
             setIsNewSessionOpen((open) => !open);
             return;
           }
-          setIsNewConversationOpen(true);
+          onNewMessage();
         }}
       >
         <span aria-hidden="true">+</span>

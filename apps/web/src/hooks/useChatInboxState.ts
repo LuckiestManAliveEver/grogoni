@@ -139,6 +139,7 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
   activeConversationRef.current = activeConversation;
   const threadLoadGeneration = useRef(0);
   const selectionGeneration = useRef(0);
+  const startedConversation = useRef<ConversationInboxItem | null>(null);
   const activeConversationIdRef = useRef(activeConversationId);
   activeConversationIdRef.current = activeConversationId;
   const chatMessagesRef = useRef(deps.chatMessages);
@@ -191,16 +192,19 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
       return;
     }
     try {
-      const response = await getJson<{ conversations: ConversationInboxItem[] }>(
+      const answer = await getJson<{ conversations: ConversationInboxItem[] }>(
         "/v1/conversations",
         (refreshed) => {
           if (currentAccountId.current === session.account.id)
             setConversationInbox(
-              refreshed.conversations.filter((item) => !item.taskParentConversationId)
+              withStartedConversation(refreshed.conversations).filter(
+                (item) => !item.taskParentConversationId
+              )
             );
         }
       );
       if (currentAccountId.current !== session.account.id) return;
+      const response = { conversations: withStartedConversation(answer.conversations) };
       setConversationInbox(response.conversations.filter((item) => !item.taskParentConversationId));
       // Help initialization must not hold the primary inbox behind a separate request.
       if (helpInitializedForAccount.current !== session.account.id) {
@@ -411,7 +415,28 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
     await selectConversation(created.conversation.id);
   }
 
-  async function createDirectConversation(recipient: string, title: string) {
+  /**
+   * Returns the id of the chat it opened, or null when the person moved to another chat first.
+   * `beforeOpen` runs at the last moment before the chat changes; it can call the change off. A
+   * caller that gives it shows a failure itself; for any other, the failure is told here.
+   */
+  async function createDirectConversation(
+    recipient: string,
+    title: string,
+    beforeOpen?: (conversationId: string) => boolean
+  ): Promise<string | null> {
+    if (beforeOpen) return startDirectConversation(recipient, title, beforeOpen);
+    return startDirectConversation(recipient, title, () => true).catch((error: unknown) => {
+      setStatusMessage(getErrorMessage(error));
+      return null;
+    });
+  }
+
+  async function startDirectConversation(
+    recipient: string,
+    title: string,
+    beforeOpen: (conversationId: string) => boolean
+  ): Promise<string | null> {
     if (!recipient.startsWith("network-node:")) {
       const normalized = (await loadPhoneTools()).normalizedRecipient(recipient);
       if (!normalized) throw new Error("Enter a valid phone number or email.");
@@ -419,17 +444,27 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
     }
     if (sessionRef.current === null) {
       const continued = await requireMessagingSignIn();
-      if (continued === null) return;
+      if (continued === null) return null;
       sessionRef.current = continued;
     }
+    const origin = activeConversationIdRef.current;
+    const originSelection = selectionGeneration.current;
+    // The person opened another chat while this one was being created: leave them there.
+    // (From no chat at all, the first inbox load picks one itself: that is not a move.)
+    const movedOn = () =>
+      (origin !== null && activeConversationIdRef.current !== origin) ||
+      selectionGeneration.current !== originSelection;
+    const open = (id: string, known?: ConversationInboxItem) =>
+      openDirectConversation(id, () => !movedOn() && beforeOpen(id), known);
     // Phone Contacts opens a chat by phonebook node id. The server already reuses the one
     // conversation between the two accounts, and so does this: the same guard against a second
     // chat for the same two people that a number or email recipient gets. A chat archived on this
     // side is still the right one to reopen, so the inbox is read with archived included.
     const nodeId = readNodeIdFromRecipient(recipient);
     if (nodeId !== null) {
+      let existing: ConversationInboxItem | null = null;
       try {
-        const existing = conversationForNode(
+        existing = conversationForNode(
           (
             await getJson<{ conversations: ConversationInboxItem[] }>(
               "/v1/conversations?includeArchived=true"
@@ -437,18 +472,12 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
           ).conversations,
           nodeId
         );
-        if (existing !== null) {
-          await loadMessagingInbox(existing.id);
-          navigateToOwnerRoute({
-            mode,
-            view: "chat",
-            conversationId: existing.id
-          });
-          return;
-        }
       } catch {
         // Fall through to creating: the server's own pair reuse is the authority, and a failed
         // lookup must not block starting a chat.
+      }
+      if (existing !== null) {
+        return (await open(existing.id, existing)) ? existing.id : null;
       }
     }
     let created: ConversationView;
@@ -480,17 +509,64 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
         title
       });
     }
-    await loadMessagingInbox(created.conversation.id);
-    navigateToOwnerRoute({
-      mode,
-      view: "chat",
-      conversationId: created.conversation.id
-    });
+    if (!(await open(created.conversation.id))) return null;
     setStatusMessage(
       created.channels?.some((channel) => channel.provider === "email") === true
         ? "Email draft ready. Add a subject and message."
         : "Conversation created"
     );
+    return created.conversation.id;
+  }
+
+  /**
+   * Opens a chat just started with a person, and keeps it in the inbox until the list has it:
+   * loadMessagingInbox opens the permanent daemon in place of a chat its list does not hold (a
+   * device copy read before the chat existed), and what is typed next must go to this person.
+   */
+  async function openDirectConversation(
+    conversationId: string,
+    mayOpen: () => boolean,
+    known = conversationInbox.find((item) => item.id === conversationId)
+  ) {
+    const accountId = currentAccountId.current;
+    const readInbox = async () =>
+      (await fetchFreshJson<{ conversations: ConversationInboxItem[] }>("/v1/conversations"))
+        .conversations;
+    // Offline, a chat this device already knows still opens, from its own copy.
+    const knownList = () =>
+      known ? [known, ...conversationInbox.filter((item) => item.id !== known.id)] : null;
+    let list = await readInbox().catch((error: unknown) => {
+      const copy = knownList();
+      if (copy === null) throw error;
+      return copy;
+    });
+    if (!list.some((item) => item.id === conversationId)) {
+      // Archived on this side: the server reuses the chat without bringing it back.
+      await patchJson(`/v1/conversations/${conversationId}`, { archived: false });
+      list = await readInbox();
+    }
+    const item = list.find((candidate) => candidate.id === conversationId);
+    if (item === undefined) throw new Error("That chat could not be opened. Try again.");
+    if (currentAccountId.current !== accountId || !mayOpen()) return false;
+    startedConversation.current = item;
+    setConversationInbox(list.filter((candidate) => !candidate.taskParentConversationId));
+    // The route first: a refresh landing meanwhile opens the chat the route names.
+    navigateToOwnerRoute({ mode, view: "chat", conversationId });
+    if (activeConversationIdRef.current !== conversationId) setChatMessages([]);
+    // From here the person is in the new chat. Its messages failing to load is told, and retried
+    // by the inbox refresh.
+    await selectConversation(conversationId).catch((error: unknown) =>
+      setStatusMessage(getErrorMessage(error))
+    );
+    return true;
+  }
+
+  function withStartedConversation(list: ConversationInboxItem[]): ConversationInboxItem[] {
+    const started = startedConversation.current;
+    if (started === null) return list;
+    if (!list.some((item) => item.id === started.id)) return [started, ...list];
+    startedConversation.current = null;
+    return list;
   }
 
   async function updateConversationPreference(
@@ -499,6 +575,7 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
   ) {
     const item = conversationInbox.find((conversation) => conversation.id === conversationId);
     if (!item) return;
+    if (startedConversation.current?.id === conversationId) startedConversation.current = null;
     const body =
       preference === "archive"
         ? { archived: true }
@@ -527,6 +604,7 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
   // "ask an admin" message as a status banner. A full recycle bin (RECYCLE_BIN_CAPACITY_BYTES on
   // the API) surfaces the same way, pointing the user at emptying it.
   async function deleteConversation(conversationId: string) {
+    if (startedConversation.current?.id === conversationId) startedConversation.current = null;
     try {
       await deleteJson<ConversationSummary>(`/v1/conversations/${conversationId}`);
       setStatusMessage("Chat moved to the recycle bin. It will be deleted for good in 14 days.");
@@ -1053,6 +1131,8 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
   deps.registerReset("chat-inbox", () => {
     forgetReplyVersionRequests();
     forgetAcceptedSends();
+    startedConversation.current = null;
+    selectionGeneration.current += 1;
     setConversationInbox([]);
     setActiveConversationId(null);
     setActiveConversation(null);
