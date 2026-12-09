@@ -63,3 +63,42 @@ export function voiceDestinationsFor(input: {
       : [])
   ];
 }
+
+/**
+ * The app shell's side of navigating by voice: what is open to this person and how to get there.
+ * A tab goes through the bar; anything else first closes the jobs view and the shop hub.
+ */
+export function shellVoiceNavigation(input: {
+  seller: boolean;
+  hasShop: boolean;
+  merchantTabs: boolean;
+  /** A screen other than the chat is shown (not counting the jobs view or the shop hub). */
+  screenShown: boolean;
+  jobsOpen: boolean;
+  shopHubOpen: boolean;
+  selectMerchantTab(tab: MerchantTab): void;
+  closeJobs(): void;
+  closeShopHub(): void;
+  returnToChat(): void;
+  openScreen(
+    destination: Exclude<VoiceDestination, "chat" | keyof typeof merchantTabForVoice>
+  ): void;
+}): { available: VoiceDestination[]; go(destination: VoiceDestination): void } {
+  return {
+    available: voiceDestinationsFor({
+      ...input,
+      screenOpen: input.screenShown || input.jobsOpen || input.shopHubOpen
+    }),
+    go(destination) {
+      if (Object.hasOwn(merchantTabForVoice, destination))
+        return input.selectMerchantTab(
+          merchantTabForVoice[destination as keyof typeof merchantTabForVoice]
+        );
+      if (input.jobsOpen) input.closeJobs();
+      if (input.shopHubOpen) input.closeShopHub();
+      if (destination !== "chat")
+        input.openScreen(destination as Parameters<typeof input.openScreen>[0]);
+      else if (input.screenShown) input.returnToChat();
+    }
+  };
+}

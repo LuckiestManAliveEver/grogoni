@@ -152,8 +152,7 @@ import ShellNotices from "./ShellNotices";
 import { permissionsForOpenShop } from "./active-shop-permissions";
 import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen-wake-lock";
 import { MerchantTabBar, type MerchantTab } from "./MerchantTabBar";
-import type { CallNavigation } from "./messaging/conversation-voice";
-import { merchantTabForVoice, voiceDestinationsFor } from "./messaging/voice-destinations";
+import { shellVoiceNavigation } from "./messaging/voice-destinations";
 import { useWaitingJobs } from "./hooks/useWaitingJobs";
 
 const AgentProfileSurface = lazy(() =>
@@ -1637,28 +1636,19 @@ export function OwnerApp() {
   }
 
   // What a voice call may open on request ("open my customers", "fungua bidhaa", "close this").
-  const voiceNavigation: CallNavigation = {
-    available: voiceDestinationsFor({
-      seller: mode === "seller",
-      hasShop: business !== null,
-      merchantTabs: merchantTabsVisible,
-      screenOpen:
-        (view !== "chat" && view !== "home") || agentJobsView !== null || isWorkspacePanelOpen
-    }),
-    go(destination) {
-      if (Object.hasOwn(merchantTabForVoice, destination))
-        return selectMerchantTab(
-          merchantTabForVoice[destination as keyof typeof merchantTabForVoice]
-        );
-      if (agentJobsView !== null) closeAgentJobs();
-      if (isWorkspacePanelOpen) closeShopHub();
-      if (destination === "chat") {
-        if (view !== "chat" && view !== "home") returnToChat();
-        return;
-      }
-      navigateToView(destination as ShellView);
-    }
-  };
+  const voiceNavigation = shellVoiceNavigation({
+    seller: mode === "seller",
+    hasShop: business !== null,
+    merchantTabs: merchantTabsVisible,
+    screenShown: view !== "chat" && view !== "home",
+    jobsOpen: agentJobsView !== null,
+    shopHubOpen: isWorkspacePanelOpen,
+    selectMerchantTab,
+    closeJobs: closeAgentJobs,
+    closeShopHub,
+    returnToChat,
+    openScreen: navigateToView
+  });
 
   function selectMerchantTab(tab: MerchantTab) {
     setIsMenuDrawerOpen(false);

@@ -107,7 +107,8 @@ import {
 import { executeInferenceRoute } from "../inference/executor";
 import { readClientInferencePreferences } from "../inference/preferences";
 import { createRemoteInferenceProvider } from "../inference/remote-provider";
-import { livePreviewBubble, withAgentTurnPreview } from "../inference/agent-turn-preview";
+import { withAgentTurnPreview } from "../inference/agent-turn-preview";
+import { createStreamedReplyHold, daemonReplyRunner } from "../messaging/call-reply";
 import { retryBusySend } from "../lib/send-retry";
 import { channelMessageBody } from "../channel-message-body";
 import {
@@ -192,9 +193,6 @@ interface UseChatRuntimeStateDeps {
   registerReset: (domainKey: string, fn: () => void) => void;
 }
 
-/** Longest a finished call reply's live bubble waits for its saved reply before it goes anyway. */
-const streamedReplyHoldMs = 30_000;
-
 export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
   const [isBrowserGenerating, setIsBrowserGenerating] = useState(false);
   const activeClientInferenceCancelRef = useRef<(() => void) | null>(null);
@@ -260,28 +258,13 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
 
   const buyerShoppingSessionIds = useRef(new Map<string, string>());
   const assistantScope = daemonChatScope(mode, business?.id ?? null, activeConversationId);
-  // Live bubbles of call replies that finished streaming, by the utterance's clientMessageId: each
-  // goes once its saved reply is loaded (or after streamedReplyHoldMs, whichever comes first).
-  const streamedReplies = useRef(new Map<string, { remove(): void }>());
-  const releaseStreamedReply = (clientMessageId: string | undefined) => {
-    if (clientMessageId === undefined) return;
-    streamedReplies.current.get(clientMessageId)?.remove();
-    streamedReplies.current.delete(clientMessageId);
-  };
-  const holdStreamedReply = (clientMessageId: string, bubble: { remove(): void }) => {
-    releaseStreamedReply(clientMessageId);
-    streamedReplies.current.set(clientMessageId, bubble);
-    setTimeout(() => {
-      if (streamedReplies.current.get(clientMessageId) === bubble)
-        releaseStreamedReply(clientMessageId);
-    }, streamedReplyHoldMs);
-  };
+  const [streamedReplies] = useState(createStreamedReplyHold);
   useDaemonChatResults(session?.account.id ?? null, assistantScope, async (entry, task) => {
     if (task.payload.kind === "agent" && task.payload.conversation) {
       try {
         await loadMessagingInbox(currentConversationRef.current);
       } finally {
-        releaseStreamedReply(entry.clientMessageId);
+        streamedReplies.release(entry.clientMessageId);
       }
       setStatusMessage(
         task.status === "failed"
@@ -807,8 +790,6 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       setPendingAttachments([]);
       setReplyToMessageId(null);
       const reply = localAgentReply(activeConversationId, setChatMessages);
-      // Once the server has the message, a later failure (the daemon task, a reply) must not put
-      // its words back to be sent again: that would duplicate it.
       const shopping =
         buyerAssistant &&
         reminder === null &&
@@ -818,25 +799,13 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             `grogoni:buyer-shopping:${activeSession.account.id}:${assistantScope}`
           )
         );
-      // A call's reply is set when its message's save failed: its live bubble and text stop, and
-      // the task is cancelled (the server then leaves no note, as its message never arrived).
-      let abandoned = false;
-      let callTaskId: string | null = null;
-      const cancelCallReply = () => {
-        if (callTaskId === null) return;
-        void apiFetch(`/v1/daemon/tasks/${encodeURIComponent(callTaskId)}`, {
-          method: "DELETE",
-          urgent: true
-        }).catch(() => {});
-      };
-      const runDaemonReply = async () => {
-        const streamed =
-          options?.voiceCall && reminder?.kind !== "schedule"
-            ? livePreviewBubble(setChatMessages)
-            : null;
-        let streamedText = "";
-        try {
-          await submitChatDaemonTask({
+      const daemonReply = daemonReplyRunner({
+        stream: Boolean(options?.voiceCall) && reminder?.kind !== "schedule",
+        clientMessageId,
+        setChatMessages,
+        held: streamedReplies,
+        submit: (stream) =>
+          submitChatDaemonTask({
             accountId: activeSession.account.id,
             scope: assistantScope,
             conversationId: activeConversationId,
@@ -845,44 +814,20 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             history: chatMessages,
             ...(reminder?.kind === "schedule" ? { reminder } : {}),
             ...(options?.voiceCall ? { runNow: true } : {}),
-            ...(streamed
-              ? {
-                  onReplyText: (text: string) => {
-                    if (abandoned) return;
-                    streamedText = text;
-                    streamed.show(text);
-                  },
-                  onAccepted: (taskId: string) => {
-                    callTaskId = taskId;
-                    if (abandoned) cancelCallReply();
-                  }
-                }
-              : {})
-          });
-        } catch (error) {
-          streamed?.remove();
-          throw error;
-        }
-        if (abandoned) {
-          streamed?.remove();
-          return;
-        }
-        if (streamed?.shown) {
-          // The reply is complete: a trailing space ends its last sentence, so the call says it
-          // now instead of when the saved reply arrives (StreamedSpeech drops the separator).
-          streamed.show(`${streamedText} `);
-          holdStreamedReply(clientMessageId, streamed);
-        }
-      };
+            ...(stream ?? {})
+          })
+      });
       // In a call, the reply starts together with saving its message instead of after it (each
       // request takes about 2 s on the Edge API). The agent's history never includes the message it
       // answers, and the server delivers the reply only once that message is saved.
       const callReply =
         options?.voiceCall && activeConversationId && reminder === null && !tracking && !shopping
-          ? runDaemonReply()
+          ? daemonReply.run()
           : null;
       // Awaited where the reply is due; a rejection before then must not go unhandled.
       callReply?.catch(() => {});
+      // Once the server has the message, a later failure (the daemon task, a reply) must not put
+      // its words back to be sent again: that would duplicate it.
       let accepted: { id?: unknown } | null = null;
       try {
         handOff();
@@ -964,7 +909,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             setStatusMessage
           });
         } else {
-          await (callReply ?? runDaemonReply());
+          await (callReply ?? daemonReply.run());
           if (reminder?.kind === "schedule") {
             await reply(
               `Reminder scheduled for ${new Date(reminder.runAt).toLocaleString()}: ${reminder.message}. You can say “Cancel my latest reminder” here.`
@@ -980,8 +925,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       } catch (error) {
         if (accepted === null) {
           // Not saved: a call's reply started alongside must not answer it.
-          abandoned = true;
-          cancelCallReply();
+          daemonReply.abandon();
           setChatMessages((messages) => messages.filter((item) => item.id !== clientMessageId));
           setChatDraft(message);
           setPendingAttachments(attachments);
