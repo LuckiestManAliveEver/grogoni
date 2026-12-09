@@ -112,6 +112,66 @@ describe("Phase 6 durable daemon message projection", () => {
     });
     expect(view.messages[0]!.execution?.status).toBe("completed");
   });
+  it("holds a voice-call reply until its message is saved, and leaves no note when it was cancelled", () => {
+    const { store, actor, task, conversationId } = fixture();
+    // The call's reply ran while its message ("Ongeza sukari") was still being saved.
+    const voice: PublicDaemonTask = {
+      ...task,
+      id: "22222222-2222-4222-8222-222222222222",
+      result: { text: "Sawa." },
+      payload: {
+        ...task.payload,
+        conversation: {
+          id: conversationId,
+          clientMessageId: "voice-utterance",
+          scope: "test",
+          kind: "reply"
+        }
+      } as PublicDaemonTask["payload"]
+    };
+    const count = () =>
+      store.getConversation({ sessionId: actor.session.id, conversationId }).messages.length;
+    const before = count();
+    expect(store.deliverDaemonTask(voice, actor.user.id, { awaitSource: true })).toBe(
+      "source_pending"
+    );
+    expect(count()).toBe(before);
+    store.createConversationMessage({
+      sessionId: actor.session.id,
+      conversationId,
+      clientMessageId: "voice-utterance",
+      content: { type: "text", text: "Ongeza sukari" }
+    });
+    expect(store.deliverDaemonTask(voice, actor.user.id, { awaitSource: true })).toBe("delivered");
+    const messages = store.getConversation({
+      sessionId: actor.session.id,
+      conversationId
+    }).messages;
+    expect(messages.at(-1)).toMatchObject({
+      author: "agent",
+      content: { type: "text", text: "Sawa." },
+      replyToMessageId: messages.at(-2)!.id
+    });
+    // The save failed and the call cancelled the reply: nothing to answer, so no note at all.
+    const cancelled: PublicDaemonTask = {
+      ...voice,
+      id: "33333333-3333-4333-8333-333333333333",
+      status: "cancelled",
+      result: null,
+      payload: {
+        ...voice.payload,
+        conversation: {
+          id: conversationId,
+          clientMessageId: "never-saved",
+          scope: "test",
+          kind: "reply"
+        }
+      } as PublicDaemonTask["payload"]
+    };
+    const settled = count();
+    expect(store.deliverDaemonTask(cancelled, actor.user.id)).toBe("skipped");
+    expect(count()).toBe(settled);
+  });
   it("rejects cross-account projection and preserves failed-task history through successful retry", () => {
     const { store, actor, task, conversationId } = fixture();
     const stranger = store.continueWithChannelPin({

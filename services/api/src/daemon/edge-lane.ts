@@ -180,7 +180,14 @@ export interface EdgeDaemonDependencies {
     request: Request,
     conversationId: string
   ) => Promise<{ modelId: string; agentAdapterId: "grogoni" | "pi" }>;
-  deliverConversationTask?: (task: DaemonTask) => Promise<void>;
+  /**
+   * Writes a conversation task's progress and reply to its conversation. With `awaitSource`, a
+   * finished task whose message is not saved yet is left alone ("source_pending").
+   */
+  deliverConversationTask?: (
+    task: DaemonTask,
+    options?: { awaitSource?: boolean }
+  ) => Promise<void | "delivered" | "source_pending" | "skipped">;
   /** The model and engine a conversation task's conversation is on now; null to keep the
    *  task's own (conversation gone). Read when the task is claimed and before the server runs it. */
   currentConversationRuntime?: (
@@ -235,6 +242,8 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
   const rawStore: DaemonTaskStore = createPostgresDaemonTaskStore(dependencies.queue, {
     userTakeoverMs: config.takeoverMs
   });
+  // Voice-call replies run in this isolate while the client saves their message alongside (runNow).
+  const awaitingSource = new Set<string>();
   const deliver = async (task: DaemonTask | null) => {
     if (
       !task ||
@@ -243,10 +252,23 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
       !task.payload.conversation
     )
       return;
+    const finished = ["completed", "failed", "cancelled"].includes(task.status);
     try {
+      if (finished && awaitingSource.delete(task.id)) {
+        // The reply waits for its message so it is never dated before the question it answers.
+        // The save started with the run, so it has almost always landed by now.
+        for (const waitMs of sourceWaitsMs) {
+          const outcome = await dependencies.deliverConversationTask(task, { awaitSource: true });
+          if (outcome !== "source_pending") {
+            await rawStore.markConversationDelivered(task);
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+        }
+        report({ type: "conversation_source_missing", taskId: task.id });
+      }
       await dependencies.deliverConversationTask(task);
-      if (["completed", "failed", "cancelled"].includes(task.status))
-        await rawStore.markConversationDelivered(task);
+      if (finished) await rawStore.markConversationDelivered(task);
     } catch {
       report({ type: "conversation_delivery_failed", taskId: task.id });
     }
@@ -556,9 +578,12 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
     // and the tab's claim-then-execute round trips plus the grace period cost 7-11 s per turn
     // (82 s worst) in production. The handler runs it after this returns.
     const runNow = created && body.runNow === true && task.server_immediate === true;
+    if (runNow) awaitingSource.add(task.id);
     if (created) {
       await lowerHintFor(task);
-      await deliver(task);
+      // A voice-call reply skips the "queued" note: its message is usually still being saved, so
+      // there is nothing to attach it to, and the snapshot write would delay the run by a second.
+      if (!runNow) await deliver(task);
       if (!runNow && task.server_immediate === true && dependencies.waitUntil !== undefined)
         dependencies.waitUntil(dispatchImmediateReply(task.id).catch(() => undefined));
     }
@@ -1030,6 +1055,12 @@ async function withinBudget<T>(promise: Promise<T>, ms: number): Promise<T | "la
   }
 }
 
+/**
+ * Pauses between attempts to deliver a voice-call reply whose message is not saved yet (10 s in
+ * all); after the last, it is delivered without it, as any reply whose message is missing.
+ */
+const sourceWaitsMs = Array.from({ length: 20 }, () => 500);
+
 /** A comment sent while the model is quiet, so proxies keep the connection open. */
 const streamHeartbeatMs = 10_000;
 
@@ -1057,6 +1088,8 @@ function streamedReply(task: DaemonTask, running: Promise<DaemonTask | null>): R
         }
       };
       write(": connected\n\n");
+      // First, so a client can cancel the reply (its message failed to save) before it is done.
+      write(`data: ${JSON.stringify({ type: "accepted", taskId: task.id })}\n\n`);
       unsubscribe = turnStreamHub.subscribe(daemonReplyStreamAccount, task.id, (event) => {
         if (event.type === "text" || event.type === "reset")
           write(`data: ${JSON.stringify(event)}\n\n`);

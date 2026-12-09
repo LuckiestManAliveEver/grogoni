@@ -101,6 +101,25 @@ is not watched (typed messages, queued tasks) makes one plain model call as befo
 `edge-lane.test.ts` "streams a voice-call reply as the model writes it", `tests/daemon-chat-stream.test.ts`,
 `tests/turn-stream-relay.test.ts` "never checkpoints a request-local stream".
 
+**Saved and run together (same day).** The stage table above has "Transcribed -> message
+accepted" (2.6-4.0 s) and "Accepted -> daemon task created" (2.0-2.2 s) one after the other:
+each request loads the account's snapshot on the Edge API. A call turn in My Assistant now sends
+both at once (`useChatRuntimeState.ts`), so the model starts about one request earlier:
+
+- The agent's history never includes the message it answers (`daemonConversationHistory`), so
+  the prompt is the same whether or not the save has landed.
+- The reply is delivered only once its message is saved (`deliverDaemonTask` with
+  `awaitSource`, retried every 0.5 s for up to 10 s by `edge-lane.ts`), and is dated no earlier
+  than 1 ms after it, so it always sorts under the question.
+- A runNow task skips the "queued" note written at creation, one snapshot write fewer before
+  the run.
+- If the save fails, the client cancels the reply by the id in the stream's first frame
+  (`accepted`). A cancelled task whose message was never saved leaves no note in the chat.
+- The message save is `urgent`, as the shop agent's send already was, so it never waits behind
+  background reads in the one-at-a-time request queue.
+
+Not yet measured in production.
+
 ## Voice: time to the first spoken word (2026-12-03)
 
 Production on 2026-12-02 logged `voice.spoken ms=7720` for one 156-character reply. The web

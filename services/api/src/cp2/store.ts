@@ -8724,8 +8724,10 @@ export class Cp2Store {
   ): ReturnType<MessagingDomain["recordMessageHandoff"]> {
     return this.messagingDomain.recordMessageHandoff(...args);
   }
-  deliverDaemonTask(...args: Parameters<MessagingDomain["deliverDaemonTask"]>): void {
-    this.messagingDomain.deliverDaemonTask(...args);
+  deliverDaemonTask(
+    ...args: Parameters<MessagingDomain["deliverDaemonTask"]>
+  ): ReturnType<MessagingDomain["deliverDaemonTask"]> {
+    return this.messagingDomain.deliverDaemonTask(...args);
   }
 
   createConversationMessage(

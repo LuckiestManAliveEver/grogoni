@@ -90,9 +90,16 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
       report: (event) => reports.push(event),
       currentConversationRuntime: () =>
         liveRuntime === "hang" ? new Promise(() => undefined) : Promise.resolve(liveRuntime),
-      deliverConversationTask: async (task) => {
+      deliverConversationTask: async (task, options) => {
         if (deliveryFailure) throw new Error("Messaging database unavailable");
+        // The call's message is still being saved for this many more delivery attempts.
+        if (options?.awaitSource && sourcePendingAttempts > 0) {
+          sourcePendingAttempts -= 1;
+          deliveryWaits.push(task.id);
+          return "source_pending";
+        }
         delivered.push(`${task.id}:${task.status}`);
+        return "delivered";
       },
       environment: env,
       execute
@@ -102,6 +109,8 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
     agentAdapterId: "pi"
   };
   let deliveryFailure = false;
+  let sourcePendingAttempts = 0;
+  const deliveryWaits: string[] = [];
   const delivered: string[] = [];
   let daemon: EdgeDaemon;
   const call = async (
@@ -772,6 +781,9 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
       // A grace this long would fail the time bound below if runNow waited for it.
       daemon = build({ ...environment, DAEMON_CHAT_REPLY_GRACE_MS: "30000" });
       backgroundWork.length = 0;
+      // The call saves its message alongside: not there for the first two delivery attempts.
+      sourcePendingAttempts = 2;
+      deliveryWaits.length = 0;
       const started = Date.now();
       const response = await call("session-a", "POST", "/v1/daemon/tasks", {
         key: "chat:voice-now",
@@ -789,6 +801,17 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
       expect(Date.now() - started).toBeLessThan(5_000);
       expect(backgroundWork).toHaveLength(0);
       expect(delivered).toContain(`${response.json.task.id}:completed`);
+      // Delivered once the message was there, never before it; no "queued" note ahead of the run.
+      expect(deliveryWaits).toEqual([response.json.task.id, response.json.task.id]);
+      expect(delivered).not.toContain(`${response.json.task.id}:queued`);
+      expect(
+        (
+          await pool.query(
+            "select conversation_delivered_at from grogoni_daemon_tasks where id=$1",
+            [response.json.task.id]
+          )
+        ).rows[0]?.conversation_delivered_at ?? "missing column"
+      ).not.toBeNull();
       // Nothing left for a tab to claim.
       expect((await call("session-a", "POST", "/v1/daemon/claims")).json.claim).toBeNull();
       // runNow never applies to a reminder: it stays queued for its time.
@@ -865,6 +888,8 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
       .filter((frame) => frame.startsWith("data: "))
       .map((frame) => JSON.parse(frame.slice(6)) as { type: string; text?: string; body?: Body });
     expect(written).toEqual(["streamed"]);
+    // The task id comes first, so a call whose message failed to save can cancel the reply.
+    expect(frames[0]).toEqual({ type: "accepted", taskId: frames.at(-1)!.body!.task.id });
     expect(
       frames
         .filter((frame) => frame.type === "text")

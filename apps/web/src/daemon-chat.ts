@@ -64,6 +64,8 @@ export async function submitChatDaemonTask(input: {
    * gives ""). The finished reply still arrives as the task's result.
    */
   onReplyText?: (text: string) => void;
+  /** With runNow: the task's id, as soon as the server has it (before the reply is written). */
+  onAccepted?: (taskId: string) => void;
 }): Promise<PublicDaemonTask> {
   const message =
     input.assistantPrompt ??
@@ -95,14 +97,16 @@ export async function submitChatDaemonTask(input: {
   // once (after 1.5 s) instead of failing a turn whose message is already saved.
   let replyText = "";
   const streamed =
-    input.runNow && input.onReplyText
+    input.runNow && (input.onReplyText || input.onAccepted)
       ? {
           onEvent: (event: ApiStreamEvent) => {
+            if (event.type === "accepted" && typeof event.taskId === "string")
+              return input.onAccepted?.(event.taskId);
             if (event.type === "reset") replyText = "";
             else if (event.type === "text" && typeof event.text === "string")
               replyText += event.text;
             else return;
-            input.onReplyText!(replyText);
+            input.onReplyText?.(replyText);
           }
         }
       : {};

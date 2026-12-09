@@ -809,23 +809,103 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       const reply = localAgentReply(activeConversationId, setChatMessages);
       // Once the server has the message, a later failure (the daemon task, a reply) must not put
       // its words back to be sent again: that would duplicate it.
+      const shopping =
+        buyerAssistant &&
+        reminder === null &&
+        isBuyerShoppingRequest(
+          message,
+          buyerShoppingSessionIds.current.has(
+            `grogoni:buyer-shopping:${activeSession.account.id}:${assistantScope}`
+          )
+        );
+      // A call's reply is set when its message's save failed: its live bubble and text stop, and
+      // the task is cancelled (the server then leaves no note, as its message never arrived).
+      let abandoned = false;
+      let callTaskId: string | null = null;
+      const cancelCallReply = () => {
+        if (callTaskId === null) return;
+        void apiFetch(`/v1/daemon/tasks/${encodeURIComponent(callTaskId)}`, {
+          method: "DELETE",
+          urgent: true
+        }).catch(() => {});
+      };
+      const runDaemonReply = async () => {
+        const streamed =
+          options?.voiceCall && reminder?.kind !== "schedule"
+            ? livePreviewBubble(setChatMessages)
+            : null;
+        let streamedText = "";
+        try {
+          await submitChatDaemonTask({
+            accountId: activeSession.account.id,
+            scope: assistantScope,
+            conversationId: activeConversationId,
+            clientMessageId,
+            message: runtimeMessage,
+            history: chatMessages,
+            ...(reminder?.kind === "schedule" ? { reminder } : {}),
+            ...(options?.voiceCall ? { runNow: true } : {}),
+            ...(streamed
+              ? {
+                  onReplyText: (text: string) => {
+                    if (abandoned) return;
+                    streamedText = text;
+                    streamed.show(text);
+                  },
+                  onAccepted: (taskId: string) => {
+                    callTaskId = taskId;
+                    if (abandoned) cancelCallReply();
+                  }
+                }
+              : {})
+          });
+        } catch (error) {
+          streamed?.remove();
+          throw error;
+        }
+        if (abandoned) {
+          streamed?.remove();
+          return;
+        }
+        if (streamed?.shown) {
+          // The reply is complete: a trailing space ends its last sentence, so the call says it
+          // now instead of when the saved reply arrives (StreamedSpeech drops the separator).
+          streamed.show(`${streamedText} `);
+          holdStreamedReply(clientMessageId, streamed);
+        }
+      };
+      // In a call, the reply starts together with saving its message instead of after it (each
+      // request takes about 2 s on the Edge API). The agent's history never includes the message it
+      // answers, and the server delivers the reply only once that message is saved.
+      const callReply =
+        options?.voiceCall && activeConversationId && reminder === null && !tracking && !shopping
+          ? runDaemonReply()
+          : null;
+      // Awaited where the reply is due; a rejection before then must not go unhandled.
+      callReply?.catch(() => {});
       let accepted: { id?: unknown } | null = null;
       try {
         handOff();
         if (activeConversationId)
-          accepted = await postJson<{ id?: unknown }>("/v1/messages", {
-            conversationId: activeConversationId,
-            clientMessageId,
-            content: {
-              type: "text",
-              text: message,
-              ...(attachments.length
-                ? { attachments: chatAttachmentsToConversationAttachments(attachments) }
-                : {})
+          accepted = await postJson<{ id?: unknown }>(
+            "/v1/messages",
+            {
+              conversationId: activeConversationId,
+              clientMessageId,
+              content: {
+                type: "text",
+                text: message,
+                ...(attachments.length
+                  ? { attachments: chatAttachmentsToConversationAttachments(attachments) }
+                  : {})
+              },
+              replyToMessageId,
+              clientTimestamp: createdAt
             },
-            replyToMessageId,
-            clientTimestamp: createdAt
-          });
+            // A message the person just sent: it must not wait behind background reads in the
+            // one-at-a-time queue (the shop agent's send does the same).
+            { urgent: true }
+          );
         if (typeof accepted?.id === "string")
           showBubbleAccepted(setChatMessages, activeConversationId, bubble, accepted.id);
         onAccepted?.();
@@ -872,16 +952,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             );
           }
           setStatusMessage(checkoutId ? "Checkout status loaded." : "A checkout ID is needed.");
-        } else if (
-          buyerAssistant &&
-          reminder === null &&
-          isBuyerShoppingRequest(
-            message,
-            buyerShoppingSessionIds.current.has(
-              `grogoni:buyer-shopping:${activeSession.account.id}:${assistantScope}`
-            )
-          )
-        ) {
+        } else if (shopping) {
           await submitBuyerShoppingChat({
             accountId: activeSession.account.id,
             scope: assistantScope,
@@ -893,42 +964,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             setStatusMessage
           });
         } else {
-          // A call's reply streams into a live bubble the call speaks sentence by sentence. It
-          // stays until the saved reply is loaded in its place (deliverStreamedReply).
-          const streamed =
-            options?.voiceCall && reminder?.kind !== "schedule"
-              ? livePreviewBubble(setChatMessages)
-              : null;
-          let streamedText = "";
-          try {
-            await submitChatDaemonTask({
-              accountId: activeSession.account.id,
-              scope: assistantScope,
-              conversationId: activeConversationId,
-              clientMessageId,
-              message: runtimeMessage,
-              history: chatMessages,
-              ...(reminder?.kind === "schedule" ? { reminder } : {}),
-              ...(options?.voiceCall ? { runNow: true } : {}),
-              ...(streamed
-                ? {
-                    onReplyText: (text: string) => {
-                      streamedText = text;
-                      streamed.show(text);
-                    }
-                  }
-                : {})
-            });
-          } catch (error) {
-            streamed?.remove();
-            throw error;
-          }
-          if (streamed?.shown) {
-            // The reply is complete: a trailing space ends its last sentence, so the call says it
-            // now instead of when the saved reply arrives (StreamedSpeech drops the separator).
-            streamed.show(`${streamedText} `);
-            holdStreamedReply(clientMessageId, streamed);
-          }
+          await (callReply ?? runDaemonReply());
           if (reminder?.kind === "schedule") {
             await reply(
               `Reminder scheduled for ${new Date(reminder.runAt).toLocaleString()}: ${reminder.message}. You can say “Cancel my latest reminder” here.`
@@ -943,6 +979,9 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         );
       } catch (error) {
         if (accepted === null) {
+          // Not saved: a call's reply started alongside must not answer it.
+          abandoned = true;
+          cancelCallReply();
           setChatMessages((messages) => messages.filter((item) => item.id !== clientMessageId));
           setChatDraft(message);
           setPendingAttachments(attachments);

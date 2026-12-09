@@ -57,7 +57,8 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     Completed sentences of a streaming reply are spoken while the agent is still writing. In My
     Assistant a call's reply is run inside the request that queues it and streamed back on it
     (`runNow`, `POST /v1/daemon/tasks` with `accept: text/event-stream`), instead of waiting for a
-    tab to claim the task; see docs/performance/latency-baseline.md.
+    tab to claim the task, and it starts together with saving the spoken message rather than after
+    it; see docs/performance/latency-baseline.md.
   - The call is persistent, and it **says** what went wrong, so nobody has to look at the screen
     (`apps/web/src/messaging/voice-failure.ts`, `voice-feedback.ts`). Every failed turn gets a
     category (microphone denied or missing, empty recording, unsupported or unmeasurable audio,
