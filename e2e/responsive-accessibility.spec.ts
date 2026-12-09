@@ -588,6 +588,7 @@ for (const nestedProfileChunk of [
 }
 
 test("clicking a public shop opens its storefront instead of a blank screen", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("grogoni.chatFirst.mode", "marketplace"));
   await page.goto("/");
   await page.getByRole("button", { name: "Open menu", exact: true }).click();
   await page.getByRole("button", { name: "Browse marketplace", exact: true }).click();
@@ -885,10 +886,8 @@ test("the Shop Hub opens at /sell/shop, opens modules as drawers, and closes wit
   page
 }) => {
   await page.goto("/sell");
-  // The seller route shares the home shell, so the Shop Hub is reached from the menu.
-  await page.getByRole("button", { name: "Open menu", exact: true }).click();
-  const workspaceButton = page.getByRole("button", { name: "Go to my shop", exact: true });
-  await workspaceButton.click();
+  // A shop owner reaches the Shop Hub from Duka on the merchant bottom bar.
+  await page.getByTestId("merchant-tab-duka").click();
   const dialog = page.getByRole("dialog", { name: "Your shop" });
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/sell\/shop$/u);
@@ -910,9 +909,8 @@ test("the Shop Hub opens at /sell/shop, opens modules as drawers, and closes wit
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/sell$/u);
-  // The menu item that opened the hub is gone with the closed drawer, so focus returns to the
-  // visible control that leads back to it.
-  await expect(page.getByRole("button", { name: "Open menu", exact: true })).toBeFocused();
+  // Focus returns to the bottom-bar tab that opened the hub.
+  await expect(page.getByTestId("merchant-tab-duka")).toBeFocused();
 });
 
 test("Ask the agent pre-fills the chat with the tool's command", async ({ page }) => {
@@ -929,15 +927,14 @@ test("Ask the agent pre-fills the chat with the tool's command", async ({ page }
 });
 
 for (const locale of ["en-US", "sw-KE"] as const) {
-  test.describe(`Go to my shop at 360px (${locale})`, () => {
+  test.describe(`Duka at 360px (${locale})`, () => {
     test.use({ locale });
 
-    test("opens the Shop Hub from the menu without overflow", async ({ page }) => {
+    test("opens the Shop Hub from the bottom bar without overflow", async ({ page }) => {
       const sw = locale === "sw-KE";
       await page.setViewportSize({ width: 360, height: 800 });
       await page.goto("/sell");
-      await page.getByRole("button", { name: "Open menu" }).click();
-      await page.getByRole("button", { name: "Go to my shop" }).click();
+      await page.getByTestId("merchant-tab-duka").click();
       const dialog = page.locator('.mobile-chat-panel[data-module-id="workspace"]');
       await expect(dialog).toHaveAccessibleName(sw ? "Duka lako" : "Your shop");
       await expect(dialog).toBeVisible();
@@ -958,88 +955,14 @@ for (const locale of ["en-US", "sw-KE"] as const) {
   });
 }
 
-test("the Business workspace dashboard reflows on a small screen and stays keyboard-reachable", async ({
-  page
-}) => {
-  // Audit A27 ("Merchant workspace"): MerchantWorkspaceDashboard is new markup rendered inside
-  // the existing Workspace StackedModule, switching its content without remounting the module -
-  // so the focus trap's initial-focus effect never re-fires for this nested view. This proves the
-  // Tab-trap keydown handler still adapts to the swapped content instead of assuming stale
-  // elements, and that the new stats/orders/catalogue layout reflows at a small width.
-  // The header "Workspace" launcher is deliberately hidden below 760px (styles.css); on mobile the
-  // dashboard is reached through "Go to my shop" in the menu instead. Open it at desktop width
-  // first, then shrink the viewport to check the new content's own reflow.
-  await page.goto("/sell");
-  // The seller route shares the home shell, so the Shop Hub is reached from the menu.
-  await page.getByRole("button", { name: "Open menu", exact: true }).click();
-  const workspaceButton = page.getByRole("button", { name: "Go to my shop", exact: true });
-  await workspaceButton.click();
-  // Scoped by the Workspace module's own id, not accessible name: the dialog's title (and so its
-  // aria-labelledby text) changes from "Your shop" to "Business workspace" once the dashboard
-  // opens, a name-filtered locator would stop matching after that transition, and a bare
-  // role="dialog" locator collides with the separate Messages module mounted alongside it.
-  const dialog = page.locator(
-    '[data-module-id="workspace"] [role="dialog"], .mobile-chat-panel[data-module-id="workspace"]'
-  );
-  await expect(dialog).toBeVisible();
-
-  await openShopHubTile(dialog, "orders");
-  await page
-    .getByRole("region", { name: "Orders & sales" })
-    .getByRole("button", { name: "Today's dashboard", exact: true })
-    .click();
-  const backButton = dialog.getByRole("button", { name: "Back" });
-  await expect(backButton).toBeVisible();
-  await expect(dialog.getByText("No orders yet.")).toBeVisible();
-  await expect(dialog.getByText("No products yet.")).toBeVisible();
-
-  // Small-screen reflow of the dashboard's own content - the real "small-screen layout" contract
-  // for this new markup, independent of the header chrome that's hidden below 760px (mobile
-  // reaches this dashboard through the inline owner-controls card instead, not this launcher).
-  // Resizing must preserve the closed inbox rather than opening a drawer over the dashboard.
-  await page.setViewportSize({ width: 320, height: 700 });
-  await expect(dialog.getByText("No orders yet.")).toBeVisible();
-  await expectNoViewportOverflow(page);
-  await expectInteractiveControlsInsideViewport(page, dialog);
-  const messagesDialog = page.locator('[data-module-id="messenger-inbox"] [role="dialog"]');
-  await expect(messagesDialog).toBeHidden();
-
-  // The embedded mobile panel allows keyboard focus to reach the persistent composer.
-  const composer = page.getByRole("textbox", { name: "Message", exact: true });
-  await composer.focus();
-  await expect(composer).toBeFocused();
-  await composer.fill("Keep the composer available with the dashboard open.");
-  await expect(composer).toHaveValue("Keep the composer available with the dashboard open.");
-
-  // Back is reachable and operable by keyboard alone, returning to the Shop Hub without closing
-  // the dialog. Also proves the pointer-blocking half of the same fix: before it, the Messages
-  // module (painted with the same base z-index, later in DOM order) covered this dialog and ate
-  // the click - Playwright's actionability check made that failure explicit instead of silently
-  // clicking through.
-  await backButton.focus();
-  await page.keyboard.press("Enter");
-  await expect(dialog.locator('.shop-hub-tile[data-module-id="orders"]')).toBeVisible();
-  await openShopHubTile(dialog, "orders");
-  await page
-    .getByRole("region", { name: "Orders & sales" })
-    .getByRole("button", { name: "Today's dashboard", exact: true })
-    .click();
-  await expect(dialog.getByText("No orders yet.")).toBeVisible();
-
-  await dialog.locator(".stacked-module-heading button").focus();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeHidden();
-});
-
 test("existing shops keep the Shop Hub out of the chat until the launcher opens it", async ({
   page
 }) => {
   await page.goto("/sell");
   await expect(page.locator(".shop-hub")).toHaveCount(0);
 
-  // The seller route shares the home shell, so the Shop Hub is reached from the menu.
-  await page.getByRole("button", { name: "Open menu", exact: true }).click();
-  const launcher = page.getByRole("button", { name: "Go to my shop", exact: true });
+  // A shop owner reaches the Shop Hub from Duka on the merchant bottom bar.
+  const launcher = page.getByTestId("merchant-tab-duka");
   await launcher.click();
   const dialog = page.getByRole("dialog", { name: "Your shop" });
   await expect(dialog).toBeVisible();
@@ -1049,10 +972,8 @@ test("existing shops keep the Shop Hub out of the chat until the launcher opens 
 
   await dialog.getByRole("button", { name: "Close Your shop" }).click();
   await expect(page.locator(".shop-hub")).toHaveCount(0);
-  const menuButton = page.getByRole("button", { name: "Open menu", exact: true });
-  await expect(menuButton).toBeFocused();
+  await expect(launcher).toBeFocused();
 
-  await menuButton.click();
   await launcher.click();
   await expect(page.getByRole("dialog", { name: "Your shop" })).toHaveCount(1);
   await page.keyboard.press("Escape");
@@ -1251,7 +1172,8 @@ test("messaging inbox and thread adapt across phone and desktop screens", async 
     await page.setViewportSize(viewport);
     await page.goto("/");
     if (viewport.width < 760) {
-      await page.getByRole("button", { name: "Open menu" }).click();
+      // A shop owner on a phone opens the conversation list from Mimi on the bottom bar.
+      await page.getByTestId("merchant-tab-mimi").click();
       await page.getByRole("button", { name: "Message history" }).click();
     }
     await expect(
@@ -1390,6 +1312,7 @@ for (const viewport of viewportMatrix) {
     // different chrome from "/sell" (no Buy/Messages pills; navigation lives behind the hamburger
     // menu, see "the status notice never covers the customer home's header buttons" above). Same
     // gap as the seller sweep above: only ever spot-checked at one width before this.
+    await page.addInitScript(() => localStorage.setItem("grogoni.chatFirst.mode", "marketplace"));
     await page.setViewportSize(viewport);
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Open menu", exact: true })).toBeVisible({
@@ -1499,6 +1422,7 @@ test("the status notice never covers the customer home's header buttons", async 
   // The customer home (mode === "marketplace") has no Buy/Messages pills - Message history is
   // reached through the hamburger menu instead (see Grogoni Home: hides the Buy/Messages pills...
   // in tests/grogoni-home-progressive-entry.test.ts).
+  await page.addInitScript(() => localStorage.setItem("grogoni.chatFirst.mode", "marketplace"));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.getByRole("button", { name: "Open menu" }).click();

@@ -15,6 +15,7 @@ import type {
 import { copyTextToClipboard } from "./misc-browser-utils";
 import { SettingsGroup } from "./SettingsGroup";
 import { DisplaySettings } from "./DisplaySettings";
+import { AndroidDownloadLink } from "./AndroidDownloadLink";
 import { SalesPricingEscalationPanel, VoiceAndCarePanel } from "./AgentPolicyPanels";
 import { StandingDelegationsPanel } from "./StandingDelegationsPanel";
 import { AgentsWorkingForYouPanel } from "./AgentsWorkingForYouPanel";
@@ -98,6 +99,10 @@ export interface AgentProfileSurfaceProps {
   /** Grogoni Home's menu drawer deep-links here from "Shop settings"/"Agent settings"/"Account
    *  settings" - which of this page's own SettingsGroups to open and scroll to on arrival. */
   initialOpenSection?: "business" | "agent" | "security" | null;
+  /** Mimi's "Go to" row: what a shop owner reached from the menu drawer before the merchant
+   *  bottom bar replaced it in seller mode. Each shows only when given. */
+  onMessageHistory?: (() => void) | null;
+  onBrowseMarketplace?: (() => void) | null;
 }
 
 export function AgentProfileSurface({
@@ -125,7 +130,9 @@ export function AgentProfileSurface({
   onLogoutAll,
   onScheduleAccountDeletion,
   isLoggingOut,
-  initialOpenSection = null
+  initialOpenSection = null,
+  onMessageHistory = null,
+  onBrowseMarketplace = null
 }: AgentProfileSurfaceProps) {
   const runtimeHandoff = useRuntimeHandoff(
     accountId,
@@ -409,6 +416,21 @@ export function AgentProfileSurface({
         </div>
       </section>
 
+      {onMessageHistory !== null || onBrowseMarketplace !== null ? (
+        <nav className="mimi-shortcuts" aria-label={mimiCopy.shortcuts}>
+          {onMessageHistory !== null ? (
+            <button className="secondary" type="button" onClick={onMessageHistory}>
+              {mimiCopy.messageHistory}
+            </button>
+          ) : null}
+          {onBrowseMarketplace !== null ? (
+            <button className="secondary" type="button" onClick={onBrowseMarketplace}>
+              {mimiCopy.browseMarketplace}
+            </button>
+          ) : null}
+        </nav>
+      ) : null}
+
       <section className="agent-settings-grid">
         {/* Mimi (docs/frontend/frontend.md, "Merchant bottom bar"): three plain groups - my helper,
             shop, account - and everything technical under one "For developers" group. */}
@@ -515,6 +537,7 @@ export function AgentProfileSurface({
           description="Appearance and keeping the screen awake"
         >
           <DisplaySettings />
+          <AndroidDownloadLink />
         </SettingsGroup>
 
         <details id="settings-group-developers" className="settings-group mimi-developers">

@@ -138,12 +138,8 @@ describe("ShopHub", () => {
     expect(onAskAgent).toHaveBeenCalledWith("/product.create ");
 
     act(() => host.querySelector<HTMLButtonElement>('[data-module-id="orders"]')!.click());
-    act(() => buttonNamed("Today's dashboard").click());
-    expect(onOpenSurface).toHaveBeenCalledWith({
-      kind: "workspace",
-      view: "businessDashboard",
-      label: "businessDashboard"
-    });
+    act(() => buttonNamed("Make a sale").click());
+    expect(onOpenSurface).toHaveBeenCalledWith({ kind: "view", view: "pos", label: "pos" });
   });
 
   it("only offers the tools the caller's role can run", async () => {

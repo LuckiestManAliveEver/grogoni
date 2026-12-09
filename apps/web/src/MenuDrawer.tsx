@@ -1,11 +1,6 @@
 import { StackedModule } from "./StackedModule";
-import { parseAndroidRelease, defaultReleaseManifestUrl } from "./android-release";
-import androidReleaseManifest from "../public/android/release.json";
-import { isNativeDeviceHost } from "./device-messaging";
-import "./menu-download.css";
+import { AndroidDownloadLink } from "./AndroidDownloadLink";
 import { DisplaySettings } from "./DisplaySettings";
-
-const androidRelease = parseAndroidRelease(androidReleaseManifest, defaultReleaseManifestUrl);
 
 export interface MenuDrawerProps {
   open: boolean;
@@ -44,6 +39,10 @@ export interface MenuDrawerProps {
  * "Go to my shop" is a business owner's only in-app way back into seller/workspace mode now that
  * the customer-facing header has no Buy/Sell toggle (selling is reachable only through the header
  * shop icon before a shop exists, or here once one does).
+ *
+ * Buyers and visitors only: a shop owner in seller mode navigates with the merchant bottom bar
+ * (MerchantTabBar.tsx) instead, and GrogoniApplication renders neither this drawer nor its button
+ * there. Mimi carries the drawer's Message history, Browse marketplace and Download app for them.
  */
 export function MenuDrawer({
   open,
@@ -136,29 +135,7 @@ export function MenuDrawer({
       )}
       <div className="menu-divider" />
       <DisplaySettings />
-      {/* Play forbids a store app updating outside Play, so the installed app never links the APK. */}
-      {androidRelease.available && !isNativeDeviceHost() ? (
-        <div className="menu-download-footer">
-          <a
-            className="menu-download-button"
-            href={androidRelease.release.downloadUrl}
-            aria-label="Download Grogoni for Android"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              aria-hidden="true"
-            >
-              <path d="M12 3v12m-5-5 5 5 5-5M5 16v5h14v-5" />
-            </svg>
-            Download app
-          </a>
-        </div>
-      ) : null}
+      <AndroidDownloadLink />
     </StackedModule>
   );
 }

@@ -142,10 +142,17 @@ async function selected(page, id) {
     0
   );
 }
-// On a phone the conversation list opens from the menu's "Message history" and closes with its
-// own close button (a swipe on the chat opens the contact book or the shop instead).
+// On a phone the conversation list opens from "Message history" - in the menu, or in Mimi for a
+// shop owner in seller mode, who has the bottom bar instead - and closes with its own close
+// button (a swipe on the chat opens the contact book or the shop instead).
 async function toggleInbox(page, direction) {
   if (direction === "open") {
+    const mimi = page.getByTestId("merchant-tab-mimi");
+    if ((await mimi.count()) > 0) {
+      await mimi.click();
+      await page.getByRole("button", { name: "Message history", exact: true }).click();
+      return;
+    }
     await page.getByRole("button", { name: "Open menu", exact: true }).click();
     await page
       .getByRole("dialog", { name: "Menu" })

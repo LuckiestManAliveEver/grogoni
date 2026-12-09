@@ -240,20 +240,13 @@ export function ChatSurface({
     | "manageFields"
     | "networkSync"
     | "storefrontPreview"
-    | "businessDashboard"
   >("cards");
-  function openBusinessDashboard() {
-    setWorkspaceCardView("businessDashboard");
-    onRefreshInvoices();
-  }
   function openShopHubSurface(surface: ShopHubSurface) {
     if (surface.kind === "view") {
       // Close first: leaving /sell/shop restores the plain seller route, and the view change must
       // land after that restore rather than be reset by it.
       onCloseWorkspace();
       onNavigate(surface.view);
-    } else if (surface.view === "businessDashboard") {
-      openBusinessDashboard();
     } else {
       setWorkspaceCardView(surface.view);
     }
@@ -468,6 +461,13 @@ export function ChatSurface({
   const sellerHome = mode === "seller" && hasBusiness;
   const showSellerToday =
     sellerHome && isHomeConversation && !isHumanConversation && (isHomeEmpty || leoDashboard);
+  // Leo's numbers come from the invoices, and invoices only refresh themselves on the pos/invoices/
+  // payments/logistics views: reload them each time Leo opens so an order placed by a buyer
+  // elsewhere shows up without visiting one of those first (audit A27/A28).
+  useEffect(() => {
+    if (showSellerToday) onRefreshInvoices();
+    // Only on opening Leo; the callback's identity changes every render.
+  }, [showSellerToday]);
 
   const homeMessages = windowedMessages.filter(
     (message) => (!isHomeConversation && !isHumanConversation) || message.id !== "welcome"
@@ -1070,18 +1070,6 @@ export function ChatSurface({
                 </button>
               </div>
             )
-          ) : workspaceCardView === "businessDashboard" ? (
-            <DeferredPanels.MerchantWorkspaceDashboard
-              businessName={businessName}
-              invoices={invoices}
-              products={products}
-              onBack={() => setWorkspaceCardView("cards")}
-              onOpenInvoices={() => {
-                onNavigate("invoices");
-                onCloseWorkspace();
-              }}
-              onOpenCatalogue={() => setWorkspaceCardView("catalogue")}
-            />
           ) : workspaceCardView === "networkSync" ? (
             <DeferredPanels.NetworkSyncNestedCard
               onMessageContact={(nodeId, name) => {

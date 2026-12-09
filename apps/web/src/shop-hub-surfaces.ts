@@ -4,8 +4,7 @@ import type { ShellView } from "./app-shell";
 import type { ShopHubSurfaceLabel } from "./shop-hub-copy";
 
 /** Workspace-drawer sub-views a surface can open in place, without leaving the drawer. */
-export type ShopHubWorkspaceView =
-  "catalogue" | "networkSync" | "businessDashboard" | "storefrontPreview";
+export type ShopHubWorkspaceView = "catalogue" | "networkSync" | "storefrontPreview";
 
 export type ShopHubSurface =
   | { kind: "workspace"; view: ShopHubWorkspaceView; label: ShopHubSurfaceLabel }
@@ -26,8 +25,7 @@ export const shopHubSurfaces: Record<ShopModuleId, readonly ShopHubSurface[]> = 
   receipts: [{ kind: "view", view: "imports", label: "imports" }],
   orders: [
     { kind: "view", view: "invoices", label: "invoices" },
-    { kind: "view", view: "pos", label: "pos" },
-    { kind: "workspace", view: "businessDashboard", label: "businessDashboard" }
+    { kind: "view", view: "pos", label: "pos" }
   ],
   customers: [{ kind: "view", view: "customers", label: "customers" }],
   network: [

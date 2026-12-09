@@ -1608,6 +1608,13 @@ export function OwnerApp() {
     chatThreadState: { setChatMessages, setRuntimeSessionId }
   };
 
+  const merchantTabsVisible = showsMerchantTabs && !isBusinessSetupOpen; // hides the menu drawer
+  function openMessageHistory() {
+    setIsMenuDrawerOpen(false);
+    if (view !== "chat" && view !== "home") returnToChat();
+    setIsMessagingInboxOpen(true);
+  }
+
   const activeMerchantTab: MerchantTab =
     agentJobsView !== null
       ? "kazi"
@@ -1652,7 +1659,7 @@ export function OwnerApp() {
           data-shell-view={view}
         >
           <header className={isAuthScreen ? "top-bar auth-top-bar" : "top-bar"}>
-            {!isAuthScreen ? (
+            {!isAuthScreen && !merchantTabsVisible ? (
               <button
                 className="shell-menu-button"
                 type="button"
@@ -1774,7 +1781,7 @@ export function OwnerApp() {
               </button>
             </nav>
           ) : null}
-          {!isAuthScreen ? (
+          {!isAuthScreen && !merchantTabsVisible ? (
             <MenuDrawer
               open={isMenuDrawerOpen}
               hasBusiness={business !== null}
@@ -1784,11 +1791,7 @@ export function OwnerApp() {
                 setIsMenuDrawerOpen(false);
                 browseShops();
               }}
-              onMessageHistory={() => {
-                setIsMenuDrawerOpen(false);
-                if (view !== "chat" && view !== "home") returnToChat();
-                setIsMessagingInboxOpen(true);
-              }}
+              onMessageHistory={openMessageHistory}
               onGoToShop={() => {
                 setIsMenuDrawerOpen(false);
                 openShopHub();
@@ -2135,6 +2138,8 @@ export function OwnerApp() {
                     <Suspense fallback={<NativeLaunchScreen message="Opening agent settings…" />}>
                       <AgentProfileSurface
                         initialOpenSection={agentProfileInitialSection}
+                        onMessageHistory={merchantTabsVisible ? openMessageHistory : null}
+                        onBrowseMarketplace={merchantTabsVisible ? browseShops : null}
                         conversationId={activeConversationId}
                         chatMessages={chatMessages}
                         agent={agentSettings}
@@ -2186,7 +2191,7 @@ export function OwnerApp() {
               </ChatSurface>
             </main>
           )}
-          {showsMerchantTabs && !isBusinessSetupOpen ? (
+          {merchantTabsVisible ? (
             <MerchantTabBar
               active={activeMerchantTab}
               waitingCount={waitingJobs}

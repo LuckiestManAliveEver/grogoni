@@ -77,7 +77,7 @@ There are no retry timers.
 | `inventory`             | `ProductSurface`                                  | Open                                                                 |
 | `financial-transaction` | `PaymentSurface`, `PosTerminal`, `InvoiceSurface` | Open                                                                 |
 | `marketplace`           | `HomeMarketplace`, `CatalogueBrowsePanel`         | Open                                                                 |
-| `business-dashboard`    | `MerchantWorkspaceDashboard`, `ReportsSurface`    | Open                                                                 |
+| `business-dashboard`    | `ReportsSurface`                                  | Open                                                                 |
 | `onboarding`            | `BusinessSetupPanel`, `MarketplaceOnboardingCard` | Open                                                                 |
 
 `app-foreground` alone already keeps a signed-in session awake. The feature claims keep the lock
