@@ -152,6 +152,8 @@ import ShellNotices from "./ShellNotices";
 import { permissionsForOpenShop } from "./active-shop-permissions";
 import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen-wake-lock";
 import { MerchantTabBar, type MerchantTab } from "./MerchantTabBar";
+import type { CallNavigation } from "./messaging/conversation-voice";
+import { merchantTabForVoice, voiceDestinationsFor } from "./messaging/voice-destinations";
 import { useWaitingJobs } from "./hooks/useWaitingJobs";
 
 const AgentProfileSurface = lazy(() =>
@@ -1634,6 +1636,30 @@ export function OwnerApp() {
     setAgentJobsRevision((revision) => revision + 1);
   }
 
+  // What a voice call may open on request ("open my customers", "fungua bidhaa", "close this").
+  const voiceNavigation: CallNavigation = {
+    available: voiceDestinationsFor({
+      seller: mode === "seller",
+      hasShop: business !== null,
+      merchantTabs: merchantTabsVisible,
+      screenOpen:
+        (view !== "chat" && view !== "home") || agentJobsView !== null || isWorkspacePanelOpen
+    }),
+    go(destination) {
+      if (Object.hasOwn(merchantTabForVoice, destination))
+        return selectMerchantTab(
+          merchantTabForVoice[destination as keyof typeof merchantTabForVoice]
+        );
+      if (agentJobsView !== null) closeAgentJobs();
+      if (isWorkspacePanelOpen) closeShopHub();
+      if (destination === "chat") {
+        if (view !== "chat" && view !== "home") returnToChat();
+        return;
+      }
+      navigateToView(destination as ShellView);
+    }
+  };
+
   function selectMerchantTab(tab: MerchantTab) {
     setIsMenuDrawerOpen(false);
     if (tab !== "kazi" && agentJobsView !== null) closeAgentJobs();
@@ -1989,6 +2015,7 @@ export function OwnerApp() {
                   if (business !== null) void loadInvoices(business.id);
                 }}
                 onBackToChat={returnToChat}
+                voiceNavigation={voiceNavigation}
                 onConfirm={(token) =>
                   void runAction("runtime-confirm", () => confirmRuntimeAction(token))
                 }

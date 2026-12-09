@@ -1,4 +1,9 @@
 import {
+  detectNavigation,
+  navigationConfirmation,
+  type VoiceDestination
+} from "./voice-navigation";
+import {
   callFarewellText,
   callFarewellTimeoutMs,
   detectCallEnd,
@@ -107,6 +112,11 @@ export interface ConversationVoiceDependencies {
    * device with no model call. Returns the closing's language, or null for an ordinary turn.
    */
   endsCall?(text: string): CallEndLanguage | null;
+  /**
+   * Acts on a navigation command ("open my customers", voice-navigation.ts) and returns the fixed
+   * confirmation to say, or null when the utterance is not one (it then goes to the agent).
+   */
+  navigate?(text: string): string | null;
   /** Called once when the call ended because the person asked it to (after the farewell). */
   endedByRequest?(): void;
 }
@@ -350,13 +360,20 @@ export class ConversationVoice {
    * stays closed until it ends (openCapture waits), so a prompt can never be heard as a turn.
    */
   private announce(kind: VoiceFeedbackKind, notice = true): void {
-    const text = voiceFeedbackText[readVoiceLanguage()][kind];
+    this.say(voiceFeedbackText[readVoiceLanguage()][kind], feedbackNeedsLocalVoice(kind), notice);
+  }
+
+  /**
+   * Says fixed text (a prompt or a confirmation, never generated) with the device's voice first,
+   * and with `notice` shows it too. The microphone stays closed until it ends (openCapture waits).
+   */
+  private say(text: string, localOnly: boolean, notice: boolean): void {
     if (notice) this.deps.changed(this.state, text);
     const say = this.deps.speech.say;
     if (!say) return;
     const session = this.generation;
     const spoken: Promise<void> = say
-      .call(this.deps.speech, text, feedbackNeedsLocalVoice(kind))
+      .call(this.deps.speech, text, localOnly)
       .then(
         () => {},
         () => {}
@@ -612,6 +629,17 @@ export class ConversationVoice {
       }
       const closing = this.deps.endsCall?.(text) ?? null;
       if (closing !== null) return void this.hangUpOnRequest(closing);
+      // The screen opens at once and the call keeps listening: nothing reaches the agent.
+      let navigated: string | null = null;
+      try {
+        navigated = this.deps.navigate?.(text) ?? null;
+      } catch {
+        navigated = null;
+      }
+      if (navigated !== null) {
+        this.say(navigated, false, true);
+        return void this.openCapture(false);
+      }
       this.pendingText = text;
       this.setState("queued");
       this.readyToSend();
@@ -1089,6 +1117,8 @@ export function createCallVoice(
   deps: Pick<ConversationVoiceDependencies, "send" | "speech" | "changed" | "endedByRequest"> & {
     /** The agent's name and aliases, so "Amani, hang up" is recognized as a closing. */
     agentNames?: () => ReadonlyArray<string | null | undefined>;
+    /** Where this person can go by voice right now, and how to get there. */
+    navigation?: () => CallNavigation | undefined;
   }
 ): ConversationVoice {
   // The Silero detector (silero-activity.ts) loads while the call starts, never on data saver;
@@ -1101,12 +1131,20 @@ export function createCallVoice(
         return module.preloadSilero();
       })
       .catch(() => {});
-  const { agentNames, ...rest } = deps;
+  const { agentNames, navigation, ...rest } = deps;
   const voice: ConversationVoice = new ConversationVoice({
     ...rest,
     endsCall: (text) => {
       const decision = detectCallEnd(text, agentNames?.() ?? []);
       return decision.end ? decision.language : null;
+    },
+    navigate: (text) => {
+      const host = navigation?.();
+      if (!host) return null;
+      const command = detectNavigation(text, new Set(host.available), agentNames?.() ?? []);
+      if (command === null) return null;
+      host.go(command.destination);
+      return navigationConfirmation(command);
     },
     record: () => startConversationRecording(),
     release: () => releaseConversationMicrophone(),
@@ -1127,6 +1165,12 @@ export function createCallVoice(
     transcribe: transcribeForCall
   });
   return voice;
+}
+
+/** What a call may open by voice, as its host (the app shell) knows it right now. */
+export interface CallNavigation {
+  available: readonly VoiceDestination[];
+  go(destination: VoiceDestination): void;
 }
 
 /** A sent utterance, before its message appears in the thread. */
@@ -1170,6 +1214,8 @@ export interface CallHost {
     send(text: string, options: { voiceCall: true; voiceSessionId: string }): void;
     /** The agent's name and aliases for this thread. */
     agentNames?: ReadonlyArray<string | null | undefined>;
+    /** Screens this person can open by voice during the call. */
+    navigation?: CallNavigation;
   };
   speech: ConversationVoiceDependencies["speech"];
   changed(state: ConversationVoiceState, notice?: string): void;
@@ -1211,6 +1257,7 @@ export function beginCall(host: CallHost, module: typeof Self): void {
     },
     speech: host.speech,
     agentNames: () => host.chat().agentNames ?? [],
+    navigation: () => host.chat().navigation,
     changed: (next, reason) => {
       host.changed(next, reason);
       // "failed", or "off" when the person ended the call by voice (hanging up by hand clears

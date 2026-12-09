@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { postJson } from "../api-helpers";
 import type { ChatMessage } from "../app-shell";
 import { loadLazyModuleWithRecovery } from "../lazy-module-recovery";
-import type { ConversationVoice, ConversationVoiceState } from "../messaging/conversation-voice";
+import type {
+  CallNavigation,
+  ConversationVoice,
+  ConversationVoiceState
+} from "../messaging/conversation-voice";
 import type * as ConversationVoiceModule from "../messaging/conversation-voice";
 import {
   browserSpeechEnvironment,
@@ -46,6 +50,8 @@ export function useConversationVoice(input: {
   stopOtherPlayback: () => void;
   /** The thread agent's name and aliases: "<name>, hang up" ends the call on the device. */
   agentNames?: ReadonlyArray<string | null | undefined>;
+  /** Screens the person can open by voice during a call ("open my customers"); read each turn. */
+  navigation?: CallNavigation;
   /** Sends a record; the default posts it to the API. Injected by tests. */
   saveCall?: (path: string, body: Record<string, unknown>) => Promise<unknown>;
   /** Where unsent records wait; the default is this browser's storage. Injected by tests. */

@@ -31,7 +31,7 @@ export function normalizeSpeech(text: string): string {
     .trim();
 }
 
-const words = (text: string) => (text === "" ? [] : text.split(" "));
+export const words = (text: string) => (text === "" ? [] : text.split(" "));
 
 /** Closing phrases, longest first within each language so a longer match wins. */
 const closings: ReadonlyArray<readonly [CallEndLanguage, string]> = (
@@ -74,8 +74,8 @@ const closings: ReadonlyArray<readonly [CallEndLanguage, string]> = (
   .map(([language, phrase]) => [language, phrase] as const)
   .sort((a, b) => words(b[1]).length - words(a[1]).length);
 
-/** Words that may surround a closing without changing what it means. */
-const fillers = new Set([
+/** Words that may surround a closing (or a navigation command) without changing what it means. */
+export const fillers: ReadonlySet<string> = new Set([
   "ok",
   "okay",
   "okey",
@@ -163,7 +163,13 @@ function soundsLike(heard: string, name: string): boolean {
   return name.length >= 5 && editDistance(heard, name, 1) <= 1;
 }
 
-function matchesAt(tokens: string[], at: number, phrase: readonly string[], fuzzy: boolean) {
+/** Whether `phrase` starts at `tokens[at]`; `fuzzy` allows one wrong letter in longer name words. */
+export function matchesAt(
+  tokens: readonly string[],
+  at: number,
+  phrase: readonly string[],
+  fuzzy: boolean
+) {
   if (at + phrase.length > tokens.length) return false;
   return phrase.every((word, offset) =>
     fuzzy ? soundsLike(tokens[at + offset]!, word) : tokens[at + offset] === word

@@ -105,6 +105,20 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     show no orb animation. On data saver or 2G, replies are read by the device's own voice where
     it has one (server speech is about 1 MB per 1,000 characters). The orb's animation uses only
     transform and opacity, so it does not repaint the panel every frame.
+  - **Navigating by voice** (`voice-navigation.ts`, `voice-destinations.ts`). During a call,
+    "open my customers", "show me the invoices page", "fungua bidhaa", "nipeleke kwa wateja" open
+    that screen at once on the device; "go back to the chat", "close this", "rudi" close it. The
+    call says a fixed confirmation with the device's voice ("Opening customers.", "Nafungua
+    bidhaa."), keeps listening, and sends nothing to the agent. Screens open as a sheet over the
+    chat, so the call goes on underneath. Only a whole-utterance command counts, like a closing: a
+    verb ("open", "go to", "show me", "see", "fungua", "nenda kwa", "nionyeshe"), then one
+    destination, with at most politeness, the agent's name, "my"/"the"/"page" around it.
+    "Customers" alone is an answer, not a command; "show me customers who owe me" and "open
+    products and add sugar" go to the agent. Destinations are only what this person can open
+    now: a seller with a shop has its screens (products, suppliers, customers, POS, invoices,
+    payments, network, purchase receipts, deliveries, reports, alerts); the shop owner's bottom
+    bar adds today, jobs, shop and settings; "back to the chat" needs an open screen. A buyer's
+    "open products" goes to the agent.
   - **Mute, Type instead.** **Mute** lets the microphone go at once (the browser's indicator turns
     off) and records nothing; a reply already on its way is still spoken, and the call stays muted
     until **Unmute**. **Type instead** ends the call and brings the message box back.

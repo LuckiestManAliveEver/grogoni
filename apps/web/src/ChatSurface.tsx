@@ -125,6 +125,7 @@ export function ChatSurface({
   onCheckout,
   onRefreshInvoices,
   onBackToChat,
+  voiceNavigation,
   onCloseMarketplace,
   onCloseWorkspace,
   onDraftChange,
@@ -330,6 +331,7 @@ export function ChatSurface({
     messages,
     send: (text, options) => onSend(text, "grogoni", undefined, undefined, options),
     agentNames: [threadAgentName, agent.name],
+    ...(voiceNavigation ? { navigation: voiceNavigation } : {}),
     stopOtherPlayback: () => {
       if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
     }
