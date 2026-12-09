@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PublicDaemonTask } from "@grogoni/shared-types";
 import { createCp2Store } from "../services/api/src/cp2/store";
 
@@ -210,6 +210,27 @@ describe("Phase 6 durable daemon message projection", () => {
         ?.status
     ).toBe("completed");
   });
+  it("notifies a reply that lands in the same millisecond as its question at once", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-09T08:00:00.000Z"), toFake: ["Date"] });
+    try {
+      const { store, actor, task, conversationId, sent } = fixture();
+      store.registerPushSubscription({
+        sessionId: actor.session.id,
+        endpoint: "https://push.example.test/same-ms",
+        expirationTime: null,
+        keys: {
+          auth: "AAAAAAAAAAAAAAAAAAAAAA",
+          p256dh: "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+        }
+      });
+      store.deliverDaemonTask({ ...task, updatedAt: new Date().toISOString() }, actor.user.id);
+      await store.deliverPendingMessageNotifications();
+      expect(sent).toContainEqual(expect.objectContaining({ type: "message.new", conversationId }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("queues a private push notification for the daemon owner and preserves it through restore", async () => {
     const { store, actor, task, conversationId, sent } = fixture();
     store.registerPushSubscription({

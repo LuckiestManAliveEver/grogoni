@@ -4401,6 +4401,8 @@ export class MessagingDomain {
       selectedChannel?: MessageChannel;
       agentTurnEffect?: AgentTurnEffect;
       now?: Date;
+      /** When its notifications fall due, if not `now`: a message dated ahead must not wait. */
+      notifyAt?: Date;
     },
     session: Pick<AuthSessionView, "account" | "user">
   ): ConversationMessageSummary {
@@ -4604,7 +4606,7 @@ export class MessagingDomain {
       conversation,
       message,
       message.author === "agent" ? "agent" : session.account.id,
-      now
+      input.notifyAt ?? now
     );
     return message;
   }
@@ -4714,7 +4716,9 @@ export class MessagingDomain {
         content: { type: "text", text },
         replyToMessageId: source?.id ?? null,
         clientTimestamp: replyAt.toISOString(),
-        now: replyAt
+        now: replyAt,
+        // Dated after its question, which can be this very millisecond: notify now regardless.
+        notifyAt: new Date(Math.min(replyAt.getTime(), Date.now()))
       },
       { account, user }
     );
