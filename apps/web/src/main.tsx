@@ -17,7 +17,7 @@ import "./styles.css";
 import "./home-reference.css";
 // Install the native channel listener before Android's page-load handshake, even when the
 // carrier-message route itself is lazy loaded. This is the same bundle on every platform.
-import "./device-messaging";
+import { reportNativeWebReady } from "./device-messaging";
 
 // Again here, for hosts that skip theme-boot.js (tests, an older cached index.html).
 applyTheme();
@@ -29,6 +29,7 @@ function App() {
     recordReadiness("app-shell");
     registerAppServiceWorker();
     runDeploymentRecoveryStartupChecks();
+    reportNativeWebReady();
     // Send and reply timings off the device (production only; logged by the Edge API).
     const timings = import.meta.env.PROD
       ? browserTimingEnvironment(`${readApiBaseUrl()}/v1/client-timings`)

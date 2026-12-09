@@ -6,6 +6,11 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "redirects": [
     {
+      "source": "/android/web-update",
+      "destination": "https://github.com/LuckiestManAliveEver/grogoni/releases/download/android-web/web-update",
+      "permanent": false
+    },
+    {
       "source": "/android/grogoni-0.1.0-5.apk",
       "destination": "https://github.com/LuckiestManAliveEver/grogoni/releases/download/android-0.1.0-5/grogoni-0.1.0-5.apk",
       "permanent": false

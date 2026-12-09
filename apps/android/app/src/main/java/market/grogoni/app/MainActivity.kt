@@ -21,6 +21,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import market.grogoni.app.sms.DefaultSmsRole
 import market.grogoni.app.sms.DeviceMessagingAdapter
 import market.grogoni.app.sms.IncomingSmsJournal
+import market.grogoni.app.webbundle.AssetPackagedWeb
+import market.grogoni.app.webbundle.WebBundle
+import market.grogoni.app.webbundle.WebBundles
+import market.grogoni.app.webbundle.WebUpdateWorker
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.util.UUID
@@ -34,6 +38,9 @@ open class MainActivity : ComponentActivity() {
     private val adapter by lazy { DeviceMessagingAdapter(this) }
     private val deviceUnlock = market.grogoni.app.auth.DeviceUnlockGate(this)
     private val screenWake = ScreenWakePolicy()
+    /** The signed build this screen is served from; null for the one packaged in the app. */
+    private var webBundle: WebBundle? = null
+    private var holdsWebBundle = false
     private var port: WebMessagePort? = null
     private var generation = 0
     @Volatile private var channelToken = ""
@@ -124,6 +131,9 @@ open class MainActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        webBundle = WebBundles.acquire(this)
+        holdsWebBundle = true
+        WebUpdateWorker.schedule(this)
         if (!BuildConfig.ALLOW_SCREEN_CAPTURE) window.setFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE, android.view.WindowManager.LayoutParams.FLAG_SECURE)
         webView = WebView(this)
         webView.isSaveEnabled = false
@@ -199,11 +209,10 @@ open class MainActivity : ComponentActivity() {
                 if (request.method != "GET") return response(405, "Method Not Allowed", "text/plain", byteArrayOf())
                 val path = uri.path.orEmpty().removePrefix("/")
                 if (path.split('/').any { it == ".." || it.contains('\\') }) return response(403, "Forbidden", "text/plain", byteArrayOf())
-                val packagedPath = if (path.endsWith(".gz")) "$path.bin" else path
-                val asset = runCatching { assets.open("web/$packagedPath").use { it.readBytes() } }.getOrNull()
+                val asset = webFile(path)
                 if (asset != null && path != "index.html") return response(200, "OK", mime(path), asset)
                 if (!request.isForMainFrame) return response(404, "Not Found", "text/plain", byteArrayOf())
-                val html = assets.open("web/index.html").bufferedReader().use { it.readText() }
+                val html = String(webFile("index.html") ?: return response(404, "Not Found", "text/plain", byteArrayOf()), Charsets.UTF_8)
                     .replace("<head>", "<head><meta name=\"grogoni-native-channel\" content=\"$channelToken\">")
                 return response(200, "OK", "text/html", html.toByteArray())
             }
@@ -266,7 +275,9 @@ open class MainActivity : ComponentActivity() {
     // Background (home, app switch, power button, another activity on top): the flag goes at once,
     // so the phone's own screen timeout and lock apply. Restored in onResume if the page still asks.
     override fun onPause() { applyKeepScreenOn(screenWake.onPause()); webView.onPause(); super.onPause() }
-    override fun onDestroy() { applyKeepScreenOn(false); deviceUnlock.close(); port?.close(); webView.destroy(); executor.shutdown(); super.onDestroy() }
+    override fun onDestroy() { applyKeepScreenOn(false); deviceUnlock.close(); port?.close(); webView.destroy(); executor.shutdown(); if (holdsWebBundle) WebBundles.release(); super.onDestroy() }
+    private val packagedWeb by lazy { AssetPackagedWeb(this) }
+    private fun webFile(path: String): ByteArray? = webBundle.let { if (it != null) it.read(path) else packagedWeb.read(path) }
     /** Only the window flag: no PowerManager wake lock and no change to the system screen timeout. */
     private fun applyKeepScreenOn(keepOn: Boolean) {
         val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -338,6 +349,8 @@ open class MainActivity : ComponentActivity() {
                 applyKeepScreenOn(applied)
                 callback(JSONObject().put("keepScreenOn", applied), null)
             }
+            // The page is up: a newly downloaded build has proved it starts.
+            "webReady" -> { webBundle?.confirm(); callback(JSONObject().put("ready", true), null) }
             "permissionChecklist" -> callback(checklist.snapshot(), null)
             "completePermissionChecklist" -> {
                 checklistQueue.cancel()

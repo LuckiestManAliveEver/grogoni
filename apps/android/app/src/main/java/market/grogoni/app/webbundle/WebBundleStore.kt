@@ -1,0 +1,207 @@
+package market.grogoni.app.webbundle
+
+import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
+import java.security.MessageDigest
+import java.security.PublicKey
+import java.util.zip.ZipInputStream
+
+/** The web application built into this app, and the sequence of the commit it came from. */
+interface PackagedWeb {
+    val sequence: Long
+    fun hash(path: String): String?
+    fun read(path: String): ByteArray?
+}
+
+/** A downloaded build, ready to serve. */
+class WebBundle internal constructor(
+    val sequence: Long,
+    private val directory: File,
+    private val files: Map<String, WebFile>,
+    private val packaged: PackagedWeb,
+) {
+    fun read(path: String): ByteArray? {
+        if (path !in files) return null
+        val file = File(directory, "files/$path")
+        // Files identical to the packaged ones are not stored twice (WebBundleStore.usable).
+        return if (file.isFile) file.readBytes() else packaged.read(path)
+    }
+
+    /** The page started. Until this is called, the build is on trial. */
+    fun confirm() {
+        File(directory, CONFIRMED).createNewFile()
+    }
+
+    internal companion object { const val CONFIRMED = "confirmed" }
+}
+
+/**
+ * Downloaded builds of apps/web, one directory per sequence. A build is written to a staging
+ * directory, checked file by file against the signed manifest, and only then renamed into place,
+ * so a directory named by a sequence is always complete. One that never reports the page started
+ * is given up on after [MAX_TRIALS] openings, for the newest earlier build that works or the one
+ * packaged in the app.
+ */
+class WebBundleStore(
+    private val root: File,
+    private val packaged: PackagedWeb,
+    private val hostVersionCode: Int,
+    private val key: PublicKey,
+) {
+    /** The build to open with, or null for the packaged one. Call only while no page is open. */
+    fun select(): WebBundle? {
+        var chosen: WebBundle? = null
+        var kept = 0
+        for (directory in directories()) {
+            val rejected = File(directory, REJECTED).exists()
+            when {
+                // The app itself was updated past this build.
+                sequenceOf(directory) <= packaged.sequence -> directory.deleteRecursively()
+                // Its marker stays, so the same build is not downloaded again.
+                rejected -> Unit
+                chosen == null -> {
+                    chosen = open(directory)
+                }
+                // One earlier build that is known to work is the way back.
+                kept == 0 && File(directory, WebBundle.CONFIRMED).exists() -> kept++
+                else -> directory.deleteRecursively()
+            }
+        }
+        return chosen
+    }
+
+    private fun open(directory: File): WebBundle? {
+        val manifest = runCatching { WebUpdateManifest.verify(File(directory, MANIFEST).readBytes(), key) }.getOrNull()
+        if (manifest == null || !usable(directory, manifest)) {
+            // Not its fault: say, an app update replaced packaged files it shared. Download it again.
+            directory.deleteRecursively()
+            return null
+        }
+        if (!File(directory, WebBundle.CONFIRMED).exists()) {
+            val trials = File(directory, TRIALS)
+            val count = runCatching { trials.readText().toInt() }.getOrDefault(0)
+            if (count >= MAX_TRIALS) {
+                reject(directory)
+                return null
+            }
+            trials.writeText((count + 1).toString())
+        }
+        return WebBundle(manifest.sequence, directory, manifest.files, packaged)
+    }
+
+    /** Every file is here, or is byte for byte the one packaged in this version of the app. */
+    private fun usable(directory: File, manifest: WebUpdateManifest): Boolean =
+        manifest.minHostVersionCode <= hostVersionCode && manifest.files.all { (path, file) ->
+            File(directory, "files/$path").length() == file.bytes && File(directory, "files/$path").isFile ||
+                packaged.hash(path) == file.sha256
+        }
+
+    private fun reject(directory: File) {
+        File(directory, "files").deleteRecursively()
+        directory.mkdirs()
+        File(directory, REJECTED).createNewFile()
+    }
+
+    /** Whether this build should be downloaded: newer than anything seen, and this app can run it. */
+    fun wants(manifest: WebUpdateManifest): Boolean =
+        manifest.minHostVersionCode <= hostVersionCode &&
+            manifest.sequence > maxOf(packaged.sequence, directories().maxOfOrNull(::sequenceOf) ?: 0)
+
+    /** Downloads what is missing, verifies all of it, and leaves the build for the next opening. */
+    // One lock for every store: the two kinds of scheduled update can run at once.
+    fun install(manifest: WebUpdateManifest, download: (WebPart, File) -> Unit) = synchronized(WebBundleStore) {
+        if (!wants(manifest)) return@synchronized
+        val staging = File(root, STAGING)
+        staging.deleteRecursively()
+        val files = File(staging, "files")
+        try {
+            if (!files.mkdirs()) throw WebUpdateException("No space for the update.")
+            for (part in manifest.parts) {
+                val missing = part.files.filterNot { (path, file) -> packaged.hash(path) == file.sha256 || reuse(path, file, files) }
+                if (missing.isEmpty()) continue
+                val zip = File(staging, "part.zip")
+                download(part, zip)
+                if (zip.length() != part.bytes || zip.inputStream().use { digest(it) } != part.sha256)
+                    throw WebUpdateException("The update download does not match its signature.")
+                unpack(zip, missing, files)
+                zip.delete()
+            }
+            write(File(staging, MANIFEST), manifest.raw)
+            if (!usable(staging, manifest)) throw WebUpdateException("The update is incomplete.")
+            if (!staging.renameTo(File(root, manifest.sequence.toString()))) throw WebUpdateException("The update could not be saved.")
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    /** Large files rarely change: take them from a build already here. */
+    private fun reuse(path: String, wanted: WebFile, into: File): Boolean {
+        for (directory in directories()) {
+            val source = File(directory, "files/$path")
+            if (source.length() != wanted.bytes || !source.isFile) continue
+            if (source.inputStream().use { digest(it) } != wanted.sha256) continue
+            val target = File(into, path)
+            target.parentFile?.mkdirs()
+            source.copyTo(target, overwrite = true)
+            return true
+        }
+        return false
+    }
+
+    private fun unpack(zip: File, wanted: Map<String, WebFile>, into: File) {
+        val left = wanted.toMutableMap()
+        ZipInputStream(zip.inputStream().buffered()).use { input ->
+            while (true) {
+                val entry = input.nextEntry ?: break
+                // Only names in the signed manifest are written, so an entry cannot escape.
+                val file = left.remove(entry.name) ?: continue
+                val target = File(into, entry.name)
+                target.parentFile?.mkdirs()
+                val hash = MessageDigest.getInstance("SHA-256")
+                var size = 0L
+                FileOutputStream(target).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        size += read
+                        if (size > file.bytes) throw WebUpdateException("The update has an oversized file: ${entry.name}")
+                        hash.update(buffer, 0, read)
+                        output.write(buffer, 0, read)
+                    }
+                    output.fd.sync()
+                }
+                if (size != file.bytes || WebUpdateManifest.hex(hash.digest()) != file.sha256)
+                    throw WebUpdateException("The update has a wrong file: ${entry.name}")
+            }
+        }
+        if (left.isNotEmpty()) throw WebUpdateException("The update is missing ${left.keys.first()}.")
+    }
+
+    private fun write(file: File, bytes: ByteArray) = FileOutputStream(file).use { it.write(bytes); it.fd.sync() }
+
+    private fun digest(input: InputStream): String {
+        val hash = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return WebUpdateManifest.hex(hash.digest())
+            hash.update(buffer, 0, read)
+        }
+    }
+
+    /** Newest first. */
+    private fun directories(): List<File> = root.listFiles().orEmpty()
+        .filter { it.isDirectory && it.name.toLongOrNull() != null }.sortedByDescending(::sequenceOf)
+
+    private fun sequenceOf(directory: File): Long = directory.name.toLong()
+
+    companion object {
+        const val MAX_TRIALS = 5
+        private const val STAGING = "staging"
+        private const val MANIFEST = "manifest"
+        private const val TRIALS = "trials"
+        private const val REJECTED = "rejected"
+    }
+}

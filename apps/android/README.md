@@ -79,6 +79,11 @@ gradle :app:assembleDebug -PGROGONI_API_ORIGIN=https://your-api.example
 The configured origin must use HTTPS for a device build. Emulator-only cleartext networking is not
 enabled by the manifest.
 
+## Live web updates
+
+Release builds fetch signed builds of `apps/web`, so web changes need no new APK. See
+[docs/android/live-web-updates.md](../../docs/android/live-web-updates.md).
+
 ## Google Play build
 
 Play takes a signed `.aab`, not the APK. `pnpm android:play:build` needs the direct build's signing

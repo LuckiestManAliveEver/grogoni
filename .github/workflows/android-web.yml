@@ -1,0 +1,134 @@
+name: Android web update
+
+# Sends main's web application to installed Android apps, signed: docs/android/live-web-updates.md.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit on main to publish (an earlier one rolls back)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-web-update
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Runs the project's dependencies, so it never sees the signing key.
+    if: >-
+      vars.ANDROID_WEB_UPDATES_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    outputs:
+      current: ${{ steps.commit.outputs.current }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Choose the commit
+        id: commit
+        env:
+          DISPATCHED: ${{ inputs.commit }}
+          TESTED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          sha="${DISPATCHED:-$TESTED}"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full commit: $sha" >&2; exit 1; }
+          # Only reviewed code is ever signed.
+          git merge-base --is-ancestor "$sha" origin/main
+          # A slower run of an older commit must not replace a newer one.
+          if [[ -z "$DISPATCHED" && "$sha" != "$(git rev-parse origin/main)" ]]; then
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "A newer commit is on main; its own run publishes it."
+            exit 0
+          fi
+          echo "current=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # A commit from before live updates still publishes with today's script.
+          cp scripts/android-web-update.mjs "$RUNNER_TEMP/android-web-update.mjs"
+          git checkout --detach "$sha"
+
+      - uses: pnpm/action-setup@v4
+        if: steps.commit.outputs.current == 'true'
+        with:
+          version: 10.28.2
+
+      - uses: actions/setup-node@v4
+        if: steps.commit.outputs.current == 'true'
+        with:
+          node-version: 22.19.0
+
+      - name: Build the web application as the Android app runs it
+        if: steps.commit.outputs.current == 'true'
+        env:
+          VITE_GIT_COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm -r --filter "./packages/**" --if-present build
+          pnpm android:web:bundle
+          node "$RUNNER_TEMP/android-web-update.mjs" pack --out "$RUNNER_TEMP/web" --build-id "$VITE_GIT_COMMIT_SHA"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.commit.outputs.current == 'true'
+        with:
+          name: android-web
+          path: ${{ runner.temp }}/web
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    # Holds ANDROID_WEB_SIGNING_KEY and deploys from main only.
+    environment: android-web
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-web
+          path: web
+
+      - name: Sign
+        env:
+          ANDROID_WEB_SIGNING_KEY: ${{ secrets.ANDROID_WEB_SIGNING_KEY }}
+        run: >-
+          node scripts/android-web-update.mjs sign --dir web
+          --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/android-web"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view android-web >/dev/null 2>&1 || gh release create android-web --prerelease \
+            --title "Android web updates" \
+            --notes "Signed builds of the web application for installed Android apps. Not for download."
+          published="$(gh release view android-web --json assets --jq '.assets[].name')"
+          # The files first, then the signed list that points phones at them.
+          for zip in web/*.zip; do
+            grep -qxF "$(basename "$zip")" <<< "$published" || gh release upload android-web "$zip"
+          done
+          gh release upload android-web web/web-update --clobber
+          # A phone may still be fetching the last few builds; older ones are not needed.
+          for kind in app static; do
+            gh release view android-web --json assets --jq \
+              "[.assets[] | select(.name | startswith(\"$kind-\"))] | sort_by(.createdAt) | reverse | .[5:][].name" |
+              while read -r old; do
+                [[ -f "web/$old" ]] || gh release delete-asset android-web "$old" --yes
+              done
+          done

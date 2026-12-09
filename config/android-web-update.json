@@ -1,0 +1,5 @@
+{
+  "description": "Signed live web updates for the Android app: docs/android/live-web-updates.md. publicKey (P-256, SPKI, base64) is built into the app; its private half signs in GitHub Actions. Raise minHostVersionCode when apps/web needs a native feature that older installed apps lack: they keep the last build they can run.",
+  "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWNTcSIxyN9BeQ9oqrmX0qOUqag7v63Vd/u2aeiEUOvCpwk7kRtxsjz4YVxN8kDhmLh2fyAU/6LvAcF6+kt7Yag==",
+  "minHostVersionCode": 6
+}

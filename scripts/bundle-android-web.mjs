@@ -66,6 +66,10 @@ writeFileSync(
       schemaVersion: 1,
       source: "apps/web",
       apiOrigin: "https://grogoni.com/api",
+      // Live updates (scripts/android-web-update.mjs) older than this commit are not used.
+      sequence: Number(
+        execFileSync("git", ["log", "-1", "--format=%ct"], { cwd: root, encoding: "utf8" })
+      ),
       files
     },
     null,
