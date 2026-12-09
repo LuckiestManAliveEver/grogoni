@@ -23,6 +23,12 @@ describe("merchant shell is the seller's only navigation", () => {
     expect(grogoniApplication).toMatch(/\{merchantTabsVisible \? \(\s*<MerchantTabBar/u);
   });
 
+  it("leaves the round initial button to buyers, since Mimi opens the same settings", () => {
+    expect(grogoniApplication).toMatch(
+      /\{merchantTabsVisible \? null : \(\s*<button\s+className=\{\s*business === null\s*\? "icon-button shell-agent-button/u
+    );
+  });
+
   it("gives Mimi the drawer's Message history, Browse marketplace and Download app", () => {
     expect(grogoniApplication).toContain(
       "onMessageHistory={merchantTabsVisible ? openMessageHistory : null}"

@@ -2660,24 +2660,6 @@ a.button-like {
   gap: 6px;
 }
 
-.message-attachment {
-  background: var(--gc-1f2821-a78);
-  border: 1px solid var(--gc-35453a);
-  border-radius: 8px;
-  color: var(--gc-dee8e2);
-  display: grid;
-  font-size: 12px;
-  gap: 2px;
-  max-width: min(100%, 220px);
-  padding: 8px;
-  word-break: break-word;
-}
-
-.message-attachment small {
-  color: var(--gc-9daea4);
-  font-weight: 700;
-}
-
 .conversation-attachment-card {
   background: var(--gc-1f2821-a85);
   border: 1px solid var(--gc-35453a);
@@ -3088,8 +3070,7 @@ a.button-like {
 }
 
 .marketplace-prompts button,
-.compact-actions button,
-.generated-card-header button {
+.compact-actions button {
   background: var(--gc-117a4f);
   border-radius: 8px;
   color: var(--gc-ebebeb);
@@ -3261,8 +3242,7 @@ a.button-like {
   color: var(--gc-8b9490);
 }
 
-.compact-actions button.secondary,
-.generated-card-header button.secondary {
+.compact-actions button.secondary {
   background: var(--gc-1f2821);
   color: var(--gc-cbdcd2);
 }
@@ -3315,21 +3295,6 @@ a.button-like {
   gap: 8px;
   margin-top: 8px;
   padding: 10px;
-}
-
-.inline-empty-state {
-  background: var(--gc-242424);
-  border: 1px solid var(--gc-344636);
-  border-radius: 8px;
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-}
-
-.generated-card {
-  flex: 0 1 clamp(132px, 24vw, 178px);
-  min-width: 0;
-  position: relative;
 }
 .stacked-module-backdrop {
   align-items: end;
@@ -3633,7 +3598,6 @@ a.button-like {
 
 .network-provider-list,
 .phone-contact-manager,
-.permission-checklist,
 .network-contact-group {
   display: grid;
   gap: 8px;
@@ -3724,25 +3688,6 @@ a.button-like {
 
 .network-status.disconnected::before {
   background: var(--gc-212724);
-}
-
-.permission-checklist {
-  background: var(--gc-1f2824);
-  border: 1px solid var(--gc-344636);
-  border-radius: 8px;
-  padding: 10px;
-}
-
-.permission-checklist span {
-  color: var(--gc-cbdcd2);
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.permission-checklist span::before {
-  color: var(--gc-85eec3);
-  content: "✓ ";
-  font-weight: 900;
 }
 
 .network-search {
@@ -3970,19 +3915,6 @@ details.nested-form-section summary {
   color: var(--gc-cbdcd2);
 }
 
-.generated-card-header {
-  align-items: start;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.generated-card-header h2 {
-  font-size: 18px;
-  letter-spacing: 0;
-  margin: 0;
-}
-
 .composer {
   background: var(--gc-242424);
   border-top: 1px solid var(--gc-374535);
@@ -4007,27 +3939,6 @@ details.nested-form-section summary {
   flex-shrink: 0;
   gap: 6px;
   margin-left: auto;
-}
-
-.composer-pill {
-  align-items: center;
-  background: var(--gc-212b36);
-  border: 1px solid var(--gc-2f3e4c);
-  border-radius: 999px;
-  color: var(--gc-dee8e2);
-  display: inline-flex;
-  flex-shrink: 1;
-  gap: 6px;
-  min-height: 36px;
-  min-width: 0;
-  overflow: hidden;
-  padding: 6px 12px;
-}
-
-.composer-pill:hover,
-.composer-pill:focus-visible {
-  background: var(--gc-213625);
-  border-color: var(--gc-47795d);
 }
 .composer .composer-mic-button {
   border-radius: 999px;
@@ -4121,18 +4032,6 @@ details.nested-form-section summary {
 .composer-sms-icon,
 .channel-picker-icon {
   font-size: 9px;
-}
-
-.composer-card-lock {
-  background: var(--gc-213628);
-  border: 1px solid var(--gc-2b4f3a);
-  border-radius: 8px;
-  color: var(--gc-cbdcd2);
-  font-size: 12px;
-  font-weight: 800;
-  grid-column: 1 / -1;
-  line-height: 1.35;
-  padding: 8px 10px;
 }
 
 .composer .icon-button {
@@ -5659,9 +5558,6 @@ details.nested-form-section summary {
   .message {
     max-width: 100%;
   }
-  .generated-card {
-    width: 100%;
-  }
   .public-storefront-shell {
     padding: 0;
   }
@@ -5875,7 +5771,6 @@ details.nested-form-section summary {
 
 .conversation-actions,
 .message-actions,
-.welcome-auth-actions,
 .message-action-menu,
 .forward-picker,
 .message-meta,
@@ -5888,7 +5783,6 @@ details.nested-form-section summary {
 
 .conversation-actions button,
 .message-actions button,
-.welcome-auth-actions button,
 .message-action-menu button,
 .forward-picker button,
 .composer-reply button {
@@ -5898,24 +5792,6 @@ details.nested-form-section summary {
   font-size: 11px;
   min-height: 28px;
   padding: 3px 6px;
-}
-
-.welcome-auth-actions {
-  margin-top: 10px;
-}
-
-.welcome-auth-actions button {
-  background: var(--grogoni-accent);
-  color: var(--grogoni-accent-ink);
-  font-size: 13px;
-  min-height: 36px;
-  padding: 7px 14px;
-}
-
-.welcome-auth-actions button.secondary {
-  background: var(--grogoni-paper-dim);
-  border: 1px solid var(--grogoni-line);
-  color: var(--grogoni-ink);
 }
 
 .messenger-thread {
@@ -5944,17 +5820,6 @@ details.nested-form-section summary {
 .message.contact {
   background: var(--gc-213624);
   border: 1px solid var(--gc-314936);
-}
-
-.message-attachment {
-  text-decoration: none;
-}
-
-.message-attachment img {
-  border-radius: 6px;
-  max-height: 180px;
-  max-width: 100%;
-  object-fit: cover;
 }
 
 .deleted-message {
@@ -6596,18 +6461,6 @@ body {
   position: relative;
   z-index: 9;
 }
-
-.commerce-mode-toggle {
-  background: var(--grogoni-paper-dim);
-  border: 1px solid var(--grogoni-line);
-  border-radius: 999px;
-  color: var(--grogoni-ink-soft);
-  flex: 0 0 auto;
-  font-family: var(--grogoni-display-font);
-  font-size: 13px;
-  min-height: 36px;
-  padding: 7px 18px;
-}
 .header-action-button.messages {
   background: var(--grogoni-paper);
   border: 1px solid var(--grogoni-line-strong);
@@ -7157,19 +7010,6 @@ body {
   color: var(--grogoni-ink-soft);
   min-height: 38px;
   min-width: 38px;
-}
-
-.app-frame:not(.auth-frame) .composer-pill {
-  background: transparent;
-  border-color: var(--grogoni-line);
-  color: var(--grogoni-ink-soft);
-}
-
-.app-frame:not(.auth-frame) .composer-pill:hover,
-.app-frame:not(.auth-frame) .composer-pill:focus-visible {
-  background: color-mix(in srgb, var(--grogoni-accent) 12%, transparent);
-  border-color: var(--grogoni-accent);
-  color: var(--grogoni-ink);
 }
 
 .composer-input span {
@@ -8067,10 +7907,6 @@ body {
 @media (max-width: 759px) {
   .shell-mode-bar {
     padding-inline: 10px;
-  }
-
-  .commerce-mode-toggle {
-    padding-inline: 12px;
   }
 
   .header-action-button.messages {

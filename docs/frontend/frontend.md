@@ -1109,7 +1109,9 @@ differently from the one Phase 6 removed:
   buyers and visitors only. The drawer's seller entries already lived in Mimi (Shop, Agent and
   Account settings) or Duka ("Go to my shop"); the three it alone had (Message history, Browse
   marketplace, Download app) moved into Mimi. Browse marketplace switches to buyer mode, where
-  the drawer returns. `tests/merchant-shell-single-navigation.test.ts` holds this in place.
+  the drawer returns. The round initial button in the top bar ("Account and agent settings")
+  hides too, since Mimi opens the same page; the shop name beside it still does.
+  `tests/merchant-shell-single-navigation.test.ts` holds this in place.
 - `MerchantTabBar.tsx` is portalled to `<body>`: an open `StackedModule` makes `#root` inert, and
   the bar must stay usable over modules. `body[data-merchant-tabs]` gives the frame and module
   backdrops room for it.

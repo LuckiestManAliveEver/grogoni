@@ -457,7 +457,7 @@ for (const width of [360, 1280]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/sell/conversations/responsive-conversation");
-    await page.getByRole("button", { name: "Account and agent settings" }).click();
+    await page.getByTestId("merchant-tab-mimi").click();
     const dialog = page.getByRole("dialog", { name: "Account and agent settings" });
     const header = dialog.locator(".agent-profile-header");
     await expect(header.locator(".agent-profile-actions button")).toHaveText(["Edit", "Sign out"]);
@@ -526,7 +526,7 @@ test("a stale agent-profile chunk reloads once and reopens settings instead of g
   });
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Account and agent settings" }).click();
+  await page.getByTestId("merchant-tab-mimi").click();
 
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible({
     timeout: 30_000
@@ -568,7 +568,7 @@ for (const nestedProfileChunk of [
     });
 
     await page.goto("/");
-    await page.getByRole("button", { name: "Account and agent settings" }).click();
+    await page.getByTestId("merchant-tab-mimi").click();
 
     await expect.poll(() => rejectedNestedProfileChunk).toBe(true);
     await expect.poll(() => documentRequestCount, { timeout: 30_000 }).toBe(2);
@@ -630,7 +630,7 @@ test("the agent catalogue hides an unavailable agent instead of listing it disab
   );
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Account and agent settings" }).click();
+  await page.getByTestId("merchant-tab-mimi").click();
   const settingsDialog = page.getByRole("dialog", { name: "Account and agent settings" });
   await openSettingsGroup(settingsDialog, "Agent behavior");
   await expect(settingsDialog.getByText("Retail Agent", { exact: true })).toBeVisible();
@@ -1465,7 +1465,7 @@ async function openAgentSettings(
 ): Promise<void> {
   await page.setViewportSize(viewport);
   await page.goto("/");
-  await page.getByRole("button", { name: "Account and agent settings" }).click();
+  await page.getByTestId("merchant-tab-mimi").click();
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("button", { name: "Open model library" })).toHaveCount(0);

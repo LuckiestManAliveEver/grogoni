@@ -16,9 +16,10 @@ body[data-merchant-tabs="on"] .app-frame:not(.auth-frame) > .app-credits {
   display: none;
 }
 
-/* The bar replaces the menu drawer, so the top bar loses its leading menu column. */
+/* The bar replaces the menu drawer and Mimi the initial button, so the top bar keeps only the
+   brand and the capability-trace toggle. */
 body[data-merchant-tabs="on"] .app-frame:not(.auth-frame) .top-bar {
-  grid-template-columns: minmax(0, 1fr) 38px 38px;
+  grid-template-columns: minmax(0, 1fr) 38px;
 }
 
 /* Modules sit above the bar's row, so the bar stays reachable over any of them. */

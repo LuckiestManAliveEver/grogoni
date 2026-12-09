@@ -76,7 +76,7 @@ test("workspace and agent settings do not replace the authenticated shell", asyn
   await page.getByTestId("merchant-tab-duka").click();
   await expect(page.getByRole("dialog", { name: "Your shop" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Account and agent settings" }).click();
+  await page.getByTestId("merchant-tab-mimi").click();
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible();
   await expect(page).toHaveURL(/\/sell$/);
   await expect(page.getByRole("button", { name: "Open model library" })).toHaveCount(0);
