@@ -117,8 +117,11 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     products and add sugar" go to the agent. Destinations are only what this person can open
     now: a seller with a shop has its screens (products, suppliers, customers, POS, invoices,
     payments, network, purchase receipts, deliveries, reports, alerts); the shop owner's bottom
-    bar adds today, jobs, shop and settings; "back to the chat" needs an open screen. A buyer's
-    "open products" goes to the agent.
+    bar adds today, jobs, shop and settings; a buyer has the marketplace ("browse shops",
+    "nipeleke sokoni"), their messages ("open my messages", "fungua historia ya ujumbe") and the
+    menu; "back to the chat" needs an open screen. A buyer's "open products" or "show me shops
+    that sell sugar" goes to the agent. A buyer's "go to my shop" and settings stay off the list:
+    they switch to seller mode, a different assistant, which would end the call.
   - **Mute, Type instead.** **Mute** lets the microphone go at once (the browser's indicator turns
     off) and records nothing; a reply already on its way is still spoken, and the call stays muted
     until **Unmute**. **Type instead** ends the call and brings the message box back.

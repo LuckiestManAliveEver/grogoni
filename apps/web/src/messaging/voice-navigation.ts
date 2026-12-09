@@ -46,6 +46,7 @@ const verbs: readonly Phrase[] = [
   ["en", "open up"],
   ["en", "bring up"],
   ["en", "open"],
+  ["en", "browse"],
   ["en", "show"],
   ["en", "see"],
   ["sw", "nipeleke kwenye"],
@@ -134,7 +135,25 @@ const destinationPhrases: ReadonlyArray<readonly [VoiceDestination, string]> = [
   ["reports", "ripoti"],
   ["notifications", "notifications"],
   ["notifications", "alerts"],
-  ["notifications", "arifa"]
+  ["notifications", "arifa"],
+  ["marketplace", "marketplace"],
+  ["marketplace", "market place"],
+  ["marketplace", "market"],
+  ["marketplace", "shops"],
+  ["marketplace", "stores"],
+  ["marketplace", "soko"],
+  ["marketplace", "sokoni"],
+  ["marketplace", "maduka"],
+  ["messages", "messages"],
+  ["messages", "message history"],
+  ["messages", "inbox"],
+  ["messages", "chats"],
+  ["messages", "conversations"],
+  ["messages", "ujumbe"],
+  ["messages", "jumbe"],
+  ["messages", "historia ya ujumbe"],
+  ["menu", "menu"],
+  ["menu", "menyu"]
 ];
 
 /** Words that may stand around a destination: "my", "the", "page", "yangu", "ukurasa wa". */
@@ -286,7 +305,10 @@ const destinationNames: Readonly<Record<CallEndLanguage, Record<VoiceDestination
     imports: "purchase receipts",
     logistics: "deliveries",
     reports: "reports",
-    notifications: "alerts"
+    notifications: "alerts",
+    marketplace: "the marketplace",
+    messages: "your messages",
+    menu: "the menu"
   },
   sw: {
     chat: "mazungumzo",
@@ -304,7 +326,10 @@ const destinationNames: Readonly<Record<CallEndLanguage, Record<VoiceDestination
     imports: "risiti za ununuzi",
     logistics: "usafirishaji",
     reports: "ripoti",
-    notifications: "arifa"
+    notifications: "arifa",
+    marketplace: "soko",
+    messages: "jumbe zako",
+    menu: "menyu"
   }
 };
 

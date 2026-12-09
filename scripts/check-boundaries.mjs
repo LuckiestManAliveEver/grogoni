@@ -249,7 +249,8 @@ const lineBudgets = new Map([
   // Bumped to match the existing size at this baseline (pre-existing, unrelated debt surfaced by the
   // CI gate); the application shell and chat runtime have absorbed cohesive wiring over several PRs.
   // +12: hands voice navigation the shell's state and actions (messaging/voice-destinations.ts).
-  ["apps/web/src/GrogoniApplication.tsx", 2222],
+  // +12: and a buyer's places (marketplace, message history, menu) with how to open and close them.
+  ["apps/web/src/GrogoniApplication.tsx", 2234],
   ["apps/web/src/OwnerWorkspace.tsx", 800],
   // Bumped for the offline human-chat SMS fallback: passing the selected human recipient's
   // smsFallbackRecipient into useChatComposerState is cohesive with the surrounding composer

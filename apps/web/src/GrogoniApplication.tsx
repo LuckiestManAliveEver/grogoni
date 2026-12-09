@@ -1638,16 +1638,28 @@ export function OwnerApp() {
   // What a voice call may open on request ("open my customers", "fungua bidhaa", "close this").
   const voiceNavigation = shellVoiceNavigation({
     seller: mode === "seller",
+    buyer: mode === "marketplace" && !merchantTabsVisible && !isAuthScreen,
     hasShop: business !== null,
     merchantTabs: merchantTabsVisible,
     screenShown: view !== "chat" && view !== "home",
     jobsOpen: agentJobsView !== null,
     shopHubOpen: isWorkspacePanelOpen,
+    buyerPlaceOpen: isMarketplaceShortcutOpen || isMessagingInboxOpen || isMenuDrawerOpen,
     selectMerchantTab,
     closeJobs: closeAgentJobs,
     closeShopHub,
+    closeBuyerPlaces: () =>
+      [setIsMarketplaceShortcutOpen, setIsMessagingInboxOpen, setIsMenuDrawerOpen].forEach(
+        (setOpen) => setOpen(false)
+      ),
     returnToChat,
-    openScreen: navigateToView
+    openScreen: navigateToView,
+    openBuyerPlace: (place) =>
+      ({
+        marketplace: browseShops,
+        messages: openMessageHistory,
+        menu: () => setIsMenuDrawerOpen(true)
+      })[place]()
   });
 
   function selectMerchantTab(tab: MerchantTab) {

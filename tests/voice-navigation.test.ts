@@ -4,7 +4,10 @@ import {
   navigationConfirmation,
   type VoiceDestination
 } from "../apps/web/src/messaging/voice-navigation";
-import { voiceDestinationsFor } from "../apps/web/src/messaging/voice-destinations";
+import {
+  shellVoiceNavigation,
+  voiceDestinationsFor
+} from "../apps/web/src/messaging/voice-destinations";
 
 /** A shop owner with the bottom bar, on a screen (so "back to the chat" is open too). */
 const owner = new Set<VoiceDestination>(
@@ -79,6 +82,20 @@ describe("voice navigation commands", () => {
     );
     expect(buyer.size).toBe(0);
     expect(heard("open products", buyer)).toBeNull();
+    const shopper = new Set(
+      voiceDestinationsFor({
+        seller: false,
+        buyer: true,
+        hasShop: false,
+        merchantTabs: false,
+        screenOpen: false
+      })
+    );
+    expect(heard("open products", shopper)).toBeNull();
+    expect(heard("open the marketplace", shopper)).toEqual({
+      destination: "marketplace",
+      language: "en"
+    });
     // "Back to the chat" needs a screen open.
     const inChat = new Set(
       voiceDestinationsFor({ seller: true, hasShop: true, merchantTabs: true, screenOpen: false })
@@ -93,6 +110,95 @@ describe("voice navigation commands", () => {
     expect(heard("open customers", settingUp)).toBeNull();
   });
 
+  describe("for a buyer", () => {
+    const shopper = new Set(
+      voiceDestinationsFor({
+        seller: false,
+        buyer: true,
+        hasShop: false,
+        merchantTabs: false,
+        screenOpen: true
+      })
+    );
+    it.each([
+      ["open the marketplace", "marketplace", "en"],
+      ["browse shops", "marketplace", "en"],
+      ["show me the shops", "marketplace", "en"],
+      ["Amani, take me to the market please", "marketplace", "en"],
+      ["open my messages", "messages", "en"],
+      ["show me my message history", "messages", "en"],
+      ["go to my inbox", "messages", "en"],
+      ["open the menu", "menu", "en"],
+      ["go back to the chat", "chat", "en"],
+      ["close this", "chat", "en"],
+      ["nipeleke sokoni", "marketplace", "sw"],
+      ["fungua maduka", "marketplace", "sw"],
+      ["nionyeshe jumbe zangu", "messages", "sw"],
+      ["fungua historia ya ujumbe", "messages", "sw"],
+      ["fungua menyu", "menu", "sw"],
+      ["rudi", "chat", "sw"]
+    ] as const)("%s → %s", (text, destination, language) => {
+      expect(heard(text, shopper)).toEqual({ destination, language });
+    });
+
+    it.each([
+      // Shopping is the agent's: these name a place but ask for more.
+      "show me shops that sell sugar",
+      "open the cheapest shop",
+      "find me rice in the market",
+      "what is on the menu",
+      // A shop owner's screens and tabs are not a buyer's.
+      "open my stock",
+      "open my customers",
+      "go to my jobs",
+      "go to my shop",
+      "open settings",
+      // Bare places are answers.
+      "marketplace",
+      "messages"
+    ])("%s → the agent", (text) => {
+      expect(heard(text, shopper)).toBeNull();
+    });
+
+    it("opens the buyer's place over the chat, and closes it to go back", () => {
+      const calls: string[] = [];
+      const shell = (buyerPlaceOpen: boolean) =>
+        shellVoiceNavigation({
+          seller: false,
+          buyer: true,
+          hasShop: false,
+          merchantTabs: false,
+          screenShown: false,
+          jobsOpen: false,
+          shopHubOpen: false,
+          buyerPlaceOpen,
+          selectMerchantTab: (tab) => calls.push(`tab:${tab}`),
+          closeJobs: () => calls.push("close-jobs"),
+          closeShopHub: () => calls.push("close-hub"),
+          closeBuyerPlaces: () => calls.push("close-places"),
+          returnToChat: () => calls.push("chat"),
+          openScreen: (screen) => calls.push(`screen:${screen}`),
+          openBuyerPlace: (place) => calls.push(`place:${place}`)
+        });
+      expect(shell(false).available).not.toContain("chat");
+      shell(false).go("marketplace");
+      expect(calls).toEqual(["place:marketplace"]);
+      calls.length = 0;
+      // From the marketplace to messages: one place at a time.
+      shell(true).go("messages");
+      expect(calls).toEqual(["close-places", "place:messages"]);
+      calls.length = 0;
+      expect(shell(true).available).toContain("chat");
+      shell(true).go("chat");
+      expect(calls).toEqual(["close-places"]);
+    });
+  });
+
+  it("does not offer a shop owner the buyer's places", () => {
+    expect(heard("open the marketplace")).toBeNull();
+    expect(heard("open my messages")).toBeNull();
+  });
+
   it("confirms in the language it was asked in, with fixed words", () => {
     expect(navigationConfirmation({ destination: "customers", language: "en" })).toBe(
       "Opening customers."
@@ -105,6 +211,12 @@ describe("voice navigation commands", () => {
     );
     expect(navigationConfirmation({ destination: "chat", language: "sw" })).toBe(
       "Tumerudi kwenye mazungumzo."
+    );
+    expect(navigationConfirmation({ destination: "marketplace", language: "en" })).toBe(
+      "Opening the marketplace."
+    );
+    expect(navigationConfirmation({ destination: "messages", language: "sw" })).toBe(
+      "Nafungua jumbe zako."
     );
   });
 });
