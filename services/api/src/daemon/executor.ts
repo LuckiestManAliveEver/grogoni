@@ -2,6 +2,7 @@ import { delimiter } from "node:path";
 import { discoverSkills, skillContext } from "../cp2/domains/agent-skills/format.js";
 import type { createDefaultAgentRuntimeAdapterRegistry } from "../agent-harness/default-agent-runtime-adapters.js";
 import { createOpenRouterRuntime } from "../inference/openrouter-runtime.js";
+import { requestLocalStreamPrefix } from "../inference/turn-stream.js";
 import {
   ModelRuntimeError,
   asModelRuntimeError,
@@ -85,6 +86,9 @@ export function readDaemonCapabilities(
     }
   };
 }
+
+/** The stream account a daemon reply publishes under; its turn id is the task id. */
+export const daemonReplyStreamAccount = `${requestLocalStreamPrefix}daemon`;
 
 export function createDaemonExecutor(
   environment: NodeJS.ProcessEnv,
@@ -241,6 +245,9 @@ export function createDaemonExecutor(
       modelId,
       agentId: `daemon:${agentAdapterId}`,
       shopId: "daemon-operator",
+      // Only names the reply stream: the model streams its text when the run happens inside a
+      // turn context (a voice call's runNow request, edge-lane.ts) and makes one plain call otherwise.
+      accountId: daemonReplyStreamAccount,
       signal
     };
     const now = new Date().toISOString();

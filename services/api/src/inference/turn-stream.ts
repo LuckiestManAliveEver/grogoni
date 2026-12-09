@@ -21,6 +21,13 @@ import { createRuntimeReplyTextStream } from "@grogoni/tool-core";
  */
 export const turnContext = new AsyncLocalStorage<{ turnId: string }>();
 
+/**
+ * Accounts under this prefix name streams read only by the request that runs the turn (a voice
+ * call's daemon reply, streamed back on POST /v1/daemon/tasks). No other process reads them, so
+ * they are never checkpointed to a turn row.
+ */
+export const requestLocalStreamPrefix = "request-local:";
+
 export function currentTurnId(): string | undefined {
   return turnContext.getStore()?.turnId;
 }
@@ -146,7 +153,7 @@ export class TurnStreamHub {
     final: boolean
   ): void {
     const sink = this.sink;
-    if (sink === null) return;
+    if (sink === null || accountId.startsWith(requestLocalStreamPrefix)) return;
     const state = channel.checkpoint;
     if (!final) state.dirty = true;
     const flush = () => {

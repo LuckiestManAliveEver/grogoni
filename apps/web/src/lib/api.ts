@@ -193,6 +193,11 @@ export async function apiCloudFetch<T>(
     priority?: boolean;
     /** Skips the one-at-a-time cloud queue. Only for a message the user just sent. */
     urgent?: boolean;
+    /**
+     * Accepts a server-sent-event answer (readEventStream): each frame but the last goes here,
+     * and the final `result` frame's body is what this resolves to. A JSON answer still works.
+     */
+    onEvent?: (event: ApiStreamEvent) => void;
   }
 ) {
   const base = readApiBaseUrl();
@@ -214,8 +219,10 @@ export async function apiCloudFetch<T>(
     "x-request-id": requestId,
     ...(options?.idempotencyKey === undefined ? {} : { "idempotency-key": options.idempotencyKey }),
     ...(options?.body === undefined ? {} : { "content-type": "application/json" }),
+    ...(options?.onEvent === undefined ? {} : { accept: "text/event-stream, application/json" }),
     ...options?.headers
   };
+  const parse = (answer: Response) => parseApiResponse<T>(answer, options?.onEvent);
 
   const generationAtSend = readSessionGeneration();
   const accountEpochAtSend = readAccountEpoch();
@@ -224,7 +231,7 @@ export async function apiCloudFetch<T>(
   // Sent for an account this browser has since signed out of or switched away from: the 401 is
   // that account's answer, never a reason to refresh or retry as the account signed in now.
   if (response.status === 401 && readAccountEpoch() !== accountEpochAtSend) {
-    return parseApiResponse<T>(response);
+    return parse(response);
   }
   // Only a successful refresh advances the generation. Not sign-in or other entry points: their
   // list includes public reads such as /auth/oauth/providers, and a 200 from one of those would
@@ -239,10 +246,10 @@ export async function apiCloudFetch<T>(
       (await refreshAccountSession(base, options?.signal));
     if (refreshed && readAccountEpoch() === accountEpochAtSend) {
       const retried = await performFetch(url, method, headers, options);
-      return parseApiResponse<T>(retried);
+      return parse(retried);
     }
   }
-  return parseApiResponse<T>(response);
+  return parse(response);
 }
 
 export async function refreshAccountSession(
@@ -342,7 +349,68 @@ async function performNetworkFetch(
   }
 }
 
-async function parseApiResponse<T>(response: Response): Promise<T> {
+/** A frame of a streamed answer: `type` names it; `result` frames carry the answer's `body`. */
+export interface ApiStreamEvent {
+  type: string;
+  [field: string]: unknown;
+}
+
+/** How long a streamed answer may stay silent (the server sends a heartbeat every 10 s). */
+export const apiStreamIdleMs = 30_000;
+
+/**
+ * Reads a server-sent-event answer: `data:` frames are JSON events. Every frame goes to `onEvent`
+ * until the `result` frame, whose `body` is returned. A stream that ends or goes silent without
+ * one fails like a dropped connection (a plain Error, not an ApiRequestError), so callers retry it
+ * the way they retry a lost answer.
+ */
+export async function readEventStream<T>(
+  response: Response,
+  onEvent: (event: ApiStreamEvent) => void,
+  idleMs = apiStreamIdleMs
+): Promise<T> {
+  if (!response.body) throw new Error("The answer ended before it was complete.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffered = "";
+  for (;;) {
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const chunk = await Promise.race([
+      reader.read(),
+      new Promise<"idle">((resolve) => (idle = setTimeout(() => resolve("idle"), idleMs)))
+    ]).finally(() => clearTimeout(idle));
+    if (chunk === "idle") {
+      void reader.cancel().catch(() => {});
+      throw new Error("The answer stopped arriving.");
+    }
+    if (chunk.done) throw new Error("The answer ended before it was complete.");
+    buffered += decoder.decode(chunk.value, { stream: true });
+    let end: number;
+    while ((end = buffered.indexOf("\n\n")) !== -1) {
+      const frame = buffered.slice(0, end);
+      buffered = buffered.slice(end + 2);
+      for (const line of frame.split("\n")) {
+        if (!line.startsWith("data: ")) continue;
+        let event: ApiStreamEvent;
+        try {
+          event = JSON.parse(line.slice(6)) as ApiStreamEvent;
+        } catch {
+          continue;
+        }
+        if (event.type === "result") {
+          void reader.cancel().catch(() => {});
+          return event.body as T;
+        }
+        onEvent(event);
+      }
+    }
+  }
+}
+
+async function parseApiResponse<T>(
+  response: Response,
+  onEvent?: (event: ApiStreamEvent) => void
+): Promise<T> {
   if (!response.ok) {
     const payload = (await response
       .clone()
@@ -353,6 +421,8 @@ async function parseApiResponse<T>(response: Response): Promise<T> {
       recoverable: payload?.recoverable === true
     });
   }
+  if (onEvent && (response.headers.get("content-type") ?? "").startsWith("text/event-stream"))
+    return readEventStream<T>(response, onEvent);
   return (await response.json()) as T;
 }
 

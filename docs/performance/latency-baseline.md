@@ -88,6 +88,19 @@ voice-call reply (runNow) inside the request"). The claim stays exclusive, so a 
 first runs it and the client follows the task as before. Typed turns and reminders are unchanged.
 Not yet measured in production: compare `voice.first_heard_ms` before and after the deploy.
 
+**Streamed (same day).** That request now answers with server-sent events when the client asks
+for them (`accept: text/event-stream`): `text` and `reset` frames as the model writes, then one
+`result` frame with `{ task }`, the body the JSON answer has. The daemon executor names the reply
+stream (`daemonReplyStreamAccount`, the task id as turn id), so the OpenRouter runtime streams
+exactly as it does for a watched shop turn; that stream is request-local and never checkpointed to
+a turn row. The web client shows the text in a live reply bubble, which the call speaks sentence by
+sentence (`StreamedSpeech`), so the first words are heard after the model's first sentence instead
+of after the whole reply. When the stream ends, the bubble's last sentence is closed and spoken at
+once, and the bubble stays until the saved reply is loaded in its place (at most 30 s). A run that
+is not watched (typed messages, queued tasks) makes one plain model call as before. Tests:
+`edge-lane.test.ts` "streams a voice-call reply as the model writes it", `tests/daemon-chat-stream.test.ts`,
+`tests/turn-stream-relay.test.ts` "never checkpoints a request-local stream".
+
 ## Voice: time to the first spoken word (2026-12-03)
 
 Production on 2026-12-02 logged `voice.spoken ms=7720` for one 156-character reply. The web

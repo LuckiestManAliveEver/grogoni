@@ -54,7 +54,10 @@ Code: `services/api/src/cp2/voice/` (server), `apps/web/src/messaging/voice-spee
     status says "Couldn't send that. It is in the message box. Listening again." and the call
     continues. A message box with text in it stops a call from starting, never one in progress. Speak or tap **Interrupt** during a reply to stop playback and start the next
     turn.
-    Completed sentences of a streaming reply are spoken while the agent is still writing.
+    Completed sentences of a streaming reply are spoken while the agent is still writing. In My
+    Assistant a call's reply is run inside the request that queues it and streamed back on it
+    (`runNow`, `POST /v1/daemon/tasks` with `accept: text/event-stream`), instead of waiting for a
+    tab to claim the task; see docs/performance/latency-baseline.md.
   - The call is persistent, and it **says** what went wrong, so nobody has to look at the screen
     (`apps/web/src/messaging/voice-failure.ts`, `voice-feedback.ts`). Every failed turn gets a
     category (microphone denied or missing, empty recording, unsupported or unmeasurable audio,

@@ -1,5 +1,5 @@
 import type { PublicDaemonTask } from "@grogoni/shared-types";
-import { ApiRequestError, apiCloudFetch } from "./lib/api";
+import { ApiRequestError, apiCloudFetch, type ApiStreamEvent } from "./lib/api";
 import type { ChatMessage } from "./app-shell";
 
 export const daemonChatUpdatedEvent = "grogoni:daemon-chat-updated";
@@ -59,6 +59,11 @@ export async function submitChatDaemonTask(input: {
    * to claim the task, so the reply comes back with the task (or the task is followed as usual).
    */
   runNow?: boolean;
+  /**
+   * With runNow: the reply text so far, each time more of it is written (a `reset` from the server
+   * gives ""). The finished reply still arrives as the task's result.
+   */
+  onReplyText?: (text: string) => void;
 }): Promise<PublicDaemonTask> {
   const message =
     input.assistantPrompt ??
@@ -88,6 +93,19 @@ export async function submitChatDaemonTask(input: {
   localStorage.setItem(key, JSON.stringify(existing));
   // The key makes a repeat the same task, so a dropped connection or a server error is retried
   // once (after 1.5 s) instead of failing a turn whose message is already saved.
+  let replyText = "";
+  const streamed =
+    input.runNow && input.onReplyText
+      ? {
+          onEvent: (event: ApiStreamEvent) => {
+            if (event.type === "reset") replyText = "";
+            else if (event.type === "text" && typeof event.text === "string")
+              replyText += event.text;
+            else return;
+            input.onReplyText!(replyText);
+          }
+        }
+      : {};
   const submit = () =>
     apiCloudFetch<{ task: PublicDaemonTask }>("/v1/daemon/tasks", {
       method: "POST",
@@ -110,7 +128,9 @@ export async function submitChatDaemonTask(input: {
       },
       // The reply runs inside the request (task timeout 60 s plus settling); it skips the
       // one-at-a-time queue so the call's other requests are not held behind it.
-      ...(input.runNow ? { timeoutMs: 100_000, urgent: true } : {})
+      ...(input.runNow ? { timeoutMs: 100_000, urgent: true } : {}),
+      // The reply streams back as it is written, so the call can start speaking it.
+      ...streamed
     });
   const { task } = await submit().catch(async (error: unknown) => {
     if (error instanceof ApiRequestError && error.status < 500) throw error;

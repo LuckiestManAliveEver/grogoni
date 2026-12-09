@@ -7,7 +7,12 @@ import type {
   RuntimeModelConversationMessage
 } from "@grogoni/shared-types";
 import { integerFromEnv } from "./config.js";
-import { createDaemonExecutor, readDaemonCapabilities } from "./executor.js";
+import {
+  createDaemonExecutor,
+  daemonReplyStreamAccount,
+  readDaemonCapabilities
+} from "./executor.js";
+import { turnContext, turnStreamHub } from "../inference/turn-stream.js";
 import { buildDaemonGateway } from "./gateway.js";
 import {
   createPostgresDaemonTaskStore,
@@ -781,6 +786,15 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
         const { created, task, runNow } = await createTask(userId, body, request);
         // No grace: the claim is exclusive, so a tab that got there first simply runs it, and
         // this returns the task still pending for the client to follow as usual.
+        if (runNow && (request.headers.get("accept") ?? "").includes("text/event-stream")) {
+          // Started now (the hub buffers frames until the stream subscribes) and kept alive past a
+          // dropped connection, so the task always settles.
+          const running = turnContext
+            .run({ turnId: task.id }, () => dispatchImmediateReply(task.id, 0))
+            .catch(() => null);
+          dependencies.waitUntil?.(running);
+          return streamedReply(task, running);
+        }
         const settled = runNow ? await dispatchImmediateReply(task.id, 0).catch(() => null) : null;
         return json({ task: toPublicDaemonTask(settled ?? task) }, created ? 201 : 200);
       }
@@ -1014,6 +1028,71 @@ async function withinBudget<T>(promise: Promise<T>, ms: number): Promise<T | "la
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** A comment sent while the model is quiet, so proxies keep the connection open. */
+const streamHeartbeatMs = 10_000;
+
+/**
+ * Runs a voice call's reply and streams it back on the request that created it (server-sent
+ * events): `text` and `reset` frames as the model writes (turn-stream.ts, published under the
+ * request-local daemon account with the task id as turn id), then one `result` frame holding
+ * `{ task }`, the same body the JSON answer has. The stream is a preview; the task's result is
+ * the reply of record. A run that fails here still ends with `result` (the task as created), so
+ * the client follows it as it would any queued task.
+ */
+function streamedReply(task: DaemonTask, running: Promise<DaemonTask | null>): Response {
+  const encoder = new TextEncoder();
+  let unsubscribe = () => {};
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let closed = false;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const write = (frame: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(frame));
+        } catch {
+          closed = true;
+        }
+      };
+      write(": connected\n\n");
+      unsubscribe = turnStreamHub.subscribe(daemonReplyStreamAccount, task.id, (event) => {
+        if (event.type === "text" || event.type === "reset")
+          write(`data: ${JSON.stringify(event)}\n\n`);
+      });
+      heartbeat = setInterval(() => write(": heartbeat\n\n"), streamHeartbeatMs);
+      void running
+        .then((settled) => {
+          write(
+            `data: ${JSON.stringify({ type: "result", body: { task: toPublicDaemonTask(settled ?? task) } })}\n\n`
+          );
+        })
+        .finally(() => {
+          clearInterval(heartbeat);
+          unsubscribe();
+          if (!closed) {
+            closed = true;
+            controller.close();
+          }
+        });
+    },
+    cancel() {
+      // The person hung up or the connection dropped: the run continues and settles the task,
+      // which the client (or another device) picks up as usual.
+      closed = true;
+      clearInterval(heartbeat);
+      unsubscribe();
+    }
+  });
+  return new Response(body, {
+    status: 201,
+    headers: {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache, no-store, no-transform",
+      "x-accel-buffering": "no"
+    }
+  });
 }
 
 function json(body: unknown, status = 200): Response {

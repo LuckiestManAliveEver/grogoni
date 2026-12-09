@@ -107,7 +107,7 @@ import {
 import { executeInferenceRoute } from "../inference/executor";
 import { readClientInferencePreferences } from "../inference/preferences";
 import { createRemoteInferenceProvider } from "../inference/remote-provider";
-import { withAgentTurnPreview } from "../inference/agent-turn-preview";
+import { livePreviewBubble, withAgentTurnPreview } from "../inference/agent-turn-preview";
 import { retryBusySend } from "../lib/send-retry";
 import { channelMessageBody } from "../channel-message-body";
 import {
@@ -192,6 +192,9 @@ interface UseChatRuntimeStateDeps {
   registerReset: (domainKey: string, fn: () => void) => void;
 }
 
+/** Longest a finished call reply's live bubble waits for its saved reply before it goes anyway. */
+const streamedReplyHoldMs = 30_000;
+
 export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
   const [isBrowserGenerating, setIsBrowserGenerating] = useState(false);
   const activeClientInferenceCancelRef = useRef<(() => void) | null>(null);
@@ -257,9 +260,29 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
 
   const buyerShoppingSessionIds = useRef(new Map<string, string>());
   const assistantScope = daemonChatScope(mode, business?.id ?? null, activeConversationId);
+  // Live bubbles of call replies that finished streaming, by the utterance's clientMessageId: each
+  // goes once its saved reply is loaded (or after streamedReplyHoldMs, whichever comes first).
+  const streamedReplies = useRef(new Map<string, { remove(): void }>());
+  const releaseStreamedReply = (clientMessageId: string | undefined) => {
+    if (clientMessageId === undefined) return;
+    streamedReplies.current.get(clientMessageId)?.remove();
+    streamedReplies.current.delete(clientMessageId);
+  };
+  const holdStreamedReply = (clientMessageId: string, bubble: { remove(): void }) => {
+    releaseStreamedReply(clientMessageId);
+    streamedReplies.current.set(clientMessageId, bubble);
+    setTimeout(() => {
+      if (streamedReplies.current.get(clientMessageId) === bubble)
+        releaseStreamedReply(clientMessageId);
+    }, streamedReplyHoldMs);
+  };
   useDaemonChatResults(session?.account.id ?? null, assistantScope, async (entry, task) => {
     if (task.payload.kind === "agent" && task.payload.conversation) {
-      await loadMessagingInbox(currentConversationRef.current);
+      try {
+        await loadMessagingInbox(currentConversationRef.current);
+      } finally {
+        releaseStreamedReply(entry.clientMessageId);
+      }
       setStatusMessage(
         task.status === "failed"
           ? "Background task failed. You can retry it here."
@@ -870,16 +893,42 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             setStatusMessage
           });
         } else {
-          await submitChatDaemonTask({
-            accountId: activeSession.account.id,
-            scope: assistantScope,
-            conversationId: activeConversationId,
-            clientMessageId,
-            message: runtimeMessage,
-            history: chatMessages,
-            ...(reminder?.kind === "schedule" ? { reminder } : {}),
-            ...(options?.voiceCall ? { runNow: true } : {})
-          });
+          // A call's reply streams into a live bubble the call speaks sentence by sentence. It
+          // stays until the saved reply is loaded in its place (deliverStreamedReply).
+          const streamed =
+            options?.voiceCall && reminder?.kind !== "schedule"
+              ? livePreviewBubble(setChatMessages)
+              : null;
+          let streamedText = "";
+          try {
+            await submitChatDaemonTask({
+              accountId: activeSession.account.id,
+              scope: assistantScope,
+              conversationId: activeConversationId,
+              clientMessageId,
+              message: runtimeMessage,
+              history: chatMessages,
+              ...(reminder?.kind === "schedule" ? { reminder } : {}),
+              ...(options?.voiceCall ? { runNow: true } : {}),
+              ...(streamed
+                ? {
+                    onReplyText: (text: string) => {
+                      streamedText = text;
+                      streamed.show(text);
+                    }
+                  }
+                : {})
+            });
+          } catch (error) {
+            streamed?.remove();
+            throw error;
+          }
+          if (streamed?.shown) {
+            // The reply is complete: a trailing space ends its last sentence, so the call says it
+            // now instead of when the saved reply arrives (StreamedSpeech drops the separator).
+            streamed.show(`${streamedText} `);
+            holdStreamedReply(clientMessageId, streamed);
+          }
           if (reminder?.kind === "schedule") {
             await reply(
               `Reminder scheduled for ${new Date(reminder.runAt).toLocaleString()}: ${reminder.message}. You can say “Cancel my latest reminder” here.`

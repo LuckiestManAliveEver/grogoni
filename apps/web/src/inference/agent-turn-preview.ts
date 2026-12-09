@@ -18,13 +18,22 @@ export async function withAgentTurnPreview<T>(input: {
   /** Joins the first-text timing to the send's own timings (client-timings.ts). */
   clientMessageId?: string;
 }): Promise<T> {
-  const previewId = `${agentPreviewIdPrefix}${crypto.randomUUID()}`;
   const started = performance.now();
   const turnId = crypto.randomUUID();
-  let shown = false;
-  let measuredFirstText = false;
   let settled = false;
   let companion: AgentTurnCompanion | null = null;
+  const bubble = livePreviewBubble(input.setChatMessages, () => {
+    // Request start to the first streamed reply text on screen (time to first token).
+    try {
+      performance.measure("agent.turn.first_text_ms", {
+        start: started,
+        end: performance.now(),
+        detail: { clientMessageId: input.clientMessageId }
+      });
+    } catch {
+      // Older browsers without measure options: the timing is optional.
+    }
+  });
   // Loaded on demand so the companion (and the on-device engine behind it) stays out of the owner
   // route chunk. Anything published before it connects is buffered server-side for this turn.
   void import("./agent-turn-companion").then(({ startAgentTurnCompanion }) => {
@@ -32,45 +41,7 @@ export async function withAgentTurnPreview<T>(input: {
     companion = startAgentTurnCompanion({
       turnId,
       onPreview(text) {
-        if (settled) return;
-        const body = text.trimStart();
-        if (body === "") {
-          if (shown) {
-            input.setChatMessages((messages) => messages.filter((item) => item.id !== previewId));
-            shown = false;
-          }
-          return;
-        }
-        if (!shown) {
-          if (!measuredFirstText) {
-            measuredFirstText = true;
-            // Request start to the first streamed reply text on screen (time to first token).
-            try {
-              performance.measure("agent.turn.first_text_ms", {
-                start: started,
-                end: performance.now(),
-                detail: { clientMessageId: input.clientMessageId }
-              });
-            } catch {
-              // Older browsers without measure options: the timing is optional.
-            }
-          }
-          shown = true;
-          input.setChatMessages((messages) => [
-            ...messages,
-            {
-              id: previewId,
-              author: "grogoniclaw",
-              body,
-              createdAt: new Date().toISOString(),
-              status: "delivered"
-            }
-          ]);
-          return;
-        }
-        input.setChatMessages((messages) =>
-          messages.map((item) => (item.id === previewId ? { ...item, body } : item))
-        );
+        if (!settled) bubble.show(text);
       },
       onDeviceActivity(activity) {
         if (activity === "generating") input.onStatus?.("On-device model · Generating");
@@ -85,6 +56,60 @@ export async function withAgentTurnPreview<T>(input: {
   } finally {
     settled = true;
     (companion as AgentTurnCompanion | null)?.stop();
-    input.setChatMessages((messages) => messages.filter((item) => item.id !== previewId));
+    bubble.remove();
   }
+}
+
+/**
+ * The live reply bubble of one turn: it appears only once reply text actually arrives (so a turn
+ * with nothing to stream never flashes an empty bubble), follows the text as it grows, and goes
+ * away on remove(). `onFirstText` runs once, when the bubble first appears.
+ */
+export function livePreviewBubble(
+  setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>,
+  onFirstText?: () => void
+): { readonly shown: boolean; show(text: string): void; remove(): void } {
+  const previewId = `${agentPreviewIdPrefix}${crypto.randomUUID()}`;
+  let shown = false;
+  let measured = false;
+  return {
+    get shown() {
+      return shown;
+    },
+    show(text) {
+      const body = text.trimStart();
+      if (body === "") {
+        if (shown) {
+          setChatMessages((messages) => messages.filter((item) => item.id !== previewId));
+          shown = false;
+        }
+        return;
+      }
+      if (shown) {
+        setChatMessages((messages) =>
+          messages.map((item) => (item.id === previewId ? { ...item, body } : item))
+        );
+        return;
+      }
+      if (!measured) {
+        measured = true;
+        onFirstText?.();
+      }
+      shown = true;
+      setChatMessages((messages) => [
+        ...messages,
+        {
+          id: previewId,
+          author: "grogoniclaw",
+          body,
+          createdAt: new Date().toISOString(),
+          status: "delivered"
+        }
+      ]);
+    },
+    remove() {
+      shown = false;
+      setChatMessages((messages) => messages.filter((item) => item.id !== previewId));
+    }
+  };
 }
