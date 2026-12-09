@@ -547,14 +547,18 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
         "task_key_conflict",
         "That key belongs to another conversation."
       );
+    // A live voice-call turn (`runNow`) is answered inside this request: a person is listening,
+    // and the tab's claim-then-execute round trips plus the grace period cost 7-11 s per turn
+    // (82 s worst) in production. The handler runs it after this returns.
+    const runNow = created && body.runNow === true && task.server_immediate === true;
     if (created) {
       await lowerHintFor(task);
       await deliver(task);
-      if (task.server_immediate === true && dependencies.waitUntil !== undefined)
+      if (!runNow && task.server_immediate === true && dependencies.waitUntil !== undefined)
         dependencies.waitUntil(dispatchImmediateReply(task.id).catch(() => undefined));
     }
     report({ type: created ? "user_task_created" : "user_task_replayed", taskId: task.id });
-    return { created, task };
+    return { created, task, runNow };
   }
 
   /**
@@ -562,9 +566,11 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
    * unless a tab (or another lane) claimed it first: the claim is exclusive, so at most one lane
    * runs it. The per-minute wake stays the fallback when this isolate stops early.
    */
-  async function dispatchImmediateReply(id: string): Promise<void> {
-    if (config.chatReplyGraceMs > 0)
-      await new Promise((resolve) => setTimeout(resolve, config.chatReplyGraceMs));
+  async function dispatchImmediateReply(
+    id: string,
+    graceMs = config.chatReplyGraceMs
+  ): Promise<DaemonTask | null> {
+    if (graceMs > 0) await new Promise((resolve) => setTimeout(resolve, graceMs));
     let claimed = false;
     const started = performance.now();
     await runDaemonWorker({
@@ -591,6 +597,7 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
       lane: settled?.lane ?? null,
       durationMs: Math.round(performance.now() - started)
     });
+    return settled;
   }
 
   async function executeOnServer(userId: string, id: string, body: Record<string, unknown>) {
@@ -771,8 +778,11 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
       if (method === "GET")
         return json({ tasks: (await store.listOwned(userId, 50)).map(toPublicDaemonTask) });
       if (method === "POST") {
-        const { created, task } = await createTask(userId, body, request);
-        return json({ task: toPublicDaemonTask(task) }, created ? 201 : 200);
+        const { created, task, runNow } = await createTask(userId, body, request);
+        // No grace: the claim is exclusive, so a tab that got there first simply runs it, and
+        // this returns the task still pending for the client to follow as usual.
+        const settled = runNow ? await dispatchImmediateReply(task.id, 0).catch(() => null) : null;
+        return json({ task: toPublicDaemonTask(settled ?? task) }, created ? 201 : 200);
       }
       throw new DaemonHttpError(405, "method_not_allowed", "Method not allowed.");
     }

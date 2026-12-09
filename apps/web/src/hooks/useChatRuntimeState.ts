@@ -877,7 +877,8 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             clientMessageId,
             message: runtimeMessage,
             history: chatMessages,
-            ...(reminder?.kind === "schedule" ? { reminder } : {})
+            ...(reminder?.kind === "schedule" ? { reminder } : {}),
+            ...(options?.voiceCall ? { runNow: true } : {})
           });
           if (reminder?.kind === "schedule") {
             await reply(

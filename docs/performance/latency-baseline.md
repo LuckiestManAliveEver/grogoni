@@ -77,6 +77,17 @@ poller re-reading finished tasks), 546 worker-limit answers on `/v1/daemon/tasks
 `/v1/daemon/claims` and `/v1/voice/speak`, and 7-8 `CPU Time exceeded`. Every first turn of a call
 (2 of 2) stalled for a lease.
 
+## Voice: My Assistant replies run inside the request (2026-12-09)
+
+The "Task created -> server starts the run" stage above (6.8-10.9 s median, 82.6 s worst) was the
+tab claiming the task and then asking the server to run it, two more round trips, plus a 3 s grace
+when no tab claimed. A live call turn now sends `runNow: true` with `POST /v1/daemon/tasks`
+(`submitChatDaemonTask` in `apps/web/src/daemon-chat.ts`); the server claims and runs the reply
+inside that request with no grace and returns the finished task (`edge-lane.ts`, test "answers a
+voice-call reply (runNow) inside the request"). The claim stays exclusive, so a tab that got there
+first runs it and the client follows the task as before. Typed turns and reminders are unchanged.
+Not yet measured in production: compare `voice.first_heard_ms` before and after the deploy.
+
 ## Voice: time to the first spoken word (2026-12-03)
 
 Production on 2026-12-02 logged `voice.spoken ms=7720` for one 156-character reply. The web

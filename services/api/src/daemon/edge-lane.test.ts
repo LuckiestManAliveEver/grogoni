@@ -763,6 +763,66 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
     }
   });
 
+  it("answers a voice-call reply (runNow) inside the request, with no grace and no tab claim", async () => {
+    // Production 2026-12-02/03: claim, then /execute, cost 6.8-10.9 s per spoken turn (82.6 s worst).
+    withWaitUntil = true;
+    try {
+      // A grace this long would fail the time bound below if runNow waited for it.
+      daemon = build({ ...environment, DAEMON_CHAT_REPLY_GRACE_MS: "30000" });
+      backgroundWork.length = 0;
+      const started = Date.now();
+      const response = await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:voice-now",
+        message: "Ndio",
+        runNow: true,
+        conversation: {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientMessageId: "voice-now",
+          scope: "test",
+          kind: "reply"
+        }
+      });
+      expect(response.status).toBe(201);
+      expect(response.json.task).toMatchObject({ status: "completed" });
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(backgroundWork).toHaveLength(0);
+      expect(delivered).toContain(`${response.json.task.id}:completed`);
+      // Nothing left for a tab to claim.
+      expect((await call("session-a", "POST", "/v1/daemon/claims")).json.claim).toBeNull();
+      // runNow never applies to a reminder: it stays queued for its time.
+      const reminder = await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:voice-reminder",
+        message: "Remind me",
+        runNow: true,
+        conversation: {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientMessageId: "voice-reminder",
+          scope: "test",
+          kind: "reminder"
+        }
+      });
+      expect(reminder.json.task.status).toBe("queued");
+      // A replay of the same key returns the finished task without running it again.
+      const before = calls.length;
+      const replay = await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:voice-now",
+        message: "Ndio",
+        runNow: true,
+        conversation: {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientMessageId: "voice-now",
+          scope: "test",
+          kind: "reply"
+        }
+      });
+      expect(replay.status).toBe(200);
+      expect(replay.json.task.status).toBe("completed");
+      expect(calls.length).toBe(before);
+    } finally {
+      withWaitUntil = false;
+    }
+  });
+
   it("a tab that claims the reply within the grace runs it alone; the dispatch takes nothing", async () => {
     withWaitUntil = true;
     try {

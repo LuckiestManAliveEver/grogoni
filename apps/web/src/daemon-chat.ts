@@ -54,6 +54,11 @@ export async function submitChatDaemonTask(input: {
   history: ChatMessage[];
   reminder?: { runAt: string; message: string };
   assistantPrompt?: string;
+  /**
+   * A live voice-call turn: the server answers inside this request instead of waiting for a tab
+   * to claim the task, so the reply comes back with the task (or the task is followed as usual).
+   */
+  runNow?: boolean;
 }): Promise<PublicDaemonTask> {
   const message =
     input.assistantPrompt ??
@@ -100,8 +105,12 @@ export async function submitChatDaemonTask(input: {
               }
             }
           : {}),
-        ...(input.reminder ? { runAt: input.reminder.runAt } : {})
-      }
+        ...(input.reminder ? { runAt: input.reminder.runAt } : {}),
+        ...(input.runNow && !input.reminder && input.conversationId ? { runNow: true } : {})
+      },
+      // The reply runs inside the request (task timeout 60 s plus settling); it skips the
+      // one-at-a-time queue so the call's other requests are not held behind it.
+      ...(input.runNow ? { timeoutMs: 100_000, urgent: true } : {})
     });
   const { task } = await submit().catch(async (error: unknown) => {
     if (error instanceof ApiRequestError && error.status < 500) throw error;
