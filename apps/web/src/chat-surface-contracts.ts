@@ -73,6 +73,8 @@ export interface ChatSurfaceProps {
   waitingJobs?: number;
   /** Leo was chosen from the bottom bar: show today's screen even over an existing chat. */
   leoDashboard?: boolean;
+  /** Changes each time Today is tapped in the bottom bar. */
+  todayTaps?: number;
   onOpenAgentJobs?: (view?: "list" | "hire") => void;
   onCloseAgentJobs?: () => void;
   buyFeed: BuyFeedSummary | null;
@@ -96,7 +98,12 @@ export interface ChatSurfaceProps {
   onCloseWorkspace: () => void;
   onDraftChange: (draft: string) => void;
   onSelectConversation: (conversationId: string) => void;
-  onCreateConversation: (recipient: string, title: string) => void;
+  /** Opens the chat with this person; resolves to its id, or nothing if it was not opened. */
+  onCreateConversation: (
+    recipient: string,
+    title: string,
+    beforeOpen?: (conversationId: string) => boolean
+  ) => Promise<string | null | undefined>;
   onCreateAgentSession: (title?: string) => void;
   onParticipantsUpdated?: (conversationId: string) => void;
   onRequireSignIn: () => void;

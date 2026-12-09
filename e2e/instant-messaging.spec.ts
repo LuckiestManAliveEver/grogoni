@@ -493,33 +493,90 @@ test("a send accepted while an older thread read is in flight stays, once, at th
   fixture.network.threadReadDelayMs = 0;
 });
 
-test("New Message opens the picker and starts a Grogoni chat with a typed Kenyan number", async ({
+test("New message starts in the chat window, and opens the chat of the number chosen there", async ({
   page
 }) => {
   test.setTimeout(60_000);
   const fixture = await mountFixture(page);
   // Wide enough for the conversation list to sit beside the thread (on a phone it is swiped in).
   await page.setViewportSize({ width: 1280, height: 800 });
-  await fixture.open();
-  const start = page.getByRole("button", { name: "Message a phone number or email" });
-  await expect(start).toBeVisible({ timeout: 25_000 });
-  await start.click();
-  const picker = page.getByRole("region", { name: "New message recipient" });
+  const composer = await fixture.open();
+  await fixture.threadLoaded();
+  await composer.fill("Meant for the first chat");
+  await page.getByRole("button", { name: "New message", exact: true }).click();
+
+  // The recipient is chosen in the chat window, not in the list.
+  const chat = page.getByRole("region", { name: "New message", exact: true });
+  const picker = chat.getByRole("region", { name: "New message recipient" });
   await expect(picker).toBeVisible();
+  await expect(page.locator(".messenger-inbox .recipient-picker")).toHaveCount(0);
+  // Nothing can be sent to the chat that was open.
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveCount(0);
+  await expect(page.locator(".message-list")).toBeHidden();
+
+  // Cancel goes back to it, draft and all.
+  await chat.getByRole("button", { name: "Cancel" }).click();
+  await expect(composer).toHaveValue("Meant for the first chat");
+  // So does Today.
+  await page.getByRole("button", { name: "New message", exact: true }).click();
+  await expect(picker).toBeVisible();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(composer).toBeVisible();
+  await page.getByRole("button", { name: "Message a phone number or email" }).click();
+
   await picker.getByLabel("Name, phone number or email").fill("0712 345678");
   await expect(picker).toContainText("+254712345678");
   await expect(picker.getByRole("button", { name: "Send as SMS" })).toBeVisible();
+  // An SMS to this person does not carry what was typed to the other chat.
+  await picker.getByRole("button", { name: "Send as SMS" }).click();
+  const sms = page.locator(".sms-handoff-dialog");
+  await expect(sms).toBeVisible();
+  await expect(sms).not.toContainText("Meant for the first chat");
+  for (const box of await sms.locator("textarea, input").all())
+    await expect(box).not.toHaveValue(/Meant for the first chat/u);
+  await page.keyboard.press("Escape");
+  await expect(sms).toHaveCount(0);
   await picker.getByRole("button", { name: "Open Grogoni chat" }).click();
   await expect.poll(() => fixture.created.length).toBe(1);
   expect(fixture.created[0]).toMatchObject({ recipient: "+254712345678" });
-  // A chat with a person has its own header and no voice call to the agent.
-  await page
-    .getByRole("button", { name: /\+254712345678/u })
-    .first()
-    .click();
-  await expect(page.locator(".messenger-thread-header")).toBeVisible({ timeout: 20_000 });
+
+  // The new chat opens by itself, empty. A chat with a person has no voice call to the agent.
+  await expect(page.locator(".messenger-thread-header")).toContainText("+254712345678", {
+    timeout: 20_000
+  });
+  await expect(picker).toHaveCount(0);
+  await expect(composer).toHaveValue("");
   await expect(page.locator(".voice-call-title")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /voice call with/u })).toHaveCount(0);
+
+  // What is typed next goes to that person, and to nobody else.
+  await composer.fill("Habari");
+  await composer.press("Enter");
+  await expect.poll(() => fixture.messages.get("instant-direct")?.length).toBe(1);
+  expect(fixture.messages.get("instant-chat")).toHaveLength(0);
+});
+
+test("on a phone, New message leaves the contact list for the chat window", async ({ page }) => {
+  test.setTimeout(60_000);
+  const fixture = await mountFixture(page);
+  await fixture.open();
+  await fixture.threadLoaded();
+  const picker = page.getByRole("region", { name: "New message recipient" });
+  const drawer = page.locator(".messenger-inbox-module");
+  await page.getByRole("button", { name: "Me", exact: true }).click();
+  await page.getByRole("button", { name: "Message history" }).click();
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: "New message", exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(picker).toBeInViewport();
+  await expect(picker.getByLabel("Name, phone number or email")).toBeFocused();
+
+  // Picking a recent chat opens it.
+  await picker.getByRole("button", { name: "Second session" }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(page).toHaveURL(/instant-chat-b/u);
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
 });
 
 test("a message that arrives while the thread is open appears without a reload", async ({

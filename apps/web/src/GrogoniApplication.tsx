@@ -265,6 +265,7 @@ export function OwnerApp() {
   const [agentJobsView, setAgentJobsView] = useState<"list" | "hire" | null>(null);
   const [agentJobsRevision, setAgentJobsRevision] = useState(0);
   const [leoDashboard, setLeoDashboard] = useState(false);
+  const [todayTaps, setTodayTaps] = useState(0);
   const [agentProfileInitialSection, setAgentProfileInitialSection] = useState<
     "business" | "agent" | "security" | null
   >(null);
@@ -1660,6 +1661,7 @@ export function OwnerApp() {
       return;
     }
     if (view !== "chat" && view !== "home") returnToChat();
+    if (tab === "leo") setTodayTaps((taps) => taps + 1);
     if (tab === "leo") setLeoDashboard(true);
     else if (tab === "kazi") setAgentJobsView("list");
     else openShopHub();
@@ -1986,7 +1988,7 @@ export function OwnerApp() {
                 workspaceOpen={isWorkspacePanelOpen}
                 agentJobsView={agentJobsView}
                 waitingJobs={waitingJobs}
-                leoDashboard={showsMerchantTabs && leoDashboard}
+                {...{ todayTaps, leoDashboard: showsMerchantTabs && leoDashboard }}
                 onOpenAgentJobs={(jobsView = "list") => setAgentJobsView(jobsView)}
                 onCloseAgentJobs={closeAgentJobs}
                 buyFeed={buyFeed}
@@ -2017,11 +2019,7 @@ export function OwnerApp() {
                   setLeoDashboard(false);
                   void selectConversation(conversationId);
                 }}
-                onCreateConversation={(recipient, title) =>
-                  void runAction("conversation-create", () =>
-                    createDirectConversation(recipient, title)
-                  )
-                }
+                onCreateConversation={createDirectConversation}
                 onCreateAgentSession={(title) =>
                   void runAction("agent-session-create", () => createAgentSession(title))
                 }

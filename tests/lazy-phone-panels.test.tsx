@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Hold the picker's module back so the test sees the panel before it arrives. Statically
-// imported, the picker would block this file's import of ConversationListPanel instead.
+// imported, the picker would block this file's import of NewMessageWindow instead.
 const picker = vi.hoisted(() => {
   let release: () => void = () => {};
   const ready = new Promise<void>((resolve) => {
@@ -20,9 +20,9 @@ vi.mock("../apps/web/src/RecipientPicker", async (importOriginal) => {
 /**
  * The new-message picker carries phone parsing (libphonenumber-js), so it loads when the person
  * opens it, not with the owner app (scripts/check-web-bundle-budgets.mjs). Opening it must still
- * land on the working picker, and a choice from it must still reach the inbox.
+ * land on the working picker, and a choice from it must still start the chat.
  */
-const { ConversationListPanel } = await import("../apps/web/src/ConversationListPanel");
+const { NewMessageWindow } = await import("../apps/web/src/NewMessageWindow");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 async function waitFor(check: () => boolean) {
@@ -36,41 +36,24 @@ afterEach(() => {
 });
 
 describe("the new-message picker, loaded when opened", () => {
-  it("shows a loading line, then the picker, and sends a typed number to the inbox", async () => {
+  it("shows a loading line, then the picker, and starts a chat with a typed number", async () => {
     const host = document.createElement("div");
     document.body.append(host);
-    const onCreateConversation = vi.fn();
-    const setIsNewConversationOpen = vi.fn();
-    const props = {
-      showHeading: true,
-      isSessionListView: false,
-      isAuthenticated: true,
-      inboxSearch: "",
-      setInboxSearch: vi.fn(),
-      isNewConversationOpen: true,
-      setIsNewConversationOpen,
-      isNewSessionOpen: false,
-      setIsNewSessionOpen: vi.fn(),
-      newSessionTitle: "",
-      setNewSessionTitle: vi.fn(),
-      visibleConversations: [],
-      activeConversationId: null,
-      onCreateConversation,
-      onCreateAgentSession: vi.fn(),
-      onRequireSignIn: vi.fn(),
-      onEnableNotifications: vi.fn(),
-      onSelectConversation: vi.fn(),
-      onInboxOpenChange: vi.fn(),
-      onConversationPreference: vi.fn(),
-      openSmsHandoff: vi.fn(),
-      onOpenRecycleBin: vi.fn(),
-      deletingConversationId: null,
-      setDeletingConversationId: vi.fn(),
-      onDeleteConversation: vi.fn()
-    } as unknown as Parameters<typeof ConversationListPanel>[0];
+    const onChoose = vi.fn(async () => true);
     const root = createRoot(host);
 
-    await act(async () => root.render(<ConversationListPanel {...props} />));
+    await act(async () =>
+      root.render(
+        <NewMessageWindow
+          contacts={[]}
+          recent={[]}
+          onChoose={onChoose}
+          onOpen={vi.fn()}
+          onSms={vi.fn()}
+          onClose={vi.fn()}
+        />
+      )
+    );
     const recipientPicker = () => host.querySelector('[aria-label="New message recipient"]');
     expect(recipientPicker()).toBeNull();
     expect(host.querySelector(".recipient-picker-loading")?.textContent).toBe("Opening contacts…");
@@ -95,7 +78,7 @@ describe("the new-message picker, loaded when opened", () => {
     expect(choose).toBeDefined();
     await act(async () => choose?.click());
 
-    expect(onCreateConversation).toHaveBeenCalledWith("+254712345678", expect.any(String));
+    expect(onChoose).toHaveBeenCalledWith("+254712345678", expect.any(String));
     await act(async () => root.unmount());
   });
 });

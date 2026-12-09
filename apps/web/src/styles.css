@@ -8609,10 +8609,78 @@ body {
   display: grid;
   gap: 0.5rem;
 }
+.new-message-heading button,
 .recipient-picker button {
   min-height: 44px;
 }
-/* Shown while the picker's phone parsing downloads (ConversationListPanel lazy-loads it). */
+.recipient-picker h4,
+.recipient-picker p {
+  margin: 0;
+}
+.recipient-picker h4 {
+  color: var(--grogoni-ink-faint);
+  font-size: 13px;
+  padding-top: 0.5rem;
+}
+.new-message-heading {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  padding: 1rem 1rem 0;
+}
+.new-message-heading h3 {
+  margin: 0;
+}
+.recipient-picker input {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 12px;
+  color: var(--grogoni-ink);
+  font: inherit;
+  min-height: 48px;
+  padding: 0 14px;
+}
+.new-message-heading .secondary,
+.recipient-picker .secondary {
+  background: transparent;
+  border: 1px solid var(--grogoni-line);
+  color: var(--grogoni-ink);
+}
+.recipient-picker .recipient-row {
+  background: transparent;
+  border: 1px solid var(--grogoni-line);
+  color: var(--grogoni-ink);
+  justify-content: start;
+  overflow-wrap: anywhere;
+  padding: 10px 14px;
+  text-align: left;
+}
+.recipient-picker[inert] {
+  opacity: 0.5;
+}
+/* A new message: the recipient is chosen where the thread and composer of a chat stand. */
+.new-message-window {
+  align-content: start;
+  display: grid;
+  flex: 1;
+  grid-row: 1 / -1;
+  justify-self: center;
+  margin-inline: auto;
+  max-width: 640px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: 100%;
+}
+.message-list[hidden],
+.app-frame[data-commerce-mode] .message-list[hidden] {
+  display: none;
+}
+.new-message-status {
+  margin: 0;
+  padding: 1rem 1rem 0;
+}
+/* Shown while the picker's phone parsing downloads (NewMessageWindow lazy-loads it). */
 .recipient-picker-loading {
   color: var(--muted, inherit);
   margin: 0;

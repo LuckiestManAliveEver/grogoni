@@ -42,7 +42,6 @@ describe("new message recipient picker", () => {
             onChoose={choose}
             onOpen={() => undefined}
             onSms={() => undefined}
-            onClose={() => undefined}
             adapter={adapter}
           />
         )
@@ -99,7 +98,6 @@ describe("new message recipient picker", () => {
             onChoose={choose}
             onOpen={() => undefined}
             onSms={() => undefined}
-            onClose={() => undefined}
             adapter={adapter}
           />
         )
@@ -122,6 +120,33 @@ describe("new message recipient picker", () => {
       act(() => root.unmount());
       host.remove();
     }
+  });
+
+  it("offers a Grogoni contact who has no saved number or email", async () => {
+    (
+      globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const choose = vi.fn();
+    await act(async () =>
+      root.render(
+        <RecipientPicker
+          contacts={[{ name: "Otieno", phone: null, email: null, nodeId: "node-1" }]}
+          recent={[]}
+          onChoose={choose}
+          onOpen={() => undefined}
+          onSms={() => undefined}
+        />
+      )
+    );
+    await act(async () =>
+      Array.from(host.querySelectorAll("button"))
+        .find((button) => button.textContent === "Message on Grogoni")!
+        .click()
+    );
+    expect(choose).toHaveBeenCalledWith("network-node:node-1", "Otieno");
+    act(() => root.unmount());
   });
 
   function renderPicker(
@@ -153,7 +178,6 @@ describe("new message recipient picker", () => {
           onChoose={handlers.choose ?? (() => undefined)}
           onOpen={handlers.open ?? (() => undefined)}
           onSms={handlers.sms ?? (() => undefined)}
-          onClose={() => undefined}
           adapter={{ source: "browser", isSupported: () => false, select: vi.fn() }}
         />
       )
