@@ -23,10 +23,9 @@ test.beforeEach(async ({ page }) => {
 
 test("primary navigation remains local while data refreshes slowly", async ({ page }) => {
   await page.goto("/sell");
-  // The seller route shares the home shell; the Shop Hub opens from the menu.
-  const menuButton = page.getByRole("button", { name: "Open menu", exact: true });
-  await expect(menuButton).toBeVisible({ timeout: 30_000 });
-  const workspaceButton = page.getByRole("button", { name: "Go to my shop", exact: true });
+  // A shop owner opens the Shop Hub from Duka on the merchant bottom bar.
+  const workspaceButton = page.getByTestId("merchant-tab-duka");
+  await expect(workspaceButton).toBeVisible({ timeout: 30_000 });
   const shellId = await page.locator(".app-frame").getAttribute("data-shell-instance");
   const timings: Record<string, number> = {};
 
@@ -38,7 +37,6 @@ test("primary navigation remains local while data refreshes slowly", async ({ pa
     { module: "receipts", surface: "Receipts & files", dialogTitle: "Purchase receipts" },
     { module: "insights", surface: "Business summary", dialogTitle: "Reports" }
   ]) {
-    await menuButton.click();
     await workspaceButton.click();
     const hub = page.getByRole("dialog", { name: "Your shop" });
     await expect(hub).toBeVisible();
@@ -55,7 +53,6 @@ test("primary navigation remains local while data refreshes slowly", async ({ pa
 
   // Catalogue is a nested view inside the same launcher dialog (relabeled "Catalogue" instead of
   // "Your shop") rather than its own dialog - apps/web/src/workspace-panel-title.ts.
-  await menuButton.click();
   await workspaceButton.click();
   await expect(page.getByRole("dialog", { name: "Your shop" })).toBeVisible();
   await page.locator(".shop-hub-more > summary").click();
@@ -76,11 +73,10 @@ test("workspace and agent settings do not replace the authenticated shell", asyn
   await page.goto("/sell");
   const shellId = await page.locator(".app-frame").getAttribute("data-shell-instance");
 
-  await page.getByRole("button", { name: "Open menu", exact: true }).click();
-  await page.getByRole("button", { name: "Go to my shop", exact: true }).click();
+  await page.getByTestId("merchant-tab-duka").click();
   await expect(page.getByRole("dialog", { name: "Your shop" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Account and agent settings" }).click();
+  await page.getByTestId("merchant-tab-mimi").click();
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible();
   await expect(page).toHaveURL(/\/sell$/);
   await expect(page.getByRole("button", { name: "Open model library" })).toHaveCount(0);

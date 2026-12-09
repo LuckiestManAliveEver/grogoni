@@ -3,7 +3,6 @@ import type { AssistantDetailsPanel as AssistantDetails } from "./AssistantDetai
 import type { ChatParticipantsPanel as Participants } from "./ChatParticipantsPanel";
 import type { ChatRecycleBinPanel as RecycleBin } from "./ChatRecycleBinPanel";
 import type { MarketplaceModeCard as Marketplace } from "./MarketplaceModeCard";
-import type { MerchantWorkspaceDashboard as Dashboard } from "./MerchantWorkspaceDashboard";
 import type { NetworkSyncNestedCard as Network } from "./NetworkSyncNestedCard";
 import type { StorefrontPreviewCard as Storefront } from "./StorefrontPreviewCard";
 import type { VoiceCallPanel as VoiceCall } from "./VoiceCallPanel";
@@ -61,17 +60,6 @@ export const MarketplaceModeCard = deferred<ComponentProps<typeof Marketplace>>(
   lazy(() =>
     loadLazyModuleWithRecovery("marketplace-card", () =>
       import("./MarketplaceModeCard").then((module) => ({ default: module.MarketplaceModeCard }))
-    )
-  )
-);
-export const MerchantWorkspaceDashboard = deferred<ComponentProps<typeof Dashboard>>(
-  "merchant-dashboard",
-  "dashboard",
-  lazy(() =>
-    loadLazyModuleWithRecovery("merchant-dashboard", () =>
-      import("./MerchantWorkspaceDashboard").then((module) => ({
-        default: module.MerchantWorkspaceDashboard
-      }))
     )
   )
 );

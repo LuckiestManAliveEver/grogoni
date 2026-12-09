@@ -1608,6 +1608,18 @@ export function OwnerApp() {
     chatThreadState: { setChatMessages, setRuntimeSessionId }
   };
 
+  const merchantTabsVisible = showsMerchantTabs && !isBusinessSetupOpen; // hides the menu drawer
+  function openSettingsFromMenu(section: "business" | "agent" | "security") {
+    setIsMenuDrawerOpen(false);
+    setAgentProfileInitialSection(section);
+    openAgentProfile();
+  }
+  function openMessageHistory() {
+    setIsMenuDrawerOpen(false);
+    if (view !== "chat" && view !== "home") returnToChat();
+    setIsMessagingInboxOpen(true);
+  }
+
   const activeMerchantTab: MerchantTab =
     agentJobsView !== null
       ? "kazi"
@@ -1652,7 +1664,7 @@ export function OwnerApp() {
           data-shell-view={view}
         >
           <header className={isAuthScreen ? "top-bar auth-top-bar" : "top-bar"}>
-            {!isAuthScreen ? (
+            {!isAuthScreen && !merchantTabsVisible ? (
               <button
                 className="shell-menu-button"
                 type="button"
@@ -1722,32 +1734,34 @@ export function OwnerApp() {
                 >
                   <span className="capability-trace-icon" aria-hidden="true" />
                 </button>
-                <button
-                  className={
-                    business === null
-                      ? "icon-button shell-agent-button shop-entry-button"
-                      : "icon-button shell-agent-button"
-                  }
-                  type="button"
-                  data-testid={business === null ? "shop-entry-button" : "agent-profile-link"}
-                  onClick={() => {
-                    if (business === null) {
-                      switchMode("seller");
-                    } else {
-                      setAgentProfileInitialSection(null);
-                      openAgentProfile();
+                {merchantTabsVisible ? null : (
+                  <button
+                    className={
+                      business === null
+                        ? "icon-button shell-agent-button shop-entry-button"
+                        : "icon-button shell-agent-button"
                     }
-                  }}
-                  aria-label={business === null ? "Open your shop" : "Account and agent settings"}
-                  onPointerEnter={() => prefetchOwnerView("agent", business?.id ?? null)}
-                  onFocus={() => prefetchOwnerView("agent", business?.id ?? null)}
-                >
-                  {business === null ? (
-                    <span className="shop-entry-icon" aria-hidden="true" />
-                  ) : (
-                    <span aria-hidden="true">{userLabel.slice(0, 1).toUpperCase()}</span>
-                  )}
-                </button>
+                    type="button"
+                    data-testid={business === null ? "shop-entry-button" : "agent-profile-link"}
+                    onClick={() => {
+                      if (business === null) {
+                        switchMode("seller");
+                      } else {
+                        setAgentProfileInitialSection(null);
+                        openAgentProfile();
+                      }
+                    }}
+                    aria-label={business === null ? "Open your shop" : "Account and agent settings"}
+                    onPointerEnter={() => prefetchOwnerView("agent", business?.id ?? null)}
+                    onFocus={() => prefetchOwnerView("agent", business?.id ?? null)}
+                  >
+                    {business === null ? (
+                      <span className="shop-entry-icon" aria-hidden="true" />
+                    ) : (
+                      <span aria-hidden="true">{userLabel.slice(0, 1).toUpperCase()}</span>
+                    )}
+                  </button>
+                )}
               </>
             ) : null}
           </header>
@@ -1774,7 +1788,7 @@ export function OwnerApp() {
               </button>
             </nav>
           ) : null}
-          {!isAuthScreen ? (
+          {!isAuthScreen && !merchantTabsVisible ? (
             <MenuDrawer
               open={isMenuDrawerOpen}
               hasBusiness={business !== null}
@@ -1784,30 +1798,14 @@ export function OwnerApp() {
                 setIsMenuDrawerOpen(false);
                 browseShops();
               }}
-              onMessageHistory={() => {
-                setIsMenuDrawerOpen(false);
-                if (view !== "chat" && view !== "home") returnToChat();
-                setIsMessagingInboxOpen(true);
-              }}
+              onMessageHistory={openMessageHistory}
               onGoToShop={() => {
                 setIsMenuDrawerOpen(false);
                 openShopHub();
               }}
-              onShopSettings={() => {
-                setIsMenuDrawerOpen(false);
-                setAgentProfileInitialSection("business");
-                openAgentProfile();
-              }}
-              onAgentSettings={() => {
-                setIsMenuDrawerOpen(false);
-                setAgentProfileInitialSection("agent");
-                openAgentProfile();
-              }}
-              onAccountSettings={() => {
-                setIsMenuDrawerOpen(false);
-                setAgentProfileInitialSection("security");
-                openAgentProfile();
-              }}
+              onShopSettings={() => openSettingsFromMenu("business")}
+              onAgentSettings={() => openSettingsFromMenu("agent")}
+              onAccountSettings={() => openSettingsFromMenu("security")}
               onSetUpShop={() => {
                 setIsMenuDrawerOpen(false);
                 switchMode("seller");
@@ -2135,6 +2133,8 @@ export function OwnerApp() {
                     <Suspense fallback={<NativeLaunchScreen message="Opening agent settings…" />}>
                       <AgentProfileSurface
                         initialOpenSection={agentProfileInitialSection}
+                        onMessageHistory={merchantTabsVisible ? openMessageHistory : null}
+                        onBrowseMarketplace={merchantTabsVisible ? browseShops : null}
                         conversationId={activeConversationId}
                         chatMessages={chatMessages}
                         agent={agentSettings}
@@ -2186,7 +2186,7 @@ export function OwnerApp() {
               </ChatSurface>
             </main>
           )}
-          {showsMerchantTabs && !isBusinessSetupOpen ? (
+          {merchantTabsVisible ? (
             <MerchantTabBar
               active={activeMerchantTab}
               waitingCount={waitingJobs}

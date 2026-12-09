@@ -11,21 +11,15 @@ export type WorkspaceCardView =
   | "deleteProduct"
   | "manageFields"
   | "networkSync"
-  | "storefrontPreview"
-  | "businessDashboard";
+  | "storefrontPreview";
 
 export function workspaceModuleClassName(view: WorkspaceCardView, mode: GrogoniMode): string {
-  if (view === "businessDashboard") return "merchant-dashboard-module";
   return mode === "seller" ? "sell-module" : "buy-module";
 }
 
 export function workspacePanelTitle(view: WorkspaceCardView): string {
   if (view === "cards") {
     return shopHubCopy().title;
-  }
-
-  if (view === "businessDashboard") {
-    return "Business workspace";
   }
 
   if (view === "networkSync") {

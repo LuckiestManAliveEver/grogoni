@@ -192,8 +192,7 @@
 }
 .app-frame[data-commerce-mode]
   .composer
-  > :not(.composer-bottom-row):not(.composer-input:has(textarea)),
-.app-frame[data-commerce-mode] .composer-pill {
+  > :not(.composer-bottom-row):not(.composer-input:has(textarea)) {
   grid-column: 1 / -1;
 }
 @media (min-width: 760px) {
@@ -209,11 +208,6 @@
 
 .app-frame[data-commerce-mode] .messenger-thread {
   grid-row: 1;
-}
-.app-frame[data-commerce-mode] .composer-card-lock {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
 }
 
 .app-frame[data-commerce-mode] .chat-workspace-shell {

@@ -1073,7 +1073,8 @@ enforced by `tests/grogoni-home-progressive-entry.test.ts`:
   seller → opens the agent/workspace surface directly. A returning
   seller who has navigated away from seller mode (e.g. into Browse) can
   also get back in via "Go to my shop" in the hamburger menu
-  (`MenuDrawer.tsx`), since the shop icon itself only starts new shop
+  (`MenuDrawer.tsx`; in seller mode the menu gives way to the merchant
+  bottom bar, where Duka does the same), since the shop icon itself only starts new shop
   setup for a business-less visitor rather than re-entering an existing
   one.
 
@@ -1103,6 +1104,14 @@ differently from the one Phase 6 removed:
   Hub (its existing `/sell/shop` panel URL is unchanged).
 - It renders only when `setupComplete && mode === "seller"`: never for buyers, signed-out
   visitors, or the auth and setup screens. Phase 7's customer home is untouched.
+- **One navigation at a time** (2026-12-09). Whenever the bar shows (`merchantTabsVisible` in
+  `GrogoniApplication.tsx`), the hamburger button and `MenuDrawer.tsx` do not: the drawer is for
+  buyers and visitors only. The drawer's seller entries already lived in Mimi (Shop, Agent and
+  Account settings) or Duka ("Go to my shop"); the three it alone had (Message history, Browse
+  marketplace, Download app) moved into Mimi. Browse marketplace switches to buyer mode, where
+  the drawer returns. The round initial button in the top bar ("Account and agent settings")
+  hides too, since Mimi opens the same page; the shop name beside it still does.
+  `tests/merchant-shell-single-navigation.test.ts` holds this in place.
 - `MerchantTabBar.tsx` is portalled to `<body>`: an open `StackedModule` makes `#root` inert, and
   the bar must stay usable over modules. `body[data-merchant-tabs]` gives the frame and module
   backdrops room for it.
@@ -1116,7 +1125,9 @@ What each tab is:
   big actions (Sell now, Photograph a product). The composer stays: typing starts the
   conversation. Choosing Leo from the bar shows it again over an existing chat until the next
   send. It replaces the seller suggestion chips; buyers keep theirs. Every number is derived from
-  records already loaded (`merchant-workspace-dashboard.ts`).
+  records already loaded (`merchant-workspace-dashboard.ts`), and the invoices reload each time
+  Leo opens. Leo replaced the older "Today's dashboard" (`MerchantWorkspaceDashboard.tsx`, audit
+  A27), which the Shop Hub's Orders module used to open; that screen was removed on 2026-12-09.
 - **Leo, while you were away** (Phase 9.1, `merchant-briefing.ts`): above today's numbers, Leo
   shows what happened since the owner last opened it on this device: customers the helper
   answered, new orders (and how many still wait to be confirmed) and money paid. Counts come from
@@ -1143,11 +1154,12 @@ What each tab is:
   Report), each an existing surface, then "Needs attention" as a numbered list, then the
   registry modules under "More tools". `tests/workspace-hub-coverage.test.ts` still passes: every
   navigable view stays reachable from a module.
-- **Mimi**: account and agent settings in three groups: My helper (three switches written as
+- **Mimi**: a "Go to" row (Message history, Browse marketplace), then account and agent settings
+  in three groups: My helper (three switches written as
   sentences, saved on tap through the agent-profile PUT, plus "Agents working for you"), Shop,
   Account. Agent behaviour, model templates, AI providers, native companions, offline runtime and
-  protected files sit in one "For developers" group, which the menu's "Agent settings" link
-  opens automatically.
+  protected files sit in one "For developers" group. Display also carries the Android "Download
+  app" link.
   "Agents working for you" also connects outside agents ("Connect an agent", owner PIN for act
   access, secret shown once). AI providers holds "Allow another signed-in shop device", shown only
   where `VITE_INFERENCE_OWNER_NODE_ENABLED` turns the owner-node route on.

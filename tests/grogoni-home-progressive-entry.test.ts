@@ -229,9 +229,14 @@ describe("Grogoni Home: hamburger menu drawer", () => {
     expect(grogoniApplication).toContain('import { MenuDrawer } from "./MenuDrawer";');
     expect(grogoniApplication).toContain("<MenuDrawer");
     expect(grogoniApplication).toContain("hasBusiness={business !== null}");
-    expect(grogoniApplication).toContain('setAgentProfileInitialSection("business");');
-    expect(grogoniApplication).toContain('setAgentProfileInitialSection("agent");');
-    expect(grogoniApplication).toContain('setAgentProfileInitialSection("security");');
+    expect(grogoniApplication).toMatch(
+      /function openSettingsFromMenu\(section: "business" \| "agent" \| "security"\) \{\s*setIsMenuDrawerOpen\(false\);\s*setAgentProfileInitialSection\(section\);\s*openAgentProfile\(\);/u
+    );
+    expect(grogoniApplication).toContain('onShopSettings={() => openSettingsFromMenu("business")}');
+    expect(grogoniApplication).toContain('onAgentSettings={() => openSettingsFromMenu("agent")}');
+    expect(grogoniApplication).toContain(
+      'onAccountSettings={() => openSettingsFromMenu("security")}'
+    );
   });
 
   it("threads the requested settings section into AgentProfileSurface, which opens and scrolls to it", () => {

@@ -28,7 +28,6 @@ const en = {
   surface: {
     catalogue: "Open catalogue",
     storefrontPreview: "View as customer",
-    businessDashboard: "Today's dashboard",
     networkSync: "My network",
     suppliers: "Suppliers",
     imports: "Receipts & files",
@@ -73,7 +72,6 @@ const sw: typeof en = {
   surface: {
     catalogue: "Fungua bidhaa",
     storefrontPreview: "Tazama kama mteja",
-    businessDashboard: "Dashibodi ya leo",
     networkSync: "Mtandao wangu",
     suppliers: "Wasambazaji",
     imports: "Risiti na faili",
