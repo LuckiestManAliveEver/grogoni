@@ -4076,7 +4076,8 @@ export const ACCOUNT_SYNC_COLLECTIONS = [
   "conversations",
   "conversation_messages",
   "conversation_participants",
-  "conversation_typing"
+  "conversation_typing",
+  "runtime_jobs"
 ] as const;
 
 export type AccountSyncCollection = (typeof ACCOUNT_SYNC_COLLECTIONS)[number];

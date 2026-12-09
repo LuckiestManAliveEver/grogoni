@@ -1,9 +1,6 @@
 import type { RuntimeChannelDelegation } from "@grogoni/shared-types";
 import { withRuntimeDeadline } from "../../runtime-deadline.js";
-import {
-  rejectRuntimeApproval,
-  type RuntimeApprovalRejection
-} from "./runtime-approval-rejection.js";
+import type { RuntimeApprovalRejection } from "./runtime-approval-rejection.js";
 import { reportConfirmedChannelDelegation } from "./channel-delegation-result.js";
 /**
  * Ninth slice of in-process domain modularization for the Cp2Store monolith (see
@@ -118,6 +115,8 @@ import {
   listAgentJobs,
   listTeamAgentJobCounts,
   markRuntimeApprovalResolved,
+  rejectJobApproval,
+  notifyJobTurn,
   runtimeApprovalLifetimeMs,
   undoAgentJob,
   type AgentJobsInput
@@ -2006,15 +2005,13 @@ export class AgentRuntimeDomain {
   }
 
   async rejectRuntimeAction(input: RuntimeApprovalRejection) {
-    const result = await rejectRuntimeApproval(
+    return rejectJobApproval(
       this.deps,
       this.runtimeSessions,
       this.pendingRuntimeActions,
-      input,
-      this.runtimeTurns.values()
+      this.runtimeTurns,
+      input
     );
-    markRuntimeApprovalResolved(this.runtimeTurns, input.confirmationToken, new Date());
-    return result;
   }
 
   listRuntimeSessions(input: {
@@ -3947,6 +3944,7 @@ export class AgentRuntimeDomain {
     now: Date;
   }): RuntimeTurnResult {
     this.runtimeTurns.set(input.turn.id, input.turn);
+    notifyJobTurn(this.deps, input.turn, input.runtimeSession.userId, input.now);
     const updatedSession: RuntimeSessionSummary = {
       ...input.runtimeSession,
       turnCount: input.runtimeSession.turnCount + 1,

@@ -61,6 +61,47 @@ describe("agent job state", () => {
 });
 
 describe("agent jobs API", () => {
+  it("sends job invalidations only to the requester and shop owners or managers", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    const owner = await createOwnerBusiness(app);
+    const manager = await createOwnerBusiness(app, {
+      contact: "254700001001",
+      businessName: "Manager shop"
+    });
+    const cashier = await createOwnerBusiness(app, {
+      contact: "254700001002",
+      businessName: "Cashier shop"
+    });
+    const snapshot = store.snapshot();
+    const managerUser = snapshot.memberships.find(
+      (item) => item.businessId === manager.businessId
+    )!.userId;
+    const cashierUser = snapshot.memberships.find(
+      (item) => item.businessId === cashier.businessId
+    )!.userId;
+    const managerAccount = snapshot.users.find((item) => item.id === managerUser)!.accountId;
+    const cashierAccount = snapshot.users.find((item) => item.id === cashierUser)!.accountId;
+    snapshot.memberships.push(
+      { id: "manager-member", businessId: owner.businessId, userId: managerUser, role: "manager" },
+      { id: "cashier-member", businessId: owner.businessId, userId: cashierUser, role: "cashier" }
+    );
+    store.hydrateSnapshot(snapshot);
+    await turn(app, owner.businessId, owner.sessionCookie, { message: "add product sugar" });
+    const hints = store
+      .snapshot()
+      .syncChanges.filter((change) => change.collection === "runtime_jobs");
+    expect(hints.some((change) => change.accountId === managerAccount)).toBe(true);
+    expect(hints.some((change) => change.accountId === cashierAccount)).toBe(false);
+    expect(
+      hints.every(
+        (change) =>
+          JSON.stringify(change.entity) === JSON.stringify({ businessId: owner.businessId })
+      )
+    ).toBe(true);
+    await app.close();
+  });
+
   it("records a stock change as a receipt and undoes it", async () => {
     const store = createCp2Store();
     const app = buildApi({ cp2: { store } });
@@ -72,6 +113,17 @@ describe("agent jobs API", () => {
       message: "adjust stock sugar 40"
     });
     expect(adjusted.turn.plan.toolName).toBe("product.stock_adjust");
+    const hints = store
+      .snapshot()
+      .syncChanges.filter((change) => change.collection === "runtime_jobs");
+    expect(hints).toHaveLength(2);
+    expect(
+      hints.every(
+        (change) =>
+          change.shopId === businessId &&
+          JSON.stringify(change.entity) === JSON.stringify({ businessId })
+      )
+    ).toBe(true);
 
     const { jobs } = await getJson<AgentJobsView>(
       app,
@@ -104,6 +156,9 @@ describe("agent jobs API", () => {
       sessionCookie
     );
     expect(undone.job.receipt?.undoneAt).toEqual(expect.any(String));
+    expect(
+      store.snapshot().syncChanges.filter((change) => change.collection === "runtime_jobs")
+    ).toHaveLength(3);
     expect(store.snapshot().products[0]).toMatchObject({ name: "Sugar", quantity: 0 });
 
     // A second undo is refused, not repeated.

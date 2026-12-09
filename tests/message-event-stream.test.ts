@@ -17,6 +17,13 @@ describe("account message event stream", () => {
                   conversation_id: "thread-a",
                   entity_id: "message-a",
                   text: "MUST NOT STREAM"
+                },
+                {
+                  sequence: "4",
+                  collection: "runtime_jobs",
+                  shop_id: "shop-a",
+                  entity_id: "shop-a",
+                  text: "PRIVATE JOB DETAILS"
                 }
               ]
             : []
@@ -31,8 +38,10 @@ describe("account message event stream", () => {
     );
     const text = await response.text();
     expect(text).toContain('"conversationIds":["thread-a"]');
-    expect(text).toContain("id: 3");
+    expect(text).toContain('"runtimeShopIds":["shop-a"]');
+    expect(text).toContain("id: 4");
     expect(text).not.toContain("MUST NOT STREAM");
+    expect(text).not.toContain("PRIVATE JOB DETAILS");
   });
   it("resumes a reconnect from its cursor and reports what changed while it was away", async () => {
     // Clients no longer catch up on every reconnect's ready event; this hint is what they rely on.

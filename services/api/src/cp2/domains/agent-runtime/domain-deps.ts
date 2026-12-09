@@ -43,6 +43,8 @@ import type { BusinessTaskEvaluationReader } from "./business-task-evaluation-re
 import type { ChannelDelegationResolution } from "./channel-delegation-result.js";
 
 export interface AgentRuntimeDomainDeps extends AgentRuntimeCommerceDeps {
+  /** An identifier-only invalidation for members of the shop. */
+  notifyJobChange?: (businessId: string, actorId: string, now: Date) => void;
   channelToolGrants?: (
     businessId: string,
     ref: RuntimeChannelDelegation,

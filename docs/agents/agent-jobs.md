@@ -88,7 +88,8 @@ failure to build a receipt never fails the tool; the job simply has no receipt.
   enforces them. Payments, messages to people and deletions still always ask.
 
 - `useWaitingJobs` polls the waiting count every 30 seconds for the Kazi badge and Leo. Job views
-  and the badge also refresh when this tab successfully changes the shop's runtime.
+  and the badge also refresh when this tab changes the shop's runtime or an account realtime hint
+  arrives. Polling remains the fallback when the stream is unavailable.
 - Owners and managers can see aggregate counts of available team work and up to 20 completed or blocked
   activity rows. Those rows contain only the tool's shop label, status and time; they do not expose
   another member's request, reply, conversation, identity or approval token. The server checks the
@@ -100,7 +101,6 @@ failure to build a receipt never fails the tool; the job simply has no receipt.
   deliberately excludes private conversation details and approval tokens.
 - Undo for deletes, payments, invoices, messages and supplier tools. They need restore or reversal
   operations in their domains first.
-- Cross-device live push of job changes; Kazi polls for changes made elsewhere.
 
 ## Tests
 
@@ -112,4 +112,7 @@ helper).
 ## Deploy and rollback
 
 API and web. The API change is additive (two routes, two optional turn fields). Rollback: redeploy
-the previous API and web builds; stored receipts are ignored by the old build.
+the previous API and web builds; stored receipts are ignored by the old build. The runtime job
+sync collection introduced in migration 152 is retained on rollback to preserve history. An API
+build must recognize `runtime_jobs` before it can read that journal; deploy a compatible build when
+rolling back the feature rather than an older build that rejects the collection.
