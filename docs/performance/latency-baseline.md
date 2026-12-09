@@ -77,6 +77,49 @@ poller re-reading finished tasks), 546 worker-limit answers on `/v1/daemon/tasks
 `/v1/daemon/claims` and `/v1/voice/speak`, and 7-8 `CPU Time exceeded`. Every first turn of a call
 (2 of 2) stalled for a lease.
 
+## Voice: My Assistant replies run inside the request (2026-12-09)
+
+The "Task created -> server starts the run" stage above (6.8-10.9 s median, 82.6 s worst) was the
+tab claiming the task and then asking the server to run it, two more round trips, plus a 3 s grace
+when no tab claimed. A live call turn now sends `runNow: true` with `POST /v1/daemon/tasks`
+(`submitChatDaemonTask` in `apps/web/src/daemon-chat.ts`); the server claims and runs the reply
+inside that request with no grace and returns the finished task (`edge-lane.ts`, test "answers a
+voice-call reply (runNow) inside the request"). The claim stays exclusive, so a tab that got there
+first runs it and the client follows the task as before. Typed turns and reminders are unchanged.
+Not yet measured in production: compare `voice.first_heard_ms` before and after the deploy.
+
+**Streamed (same day).** That request now answers with server-sent events when the client asks
+for them (`accept: text/event-stream`): `text` and `reset` frames as the model writes, then one
+`result` frame with `{ task }`, the body the JSON answer has. The daemon executor names the reply
+stream (`daemonReplyStreamAccount`, the task id as turn id), so the OpenRouter runtime streams
+exactly as it does for a watched shop turn; that stream is request-local and never checkpointed to
+a turn row. The web client shows the text in a live reply bubble, which the call speaks sentence by
+sentence (`StreamedSpeech`), so the first words are heard after the model's first sentence instead
+of after the whole reply. When the stream ends, the bubble's last sentence is closed and spoken at
+once, and the bubble stays until the saved reply is loaded in its place (at most 30 s). A run that
+is not watched (typed messages, queued tasks) makes one plain model call as before. Tests:
+`edge-lane.test.ts` "streams a voice-call reply as the model writes it", `tests/daemon-chat-stream.test.ts`,
+`tests/turn-stream-relay.test.ts` "never checkpoints a request-local stream".
+
+**Saved and run together (same day).** The stage table above has "Transcribed -> message
+accepted" (2.6-4.0 s) and "Accepted -> daemon task created" (2.0-2.2 s) one after the other:
+each request loads the account's snapshot on the Edge API. A call turn in My Assistant now sends
+both at once (`useChatRuntimeState.ts`), so the model starts about one request earlier:
+
+- The agent's history never includes the message it answers (`daemonConversationHistory`), so
+  the prompt is the same whether or not the save has landed.
+- The reply is delivered only once its message is saved (`deliverDaemonTask` with
+  `awaitSource`, retried every 0.5 s for up to 10 s by `edge-lane.ts`), and is dated no earlier
+  than 1 ms after it, so it always sorts under the question.
+- A runNow task skips the "queued" note written at creation, one snapshot write fewer before
+  the run.
+- If the save fails, the client cancels the reply by the id in the stream's first frame
+  (`accepted`). A cancelled task whose message was never saved leaves no note in the chat.
+- The message save is `urgent`, as the shop agent's send already was, so it never waits behind
+  background reads in the one-at-a-time request queue.
+
+Not yet measured in production.
+
 ## Voice: time to the first spoken word (2026-12-03)
 
 Production on 2026-12-02 logged `voice.spoken ms=7720` for one 156-character reply. The web

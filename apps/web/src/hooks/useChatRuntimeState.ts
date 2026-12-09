@@ -108,6 +108,7 @@ import { executeInferenceRoute } from "../inference/executor";
 import { readClientInferencePreferences } from "../inference/preferences";
 import { createRemoteInferenceProvider } from "../inference/remote-provider";
 import { withAgentTurnPreview } from "../inference/agent-turn-preview";
+import { createStreamedReplyHold, daemonReplyRunner } from "../messaging/call-reply";
 import { retryBusySend } from "../lib/send-retry";
 import { channelMessageBody } from "../channel-message-body";
 import {
@@ -257,9 +258,14 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
 
   const buyerShoppingSessionIds = useRef(new Map<string, string>());
   const assistantScope = daemonChatScope(mode, business?.id ?? null, activeConversationId);
+  const [streamedReplies] = useState(createStreamedReplyHold);
   useDaemonChatResults(session?.account.id ?? null, assistantScope, async (entry, task) => {
     if (task.payload.kind === "agent" && task.payload.conversation) {
-      await loadMessagingInbox(currentConversationRef.current);
+      try {
+        await loadMessagingInbox(currentConversationRef.current);
+      } finally {
+        streamedReplies.release(entry.clientMessageId);
+      }
       setStatusMessage(
         task.status === "failed"
           ? "Background task failed. You can retry it here."
@@ -784,25 +790,67 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       setPendingAttachments([]);
       setReplyToMessageId(null);
       const reply = localAgentReply(activeConversationId, setChatMessages);
+      const shopping =
+        buyerAssistant &&
+        reminder === null &&
+        isBuyerShoppingRequest(
+          message,
+          buyerShoppingSessionIds.current.has(
+            `grogoni:buyer-shopping:${activeSession.account.id}:${assistantScope}`
+          )
+        );
+      const daemonReply = daemonReplyRunner({
+        stream: Boolean(options?.voiceCall) && reminder?.kind !== "schedule",
+        clientMessageId,
+        setChatMessages,
+        held: streamedReplies,
+        submit: (stream) =>
+          submitChatDaemonTask({
+            accountId: activeSession.account.id,
+            scope: assistantScope,
+            conversationId: activeConversationId,
+            clientMessageId,
+            message: runtimeMessage,
+            history: chatMessages,
+            ...(reminder?.kind === "schedule" ? { reminder } : {}),
+            ...(options?.voiceCall ? { runNow: true } : {}),
+            ...(stream ?? {})
+          })
+      });
+      // In a call, the reply starts together with saving its message instead of after it (each
+      // request takes about 2 s on the Edge API). The agent's history never includes the message it
+      // answers, and the server delivers the reply only once that message is saved.
+      const callReply =
+        options?.voiceCall && activeConversationId && reminder === null && !tracking && !shopping
+          ? daemonReply.run()
+          : null;
+      // Awaited where the reply is due; a rejection before then must not go unhandled.
+      callReply?.catch(() => {});
       // Once the server has the message, a later failure (the daemon task, a reply) must not put
       // its words back to be sent again: that would duplicate it.
       let accepted: { id?: unknown } | null = null;
       try {
         handOff();
         if (activeConversationId)
-          accepted = await postJson<{ id?: unknown }>("/v1/messages", {
-            conversationId: activeConversationId,
-            clientMessageId,
-            content: {
-              type: "text",
-              text: message,
-              ...(attachments.length
-                ? { attachments: chatAttachmentsToConversationAttachments(attachments) }
-                : {})
+          accepted = await postJson<{ id?: unknown }>(
+            "/v1/messages",
+            {
+              conversationId: activeConversationId,
+              clientMessageId,
+              content: {
+                type: "text",
+                text: message,
+                ...(attachments.length
+                  ? { attachments: chatAttachmentsToConversationAttachments(attachments) }
+                  : {})
+              },
+              replyToMessageId,
+              clientTimestamp: createdAt
             },
-            replyToMessageId,
-            clientTimestamp: createdAt
-          });
+            // A message the person just sent: it must not wait behind background reads in the
+            // one-at-a-time queue (the shop agent's send does the same).
+            { urgent: true }
+          );
         if (typeof accepted?.id === "string")
           showBubbleAccepted(setChatMessages, activeConversationId, bubble, accepted.id);
         onAccepted?.();
@@ -849,16 +897,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             );
           }
           setStatusMessage(checkoutId ? "Checkout status loaded." : "A checkout ID is needed.");
-        } else if (
-          buyerAssistant &&
-          reminder === null &&
-          isBuyerShoppingRequest(
-            message,
-            buyerShoppingSessionIds.current.has(
-              `grogoni:buyer-shopping:${activeSession.account.id}:${assistantScope}`
-            )
-          )
-        ) {
+        } else if (shopping) {
           await submitBuyerShoppingChat({
             accountId: activeSession.account.id,
             scope: assistantScope,
@@ -870,15 +909,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
             setStatusMessage
           });
         } else {
-          await submitChatDaemonTask({
-            accountId: activeSession.account.id,
-            scope: assistantScope,
-            conversationId: activeConversationId,
-            clientMessageId,
-            message: runtimeMessage,
-            history: chatMessages,
-            ...(reminder?.kind === "schedule" ? { reminder } : {})
-          });
+          await (callReply ?? daemonReply.run());
           if (reminder?.kind === "schedule") {
             await reply(
               `Reminder scheduled for ${new Date(reminder.runAt).toLocaleString()}: ${reminder.message}. You can say “Cancel my latest reminder” here.`
@@ -893,6 +924,8 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         );
       } catch (error) {
         if (accepted === null) {
+          // Not saved: a call's reply started alongside must not answer it.
+          daemonReply.abandon();
           setChatMessages((messages) => messages.filter((item) => item.id !== clientMessageId));
           setChatDraft(message);
           setPendingAttachments(attachments);

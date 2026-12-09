@@ -1,3 +1,4 @@
+import type { CallNavigation } from "./messaging/conversation-voice";
 import type { ShopDirectoryFilter } from "./shop-directory";
 import type { ChangeEvent, ReactNode } from "react";
 
@@ -89,6 +90,8 @@ export interface ChatSurfaceProps {
   onCheckout: () => void;
   onRefreshInvoices: () => void;
   onBackToChat: () => void;
+  /** Screens a voice call can open on request ("open my customers"); none when omitted. */
+  voiceNavigation?: CallNavigation;
   onCloseMarketplace: () => void;
   onCloseWorkspace: () => void;
   onDraftChange: (draft: string) => void;

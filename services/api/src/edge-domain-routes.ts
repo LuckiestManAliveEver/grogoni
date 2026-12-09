@@ -1608,12 +1608,12 @@ export async function createEdgeDomainRoutes(
                 task.payload.conversation.id
               )
             : Promise.resolve(null),
-        deliverConversationTask: async (task) => {
+        deliverConversationTask: async (task, options) => {
           if (!task.owner_user_id || task.payload.kind !== "agent" || !task.payload.conversation)
-            return;
+            return "skipped";
           const origin = task.payload.conversation;
           const internal = new Request(`https://grogoni.com/v1/conversations/${origin.id}`);
-          await edgeDatabase.transaction(async (client) => {
+          return edgeDatabase.transaction(async (client) => {
             const scope = await createEdgeSnapshotScope(
               client,
               internal,
@@ -1621,25 +1621,32 @@ export async function createEdgeDomainRoutes(
               undefined,
               { daemonOwnerUserId: task.owner_user_id! }
             );
-            if (!scope.accountId) return; // Deleted account: no further delivery authority.
+            if (!scope.accountId) return "skipped"; // Deleted account: no delivery authority.
             await client.query("select pg_advisory_xact_lock(hashtextextended($1,0))", [
               `edge:account:${scope.accountId}`
             ]);
             const previous = await loadTransactionalCp2Snapshot(client, scope);
             const store = createCp2Store(storeDependencies);
             store.hydrateSnapshot(prepareEdgeHydration(previous));
+            let outcome: "delivered" | "source_pending" | "skipped";
             try {
-              store.deliverDaemonTask(toPublicDaemonTask(task), task.owner_user_id!);
+              outcome = store.deliverDaemonTask(
+                toPublicDaemonTask(task),
+                task.owner_user_id!,
+                options ?? {}
+              );
             } catch (error) {
-              if (error instanceof Cp2Error && error.statusCode === 404) return;
+              if (error instanceof Cp2Error && error.statusCode === 404) return "skipped";
               throw error;
             }
+            if (outcome !== "delivered") return outcome; // Nothing changed: nothing to save.
             await store.deliverPendingMessageNotifications();
             await saveTransactionalCp2Snapshot(
               client,
               prepareEdgePersistence(store.snapshot(), previous),
               previous
             );
+            return outcome;
           });
         },
         runBusinessSkill: (task, businessId, message, signal) =>

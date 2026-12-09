@@ -7,7 +7,12 @@ import type {
   RuntimeModelConversationMessage
 } from "@grogoni/shared-types";
 import { integerFromEnv } from "./config.js";
-import { createDaemonExecutor, readDaemonCapabilities } from "./executor.js";
+import {
+  createDaemonExecutor,
+  daemonReplyStreamAccount,
+  readDaemonCapabilities
+} from "./executor.js";
+import { turnContext, turnStreamHub } from "../inference/turn-stream.js";
 import { buildDaemonGateway } from "./gateway.js";
 import {
   createPostgresDaemonTaskStore,
@@ -175,7 +180,14 @@ export interface EdgeDaemonDependencies {
     request: Request,
     conversationId: string
   ) => Promise<{ modelId: string; agentAdapterId: "grogoni" | "pi" }>;
-  deliverConversationTask?: (task: DaemonTask) => Promise<void>;
+  /**
+   * Writes a conversation task's progress and reply to its conversation. With `awaitSource`, a
+   * finished task whose message is not saved yet is left alone ("source_pending").
+   */
+  deliverConversationTask?: (
+    task: DaemonTask,
+    options?: { awaitSource?: boolean }
+  ) => Promise<void | "delivered" | "source_pending" | "skipped">;
   /** The model and engine a conversation task's conversation is on now; null to keep the
    *  task's own (conversation gone). Read when the task is claimed and before the server runs it. */
   currentConversationRuntime?: (
@@ -230,6 +242,8 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
   const rawStore: DaemonTaskStore = createPostgresDaemonTaskStore(dependencies.queue, {
     userTakeoverMs: config.takeoverMs
   });
+  // Voice-call replies run in this isolate while the client saves their message alongside (runNow).
+  const awaitingSource = new Set<string>();
   const deliver = async (task: DaemonTask | null) => {
     if (
       !task ||
@@ -238,10 +252,23 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
       !task.payload.conversation
     )
       return;
+    const finished = ["completed", "failed", "cancelled"].includes(task.status);
     try {
+      if (finished && awaitingSource.delete(task.id)) {
+        // The reply waits for its message so it is never dated before the question it answers.
+        // The save started with the run, so it has almost always landed by now.
+        for (const waitMs of sourceWaitsMs) {
+          const outcome = await dependencies.deliverConversationTask(task, { awaitSource: true });
+          if (outcome !== "source_pending") {
+            await rawStore.markConversationDelivered(task);
+            return;
+          }
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+        }
+        report({ type: "conversation_source_missing", taskId: task.id });
+      }
       await dependencies.deliverConversationTask(task);
-      if (["completed", "failed", "cancelled"].includes(task.status))
-        await rawStore.markConversationDelivered(task);
+      if (finished) await rawStore.markConversationDelivered(task);
     } catch {
       report({ type: "conversation_delivery_failed", taskId: task.id });
     }
@@ -547,14 +574,21 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
         "task_key_conflict",
         "That key belongs to another conversation."
       );
+    // A live voice-call turn (`runNow`) is answered inside this request: a person is listening,
+    // and the tab's claim-then-execute round trips plus the grace period cost 7-11 s per turn
+    // (82 s worst) in production. The handler runs it after this returns.
+    const runNow = created && body.runNow === true && task.server_immediate === true;
+    if (runNow) awaitingSource.add(task.id);
     if (created) {
       await lowerHintFor(task);
-      await deliver(task);
-      if (task.server_immediate === true && dependencies.waitUntil !== undefined)
+      // A voice-call reply skips the "queued" note: its message is usually still being saved, so
+      // there is nothing to attach it to, and the snapshot write would delay the run by a second.
+      if (!runNow) await deliver(task);
+      if (!runNow && task.server_immediate === true && dependencies.waitUntil !== undefined)
         dependencies.waitUntil(dispatchImmediateReply(task.id).catch(() => undefined));
     }
     report({ type: created ? "user_task_created" : "user_task_replayed", taskId: task.id });
-    return { created, task };
+    return { created, task, runNow };
   }
 
   /**
@@ -562,9 +596,11 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
    * unless a tab (or another lane) claimed it first: the claim is exclusive, so at most one lane
    * runs it. The per-minute wake stays the fallback when this isolate stops early.
    */
-  async function dispatchImmediateReply(id: string): Promise<void> {
-    if (config.chatReplyGraceMs > 0)
-      await new Promise((resolve) => setTimeout(resolve, config.chatReplyGraceMs));
+  async function dispatchImmediateReply(
+    id: string,
+    graceMs = config.chatReplyGraceMs
+  ): Promise<DaemonTask | null> {
+    if (graceMs > 0) await new Promise((resolve) => setTimeout(resolve, graceMs));
     let claimed = false;
     const started = performance.now();
     await runDaemonWorker({
@@ -591,6 +627,7 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
       lane: settled?.lane ?? null,
       durationMs: Math.round(performance.now() - started)
     });
+    return settled;
   }
 
   async function executeOnServer(userId: string, id: string, body: Record<string, unknown>) {
@@ -771,8 +808,20 @@ export function createEdgeDaemon(dependencies: EdgeDaemonDependencies) {
       if (method === "GET")
         return json({ tasks: (await store.listOwned(userId, 50)).map(toPublicDaemonTask) });
       if (method === "POST") {
-        const { created, task } = await createTask(userId, body, request);
-        return json({ task: toPublicDaemonTask(task) }, created ? 201 : 200);
+        const { created, task, runNow } = await createTask(userId, body, request);
+        // No grace: the claim is exclusive, so a tab that got there first simply runs it, and
+        // this returns the task still pending for the client to follow as usual.
+        if (runNow && (request.headers.get("accept") ?? "").includes("text/event-stream")) {
+          // Started now (the hub buffers frames until the stream subscribes) and kept alive past a
+          // dropped connection, so the task always settles.
+          const running = turnContext
+            .run({ turnId: task.id }, () => dispatchImmediateReply(task.id, 0))
+            .catch(() => null);
+          dependencies.waitUntil?.(running);
+          return streamedReply(task, running);
+        }
+        const settled = runNow ? await dispatchImmediateReply(task.id, 0).catch(() => null) : null;
+        return json({ task: toPublicDaemonTask(settled ?? task) }, created ? 201 : 200);
       }
       throw new DaemonHttpError(405, "method_not_allowed", "Method not allowed.");
     }
@@ -1004,6 +1053,79 @@ async function withinBudget<T>(promise: Promise<T>, ms: number): Promise<T | "la
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Pauses between attempts to deliver a voice-call reply whose message is not saved yet (10 s in
+ * all); after the last, it is delivered without it, as any reply whose message is missing.
+ */
+const sourceWaitsMs = Array.from({ length: 20 }, () => 500);
+
+/** A comment sent while the model is quiet, so proxies keep the connection open. */
+const streamHeartbeatMs = 10_000;
+
+/**
+ * Runs a voice call's reply and streams it back on the request that created it (server-sent
+ * events): `text` and `reset` frames as the model writes (turn-stream.ts, published under the
+ * request-local daemon account with the task id as turn id), then one `result` frame holding
+ * `{ task }`, the same body the JSON answer has. The stream is a preview; the task's result is
+ * the reply of record. A run that fails here still ends with `result` (the task as created), so
+ * the client follows it as it would any queued task.
+ */
+function streamedReply(task: DaemonTask, running: Promise<DaemonTask | null>): Response {
+  const encoder = new TextEncoder();
+  let unsubscribe = () => {};
+  let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let closed = false;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const write = (frame: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(frame));
+        } catch {
+          closed = true;
+        }
+      };
+      write(": connected\n\n");
+      // First, so a client can cancel the reply (its message failed to save) before it is done.
+      write(`data: ${JSON.stringify({ type: "accepted", taskId: task.id })}\n\n`);
+      unsubscribe = turnStreamHub.subscribe(daemonReplyStreamAccount, task.id, (event) => {
+        if (event.type === "text" || event.type === "reset")
+          write(`data: ${JSON.stringify(event)}\n\n`);
+      });
+      heartbeat = setInterval(() => write(": heartbeat\n\n"), streamHeartbeatMs);
+      void running
+        .then((settled) => {
+          write(
+            `data: ${JSON.stringify({ type: "result", body: { task: toPublicDaemonTask(settled ?? task) } })}\n\n`
+          );
+        })
+        .finally(() => {
+          clearInterval(heartbeat);
+          unsubscribe();
+          if (!closed) {
+            closed = true;
+            controller.close();
+          }
+        });
+    },
+    cancel() {
+      // The person hung up or the connection dropped: the run continues and settles the task,
+      // which the client (or another device) picks up as usual.
+      closed = true;
+      clearInterval(heartbeat);
+      unsubscribe();
+    }
+  });
+  return new Response(body, {
+    status: 201,
+    headers: {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache, no-store, no-transform",
+      "x-accel-buffering": "no"
+    }
+  });
 }
 
 function json(body: unknown, status = 200): Response {

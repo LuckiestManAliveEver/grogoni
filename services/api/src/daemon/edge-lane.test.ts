@@ -12,6 +12,8 @@ import {
   type EdgeDaemon
 } from "./edge-lane.js";
 import { createPostgresWakeHint } from "./wake-hint.js";
+import { daemonReplyStreamAccount } from "./executor.js";
+import { currentTurnId, turnStreamHub } from "../inference/turn-stream.js";
 import { DaemonTaskError, runDaemonWorker, type DaemonExecutor } from "./worker.js";
 import { daemonQueueMigrations, type DaemonTask, type DaemonTaskStore } from "./task-store.js";
 import type { DaemonClaim, PublicDaemonTask } from "@grogoni/shared-types";
@@ -88,9 +90,16 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
       report: (event) => reports.push(event),
       currentConversationRuntime: () =>
         liveRuntime === "hang" ? new Promise(() => undefined) : Promise.resolve(liveRuntime),
-      deliverConversationTask: async (task) => {
+      deliverConversationTask: async (task, options) => {
         if (deliveryFailure) throw new Error("Messaging database unavailable");
+        // The call's message is still being saved for this many more delivery attempts.
+        if (options?.awaitSource && sourcePendingAttempts > 0) {
+          sourcePendingAttempts -= 1;
+          deliveryWaits.push(task.id);
+          return "source_pending";
+        }
         delivered.push(`${task.id}:${task.status}`);
+        return "delivered";
       },
       environment: env,
       execute
@@ -100,6 +109,8 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
     agentAdapterId: "pi"
   };
   let deliveryFailure = false;
+  let sourcePendingAttempts = 0;
+  const deliveryWaits: string[] = [];
   const delivered: string[] = [];
   let daemon: EdgeDaemon;
   const call = async (
@@ -761,6 +772,148 @@ describe.skipIf(!url)("daemon lanes inside the Edge API", () => {
     } finally {
       withWaitUntil = false;
     }
+  });
+
+  it("answers a voice-call reply (runNow) inside the request, with no grace and no tab claim", async () => {
+    // Production 2026-12-02/03: claim, then /execute, cost 6.8-10.9 s per spoken turn (82.6 s worst).
+    withWaitUntil = true;
+    try {
+      // A grace this long would fail the time bound below if runNow waited for it.
+      daemon = build({ ...environment, DAEMON_CHAT_REPLY_GRACE_MS: "30000" });
+      backgroundWork.length = 0;
+      // The call saves its message alongside: not there for the first two delivery attempts.
+      sourcePendingAttempts = 2;
+      deliveryWaits.length = 0;
+      const started = Date.now();
+      const response = await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:voice-now",
+        message: "Ndio",
+        runNow: true,
+        conversation: {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientMessageId: "voice-now",
+          scope: "test",
+          kind: "reply"
+        }
+      });
+      expect(response.status).toBe(201);
+      expect(response.json.task).toMatchObject({ status: "completed" });
+      expect(Date.now() - started).toBeLessThan(5_000);
+      expect(backgroundWork).toHaveLength(0);
+      expect(delivered).toContain(`${response.json.task.id}:completed`);
+      // Delivered once the message was there, never before it; no "queued" note ahead of the run.
+      expect(deliveryWaits).toEqual([response.json.task.id, response.json.task.id]);
+      expect(delivered).not.toContain(`${response.json.task.id}:queued`);
+      expect(
+        (
+          await pool.query(
+            "select conversation_delivered_at from grogoni_daemon_tasks where id=$1",
+            [response.json.task.id]
+          )
+        ).rows[0]?.conversation_delivered_at ?? "missing column"
+      ).not.toBeNull();
+      // Nothing left for a tab to claim.
+      expect((await call("session-a", "POST", "/v1/daemon/claims")).json.claim).toBeNull();
+      // runNow never applies to a reminder: it stays queued for its time.
+      const reminder = await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:voice-reminder",
+        message: "Remind me",
+        runNow: true,
+        conversation: {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientMessageId: "voice-reminder",
+          scope: "test",
+          kind: "reminder"
+        }
+      });
+      expect(reminder.json.task.status).toBe("queued");
+      // A replay of the same key returns the finished task without running it again.
+      const before = calls.length;
+      const replay = await call("session-a", "POST", "/v1/daemon/tasks", {
+        key: "chat:voice-now",
+        message: "Ndio",
+        runNow: true,
+        conversation: {
+          id: "11111111-1111-4111-8111-111111111111",
+          clientMessageId: "voice-now",
+          scope: "test",
+          kind: "reply"
+        }
+      });
+      expect(replay.status).toBe(200);
+      expect(replay.json.task.status).toBe("completed");
+      expect(calls.length).toBe(before);
+    } finally {
+      withWaitUntil = false;
+    }
+  });
+
+  it("streams a voice-call reply as the model writes it, then the finished task, on the same request", async () => {
+    const written: string[] = [];
+    behavior = async (message) => {
+      // What the OpenRouter runtime does when a turn is being watched (openrouter-model-runtime.ts).
+      const publisher = turnStreamHub.replyPublisher(daemonReplyStreamAccount, currentTurnId());
+      written.push(publisher === null ? "no stream" : "streamed");
+      publisher?.raw('{"message":"Sawa. ');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      publisher?.raw('Nimeongeza sukari."}');
+      return agentResult(`Sawa. Nimeongeza sukari. (${message})`);
+    };
+    const response = await daemon.routes(
+      new Request("https://edge.test/v1/daemon/tasks", {
+        method: "POST",
+        headers: {
+          cookie: "session-a",
+          "content-type": "application/json",
+          accept: "text/event-stream"
+        },
+        body: JSON.stringify({
+          key: "chat:voice-stream",
+          message: "Ongeza sukari",
+          runNow: true,
+          conversation: {
+            id: "11111111-1111-4111-8111-111111111111",
+            clientMessageId: "voice-stream",
+            scope: "test",
+            kind: "reply"
+          }
+        })
+      }),
+      "/v1/daemon/tasks"
+    );
+    expect(response!.status).toBe(201);
+    expect(response!.headers.get("content-type")).toBe("text/event-stream");
+    const frames = (await response!.text())
+      .split("\n\n")
+      .filter((frame) => frame.startsWith("data: "))
+      .map((frame) => JSON.parse(frame.slice(6)) as { type: string; text?: string; body?: Body });
+    expect(written).toEqual(["streamed"]);
+    // The task id comes first, so a call whose message failed to save can cancel the reply.
+    expect(frames[0]).toEqual({ type: "accepted", taskId: frames.at(-1)!.body!.task.id });
+    expect(
+      frames
+        .filter((frame) => frame.type === "text")
+        .map((frame) => frame.text)
+        .join("")
+    ).toBe("Sawa. Nimeongeza sukari.");
+    const result = frames.at(-1)!;
+    expect(result.type).toBe("result");
+    expect(result.body!.task).toMatchObject({ status: "completed" });
+    expect(delivered).toContain(`${result.body!.task.id}:completed`);
+    // A run outside a voice call's request makes one plain model call: nobody is watching.
+    written.length = 0;
+    await call("session-a", "POST", "/v1/daemon/tasks", {
+      key: "chat:typed",
+      message: "Ongeza sukari",
+      conversation: {
+        id: "11111111-1111-4111-8111-111111111111",
+        clientMessageId: "typed",
+        scope: "test",
+        kind: "reply"
+      }
+    });
+    await daemon.runWorker();
+    expect(written).toEqual(["no stream"]);
   });
 
   it("a tab that claims the reply within the grace runs it alone; the dispatch takes nothing", async () => {

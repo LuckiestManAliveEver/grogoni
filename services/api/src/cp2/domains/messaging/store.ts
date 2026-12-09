@@ -4401,6 +4401,8 @@ export class MessagingDomain {
       selectedChannel?: MessageChannel;
       agentTurnEffect?: AgentTurnEffect;
       now?: Date;
+      /** When its notifications fall due, if not `now`: a message dated ahead must not wait. */
+      notifyAt?: Date;
     },
     session: Pick<AuthSessionView, "account" | "user">
   ): ConversationMessageSummary {
@@ -4604,7 +4606,7 @@ export class MessagingDomain {
       conversation,
       message,
       message.author === "agent" ? "agent" : session.account.id,
-      now
+      input.notifyAt ?? now
     );
     return message;
   }
@@ -4613,9 +4615,20 @@ export class MessagingDomain {
    * Trusted daemon bridge. Never accepts caller-supplied author identities or delivery content: the
    * only account it will write for is the one that owns the task, found through `ownerUserId`.
    */
-  deliverDaemonTask(task: PublicDaemonTask, ownerUserId: string): void {
+  /**
+   * Records a daemon task's progress on its conversation and, once it is finished, its reply.
+   * With `awaitSource` (a voice call's reply, which runs while its message is still being saved)
+   * a finished task whose message is not saved yet answers "source_pending" and changes nothing,
+   * so the reply is never stamped before the question it answers. A cancelled task whose message
+   * was never saved leaves no note ("skipped").
+   */
+  deliverDaemonTask(
+    task: PublicDaemonTask,
+    ownerUserId: string,
+    options: { awaitSource?: boolean } = {}
+  ): "delivered" | "source_pending" | "skipped" {
     const origin = task.payload.kind === "agent" ? task.payload.conversation : undefined;
-    if (!origin || task.payload.kind !== "agent") return;
+    if (!origin || task.payload.kind !== "agent") return "skipped";
     const user = this.deps.users.get(ownerUserId);
     const account = user && this.deps.accounts.get(user.accountId);
     if (!user || !account)
@@ -4635,6 +4648,12 @@ export class MessagingDomain {
     const source = this.messagesForConversation(origin.id).find(
       (message) => message.clientMessageId === origin.clientMessageId && message.author === "user"
     );
+    const finished =
+      task.status === "completed" || task.status === "failed" || task.status === "cancelled";
+    // A cancelled task whose message was never saved answered nothing: no note (a voice call
+    // cancels the reply it started alongside a save that failed).
+    if (!source && task.status === "cancelled") return "skipped";
+    if (options.awaitSource && !source && finished) return "source_pending";
     const attach = (message: ConversationMessageSummary) => {
       // A newer execution already on the message wins, so an out-of-order update cannot regress it.
       if (message.execution && Date.parse(message.execution.updatedAt) > Date.parse(task.updatedAt))
@@ -4667,11 +4686,10 @@ export class MessagingDomain {
         );
       if (existingReply) {
         attach(existingReply);
-        return;
+        return "delivered";
       }
     }
-    if (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled")
-      return;
+    if (!finished) return "delivered";
     const result = task.result as { text?: unknown } | null;
     const text =
       task.status === "completed" && typeof result?.text === "string"
@@ -4683,6 +4701,11 @@ export class MessagingDomain {
           : this.conversations.get(origin.id)?.isPermanentDaemon
             ? `${permanentDaemonDisplayName} could not finish this task. You can retry it here.`
             : "This background task could not finish. You can retry it here.";
+    // Never dated before the message it answers: a voice call's reply can finish while that
+    // message is still being saved (it runs alongside the save), so the message may be newer.
+    const replyAt = new Date(
+      Math.max(Date.parse(task.updatedAt), source ? Date.parse(source.createdAt) + 1 : 0)
+    );
     // Failed attempts and a later successful retry must not share the same response key.
     const message = this.createMessageForActor(
       {
@@ -4692,12 +4715,15 @@ export class MessagingDomain {
         author: "agent",
         content: { type: "text", text },
         replyToMessageId: source?.id ?? null,
-        clientTimestamp: task.updatedAt,
-        now: new Date(task.updatedAt)
+        clientTimestamp: replyAt.toISOString(),
+        now: replyAt,
+        // Dated after its question, which can be this very millisecond: notify now regardless.
+        notifyAt: new Date(Math.min(replyAt.getTime(), Date.now()))
       },
       { account, user }
     );
     attach(message);
+    return "delivered";
   }
 
   async createAgentConversationMessage(input: {

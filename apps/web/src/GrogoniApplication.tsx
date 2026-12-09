@@ -152,6 +152,7 @@ import ShellNotices from "./ShellNotices";
 import { permissionsForOpenShop } from "./active-shop-permissions";
 import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen-wake-lock";
 import { MerchantTabBar, type MerchantTab } from "./MerchantTabBar";
+import { shellVoiceNavigation } from "./messaging/voice-destinations";
 import { useWaitingJobs } from "./hooks/useWaitingJobs";
 
 const AgentProfileSurface = lazy(() =>
@@ -1634,6 +1635,21 @@ export function OwnerApp() {
     setAgentJobsRevision((revision) => revision + 1);
   }
 
+  // What a voice call may open on request ("open my customers", "fungua bidhaa", "close this").
+  const voiceNavigation = shellVoiceNavigation({
+    seller: mode === "seller",
+    hasShop: business !== null,
+    merchantTabs: merchantTabsVisible,
+    screenShown: view !== "chat" && view !== "home",
+    jobsOpen: agentJobsView !== null,
+    shopHubOpen: isWorkspacePanelOpen,
+    selectMerchantTab,
+    closeJobs: closeAgentJobs,
+    closeShopHub,
+    returnToChat,
+    openScreen: navigateToView
+  });
+
   function selectMerchantTab(tab: MerchantTab) {
     setIsMenuDrawerOpen(false);
     if (tab !== "kazi" && agentJobsView !== null) closeAgentJobs();
@@ -1989,6 +2005,7 @@ export function OwnerApp() {
                   if (business !== null) void loadInvoices(business.id);
                 }}
                 onBackToChat={returnToChat}
+                voiceNavigation={voiceNavigation}
                 onConfirm={(token) =>
                   void runAction("runtime-confirm", () => confirmRuntimeAction(token))
                 }

@@ -4,7 +4,7 @@ import type { AgentTurnStreamEvent } from "@grogoni/shared-types";
 
 import type { AgentTurnPreview } from "../services/api/src/edge-agent-turns";
 import { edgeTurnStreamResponse, turnStreamHeaders } from "../services/api/src/edge-turn-stream";
-import { TurnStreamHub } from "../services/api/src/inference/turn-stream";
+import { requestLocalStreamPrefix, TurnStreamHub } from "../services/api/src/inference/turn-stream";
 
 /**
  * Phase 2 of docs/performance/implementation-checklist.md. On the Edge API an agent turn runs in
@@ -360,6 +360,21 @@ describe("turn stream hub checkpoints", () => {
     hub.publish(account, turn, { type: "text", text: "a" });
     await tick(1_000);
     expect(sink).not.toHaveBeenCalled();
+  });
+
+  it("never checkpoints a request-local stream (a voice call's daemon reply)", async () => {
+    vi.useFakeTimers();
+    const hub = new TurnStreamHub();
+    const sink = vi.fn(async () => {});
+    hub.setCheckpointSink(sink);
+    const local = `${requestLocalStreamPrefix}daemon`;
+    const received: AgentTurnStreamEvent[] = [];
+    hub.subscribe(local, turn, (event) => received.push(event));
+    hub.publish(local, turn, { type: "text", text: "Sawa." });
+    hub.finish(local, turn);
+    await tick(1_000);
+    expect(sink).not.toHaveBeenCalled();
+    expect(received).toEqual([{ type: "text", text: "Sawa." }, { type: "done" }]);
   });
 });
 

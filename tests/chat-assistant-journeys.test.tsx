@@ -87,6 +87,23 @@ describe("buyer and seller assistant journeys", () => {
             headers: { "content-type": "application/json" }
           });
         }
+        // A call's reply streams: the task id, the reply text, then the finished task.
+        if (
+          path === "/v1/daemon/tasks" &&
+          method === "POST" &&
+          body.runNow === true &&
+          (new Headers(init?.headers).get("accept") ?? "").includes("text/event-stream")
+        )
+          return new Response(
+            [
+              { type: "accepted", taskId: "task-1" },
+              { type: "text", text: "Sawa." },
+              { type: "result", body: { task: task() } }
+            ]
+              .map((event) => `data: ${JSON.stringify(event)}\n\n`)
+              .join(""),
+            { status: 201, headers: { "content-type": "text/event-stream" } }
+          );
         if (path === "/v1/daemon/tasks" && method === "POST")
           response = { task: { ...task(), runAt: body.runAt ?? task().runAt } };
         else if (path === "/v1/daemon/tasks" && method === "GET") response = { tasks: [] };
@@ -509,6 +526,53 @@ describe("buyer and seller assistant journeys", () => {
       await settle();
       expect(posted()).toContain("Find me 50kg maize nearby");
       expect(messages.some((message) => message.deviceOnlyIn !== undefined)).toBe(false);
+    });
+
+    it("a call's reply starts while its message is still being saved", async () => {
+      await mount("marketplace", null, chat);
+      let release!: () => void;
+      holdMessages = new Promise((resolve) => (release = resolve));
+      let sent!: Promise<void>;
+      await act(async () => {
+        sent = sendInCall("Ongeza sukari");
+      });
+      await settle();
+      const reply = requests.find(
+        (request) => request.path === "/v1/daemon/tasks" && request.method === "POST"
+      );
+      expect(reply?.body).toMatchObject({ runNow: true, message: "Ongeza sukari" });
+      // The message is still being saved: the reply did not wait for it.
+      expect(posted()).toContain("Ongeza sukari");
+      expect(messages.find((message) => message.id === "persisted")).toBeUndefined();
+      release();
+      await act(async () => sent);
+      await settle();
+      // The reply streamed into a live bubble the call speaks.
+      expect(messages.some((message) => message.body.startsWith("Sawa."))).toBe(true);
+      expect(
+        requests.some(
+          (request) => request.method === "DELETE" && request.path.startsWith("/v1/daemon/tasks/")
+        )
+      ).toBe(false);
+    });
+
+    it("cancels a call's reply when its message could not be saved, and shows none of it", async () => {
+      await mount("marketplace", null, chat);
+      holdMessages = Promise.reject(new Error("offline"));
+      holdMessages.catch(() => {});
+      await act(async () => sendInCall("Ongeza sukari"));
+      await settle();
+      expect(
+        requests.some(
+          (request) => request.method === "DELETE" && request.path === "/v1/daemon/tasks/task-1"
+        )
+      ).toBe(true);
+      expect(
+        messages.some(
+          (message) => message.author === "grogoniclaw" && message.body.startsWith("Sawa.")
+        )
+      ).toBe(false);
+      expect(draft).toBe("Ongeza sukari");
     });
 
     it("typed, a buyer's first question is still answered on the device (unchanged)", async () => {
