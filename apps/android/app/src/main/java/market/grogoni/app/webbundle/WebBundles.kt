@@ -30,6 +30,7 @@ class AssetPackagedWeb(private val context: Context) : PackagedWeb {
 object WebBundles {
     private var users = 0
     private var active: WebBundle? = null
+    private var restarting = false
 
     /** Off without a key or URL, as in debug builds: tests run the code packaged with them. */
     val enabled: Boolean get() = BuildConfig.WEB_UPDATE_URL.isNotEmpty() && BuildConfig.WEB_UPDATE_PUBLIC_KEY.isNotEmpty()
@@ -45,12 +46,15 @@ object WebBundles {
     @Synchronized
     fun acquire(context: Context, open: (Context) -> WebBundle? = { if (enabled) store(it).select() else null }): WebBundle? {
         // Whatever is wrong with a downloaded build, the packaged one opens.
-        if (users++ == 0) active = runCatching { open(context) }.getOrNull()
+        if (users++ == 0 && !restarting) active = runCatching { open(context) }.getOrNull()
+        restarting = false
         return active
     }
 
+    /** [restart]: the screen is coming straight back, as on rotation, which is not a new opening. */
     @Synchronized
-    fun release() {
+    fun release(restart: Boolean = false) {
         users--
+        restarting = restart && users == 0
     }
 }

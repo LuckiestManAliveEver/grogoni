@@ -12,7 +12,8 @@ Needs app version code 6 or later. iPhones and computers use the website, which 
    uploads it to the `android-web` GitHub Release.
 2. The app checks `https://grogoni.com/android/web-update` (a redirect to that release) when it
    opens and about every 12 hours, only while online. On metered connections it downloads at most
-   one build a day. Files the phone already has are not downloaded again: usually a few MB.
+   one build a day. The build comes as two zips, and one whose files the phone already has is
+   skipped: usually only the 3 MB application zip is fetched.
 3. The new build is used the next time the app is opened after being fully closed.
 
 ## What the app refuses
@@ -21,10 +22,10 @@ The web code can reach SMS and contacts through the native bridge, so the app ru
 
 - its list of files is signed by the key in `config/android-web-update.json` (ECDSA P-256);
 - every file matches that list;
-- it is newer than the packaged build and any build already seen;
+- it was signed after the packaged build was made, and is not older than any build installed before;
 - this app version can run it (`minHostVersionCode`).
 
-Otherwise it keeps what it has. A new build is on trial until its page stays up for three seconds.
+Otherwise it keeps what it has. A new build is on trial until its page stays up for two seconds.
 After five openings without that, the app returns to the last build that worked, or the packaged
 one, and does not try that build again. Debug builds never update: they run the code packaged in
 them.
@@ -47,7 +48,8 @@ by Git, mode 0600). **Back it up.** Whoever holds it controls code that runs in 
 ## Roll back, pause, replace the key
 
 - **Roll back:** Actions > Android web update > Run workflow, with the full SHA of the good commit.
-  It is signed as the newest build. Revert the bad commit too, or the next merge publishes it again.
+  CI must have passed for it on main. It is signed as the newest build. Revert the bad commit too, or the next merge publishes it again.
+  Commits from before live updates cannot be published: revert on main instead.
 - **Pause:** `gh variable set ANDROID_WEB_UPDATES_ENABLED --body false`.
 - **Replace the key** (lost or exposed): remove the secret, generate a new key, commit its public
   half, and release a new APK. Apps with the old key trust only the old one until they are updated.

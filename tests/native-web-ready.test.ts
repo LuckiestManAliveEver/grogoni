@@ -30,6 +30,22 @@ it("tells the Android app that the page started, even one that does not know the
   expect(await calls(meta, "<main></main>")).toEqual([["webReady"]]);
 });
 
+it("keeps trying while the connection to the app is slow", async () => {
+  await calls(meta, "");
+  expect(deviceMessagingAdapter.call).not.toHaveBeenCalled();
+  document.getElementById("root")!.innerHTML = "<main></main>";
+  await vi.advanceTimersByTimeAsync(nativeWebReadyDelayMs);
+  vi.mocked(deviceMessagingAdapter.call).mockResolvedValue({});
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(deviceMessagingAdapter.call).toHaveBeenCalledTimes(2);
+});
+
+it("gives up on an app that does not know the call", async () => {
+  await calls(meta, "<main></main>");
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(vi.mocked(deviceMessagingAdapter.call).mock.calls.length).toBe(10);
+});
+
 it("says nothing in a browser", async () => {
   expect(await calls("", "<main></main>")).toEqual([]);
 });

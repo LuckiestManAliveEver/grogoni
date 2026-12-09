@@ -125,7 +125,10 @@ class WebBundleStoreTest {
         install(build(200))
         val files = mapOf("index.html" to "new", "a.js" to "code")
         refused { install(build(201, files, files + ("a.js" to "evil"))) }
-        refused { install(build(201, files, files + ("a.js" to "longer than signed"))) }
+        val oversized = assertThrows(WebUpdateException::class.java) {
+            install(build(201, files, files + ("a.js" to "longer than signed")))
+        }
+        assertTrue(oversized.message!!.contains("oversized"))
         refused { install(build(201, files, files - "a.js")) }
         val good = build(201, files)
         refused { store.install(WebUpdateManifest.verify(good.envelope, keys.public)) { _, file -> file.writeBytes(good.zip.copyOf(20)) } }
@@ -133,7 +136,7 @@ class WebBundleStoreTest {
             store.install(WebUpdateManifest.verify(good.envelope, keys.public)) { _, _ -> throw java.io.IOException("offline") }
         }
         assertEquals("web 200", store.select().page())
-        assertEquals(listOf("200"), root.list()!!.toList())
+        assertEquals(setOf("200", "highest"), root.list()!!.toSet())
         install(good)
         assertEquals("new", store.select().page())
     }
@@ -166,14 +169,14 @@ class WebBundleStoreTest {
     @Test fun `a confirmed build is kept and older ones are removed`() {
         for (sequence in 200L..204L) { install(build(sequence)); store.select()!!.confirm() }
         repeat(20) { assertEquals(204L, store.select()!!.sequence) }
-        assertEquals(setOf("203", "204"), root.list()!!.toSet())
+        assertEquals(setOf("203", "204", "highest"), root.list()!!.toSet())
     }
 
     @Test fun `updating the app past a build removes it`() {
         install(build(200))
         packagedSequence = 300
         assertNull(store.select())
-        assertTrue(root.list()!!.isEmpty())
+        assertEquals(listOf("highest"), root.list()!!.toList())
     }
 
     @Test fun `a build that shared files with a replaced app is downloaded again`() {
@@ -182,6 +185,54 @@ class WebBundleStoreTest {
         assertNull(store.select())
         install(build(200))
         assertEquals("heavy", String(store.select()!!.read("heavy.wasm")!!))
+    }
+
+    @Test fun `deleting the newest build does not let an older one back in`() {
+        install(build(200))
+        packagedFiles = packagedFiles + ("heavy.wasm" to "changed")
+        assertNull(store.select())
+        install(build(150))
+        assertNull(store.select())
+        install(build(200))
+        assertEquals(200L, store.select()!!.sequence)
+    }
+
+    @Test fun `only files the app lacks need storage`() {
+        val build = build(200)
+        val manifest = WebUpdateManifest.verify(build.envelope, keys.public)
+        assertEquals(build.zip.size + "web 200".length.toLong(), store.bytesNeeded(manifest))
+        assertEquals(0L, store.bytesNeeded(WebUpdateManifest.verify(build(201, packagedFiles).envelope, keys.public)))
+    }
+
+    @Test fun `screens share one build until all close, and rotation is not a new opening`() {
+        install(build(200))
+        val context = android.content.ContextWrapper(null)
+        val open = { _: android.content.Context -> store.select() }
+        val first = WebBundles.acquire(context, open)
+        install(build(201))
+        assertSame(first, WebBundles.acquire(context, open))
+        WebBundles.release()
+        WebBundles.release(restart = true)
+        assertSame(first, WebBundles.acquire(context, open))
+        WebBundles.release()
+        assertEquals(201L, WebBundles.acquire(context, open)!!.sequence)
+        WebBundles.release()
+        // A failure to open falls back to the packaged copy.
+        assertNull(WebBundles.acquire(context) { throw IllegalStateException() })
+        WebBundles.release()
+    }
+
+    @Test fun `downloads are bounded, and daily on mobile data`() {
+        fun copy(limit: Long) = ByteArrayOutputStream().also { copyAtMost(ByteArray(100).inputStream(), it, limit) }.size()
+        assertEquals(100, copy(100))
+        refused { copy(99) }
+        refused { copyAtMost(ByteArray(1).inputStream(), ByteArrayOutputStream(), 9) { true } }
+        val hour = 3_600_000L
+        assertTrue(mayDownload(false, hour))
+        assertFalse(mayDownload(true, hour))
+        assertTrue(mayDownload(true, 25 * hour))
+        // The clock went back.
+        assertTrue(mayDownload(true, -hour))
     }
 
     @Test fun `a build altered on the phone is not opened`() {

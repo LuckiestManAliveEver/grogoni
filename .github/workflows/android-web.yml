@@ -15,10 +15,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: android-web-update
-  cancel-in-progress: false
-
 jobs:
   build:
     # Runs the project's dependencies, so it never sees the signing key.
@@ -27,6 +23,9 @@ jobs:
       (github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       current: ${{ steps.commit.outputs.current }}
     steps:
@@ -38,6 +37,8 @@ jobs:
       - name: Choose the commit
         id: commit
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           DISPATCHED: ${{ inputs.commit }}
           TESTED: ${{ github.event.workflow_run.head_sha }}
         run: |
@@ -53,7 +54,12 @@ jobs:
           fi
           echo "current=true" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          # A commit from before live updates still publishes with today's script.
+          tested="$(gh run list --workflow ci.yml --branch main --event push --commit "$sha" \
+            --status success --json databaseId --jq length)"
+          [[ "$tested" -gt 0 ]] || { echo "CI did not pass on main for $sha" >&2; exit 1; }
+          # Older code never reports that it started, so every phone would drop it.
+          git grep -q '"webReady"' "$sha" -- apps/web/src/device-messaging.ts ||
+            { echo "$sha is from before live updates; revert on main instead." >&2; exit 1; }
           cp scripts/android-web-update.mjs "$RUNNER_TEMP/android-web-update.mjs"
           git checkout --detach "$sha"
 
@@ -87,6 +93,10 @@ jobs:
 
   publish:
     needs: build
+    # On this job, not the workflow: runs with nothing to publish must not cancel one waiting here.
+    concurrency:
+      group: android-web-update
+      cancel-in-progress: false
     if: needs.build.outputs.current == 'true'
     runs-on: ubuntu-latest
     # Holds ANDROID_WEB_SIGNING_KEY and deploys from main only.
@@ -118,10 +128,11 @@ jobs:
           gh release view android-web >/dev/null 2>&1 || gh release create android-web --prerelease \
             --title "Android web updates" \
             --notes "Signed builds of the web application for installed Android apps. Not for download."
-          published="$(gh release view android-web --json assets --jq '.assets[].name')"
+          published="$(gh release view android-web --json assets \
+            --jq '.assets[] | select(.state == "uploaded") | .name')"
           # The files first, then the signed list that points phones at them.
           for zip in web/*.zip; do
-            grep -qxF "$(basename "$zip")" <<< "$published" || gh release upload android-web "$zip"
+            grep -qxF "$(basename "$zip")" <<< "$published" || gh release upload android-web "$zip" --clobber
           done
           gh release upload android-web web/web-update --clobber
           # A phone may still be fetching the last few builds; older ones are not needed.

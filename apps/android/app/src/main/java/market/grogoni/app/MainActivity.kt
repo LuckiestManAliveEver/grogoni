@@ -275,7 +275,7 @@ open class MainActivity : ComponentActivity() {
     // Background (home, app switch, power button, another activity on top): the flag goes at once,
     // so the phone's own screen timeout and lock apply. Restored in onResume if the page still asks.
     override fun onPause() { applyKeepScreenOn(screenWake.onPause()); webView.onPause(); super.onPause() }
-    override fun onDestroy() { applyKeepScreenOn(false); deviceUnlock.close(); port?.close(); webView.destroy(); executor.shutdown(); if (holdsWebBundle) WebBundles.release(); super.onDestroy() }
+    override fun onDestroy() { applyKeepScreenOn(false); deviceUnlock.close(); port?.close(); webView.destroy(); executor.shutdown(); if (holdsWebBundle) WebBundles.release(isChangingConfigurations); super.onDestroy() }
     private val packagedWeb by lazy { AssetPackagedWeb(this) }
     private fun webFile(path: String): ByteArray? = webBundle.let { if (it != null) it.read(path) else packagedWeb.read(path) }
     /** Only the window flag: no PowerManager wake lock and no change to the system screen timeout. */

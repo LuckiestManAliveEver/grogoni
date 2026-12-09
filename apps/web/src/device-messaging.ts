@@ -179,17 +179,19 @@ export function newDeviceCommandId(): string {
 }
 
 /** How long the page must have stood before the Android app trusts a newly downloaded build. */
-export const nativeWebReadyDelayMs = 3_000;
+export const nativeWebReadyDelayMs = 2_000;
+const nativeWebReadyAttempts = 10;
 
 /**
  * Tells the Android app that this build starts. One that never does is dropped for the last that
  * did (docs/android/live-web-updates.md). Apps without live updates refuse the call, harmlessly.
  */
-export function reportNativeWebReady(): void {
-  if (!isNativeDeviceHost()) return;
+export function reportNativeWebReady(attempts = nativeWebReadyAttempts): void {
+  if (!isNativeDeviceHost() || attempts === 0) return;
+  const again = () => reportNativeWebReady(attempts - 1);
   setTimeout(() => {
     const root = document.getElementById("root");
-    if (!root?.hasChildNodes() || root.querySelector(".lazy-module-error") !== null) return;
-    void deviceMessagingAdapter.call("webReady").catch(() => undefined);
+    if (!root?.hasChildNodes() || root.querySelector(".lazy-module-error") !== null) return again();
+    void deviceMessagingAdapter.call("webReady").catch(again);
   }, nativeWebReadyDelayMs);
 }

@@ -19,6 +19,23 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 import market.grogoni.app.webbundle.WebUpdateManifest.Companion.MAX_MANIFEST_BYTES
 
+internal fun mayDownload(metered: Boolean, sinceLastMillis: Long): Boolean =
+    !metered || sinceLastMillis !in 0 until TimeUnit.DAYS.toMillis(1)
+
+/** A server that sends more than was announced cannot fill the phone. */
+internal fun copyAtMost(input: InputStream, output: java.io.OutputStream, limit: Long, stopped: () -> Boolean = { false }) {
+    val buffer = ByteArray(64 * 1024)
+    var total = 0L
+    while (true) {
+        if (stopped()) throw WebUpdateException("The update was stopped.")
+        val read = input.read(buffer)
+        if (read < 0) return
+        total += read
+        if (total > limit) throw WebUpdateException("The download is larger than announced.")
+        output.write(buffer, 0, read)
+    }
+}
+
 /** Fetches the newest signed web build in the background. It is used the next time the app opens. */
 class WebUpdateWorker(context: Context, parameters: WorkerParameters) : Worker(context, parameters) {
     override fun doWork(): Result {
@@ -44,9 +61,8 @@ class WebUpdateWorker(context: Context, parameters: WorkerParameters) : Worker(c
         val now = System.currentTimeMillis()
         // On mobile data, at most one build a day: several can be published in one.
         val sinceLast = now - preferences.getLong("downloadedAt", 0)
-        if (metered() && sinceLast in 0 until TimeUnit.DAYS.toMillis(1)) return
-        val needed = manifest.parts.sumOf { it.bytes } + manifest.files.values.sumOf { it.bytes }
-        if (WebBundles.root(applicationContext).usableSpace < needed + SPARE_BYTES) throw WebUpdateException("Not enough storage.")
+        if (!mayDownload(metered(), sinceLast)) return
+        if (WebBundles.root(applicationContext).usableSpace < store.bytesNeeded(manifest) + SPARE_BYTES) throw WebUpdateException("Not enough storage.")
         store.install(manifest) { part, target ->
             preferences.edit().putLong("downloadedAt", now).apply()
             fetch(part.url) { input -> save(input, target, part.bytes) }
@@ -71,29 +87,16 @@ class WebUpdateWorker(context: Context, parameters: WorkerParameters) : Worker(c
 
     private fun readAtMost(input: InputStream, limit: Int): ByteArray {
         val output = java.io.ByteArrayOutputStream()
-        copy(input, output, limit.toLong())
+        copyAtMost(input, output, limit.toLong()) { isStopped }
         return output.toByteArray()
     }
 
     private fun save(input: InputStream, target: File, limit: Long) {
-        target.outputStream().use { copy(input, it, limit) }
-    }
-
-    private fun copy(input: InputStream, output: java.io.OutputStream, limit: Long) {
-        val buffer = ByteArray(64 * 1024)
-        var total = 0L
-        while (true) {
-            if (isStopped) throw WebUpdateException("The update was stopped.")
-            val read = input.read(buffer)
-            if (read < 0) return
-            total += read
-            if (total > limit) throw WebUpdateException("The download is larger than announced.")
-            output.write(buffer, 0, read)
-        }
+        target.outputStream().use { copyAtMost(input, it, limit) { isStopped } }
     }
 
     companion object {
-        private const val SPARE_BYTES = 50L * 1024 * 1024
+        private const val SPARE_BYTES = 20L * 1024 * 1024
 
         fun schedule(context: Context) {
             if (!WebBundles.enabled) return

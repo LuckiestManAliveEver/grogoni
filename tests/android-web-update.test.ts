@@ -147,6 +147,14 @@ describe("android web update wiring", () => {
     expect(build).toContain("github.event.workflow_run.conclusion == 'success'");
     expect(build).toContain("github.event.workflow_run.event == 'push'");
     expect(build).toContain("merge-base --is-ancestor");
+    expect(build).toContain("--workflow ci.yml --branch main --event push");
+    expect(build).toContain("git rev-parse origin/main");
+    expect(publishJob).toContain("needs.build.outputs.current == 'true'");
+    // Runs with nothing to publish must not cancel a waiting one.
+    expect(build).not.toContain("concurrency:");
+    expect(publishJob).toContain("group: android-web-update");
+    // The dispatch check depends on this call.
+    expect(read("apps/web/src/device-messaging.ts")).toContain('"webReady"');
     expect(publishJob.indexOf('upload android-web "$zip"')).toBeGreaterThan(0);
     expect(publishJob.indexOf('upload android-web "$zip"')).toBeLessThan(
       publishJob.indexOf("web/web-update --clobber")

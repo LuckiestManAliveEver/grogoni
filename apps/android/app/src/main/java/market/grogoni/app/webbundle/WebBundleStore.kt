@@ -25,12 +25,13 @@ class WebBundle internal constructor(
         if (path !in files) return null
         val file = File(directory, "files/$path")
         // Files identical to the packaged ones are not stored twice (WebBundleStore.usable).
-        return if (file.isFile) file.readBytes() else packaged.read(path)
+        return runCatching { if (file.isFile) file.readBytes() else packaged.read(path) }.getOrNull()
     }
 
     /** The page started. Until this is called, the build is on trial. */
     fun confirm() {
-        File(directory, CONFIRMED).createNewFile()
+        // On a full disk the build stays on trial; the page asks again at the next opening.
+        runCatching { File(directory, CONFIRMED).createNewFile() }
     }
 
     internal companion object { const val CONFIRMED = "confirmed" }
@@ -103,10 +104,31 @@ class WebBundleStore(
         File(directory, REJECTED).createNewFile()
     }
 
-    /** Whether this build should be downloaded: newer than anything seen, and this app can run it. */
+    /**
+     * Whether this build should be downloaded: newer than anything installed before, and this app
+     * can run it. The newest one itself may be downloaded again if its files are gone.
+     */
     fun wants(manifest: WebUpdateManifest): Boolean =
-        manifest.minHostVersionCode <= hostVersionCode &&
-            manifest.sequence > maxOf(packaged.sequence, directories().maxOfOrNull(::sequenceOf) ?: 0)
+        manifest.minHostVersionCode <= hostVersionCode && manifest.sequence > packaged.sequence &&
+            manifest.sequence >= highest() && !File(root, manifest.sequence.toString()).exists()
+
+    /** Kept apart from the builds, so deleting one never lets an older one back in. */
+    private fun highest(): Long = maxOf(
+        runCatching { File(root, HIGHEST).readText().toLong() }.getOrDefault(0),
+        directories().maxOfOrNull(::sequenceOf) ?: 0,
+    )
+
+    private fun remember(sequence: Long) {
+        val next = File(root, "$HIGHEST.new")
+        write(next, sequence.toString().toByteArray())
+        if (!next.renameTo(File(root, HIGHEST))) throw WebUpdateException("The update could not be saved.")
+    }
+
+    /** Storage the install takes: the files this app does not already contain, and their zips. */
+    fun bytesNeeded(manifest: WebUpdateManifest): Long = manifest.parts.sumOf { part ->
+        val missing = part.files.filter { (path, file) -> packaged.hash(path) != file.sha256 }
+        if (missing.isEmpty()) 0 else part.bytes + missing.values.sumOf { it.bytes }
+    }
 
     /** Downloads what is missing, verifies all of it, and leaves the build for the next opening. */
     // One lock for every store: the two kinds of scheduled update can run at once.
@@ -129,6 +151,7 @@ class WebBundleStore(
             }
             write(File(staging, MANIFEST), manifest.raw)
             if (!usable(staging, manifest)) throw WebUpdateException("The update is incomplete.")
+            remember(manifest.sequence)
             if (!staging.renameTo(File(root, manifest.sequence.toString()))) throw WebUpdateException("The update could not be saved.")
         } finally {
             staging.deleteRecursively()
@@ -143,7 +166,10 @@ class WebBundleStore(
             if (source.inputStream().use { digest(it) } != wanted.sha256) continue
             val target = File(into, path)
             target.parentFile?.mkdirs()
-            source.copyTo(target, overwrite = true)
+            FileOutputStream(target).use { output ->
+                source.inputStream().use { it.copyTo(output) }
+                output.fd.sync()
+            }
             return true
         }
         return false
@@ -199,6 +225,7 @@ class WebBundleStore(
 
     companion object {
         const val MAX_TRIALS = 5
+        private const val HIGHEST = "highest"
         private const val STAGING = "staging"
         private const val MANIFEST = "manifest"
         private const val TRIALS = "trials"
