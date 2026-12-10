@@ -63,6 +63,8 @@ class WebBundleStoreTest {
 
     private fun WebBundle?.page() = this?.read("index.html")?.let { String(it) }
 
+    private fun builds() = root.list()!!.filterNot { it.startsWith("highest") }.toSet()
+
     private fun refused(block: () -> Unit) {
         assertThrows(WebUpdateException::class.java) { block() }
     }
@@ -136,7 +138,7 @@ class WebBundleStoreTest {
             store.install(WebUpdateManifest.verify(good.envelope, keys.public)) { _, _ -> throw java.io.IOException("offline") }
         }
         assertEquals("web 200", store.select().page())
-        assertEquals(setOf("200", "highest"), root.list()!!.toSet())
+        assertEquals(setOf("200"), builds())
         install(good)
         assertEquals("new", store.select().page())
     }
@@ -192,14 +194,14 @@ class WebBundleStoreTest {
     @Test fun `a confirmed build is kept and older ones are removed`() {
         for (sequence in 200L..204L) { install(build(sequence)); store.select()!!.confirm() }
         repeat(20) { assertEquals(204L, store.select()!!.sequence) }
-        assertEquals(setOf("203", "204", "highest"), root.list()!!.toSet())
+        assertEquals(setOf("203", "204"), builds())
     }
 
     @Test fun `updating the app past a build removes it`() {
         install(build(200))
         packagedSequence = 300
         assertNull(store.select())
-        assertEquals(listOf("highest"), root.list()!!.toList())
+        assertEquals(emptySet<String>(), builds())
     }
 
     @Test fun `a build that shared files with a replaced app is downloaded again`() {
@@ -218,6 +220,17 @@ class WebBundleStoreTest {
         assertNull(store.select())
         install(build(200))
         assertEquals(200L, store.select()!!.sequence)
+    }
+
+    @Test fun `a new key is not outranked by what the old one signed`() {
+        install(build(9_000_000_000))
+        repeat(WebBundleStore.MAX_TRIALS + 1) { store.select() }
+        val replacement = newKeys()
+        val updated = WebBundleStore(root, packaged, 7, replacement.public)
+        assertNull(updated.select())
+        val next = build(300, signer = replacement.private)
+        updated.install(WebUpdateManifest.verify(next.envelope, replacement.public)) { _, file -> file.writeBytes(next.zip) }
+        assertEquals(300L, updated.select()!!.sequence)
     }
 
     @Test fun `only files the app lacks need storage`() {

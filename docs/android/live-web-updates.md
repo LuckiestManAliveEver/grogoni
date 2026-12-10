@@ -13,7 +13,7 @@ Needs app version code 6 or later. iPhones and computers use the website, which 
    the newer one is published when its own CI passes.
 2. The app checks `https://grogoni.com/android/web-update` (a redirect to that release) when it
    opens and about every 12 hours, only while online. On metered connections it downloads at most
-   one build a day. The build comes as two zips, and one whose files the phone already has is
+   one new build a day (an interrupted download still continues). The build comes as two zips, and one whose files the phone already has is
    skipped: usually only the 3 MB application zip is fetched.
 3. The new build is used the next time the app is opened after being fully closed.
 
@@ -49,7 +49,7 @@ by Git, mode 0600). **Back it up.** Whoever holds it controls code that runs in 
 ## Roll back, pause, replace the key
 
 - **Roll back:** Actions > Android web update > Run workflow, with the full SHA of the good commit.
-  CI must have passed for it on main. It is signed as the newest build. Revert the bad commit too, or the next merge publishes it again.
+  CI must have passed for it on main. It is signed as the newest build. Revert the bad commit too, or the next merge, or a re-run of its CI, publishes it again.
   Commits from before live updates cannot be published: revert on main instead.
 - **Pause:** `gh variable set ANDROID_WEB_UPDATES_ENABLED --body false`.
 - **Replace the key** (lost or exposed): remove the secret, generate a new key, commit its public

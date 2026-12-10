@@ -113,15 +113,15 @@ class WebBundleStore(
             manifest.sequence >= highest() && !File(root, manifest.sequence.toString()).exists()
 
     /** Kept apart from the builds, so deleting one never lets an older one back in. */
-    private fun highest(): Long = maxOf(
-        runCatching { File(root, HIGHEST).readText().toLong() }.getOrDefault(0),
-        directories().maxOfOrNull(::sequenceOf) ?: 0,
-    )
+    private fun highest(): Long = runCatching { highestFile.readText().toLong() }.getOrDefault(0)
+
+    /** One per signing key: whatever an exposed key signed must not outrank its replacement. */
+    private val highestFile = File(root, "highest-${WebUpdateManifest.sha256(key.encoded).take(16)}")
 
     private fun remember(sequence: Long) {
-        val next = File(root, "$HIGHEST.new")
+        val next = File(root, "highest.new")
         write(next, sequence.toString().toByteArray())
-        if (!next.renameTo(File(root, HIGHEST))) throw WebUpdateException("The update could not be saved.")
+        if (!next.renameTo(highestFile)) throw WebUpdateException("The update could not be saved.")
     }
 
     /** Storage the install takes: the files this app does not already contain, and their zips. */
@@ -150,12 +150,12 @@ class WebBundleStore(
                 if (!genuine) zip.delete()
                 if (!genuine) throw WebUpdateException("The update download does not match its signature.")
                 unpack(zip, missing, files)
-                zip.delete()
             }
             write(File(staging, MANIFEST), manifest.raw)
             if (!usable(staging, manifest)) throw WebUpdateException("The update is incomplete.")
             remember(manifest.sequence)
             if (!staging.renameTo(File(root, manifest.sequence.toString()))) throw WebUpdateException("The update could not be saved.")
+            manifest.parts.forEach { partial(it).delete() }
         } finally {
             staging.deleteRecursively()
         }
@@ -234,7 +234,6 @@ class WebBundleStore(
 
     companion object {
         const val MAX_TRIALS = 5
-        private const val HIGHEST = "highest"
         private const val STAGING = "staging"
         private const val MANIFEST = "manifest"
         private const val TRIALS = "trials"
