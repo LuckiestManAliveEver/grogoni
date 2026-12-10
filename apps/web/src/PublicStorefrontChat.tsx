@@ -51,9 +51,12 @@ import { ShopSign } from "./ShopSign";
 import { useBuyerHome } from "./BuyerHome";
 import { buyerCopy } from "./buyer-copy";
 import { readCachedAuthSession } from "./auth-bootstrap";
+import { appRouteModuleKeys, loadLazyModuleWithRecovery } from "./lazy-module-recovery";
 
 // The live host feed and its video client load only when a buyer taps Watch live.
-const LiveHostFeed = lazy(() => import("./LiveHostFeed"));
+const LiveHostFeed = lazy(() =>
+  loadLazyModuleWithRecovery(appRouteModuleKeys.liveHostFeed, () => import("./LiveHostFeed"))
+);
 
 export function PublicStorefrontChat(props: { agentId: string; productId?: string | null }) {
   const installPrompt = useInstallPrompt();
