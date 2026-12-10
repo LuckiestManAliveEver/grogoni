@@ -99,9 +99,9 @@ class WebBundleStore(
         }
 
     private fun reject(directory: File) {
-        File(directory, "files").deleteRecursively()
-        directory.mkdirs()
+        // Marked first, so a full disk cannot lose the mark and download the same build again.
         File(directory, REJECTED).createNewFile()
+        File(directory, "files").deleteRecursively()
     }
 
     /**
@@ -130,22 +130,25 @@ class WebBundleStore(
         if (missing.isEmpty()) 0 else part.bytes + missing.values.sumOf { it.bytes }
     }
 
-    /** Downloads what is missing, verifies all of it, and leaves the build for the next opening. */
+    /** Downloads what is missing ([download] may find the start of the file there), verifies all of it, and leaves the build for the next opening. */
     // One lock for every store: the two kinds of scheduled update can run at once.
     fun install(manifest: WebUpdateManifest, download: (WebPart, File) -> Unit) = synchronized(WebBundleStore) {
         if (!wants(manifest)) return@synchronized
         val staging = File(root, STAGING)
         staging.deleteRecursively()
         val files = File(staging, "files")
+        val parts = manifest.parts.map { partial(it).name }
+        root.listFiles { file -> file.name.endsWith(".part") && file.name !in parts }?.forEach { it.delete() }
         try {
             if (!files.mkdirs()) throw WebUpdateException("No space for the update.")
             for (part in manifest.parts) {
                 val missing = part.files.filterNot { (path, file) -> packaged.hash(path) == file.sha256 || reuse(path, file, files) }
                 if (missing.isEmpty()) continue
-                val zip = File(staging, "part.zip")
+                val zip = partial(part)
                 download(part, zip)
-                if (zip.length() != part.bytes || zip.inputStream().use { digest(it) } != part.sha256)
-                    throw WebUpdateException("The update download does not match its signature.")
+                val genuine = zip.length() == part.bytes && zip.inputStream().use { digest(it) } == part.sha256
+                if (!genuine) zip.delete()
+                if (!genuine) throw WebUpdateException("The update download does not match its signature.")
                 unpack(zip, missing, files)
                 zip.delete()
             }
@@ -157,6 +160,12 @@ class WebBundleStore(
             staging.deleteRecursively()
         }
     }
+
+    /** Kept when a download is interrupted, so that the next attempt continues it. */
+    private fun partial(part: WebPart) = File(root, "${part.sha256}.part")
+
+    /** Whether an interrupted download of this build is waiting to be continued. */
+    fun resuming(manifest: WebUpdateManifest): Boolean = manifest.parts.any { partial(it).length() > 0 }
 
     /** Large files rarely change: take them from a build already here. */
     private fun reuse(path: String, wanted: WebFile, into: File): Boolean {

@@ -141,6 +141,29 @@ class WebBundleStoreTest {
         assertEquals("new", store.select().page())
     }
 
+    @Test fun `an interrupted download continues, and a spoiled one starts over`() {
+        val good = build(200)
+        val manifest = WebUpdateManifest.verify(good.envelope, keys.public)
+        fun attempt(bytes: ByteArray) = assertThrows(java.io.IOException::class.java) {
+            store.install(manifest) { _, file -> file.appendBytes(bytes); throw java.io.IOException("cut off") }
+        }
+        assertFalse(store.resuming(manifest))
+        attempt(good.zip.copyOf(20))
+        assertTrue(store.resuming(manifest))
+        store.install(manifest) { _, file ->
+            assertEquals(20L, file.length())
+            file.appendBytes(good.zip.copyOfRange(20, good.zip.size))
+        }
+        assertEquals("web 200", store.select().page())
+        assertFalse(store.resuming(manifest))
+
+        val next = build(201)
+        val nextManifest = WebUpdateManifest.verify(next.envelope, keys.public)
+        refused { store.install(nextManifest) { _, file -> file.writeBytes(ByteArray(next.zip.size)) } }
+        assertFalse(store.resuming(nextManifest))
+        assertNull(root.list()!!.find { it.endsWith(".part") })
+    }
+
     @Test fun `files outside the signed list are not written`() {
         val files = mapOf("index.html" to "new")
         install(build(200, files, files + ("../../escaped" to "x") + ("extra.js" to "x")))

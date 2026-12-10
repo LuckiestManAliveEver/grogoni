@@ -9,7 +9,8 @@ Needs app version code 6 or later. iPhones and computers use the website, which 
 ## What happens
 
 1. `.github/workflows/android-web.yml` builds the web app from the tested commit, signs it and
-   uploads it to the `android-web` GitHub Release.
+   uploads it to the `android-web` GitHub Release. A commit is skipped if main has already moved on:
+   the newer one is published when its own CI passes.
 2. The app checks `https://grogoni.com/android/web-update` (a redirect to that release) when it
    opens and about every 12 hours, only while online. On metered connections it downloads at most
    one build a day. The build comes as two zips, and one whose files the phone already has is

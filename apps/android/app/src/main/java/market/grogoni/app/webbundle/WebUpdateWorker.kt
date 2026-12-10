@@ -13,6 +13,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import market.grogoni.app.BuildConfig
 import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -54,32 +55,34 @@ class WebUpdateWorker(context: Context, parameters: WorkerParameters) : Worker(c
         val store = WebBundles.store(applicationContext)
         val key = WebBundles.publicKeyForUpdates()
         val manifest = WebUpdateManifest.verify(
-            fetch(BuildConfig.WEB_UPDATE_URL) { readAtMost(it, MAX_MANIFEST_BYTES) }, key
+            fetch(BuildConfig.WEB_UPDATE_URL) { input, _ -> readAtMost(input, MAX_MANIFEST_BYTES) }, key
         )
         if (!store.wants(manifest)) return
         val preferences = applicationContext.getSharedPreferences("web-updates", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         // On mobile data, at most one build a day: several can be published in one.
         val sinceLast = now - preferences.getLong("downloadedAt", 0)
-        if (!mayDownload(metered(), sinceLast)) return
+        if (!store.resuming(manifest) && !mayDownload(metered(), sinceLast)) return
         if (WebBundles.root(applicationContext).usableSpace < store.bytesNeeded(manifest) + SPARE_BYTES) throw WebUpdateException("Not enough storage.")
         store.install(manifest) { part, target ->
             preferences.edit().putLong("downloadedAt", now).apply()
-            fetch(part.url) { input -> save(input, target, part.bytes) }
+            if (target.length() < part.bytes) download(part, target)
         }
     }
 
     private fun metered(): Boolean =
         (applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
 
-    private fun <T> fetch(url: String, read: (InputStream) -> T): T {
+    private fun <T> fetch(url: String, from: Long = 0, read: (InputStream, resumed: Boolean) -> T): T {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
             connection.useCaches = false
-            if (connection.responseCode != 200) throw WebUpdateException("HTTP ${connection.responseCode}")
-            return connection.inputStream.use(read)
+            if (from > 0) connection.setRequestProperty("Range", "bytes=$from-")
+            val code = connection.responseCode
+            if (code != 200 && code != 206) throw WebUpdateException("HTTP $code")
+            return connection.inputStream.use { read(it, from > 0 && code == 206) }
         } finally {
             connection.disconnect()
         }
@@ -91,8 +94,13 @@ class WebUpdateWorker(context: Context, parameters: WorkerParameters) : Worker(c
         return output.toByteArray()
     }
 
-    private fun save(input: InputStream, target: File, limit: Long) {
-        target.outputStream().use { copyAtMost(input, it, limit) { isStopped } }
+    private fun download(part: WebPart, target: File) {
+        val have = target.length()
+        fetch(part.url, have) { input, resumed ->
+            FileOutputStream(target, resumed).use { output ->
+                copyAtMost(input, output, if (resumed) part.bytes - have else part.bytes) { isStopped }
+            }
+        }
     }
 
     companion object {

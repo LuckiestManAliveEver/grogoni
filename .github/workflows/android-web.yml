@@ -28,6 +28,7 @@ jobs:
       actions: read
     outputs:
       current: ${{ steps.commit.outputs.current }}
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,16 +105,37 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Whatever is signed last is newest on every phone, so a late or re-run job must not sign.
+      - name: Check the commit is still the one to publish
+        id: still
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BUILT: ${{ needs.build.outputs.sha }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [[ "$EVENT" == "workflow_dispatch" ]]; then
+            [[ "$ATTEMPT" == 1 ]] || { echo "Start a new run instead of re-running this one." >&2; exit 1; }
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [[ "$tip" == "$BUILT" ]]; then echo "current=true" >> "$GITHUB_OUTPUT"
+          else echo "A newer commit is on main; its own run publishes it."; fi
+
       - uses: actions/checkout@v4
+        if: steps.still.outputs.current == 'true'
         with:
           persist-credentials: false
 
       - uses: actions/download-artifact@v4
+        if: steps.still.outputs.current == 'true'
         with:
           name: android-web
           path: web
 
       - name: Sign
+        if: steps.still.outputs.current == 'true'
         env:
           ANDROID_WEB_SIGNING_KEY: ${{ secrets.ANDROID_WEB_SIGNING_KEY }}
         run: >-
@@ -121,6 +143,7 @@ jobs:
           --base-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/android-web"
 
       - name: Publish
+        if: steps.still.outputs.current == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

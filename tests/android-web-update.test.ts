@@ -150,6 +150,13 @@ describe("android web update wiring", () => {
     expect(build).toContain("--workflow ci.yml --branch main --event push");
     expect(build).toContain("git rev-parse origin/main");
     expect(publishJob).toContain("needs.build.outputs.current == 'true'");
+    // Rechecked under the lock: a re-run of an old job must not sign old code as the newest.
+    const [check, ...signing] = publishJob.split("- name: Sign");
+    expect(check).toContain("commits/main");
+    expect(check).toContain("github.run_attempt");
+    expect(signing.join("").match(/if: steps\.still\.outputs\.current == 'true'/gu)).toHaveLength(
+      2
+    );
     // Runs with nothing to publish must not cancel a waiting one.
     expect(build).not.toContain("concurrency:");
     expect(publishJob).toContain("group: android-web-update");
