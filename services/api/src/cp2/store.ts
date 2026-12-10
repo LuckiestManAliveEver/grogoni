@@ -107,6 +107,21 @@ import {
   type CommerceSourceRequest
 } from "./domains/commerce-sources/store.js";
 import type { UnifiedCommerceRecord, CommerceSource } from "@grogoni/shared-types";
+import type {
+  LiveHostSettingsInput,
+  LiveHostSettingsResponse,
+  LiveHostTicketResponse,
+  PublicLiveHostSummary
+} from "@grogoni/shared-types";
+import { liveHostLimits } from "@grogoni/shared-types";
+import { liveHostConfiguration } from "../live-host/config.js";
+import {
+  liveHostPhotoPath,
+  parseLiveHostPhoto,
+  parseLiveHostProfileInput
+} from "../live-host/profile.js";
+import { signLiveHostTicket } from "../live-host/ticket.js";
+import { directorPrompt, openingClip } from "../live-host/prompts.js";
 import {
   AgentSkillsDomain,
   type SkillRecord,
@@ -9387,6 +9402,209 @@ export class Cp2Store {
       payload: { category: presence.category ?? null, placeSet: presence.place !== null }
     });
     return presence;
+  }
+
+  // ---- Live host (docs/commerce/live-host.md) -------------------------------------------------
+
+  /** The shop's AI live host settings. Owner only, like presence. */
+  getLiveHostSettings(input: {
+    sessionId: string | null;
+    businessId: string;
+    now?: Date;
+  }): LiveHostSettingsResponse {
+    const now = input.now ?? new Date();
+    const session = this.requireAuthorizedSession(
+      input.sessionId,
+      input.businessId,
+      "business:read",
+      now
+    );
+    this.requireOwnerMembership(input.businessId, session.user.id);
+    return this.liveHostSettingsFor(input.businessId);
+  }
+
+  /**
+   * Sets up, changes or removes (profile null) the shop's live host. A new photo replaces the old
+   * one; the host is offered to buyers only once there is a photo.
+   */
+  setLiveHostSettings(input: {
+    sessionId: string | null;
+    businessId: string;
+    settings: LiveHostSettingsInput;
+    now?: Date;
+  }): LiveHostSettingsResponse {
+    const now = input.now ?? new Date();
+    const session = this.requireAuthorizedSession(
+      input.sessionId,
+      input.businessId,
+      "business:read",
+      now
+    );
+    this.requireOwnerMembership(input.businessId, session.user.id);
+    const settings = input.settings ?? { profile: null };
+    const profile = parseLiveHostProfileInput(settings.profile);
+    const photo = profile === null ? null : parseLiveHostPhoto(settings.photo);
+    const previous = this.shopPresenceForBusiness(input.businessId);
+    const oldPhotoId = previous.liveHost?.photoMediaId ?? null;
+    let photoMediaId = profile === null ? null : oldPhotoId;
+    const media = this.salesDomain.productMediaMap;
+    if (photo !== null) {
+      photoMediaId = randomUUID();
+      media.set(photoMediaId, {
+        id: photoMediaId,
+        businessId: input.businessId,
+        productId: null,
+        contentType: photo.contentType,
+        fileName: "live-host-photo",
+        checksum: createHash("sha256").update(photo.contentBase64).digest("hex"),
+        byteLength: photo.byteLength,
+        publicUrl: liveHostPhotoPath(this.requireBusiness(input.businessId).grogoniId),
+        createdBy: session.user.id,
+        createdAt: now.toISOString(),
+        contentBase64: photo.contentBase64
+      });
+    }
+    if (oldPhotoId !== null && oldPhotoId !== photoMediaId) media.delete(oldPhotoId);
+    const presence: ShopPresenceSummary = {
+      ...previous,
+      liveHost: profile === null ? null : { ...profile, photoMediaId },
+      updatedBy: session.user.id,
+      updatedAt: now.toISOString()
+    };
+    this.shopPresences.set(input.businessId, presence);
+    this.recordAuditEvent({
+      type: "shop.live_host_updated",
+      aggregateType: "business",
+      aggregateId: input.businessId,
+      actorId: session.user.id,
+      occurredAt: now.toISOString(),
+      payload: { enabled: profile !== null, photoReplaced: photo !== null }
+    });
+    return this.liveHostSettingsFor(input.businessId);
+  }
+
+  /** What a storefront shows about its live host: present only when a buyer could watch it. */
+  publicLiveHost(input: { agentId: string }): PublicLiveHostSummary | null {
+    if (!liveHostConfiguration().enabled) return null;
+    const business = requirePublicStorefrontBusiness(
+      this.businesses,
+      this.quarantinedBusinessIds,
+      input.agentId
+    );
+    const host = this.shopPresenceForBusiness(business.id).liveHost;
+    if (!host?.photoMediaId || !this.liveHostPhotoMedia(business.id)) return null;
+    if (this.shopPresenceForBusiness(business.id).status === "private") return null;
+    return { hostName: host.name };
+  }
+
+  /** The host photo, public so the video model can fetch it. */
+  getLiveHostPhoto(input: { agentId: string }): ProductMediaRecord {
+    const business = requirePublicStorefrontBusiness(
+      this.businesses,
+      this.quarantinedBusinessIds,
+      input.agentId
+    );
+    const media = this.liveHostPhotoMedia(business.id);
+    if (!media)
+      throw new Cp2Error(404, "live_host_photo_not_found", "This shop has no host photo.");
+    return media;
+  }
+
+  /**
+   * A signed ticket for one storefront visitor (with a valid storefront capability) to watch the
+   * shop's live host: the products and host go in it, so the showrunner and video routes need no
+   * database (live-host/routes.ts).
+   */
+  issueLiveHostTicket(input: {
+    agentId: string;
+    capabilityToken: string;
+    now?: Date;
+  }): LiveHostTicketResponse {
+    const now = input.now ?? new Date();
+    const configuration = liveHostConfiguration();
+    if (!configuration.enabled)
+      throw new Cp2Error(
+        503,
+        "live_host_unavailable",
+        "Live hosts are not available right now.",
+        false
+      );
+    const business = requirePublicStorefrontBusiness(
+      this.businesses,
+      this.quarantinedBusinessIds,
+      input.agentId
+    );
+    const capability = this.messagingDomain.requireCustomerCapability(
+      input.capabilityToken,
+      business.id,
+      now
+    );
+    const host = this.shopPresenceForBusiness(business.id).liveHost;
+    if (!host || !this.publicLiveHost({ agentId: input.agentId }))
+      throw new Cp2Error(404, "live_host_not_found", "This shop has no live host.");
+    const storefront = this.publicStorefrontForBusiness(business);
+    const products = storefront.products
+      .filter((product) => product.available)
+      .slice(0, liveHostLimits.productsPerTicket)
+      .map((product) => ({
+        id: product.id,
+        name: product.name.slice(0, 120),
+        unit: product.unit.slice(0, 40),
+        sellingPrice: product.sellingPrice,
+        image: product.image
+      }));
+    if (products.length === 0)
+      throw new Cp2Error(
+        409,
+        "live_host_no_products",
+        "This shop has nothing in stock to show live."
+      );
+    const expiresAt = now.getTime() + configuration.ticketTtlMs;
+    const scenario = {
+      shopName: business.name.slice(0, 80),
+      host: { name: host.name, pronoun: host.pronoun, look: host.look },
+      shopNotes: host.shopNotes,
+      products,
+      photoPath: liveHostPhotoPath(business.grogoniId)
+    };
+    return {
+      ticket: signLiveHostTicket(configuration.ticketKey, {
+        v: 1,
+        capabilityId: capability.id,
+        businessId: business.id,
+        exp: expiresAt,
+        scenario
+      }),
+      expiresAt: new Date(expiresAt).toISOString(),
+      scenario,
+      video: { resolution: configuration.resolution, maxSeconds: configuration.maxSeconds },
+      openings: Object.fromEntries(
+        products.map((product) => {
+          const opening = openingClip(scenario, product);
+          return [
+            product.id,
+            { ...opening, prompt: directorPrompt(scenario, opening.action, opening.line, true) }
+          ];
+        })
+      )
+    };
+  }
+
+  private liveHostPhotoMedia(businessId: string): ProductMediaRecord | null {
+    const id = this.shopPresenceForBusiness(businessId).liveHost?.photoMediaId;
+    const media = id ? this.salesDomain.productMediaMap.get(id) : undefined;
+    return media && media.businessId === businessId && media.productId === null ? media : null;
+  }
+
+  private liveHostSettingsFor(businessId: string): LiveHostSettingsResponse {
+    const profile = this.shopPresenceForBusiness(businessId).liveHost ?? null;
+    return {
+      platformEnabled: liveHostConfiguration().enabled,
+      profile,
+      photoUrl: this.liveHostPhotoMedia(businessId)
+        ? liveHostPhotoPath(this.requireBusiness(businessId).grogoniId)
+        : null
+    };
   }
 
   // ---- Staff invitations (domains/staff) ----------------------------------------------------

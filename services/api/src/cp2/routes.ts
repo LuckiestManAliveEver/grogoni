@@ -7,6 +7,8 @@ import { registerChatImageRoutes } from "./chat-image-routes.js";
 import { registerGuestVoiceRoutes, registerVoiceRoutes } from "./voice/voice-routes.js";
 import { createVoiceServices, type VoiceServices } from "./voice/voice-speech.js";
 import { readVoiceCallRollout } from "./voice/voice-rollout.js";
+import { liveHostConfiguration } from "../live-host/config.js";
+import { registerLiveHostRoutes } from "../live-host/routes.js";
 import type { VoiceUsage } from "./voice/voice-usage.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { BusinessPermission } from "@grogoni/business-core";
@@ -22,6 +24,7 @@ import type {
   OwnerInferenceNodeMessage,
   RuntimeRegistryProviderId
 } from "@grogoni/shared-types";
+import type { LiveHostSettingsInput } from "@grogoni/shared-types";
 import { getStoreLinks, shopCategories, type ShopCategory } from "@grogoni/shared-types";
 import { isSyncMutationType } from "@grogoni/sync-core";
 import {
@@ -387,6 +390,10 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
     verifyGuest: async (token) => store.findVoiceGuestCapability(token),
     services: () => voiceServices
   });
+  // Live host showrunner and video handshake (docs/commerce/live-host.md): ticket-only, no store.
+  // On the Edge API these are served by the no-database speech path instead (edge-domain-routes.ts).
+  if (options.attachmentCipherPerRequest !== true)
+    registerLiveHostRoutes(app, { configuration: liveHostConfiguration });
   const telegramBotUsername = options.telegramBotUsername ?? "";
   const binaryUploadPipeline = options.binaryUploadPipeline;
   const runtimeRegistryAdapters: Partial<
@@ -2161,9 +2168,10 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
     "/public/storefronts/:agentId",
     async (request: FastifyRequest<{ Params: StorefrontParams }>, reply) => {
       try {
-        return store.getPublicStorefront({
-          agentId: parseString(request.params.agentId, "agentId")
-        });
+        const agentId = parseString(request.params.agentId, "agentId");
+        const storefront = store.getPublicStorefront({ agentId });
+        const liveHost = store.publicLiveHost({ agentId });
+        return liveHost === null ? storefront : { ...storefront, liveHost };
       } catch (error) {
         return sendCp2Error(reply, error);
       }
@@ -2265,6 +2273,77 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
           category: field(body.category, "category") as ShopCategory | null,
           place: field(body.place, "place")
         });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  // Live host (docs/commerce/live-host.md): the owner's AI host, and a visitor's ticket to watch.
+  app.get(
+    "/businesses/:businessId/live-host",
+    async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.getLiveHostSettings({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.put(
+    "/businesses/:businessId/live-host",
+    // base64 of a photo up to 2 MB, plus the details.
+    { bodyLimit: 3_000_000 },
+    async (
+      request: FastifyRequest<{ Params: BusinessParams; Body: LiveHostSettingsInput }>,
+      reply
+    ) => {
+      try {
+        return store.setLiveHostSettings({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          settings: request.body ?? { profile: null }
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/public/storefronts/:agentId/live-host",
+    async (
+      request: FastifyRequest<{ Params: StorefrontParams; Body: { capabilityToken?: unknown } }>,
+      reply
+    ) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.issueLiveHostTicket({
+          agentId: parseString(request.params.agentId, "agentId"),
+          capabilityToken: parseString(request.body?.capabilityToken, "capabilityToken")
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.get(
+    "/public/storefronts/:agentId/live-host/photo",
+    async (request: FastifyRequest<{ Params: StorefrontParams }>, reply) => {
+      try {
+        const media = store.getLiveHostPhoto({
+          agentId: parseString(request.params.agentId, "agentId")
+        });
+        reply.header("content-type", media.contentType);
+        // Not immutable: the path stays the same when the owner changes the photo.
+        reply.header("cache-control", "public, max-age=300");
+        return reply.send(Buffer.from(media.contentBase64, "base64"));
       } catch (error) {
         return sendCp2Error(reply, error);
       }
