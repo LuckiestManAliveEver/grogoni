@@ -64,7 +64,7 @@ behaviour exists), **New** (nothing in the app yet), **Branch** (exists on an un
 | 32  | Models: on-device + own API key | `AiProvidersPanel.tsx`, `OnDeviceModelsCard.tsx`                                        | Partly | Bring-your-own key is New: inference is local-only by design (`ai-providers-view.ts`).                                                                                               |
 | 33  | Tools in use (trace on)         | `AgentStepTrace.tsx`, `soko-steps.ts`, `ChatSurface.tsx`                                | Built  | PR 5: Kazi "Every step" list (done, working, waiting, stopped) with plain names, `/command` and the agent; chat trace shows glyph + `/command`.                                      |
 | 34  | "/" shop tools picker           | `ChatHashtagCapabilityPicker.tsx`, `runtimeHashtagCapabilities`                         | Built  | Look; plain Swahili names; read-only / changes / asks-first badges; a visible "/" button.                                                                                            |
-| 35  | Which tools an agent may use    | `HelperToolPermissions.tsx`, `soko-steps.ts`                                            | Partly | PR 5: per-agent Ndiyo / Uliza on standing grants; locked rows for payments, messages, supplier orders, deletions. Hapana (no) needs a server block list.                             |
+| 35  | Which tools an agent may use    | `HelperToolPermissions.tsx`, `soko-steps.ts`, `agent-policy-save.ts`                    | Built  | PR 5 and 11: Ndiyo / Uliza / Hapana per tool; always-ask tools Uliza / Hapana; Hapana is enforced by the server.                                                                     |
 
 Totals: 19 Built, 11 Partly, 2 New, 3 Branch.
 

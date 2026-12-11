@@ -232,4 +232,68 @@ describe("shop pages", () => {
     ]);
     expect(nairobiDate(new Date("2026-12-10T21:00:00Z"))).toBe("2026-12-11");
   });
+
+  it("refuses a tool the owner turned off, from chat, until it is turned back on", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    try {
+      const signup = await app.inject({
+        method: "POST",
+        url: "/auth/pin/signup",
+        payload: { method: "phone", contact: "254700009951", pin: "1771" }
+      });
+      const header = signup.headers["set-cookie"];
+      const owner = (Array.isArray(header) ? header[0]! : header!).split(";")[0]!;
+      const call = (method: "GET" | "POST" | "PUT", url: string, payload?: object) =>
+        app.inject({
+          method,
+          url,
+          headers: { cookie: owner },
+          ...(payload === undefined ? {} : { payload })
+        });
+      const businessId = (
+        await call("POST", "/businesses", { name: "Njeri Duka", language: "sw" })
+      ).json().business.id as string;
+      const profilePath = `/businesses/${businessId}/agent-profile`;
+      const turnOff = async (restrictedActions: string[]) => {
+        const profile = (await call("GET", profilePath)).json();
+        const saved = await call("PUT", profilePath, {
+          ...profile,
+          instructionPolicy: { ...profile.instructionPolicy, restrictedActions }
+        });
+        expect(saved.statusCode).toBe(200);
+        expect(saved.json().instructionPolicy.restrictedActions).toEqual(restrictedActions);
+      };
+      const turns = `/businesses/${businessId}/runtime/turns`;
+
+      // A page already waiting for a yes does not run once the tool is turned off.
+      const waiting = (await call("POST", turns, { message: "Dots, nipe ripoti ya wiki" })).json();
+      expect(waiting.turn.status).toBe("needs_confirmation");
+      await turnOff(["pages.make"]);
+      const confirmed = await call("POST", turns, {
+        runtimeSessionId: waiting.session.id,
+        message: "confirm",
+        confirmationToken: waiting.turn.plan.confirmationToken
+      });
+      expect(confirmed.json().turn?.status ?? "refused").not.toBe("completed");
+      expect(store.snapshot().shopPages ?? []).toHaveLength(0);
+
+      const refused = (await call("POST", turns, { message: "Dots, nipe ripoti ya wiki" })).json();
+      expect(refused.turn.plan.toolName).toBe("pages.make");
+      // Refused before anything waits or runs: no confirmation to give, nothing made.
+      expect(refused.turn.status).not.toBe("needs_confirmation");
+      expect(refused.turn.plan.confirmationToken).toBeNull();
+      expect(refused.turn.response).toContain("turned this tool off");
+      expect(refused.turn.plan.validationErrors).toContain(
+        "The owner turned this tool off, so I will not use it. Turn it back on in Tools and permissions."
+      );
+      expect(store.snapshot().shopPages ?? []).toHaveLength(0);
+
+      await turnOff([]);
+      const asked = (await call("POST", turns, { message: "Dots, nipe ripoti ya wiki" })).json();
+      expect(asked.turn.status).toBe("needs_confirmation");
+    } finally {
+      await app.close();
+    }
+  });
 });

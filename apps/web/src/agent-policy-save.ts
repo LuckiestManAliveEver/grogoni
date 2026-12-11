@@ -70,6 +70,27 @@ export function grantStandingTools(
   return withInstructionPolicy(agent, { standingDelegations: [...kept, ...added] });
 }
 
+/**
+ * One tool's permission: yes is a standing grant, ask is neither a grant nor a block, and no puts
+ * the tool in restrictedActions (and drops any grant), which the server refuses on every call.
+ */
+export function setToolPermission(
+  agent: AgentSettings,
+  tool: RuntimeToolName,
+  permission: "yes" | "ask" | "no",
+  days: number,
+  now: Date = new Date()
+): AgentSettings {
+  const withGrant =
+    permission === "yes"
+      ? grantStandingTools(agent, [tool], days, now)
+      : revokeStandingTools(agent, [tool]);
+  const restricted = withGrant.instructionPolicy.restrictedActions.filter((item) => item !== tool);
+  return withInstructionPolicy(withGrant, {
+    restrictedActions: permission === "no" ? [...restricted, tool] : restricted
+  });
+}
+
 export function revokeStandingTools(
   agent: AgentSettings,
   tools: readonly RuntimeToolName[]

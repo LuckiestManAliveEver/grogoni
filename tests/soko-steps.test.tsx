@@ -20,6 +20,7 @@ const { HelperToolPermissions, helperToolGrantDays } =
   await import("../apps/web/src/HelperToolPermissions");
 const { merchantCopy } = await import("../apps/web/src/merchant-copy");
 const { createDefaultAgent } = await import("../apps/web/src/owner-app-bootstrap");
+const { setToolPermission } = await import("../apps/web/src/agent-policy-save");
 const { delegableTools } = await import("../apps/web/src/StandingDelegationsPanel");
 
 const now = new Date("2026-12-11T12:00:00");
@@ -118,7 +119,7 @@ describe("helper tool permissions", () => {
     // Every tool a grant may cover appears exactly once, as "ask" while no grant is in force.
     expect(
       all
-        .filter((tool) => tool.permission !== "locked")
+        .filter((tool) => !tool.alwaysAsks)
         .map((tool) => tool.tool)
         .sort()
     ).toEqual(delegableTools.map((item) => item.tool).sort());
@@ -126,10 +127,40 @@ describe("helper tool permissions", () => {
     // None of the always-ask tools is delegable on the server's list.
     for (const item of alwaysAskTools)
       expect(delegableTools.some((tool) => tool.tool === item.tool)).toBe(false);
-    expect(helperTools("duets", policy, now).map((tool) => [tool.tool, tool.permission])).toEqual([
-      ["messaging.send", "locked"],
-      ["sms.send", "locked"]
+    // Always-ask tools can be asked or turned off, never allowed without asking.
+    expect(
+      helperTools("duets", policy, now).map((tool) => [tool.tool, tool.permission, tool.choices])
+    ).toEqual([
+      ["messaging.send", "ask", ["ask", "no"]],
+      ["sms.send", "ask", ["ask", "no"]]
     ]);
+  });
+
+  it("reads No from the policy's restricted actions, for any tool", () => {
+    const policy = createDefaultAgent(business).instructionPolicy;
+    const off = helperTools(
+      "dots",
+      { ...policy, restrictedActions: ["invoice.draft", "payment.record"] as never },
+      now
+    );
+    expect(off.find((tool) => tool.tool === "invoice.draft")).toMatchObject({
+      permission: "no",
+      choices: ["yes", "ask", "no"]
+    });
+    expect(off.find((tool) => tool.tool === "payment.record")?.permission).toBe("no");
+  });
+
+  it("saves No as a restricted action and drops the tool's grant; Yes or Ask lifts it", () => {
+    const agent = createDefaultAgent(business);
+    const granted = setToolPermission(agent, "invoice.draft" as never, "yes", 30, now);
+    expect(granted.instructionPolicy.standingDelegations?.map((g) => g.toolName)).toEqual([
+      "invoice.draft"
+    ]);
+    const off = setToolPermission(granted, "invoice.draft" as never, "no", 30, now);
+    expect(off.instructionPolicy.restrictedActions).toContain("invoice.draft");
+    expect(off.instructionPolicy.standingDelegations ?? []).toEqual([]);
+    const back = setToolPermission(off, "invoice.draft" as never, "ask", 30, now);
+    expect(back.instructionPolicy.restrictedActions).not.toContain("invoice.draft");
   });
 
   it("reads Yes from a standing grant still in force, and Ask once it has ended", () => {
@@ -232,6 +263,20 @@ describe("step trace and permission screens", () => {
     );
     expect(host.textContent).toContain("/payment.record");
     expect(host.textContent).toContain("Always asks");
+    // "No" on an always-ask tool turns it off through the same save.
+    saveAgentSettings.mockImplementation(async (_business, next) => next);
+    const offPayment = host.querySelector<HTMLInputElement>(
+      'input[name="tool-dots-payment.record"]:not(:checked)'
+    )!;
+    await act(async () => offPayment.click());
+    expect(
+      (
+        saveAgentSettings.mock.calls.at(-1)![1] as {
+          instructionPolicy: { restrictedActions: string[] };
+        }
+      ).instructionPolicy.restrictedActions
+    ).toContain("payment.record");
+    saveAgentSettings.mockClear();
     const yes = host.querySelector<HTMLInputElement>('input[name="tool-dots-invoice.draft"]')!;
     await act(async () => yes.click());
     const saved = saveAgentSettings.mock.calls[0]![1] as typeof agent;

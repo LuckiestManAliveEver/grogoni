@@ -598,7 +598,10 @@ export function enforceAgentPolicy(input: {
     errors.push("The active skill binding does not allow this intent.");
   }
   if (policy.restrictedActions.includes(input.toolName)) {
-    errors.push("The action is restricted by the active business policy.");
+    // The owner's "No" (Kazi → Tools and permissions): said so plainly, with the way back.
+    errors.push(
+      "The owner turned this tool off, so I will not use it. Turn it back on in Tools and permissions."
+    );
   }
   if (
     !policy.catalogueModificationAllowed &&

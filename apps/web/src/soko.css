@@ -1431,3 +1431,14 @@
   min-height: 40px;
   width: fit-content;
 }
+
+/* PR 11 — "No" turns a tool off. */
+:root .soko-permission-switch label.no input:checked + span {
+  background: var(--grogoni-sell);
+  color: var(--grogoni-paper);
+}
+
+:root .soko-helper-tool.no .soko-helper-tool-name strong {
+  color: var(--grogoni-ink-soft);
+  text-decoration: line-through;
+}
