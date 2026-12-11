@@ -18,8 +18,14 @@ export interface ShopRoomMember {
 export interface ShopRoomResult {
   conversationId: string;
   added: string[];
-  notAdded: { name: string; reason: string }[];
+  /** Who the server refused, with its error code (for words in the shop's language). */
+  notAdded: { name: string; code: string | null; reason: string }[];
   helpersAdded: boolean;
+}
+
+function errorCode(error: unknown): string | null {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && code.length > 0 ? code : null;
 }
 
 type Post = <T>(path: string, body: Record<string, unknown>) => Promise<T>;
@@ -42,7 +48,11 @@ export async function createShopRoom(
       await post<ConversationView>(path, { recipient: member.recipient });
       result.added.push(member.name);
     } catch (error) {
-      result.notAdded.push({ name: member.name, reason: getErrorMessage(error) });
+      result.notAdded.push({
+        name: member.name,
+        code: errorCode(error),
+        reason: getErrorMessage(error)
+      });
     }
   }
   if (input.withHelpers) {
@@ -50,7 +60,11 @@ export async function createShopRoom(
       await post<ConversationView>(path, { agent: true });
       result.helpersAdded = true;
     } catch (error) {
-      result.notAdded.push({ name: "Dots, Duets, Instinct", reason: getErrorMessage(error) });
+      result.notAdded.push({
+        name: "Dots, Duets, Instinct",
+        code: errorCode(error),
+        reason: getErrorMessage(error)
+      });
     }
   }
   return result;

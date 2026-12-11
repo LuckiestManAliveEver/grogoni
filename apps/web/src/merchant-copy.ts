@@ -159,8 +159,8 @@ const en = {
       intro: "One chat for your staff, suppliers and helpers.",
       name: "Room name",
       defaultName: "Shop room",
-      pick: "From your phone contacts",
-      pickNone: "No saved phone contacts yet. Add a number below.",
+      pick: "From your contacts",
+      pickNone: "No contacts yet. Add a number below.",
       number: "Or add a phone number or email",
       addNumber: "Add",
       helpers: "Add Dots, Duets and Instinct",
@@ -172,7 +172,13 @@ const en = {
       helpersIn: "Dots, Duets and Instinct are in the room.",
       notAdded: (name: string) => `${name} could not be added`,
       open: "Open the room",
-      failed: "The room could not be created."
+      failed: "The room could not be created.",
+      reason: (code: string | null): string =>
+        code === "recipient_not_found"
+          ? "not on Grogoni yet, or not someone you can add"
+          : code === "conversation_not_found"
+            ? "that chat is no longer available"
+            : "something went wrong, try again"
     }
   },
   inbox: {
@@ -501,8 +507,8 @@ const sw: typeof en = {
       intro: "Mazungumzo moja kwa wafanyakazi, wasambazaji na wasaidizi wako.",
       name: "Jina la chumba",
       defaultName: "Chumba cha duka",
-      pick: "Kutoka anwani za simu yako",
-      pickNone: "Hakuna anwani za simu bado. Ongeza namba hapa chini.",
+      pick: "Kutoka anwani zako",
+      pickNone: "Hakuna anwani bado. Ongeza namba hapa chini.",
       number: "Au ongeza namba ya simu au barua pepe",
       addNumber: "Ongeza",
       helpers: "Ongeza Dots, Duets na Instinct",
@@ -514,7 +520,13 @@ const sw: typeof en = {
       helpersIn: "Dots, Duets na Instinct wako chumbani.",
       notAdded: (name: string) => `${name} hakuweza kuongezwa`,
       open: "Fungua chumba",
-      failed: "Chumba hakikuweza kuundwa."
+      failed: "Chumba hakikuweza kuundwa.",
+      reason: (code: string | null) =>
+        code === "recipient_not_found"
+          ? "hayuko Grogoni bado, au huwezi kumwongeza"
+          : code === "conversation_not_found"
+            ? "mazungumzo hayo hayapatikani tena"
+            : "kuna tatizo, jaribu tena"
     }
   },
   inbox: {

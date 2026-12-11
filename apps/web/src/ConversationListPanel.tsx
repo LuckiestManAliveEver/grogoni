@@ -155,17 +155,22 @@ export function ConversationListPanel({
       setContactsOpen(false);
       onInboxOpenChange(false);
     };
+    const entries = buildContactBook({
+      conversations: visibleConversations,
+      phonebook: devicePhonebook,
+      ownBusinessId,
+      titleOf: (conversation) => conversationDisplayTitle(conversation, devicePhonebook)
+    });
     if (roomOpen && ownBusinessId !== null)
       return (
         <ShopRoomSetup
-          candidates={devicePhonebook.flatMap((contact) => {
-            const recipient = contact.nodeId
-              ? `network-node:${contact.nodeId}`
-              : (contact.phone ?? contact.email);
-            return recipient && contact.name.trim()
-              ? [{ name: contact.name.trim(), recipient }]
-              : [];
-          })}
+          candidates={entries.flatMap((entry) =>
+            entry.action.type === "conversation"
+              ? [{ name: entry.name, recipient: `conversation:${entry.action.conversationId}` }]
+              : entry.action.type === "phonebook"
+                ? [{ name: entry.name, recipient: entry.action.recipient }]
+                : []
+          )}
           copy={merchantCopy(language)}
           language={language}
           onBack={() => setRoomOpen(false)}
@@ -179,12 +184,7 @@ export function ConversationListPanel({
       );
     return (
       <ContactBook
-        entries={buildContactBook({
-          conversations: visibleConversations,
-          phonebook: devicePhonebook,
-          ownBusinessId,
-          titleOf: (conversation) => conversationDisplayTitle(conversation, devicePhonebook)
-        })}
+        entries={entries}
         copy={merchantCopy(language)}
         language={language}
         onOpen={openContact}

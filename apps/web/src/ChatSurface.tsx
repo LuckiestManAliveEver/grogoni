@@ -61,6 +61,7 @@ import { SellerToday } from "./SellerToday";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
 import { ChatToolTrace } from "./ChatToolTrace";
+import { RoomApprovals } from "./RoomApprovals";
 export type { ChatSurfaceProps } from "./chat-surface-contracts";
 const ShopHub = lazy(() =>
   loadLazyModuleWithRecovery(workspaceModuleKeys.shopHub, () => import("./ShopHub")).then(
@@ -1202,6 +1203,9 @@ export function ChatSurface({
             messages={visibleMessages}
             onUseReply={composer.updateLiveDraft}
           />
+          {isHumanConversation ? (
+            <RoomApprovals businessId={businessId} conversationId={activeConversationId} />
+          ) : null}
           <ChatComposer
             onAddParticipants={() =>
               isAuthenticated ? setParticipantsOpen(true) : onRequireSignIn()

@@ -618,6 +618,67 @@ describe("CP20 unified account, conversation, and session foundation", () => {
     await hydratedApp.close();
   });
 
+  it("adds the other person of an existing chat to a shop room without their number", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    const owner = await createAccountSession(app, "254700000081");
+    const contact = await createAccountSession(app, "254700000082");
+    // The third account only needs to exist, so the contact can start a chat with it.
+    await createAccountSession(app, "254700000083");
+    const direct = await postJson<ConversationView>(
+      app,
+      "/v1/conversations",
+      { kind: "personal", activeShopId: null, recipient: "+254700000082", title: "Otieno" },
+      owner
+    );
+    const strangers = await postJson<ConversationView>(
+      app,
+      "/v1/conversations",
+      { kind: "personal", activeShopId: null, recipient: "+254700000083", title: "Not yours" },
+      contact
+    );
+    const room = await postJson<ConversationView>(
+      app,
+      "/v1/conversations",
+      { kind: "personal", activeShopId: null, title: "Shop room" },
+      owner
+    );
+    const path = `/v1/conversations/${room.conversation.id}/participants`;
+    const added = await postJson<ConversationView>(
+      app,
+      path,
+      { recipient: `conversation:${direct.conversation.id}` },
+      owner
+    );
+    expect(added.participants.filter((participant) => participant.role === "account")).toHaveLength(
+      2
+    );
+    // A chat the owner is not in cannot be used to reach its members.
+    const outside = await postResponse(
+      app,
+      path,
+      { recipient: `conversation:${strangers.conversation.id}` },
+      owner
+    );
+    expect(outside.statusCode).toBe(404);
+    // A chat with no other person (the room itself, before anyone joined) names no one.
+    const solo = await postJson<ConversationView>(
+      app,
+      "/v1/conversations",
+      { kind: "personal", activeShopId: null, title: "Notes" },
+      owner
+    );
+    const nobody = await postResponse(
+      app,
+      path,
+      { recipient: `conversation:${solo.conversation.id}` },
+      owner
+    );
+    expect(nobody.statusCode).toBe(404);
+    expect(nobody.json().code).toBe("recipient_not_found");
+    await getJson(app, `/v1/conversations/${room.conversation.id}`, contact);
+  });
+
   it("adds discussion participants, alerts the receiver, persists membership and keeps message encryption", async () => {
     const deliveries: string[] = [];
     const store = createCp2Store({
