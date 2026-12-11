@@ -32,6 +32,8 @@ import { daemonTaskUpdatedEvent } from "./daemon-chat";
 import { subscribeToJobMutations } from "./job-mutation-refresh";
 import type { ActiveBusiness, AgentSettings } from "./grogoni-application-shared";
 import { merchantCopy, merchantLanguage, type MerchantLanguage } from "./merchant-copy";
+import { AgentChip } from "./AgentChip";
+import { agentForJob, agentForTool } from "./soko-agents";
 import "./merchant-shell.css";
 
 type View = { kind: "list" } | { kind: "receipt"; turnId: string } | { kind: "hire" };
@@ -219,6 +221,7 @@ export function AgentJobsPanel({
           </h4>
           {grouped.waiting.map((job) => (
             <article className="merchant-job-card waiting" key={job.turnId}>
+              <AgentChip agent={agentForTool(job.toolName)} language={language} />
               <strong>{agentJobTitle(job, copy, language)}</strong>
               {/* What was asked, as typed: the reply here is the runtime's own confirmation prompt. */}
               <p>
@@ -435,6 +438,7 @@ function JobRows({
               <span className="merchant-job-mark" aria-hidden="true">
                 {job.state === "done" ? (job.receipt?.undoneAt ? "↺" : "✓") : "!"}
               </span>
+              <AgentChip agent={agentForTool(job.toolName)} language={language} short />
               <span className="merchant-job-row-text">{agentJobTitle(job, copy, language)}</span>
               <small>{timeOfDay(job.executedAt ?? job.createdAt)}</small>
             </button>
@@ -641,6 +645,7 @@ export function HireHelper({
             onClick={() => setSelected(id)}
           >
             <strong>{copy.hire.jobs[id].title}</strong>
+            <AgentChip agent={agentForJob[id]} language={language} />
             {isOn(id) ? <small className="merchant-on">{copy.hire.alreadyOn}</small> : null}
           </button>
         ))}

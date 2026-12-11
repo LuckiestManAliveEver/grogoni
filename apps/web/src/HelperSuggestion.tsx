@@ -6,6 +6,7 @@ import { postJson } from "./api-helpers";
 import type { ChatMessage } from "./app-shell";
 import { formatMoney } from "./formatters";
 import { merchantCopy, merchantLanguage } from "./merchant-copy";
+import { AgentChip } from "./AgentChip";
 import { postVoice, transcribeRecording } from "./messaging/voice-speech";
 import { messageLanguage, suggestOrder } from "./order-suggestion";
 import { getUserFacingErrorMessage } from "./user-facing-error";
@@ -29,7 +30,8 @@ export function HelperSuggestion({
   messages: readonly ChatMessage[];
   onUseReply: (text: string) => void;
 }) {
-  const copy = merchantCopy(merchantLanguage()).helper;
+  const language = merchantLanguage();
+  const copy = merchantCopy(language).helper;
   const last = useMemo(() => {
     const message = [...messages].reverse().find((item) => !item.deletedAt && !item.system);
     // Only a customer's message waiting for an answer gets a draft.
@@ -140,6 +142,7 @@ export function HelperSuggestion({
   return (
     <section className="helper-suggestion" aria-label={copy.title}>
       <header>
+        <AgentChip agent="duets" language={language} short />
         <strong>{copy.title}</strong>
         <button
           type="button"

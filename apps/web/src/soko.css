@@ -289,3 +289,60 @@
   font-family: inherit;
   font-size: 11px;
 }
+
+/* Named agents (PR 4): an agent's glyph on its green tile, with its name and role. */
+:root .soko-agent-chip {
+  align-items: center;
+  color: var(--grogoni-buy);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+:root .soko-agent-avatar {
+  align-items: center;
+  background: var(--grogoni-buy-soft);
+  border-radius: 30%;
+  color: var(--grogoni-buy);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 26px;
+  justify-content: center;
+  width: 26px;
+}
+
+:root .merchant-job-row .soko-agent-chip > span:last-child {
+  display: none;
+}
+
+:root .merchant-hire-option .soko-agent-chip {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+:root .mimi-agents {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 4px 16px;
+}
+
+:root .mimi-agents li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+}
+
+:root .mimi-agents li + li {
+  border-top: 1px solid var(--grogoni-line);
+}
+
+:root .mimi-agents small {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  padding-left: 32px;
+}
