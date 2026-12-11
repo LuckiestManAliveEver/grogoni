@@ -11,6 +11,11 @@ export const sokoIconPaths = {
   /** A phone with a coin on its screen: M-Pesa and money. */
   mpesa:
     "M8.5 2h7A2.5 2.5 0 0 1 18 4.5v15a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 19.5v-15A2.5 2.5 0 0 1 8.5 2zM9 11.5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 10v3M10.5 18.5h3",
+  /** A banknote: selling (Uza). */
+  cash: "M3 6h18v12H3zM9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M6 9.5v.01M18 14.5v.01",
+  /** Two people: customers and suppliers. */
+  people:
+    "M5.5 8a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M18 20a6 6 0 0 0-2.5-5",
   /** A spanner: tools an agent uses. */
   tool: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"
 } as const;

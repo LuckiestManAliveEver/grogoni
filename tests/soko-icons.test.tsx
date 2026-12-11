@@ -68,3 +68,19 @@ describe("AgentGlyph", () => {
     expect(agentRoles.instinct.role.sw).toBe("Mlinzi wa stoo");
   });
 });
+
+describe("Shop Hub quick jobs", () => {
+  it("gives every quick job an icon path", async () => {
+    const { shopHubQuickJobs } = await import("../apps/web/src/ShopHub");
+    expect(shopHubQuickJobs.map((job) => job.id)).toEqual([
+      "sell",
+      "products",
+      "money",
+      "people",
+      "deliveries",
+      "report"
+    ]);
+    for (const job of shopHubQuickJobs) expect(job.icon).toMatch(/^M/u);
+    expect(shopHubQuickJobs.find((job) => job.id === "deliveries")?.icon).toBe(sokoIconPaths.boda);
+  });
+});

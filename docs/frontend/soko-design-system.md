@@ -1,7 +1,9 @@
 # Soko design system
 
 Status: agreed design, 2026-12-11. Colour, type and the Shop Hub and bar icons are in the app
-(PR 2: `scripts/theme-tokens.mjs` `sokoLight`, `styles.css` fonts, `soko-icons.ts`). Implementation is tracked in "Soko redesign" in
+(PR 2: `scripts/theme-tokens.mjs` `sokoLight`, `styles.css` fonts, `soko-icons.ts`). The
+composer, bottom bar, Shop Hub tiles, Mimi switches and the chat list follow the patterns below
+(PR 3a: `soko.css`). Implementation is tracked in "Soko redesign" in
 [frontend.md](frontend.md); what the app already has is in
 [soko-mockup-review.md](soko-mockup-review.md). The mockups are in `design-reference/soko-canvas/`.
 

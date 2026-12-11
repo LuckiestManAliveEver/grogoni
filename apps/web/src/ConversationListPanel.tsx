@@ -207,7 +207,11 @@ export function ConversationListPanel({
               onInboxOpenChange(false);
             }}
           >
-            <span className="conversation-avatar chat" aria-hidden="true">
+            <span
+              className="conversation-avatar chat"
+              data-conversation-type="DAEMON"
+              aria-hidden="true"
+            >
               {pinnedTitle.slice(0, 1)}
             </span>
             <span className="conversation-copy">
@@ -458,7 +462,11 @@ function ConversationAvatar(props: {
         : "sell"
       : "chat";
   return (
-    <span className={`conversation-avatar ${tone}`} aria-hidden="true">
+    <span
+      className={`conversation-avatar ${tone}`}
+      data-conversation-type={props.conversation.conversationType}
+      aria-hidden="true"
+    >
       {props.title.trim().slice(0, 1).toUpperCase()}
     </span>
   );
