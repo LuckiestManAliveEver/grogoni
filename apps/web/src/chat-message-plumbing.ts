@@ -592,7 +592,9 @@ export interface BrowserSpeechRecognition {
 export function startVoiceInput(
   onTranscript: (transcript: string) => void,
   onError: () => void = () => {},
-  onEnd: () => void = () => {}
+  onEnd: () => void = () => {},
+  /** A BCP 47 language to listen in; by default the owner's saved voice language. */
+  lang?: string
 ): BrowserSpeechRecognition | null {
   const SpeechRecognitionConstructor =
     (
@@ -608,7 +610,7 @@ export function startVoiceInput(
     return null;
   }
   const recognition = new SpeechRecognitionConstructor();
-  recognition.lang = readVoiceLanguage();
+  recognition.lang = lang ?? readVoiceLanguage();
   recognition.interimResults = false;
   recognition.onresult = (event) => onTranscript(event.results[0]?.[0].transcript ?? "");
   recognition.onerror = onError;

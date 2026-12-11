@@ -8,6 +8,7 @@ import {
   type FormEvent
 } from "react";
 
+import { liveHostLanguage, ownerLiveHostCopy } from "./live-host-copy";
 import { Surface } from "@grogoni/ui";
 
 import { routes } from "./routes";
@@ -626,9 +627,11 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
                   className="header-action-button workspace"
                   type="button"
                   onClick={() => setLiveOpen(true)}
-                  aria-label={`Watch ${storefront.liveHost.hostName} live`}
+                  aria-label={ownerLiveHostCopy(liveHostLanguage()).watchLabel(
+                    storefront.liveHost.hostName
+                  )}
                 >
-                  Watch live
+                  {ownerLiveHostCopy(liveHostLanguage()).watch}
                 </button>
               ) : null}
               <button

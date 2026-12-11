@@ -1380,3 +1380,54 @@
 :root .soko-shop-page-best strong {
   float: right;
 }
+
+/* PR 9 — live host: Soko green to buy, and a voice question mic in the ask box. */
+:root .live-host-buy {
+  background: var(--grogoni-buy);
+  border-radius: 999px;
+  color: var(--grogoni-paper);
+  font-weight: 800;
+}
+
+:root .live-host-mic {
+  background: var(--grogoni-buy);
+  color: var(--grogoni-paper);
+}
+
+:root .live-host-mic:disabled {
+  opacity: 0.5;
+}
+
+:root .live-host-mic.is-listening {
+  animation: soko-listening 1.2s ease-in-out infinite;
+}
+
+@keyframes soko-listening {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--grogoni-buy-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .live-host-mic.is-listening {
+    animation: none;
+    outline: 2px solid var(--grogoni-buy-soft);
+  }
+}
+
+:root .live-host-voice-note {
+  color: var(--grogoni-ink);
+  font-size: 12px;
+  margin: 4px 2px 0;
+}
+
+:root .live-host-say-it {
+  justify-self: start;
+  margin-top: 6px;
+  min-height: 40px;
+  width: fit-content;
+}

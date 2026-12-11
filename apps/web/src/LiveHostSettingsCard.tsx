@@ -8,8 +8,10 @@ import {
   type LiveHostSettingsResponse
 } from "@grogoni/shared-types";
 import { fetchFreshJson, putJson } from "./api-helpers";
-import { getErrorMessage } from "./chat-message-plumbing";
+import { getErrorMessage, startVoiceInput } from "./chat-message-plumbing";
 import { apiUrl } from "./live-host/live-stream-url";
+import { ownerLiveHostCopy } from "./live-host-copy";
+import { merchantLanguage } from "./merchant-copy";
 import "./live-host.css";
 
 /**
@@ -17,8 +19,49 @@ import "./live-host.css";
  * it, what the photo shows, and facts the host may say. Buyers see Watch live on the storefront
  * once there is a photo and the platform has live hosts turned on.
  */
+/** Fills a long field by voice (mockup screen 26): what is said is added to what is typed. */
+function SayItButton({
+  label,
+  lang,
+  title,
+  onText
+}: {
+  label: string;
+  lang: string;
+  title: string;
+  onText: (text: string) => void;
+}) {
+  const [listening, setListening] = useState(false);
+  return (
+    <button
+      type="button"
+      className="secondary live-host-say-it"
+      aria-label={label}
+      aria-pressed={listening}
+      disabled={listening}
+      onClick={() => {
+        setListening(true);
+        const recognition = startVoiceInput(
+          (text) => text.trim() && onText(text.trim()),
+          () => setListening(false),
+          () => setListening(false),
+          lang
+        );
+        if (recognition === null) setListening(false);
+      }}
+    >
+      {title}
+    </button>
+  );
+}
+
 export function LiveHostSettingsCard(props: { businessId: string }) {
   const path = `/businesses/${encodeURIComponent(props.businessId)}/live-host`;
+  const language = merchantLanguage();
+  const copy = ownerLiveHostCopy(language);
+  const speech = language === "sw" ? "sw-KE" : "en-KE";
+  const append = (current: string, text: string, max: number) =>
+    (current.trim() === "" ? text : `${current.trim()} ${text}`).slice(0, max);
   const [settings, setSettings] = useState<LiveHostSettingsResponse | null>(null);
   const [name, setName] = useState("");
   const [pronoun, setPronoun] = useState<LiveHostPronoun>("she");
@@ -56,11 +99,11 @@ export function LiveHostSettingsCard(props: { businessId: string }) {
     event.target.value = "";
     if (!file) return;
     if (!(liveHostPhotoContentTypes as readonly string[]).includes(file.type)) {
-      setStatus("Choose a JPEG, PNG or WebP photo.");
+      setStatus(copy.badPhoto);
       return;
     }
     if (file.size > liveHostLimits.photoMaxBytes) {
-      setStatus("Choose a photo under 2 MB.");
+      setStatus(copy.bigPhoto);
       return;
     }
     const reader = new FileReader();
@@ -97,11 +140,11 @@ export function LiveHostSettingsCard(props: { businessId: string }) {
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!consent) {
-      setStatus("Confirm the person in the photo agreed to be your live host.");
+      setStatus(copy.needConsent);
       return;
     }
     if (!photo && !settings?.photoUrl) {
-      setStatus("Add a photo of your host.");
+      setStatus(copy.needPhoto);
       return;
     }
     void save(
@@ -111,7 +154,7 @@ export function LiveHostSettingsCard(props: { businessId: string }) {
           ? { photo: { contentType: photo.contentType, contentBase64: photo.contentBase64 } }
           : {})
       },
-      "Live host saved."
+      copy.saved
     );
   }
 
@@ -122,18 +165,15 @@ export function LiveHostSettingsCard(props: { businessId: string }) {
   return (
     <form className="record-form" onSubmit={submit}>
       <div className="section-heading">
-        <p className="eyebrow">Live host</p>
-        <h3>AI live host</h3>
+        <p className="eyebrow">{copy.eyebrow}</p>
+        <h3>{copy.title}</h3>
       </div>
       <p className="shell-note">
-        An AI video host sells your in-stock products live on your storefront and answers
-        buyers&apos; questions out loud, using only your product names, prices and the notes below.
-        {settings.platformEnabled
-          ? ""
-          : " Live hosts are not switched on for Grogoni yet; your settings are saved for when they are."}
+        {copy.intro}
+        {settings.platformEnabled ? "" : copy.notOn}
       </p>
       <label>
-        Host name
+        {copy.name}
         <input
           value={name}
           maxLength={liveHostLimits.nameMaxChars}
@@ -142,38 +182,56 @@ export function LiveHostSettingsCard(props: { businessId: string }) {
         />
       </label>
       <label>
-        Pronoun
+        {copy.pronoun}
         <select
           value={pronoun}
           onChange={(event) => setPronoun(event.target.value as LiveHostPronoun)}
         >
-          <option value="she">She</option>
-          <option value="he">He</option>
-          <option value="they">They</option>
+          <option value="she">{copy.she}</option>
+          <option value="he">{copy.he}</option>
+          <option value="they">{copy.they}</option>
         </select>
       </label>
       <label>
-        Host photo (chest up, facing the camera, 9:16 works best)
+        {copy.photo}
         <input type="file" accept={liveHostPhotoContentTypes.join(",")} onChange={choosePhoto} />
       </label>
-      {photoSrc ? <img className="live-host-photo-preview" src={photoSrc} alt="Live host" /> : null}
+      {photoSrc ? (
+        <img className="live-host-photo-preview" src={photoSrc} alt={copy.photoAlt} />
+      ) : null}
       <label>
-        What the photo shows
+        {copy.look}
         <textarea
           value={look}
           maxLength={liveHostLimits.lookMaxChars}
           onChange={(event) => setLook(event.target.value)}
-          placeholder="A woman in her thirties in a green kitenge top, standing behind a wooden counter of fresh fruit."
+          placeholder={copy.lookExample}
           required
+        />
+        <SayItButton
+          label={copy.sayItLabel(copy.look)}
+          lang={speech}
+          title={copy.sayIt}
+          onText={(text) =>
+            setLook((current) => append(current, text, liveHostLimits.lookMaxChars))
+          }
         />
       </label>
       <label>
-        Shop notes the host may say
+        {copy.notes}
         <textarea
           value={shopNotes}
           maxLength={liveHostLimits.shopNotesMaxChars}
           onChange={(event) => setShopNotes(event.target.value)}
-          placeholder="We deliver within Westlands the same day. Open 8am to 8pm. Pay by M-Pesa."
+          placeholder={copy.notesExample}
+        />
+        <SayItButton
+          label={copy.sayItLabel(copy.notes)}
+          lang={speech}
+          title={copy.sayIt}
+          onText={(text) =>
+            setShopNotes((current) => append(current, text, liveHostLimits.shopNotesMaxChars))
+          }
         />
       </label>
       <label className="checkbox-row">
@@ -182,20 +240,20 @@ export function LiveHostSettingsCard(props: { businessId: string }) {
           checked={consent}
           onChange={(event) => setConsent(event.target.checked)}
         />
-        The person in this photo agreed to be shown as an AI live host for this shop.
+        {copy.consent}
       </label>
       <div className="storefront-share-actions">
         <button type="submit" disabled={saving}>
-          {saving ? "Saving..." : "Save live host"}
+          {saving ? copy.saving : copy.save}
         </button>
         {settings.profile ? (
           <button
             type="button"
             className="secondary"
             disabled={saving}
-            onClick={() => void save({ profile: null }, "Live host removed.")}
+            onClick={() => void save({ profile: null }, copy.removed)}
           >
-            Remove live host
+            {copy.remove}
           </button>
         ) : null}
       </div>

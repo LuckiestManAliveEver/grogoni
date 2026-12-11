@@ -92,3 +92,16 @@ $9.60, and one who swipes through eight products costs about $40–60. Limits:
 - Locally, fal must be able to fetch the photo URL, so the API needs a public address
   (for example a tunnel) for streams to start.
 - The host speaks English; prices are said in Kenyan shillings.
+
+## In the Soko redesign
+
+- **Swahili.** The feed follows the visitor's browser: Swahili when it prefers Swahili, English
+  otherwise (`live-host-copy.ts`; a storefront has no language of its own). The owner's settings
+  card follows the owner's app language. The host's spoken lines still come from the showrunner.
+- **Voice questions.** With the box empty, a mic sits where Send goes. The browser listens in the
+  feed's language (`sw-KE` or `en-KE`) and the words go to the host exactly like a typed question.
+  A browser that cannot listen says so and the box still takes typing.
+- **Voice-filled fields.** "What the photo shows" and "Shop notes" each have a Sema / Say it
+  button that adds what the owner says after what is typed.
+- **Look.** The feed stays dark over the video in both themes (`.live-host-overlay` is in the
+  theme tokens' always-dark list); Add to cart and the mic use the Soko green.

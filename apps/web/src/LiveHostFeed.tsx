@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Hand, Radio, Send, ShoppingCart, Sparkles, X } from "lucide-react";
+import { Hand, Mic, Radio, Send, ShoppingCart, Sparkles, X } from "lucide-react";
 import type { LiveHostTicketResponse } from "@grogoni/shared-types";
 import { postJson } from "./api-helpers";
-import { getErrorMessage } from "./chat-message-plumbing";
+import { getErrorMessage, startVoiceInput } from "./chat-message-plumbing";
 import { formatMoney } from "./formatters";
 import { apiUrl, LiveStream } from "./live-host/live-stream";
+import { liveHostCopy } from "./live-host-copy";
 import "./live-host.css";
 
 /*
@@ -38,6 +39,9 @@ function StreamCard(props: {
   useStream(stream);
   const video = useRef<HTMLVideoElement>(null);
   const [draft, setDraft] = useState("");
+  const [listening, setListening] = useState(false);
+  const [voiceNote, setVoiceNote] = useState("");
+  const copy = liveHostCopy();
   const product = stream.product;
   const thumb = mediaUrl(product.image);
 
@@ -65,8 +69,30 @@ function StreamCard(props: {
     (document.activeElement as HTMLElement | null)?.blur();
   };
 
+  // A question by voice (mockup screen 27): the browser listens in the feed's language and the
+  // words go to the host exactly like a typed question.
+  const askByVoice = () => {
+    setVoiceNote("");
+    setListening(true);
+    const recognition = startVoiceInput(
+      (transcript) => {
+        const question = transcript.trim();
+        if (question === "") return;
+        stream.draft(question);
+        stream.ask(question);
+      },
+      () => {
+        setListening(false);
+        setVoiceNote(copy.noVoice);
+      },
+      () => setListening(false),
+      copy.speech
+    );
+    if (recognition === null) setListening(false);
+  };
+
   return (
-    <section className="live-host-card" aria-label={`${props.hostName} selling ${product.name}`}>
+    <section className="live-host-card" aria-label={copy.selling(props.hostName, product.name)}>
       <video
         ref={video}
         className="live-host-video"
@@ -83,10 +109,10 @@ function StreamCard(props: {
         <span className={`live-host-badge${stream.status === "live" ? " is-live" : ""}`}>
           <Radio size={12} aria-hidden="true" />
           {stream.status === "live"
-            ? "Live"
+            ? copy.live
             : stream.status === "connecting"
-              ? "Connecting"
-              : "Offline"}
+              ? copy.connecting
+              : copy.offline}
         </span>
         <span className="live-host-shop">
           {props.hostName} · {props.shopName}
@@ -133,18 +159,36 @@ function StreamCard(props: {
               setDraft(event.target.value);
               stream.draft(event.target.value);
             }}
-            placeholder={stream.status === "live" ? "Ask anything..." : "Ask once the host is live"}
+            placeholder={
+              listening ? copy.listening : stream.status === "live" ? copy.ask : copy.askLater
+            }
             disabled={stream.status !== "live"}
             enterKeyHint="send"
             maxLength={140}
-            aria-label={`Ask ${props.hostName} a question`}
+            aria-label={copy.askLabel(props.hostName)}
           />
-          {draft && (
-            <button type="submit" className="live-host-send" aria-label="Send">
+          {draft ? (
+            <button type="submit" className="live-host-send" aria-label={copy.send}>
               <Send size={16} aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`live-host-send live-host-mic${listening ? " is-listening" : ""}`}
+              aria-label={copy.speak}
+              aria-pressed={listening}
+              disabled={stream.status !== "live" || listening}
+              onClick={askByVoice}
+            >
+              <Mic size={16} aria-hidden="true" />
             </button>
           )}
         </form>
+        {voiceNote ? (
+          <p className="live-host-voice-note" role="status">
+            {voiceNote}
+          </p>
+        ) : null}
 
         <div className="live-host-product">
           {thumb ? (
@@ -155,17 +199,15 @@ function StreamCard(props: {
           <div className="live-host-product-text">
             <strong>{product.name}</strong>
             <span>
-              {product.sellingPrice === null ? "Ask for price" : formatMoney(product.sellingPrice)}{" "}
-              / {product.unit}
+              {product.sellingPrice === null ? copy.askPrice : formatMoney(product.sellingPrice)} /{" "}
+              {product.unit}
             </span>
           </div>
           <button type="button" className="live-host-buy" onClick={props.onAddToCart}>
-            <ShoppingCart size={16} aria-hidden="true" /> Add to cart
+            <ShoppingCart size={16} aria-hidden="true" /> {copy.addToCart}
           </button>
         </div>
-        <p className="live-host-disclosure">
-          AI-generated host. Answers come from the shop&apos;s product list.
-        </p>
+        <p className="live-host-disclosure">{copy.disclosure}</p>
       </div>
 
       {(stream.status === "error" ||
@@ -173,7 +215,7 @@ function StreamCard(props: {
         <div className="live-host-ended">
           {stream.error ? <p>{stream.error}</p> : null}
           <button type="button" onClick={() => stream.start()}>
-            {stream.status === "error" ? "Reconnect" : "Go live again"}
+            {stream.status === "error" ? copy.reconnect : copy.again}
           </button>
         </div>
       )}
@@ -189,6 +231,7 @@ export default function LiveHostFeed(props: {
   onClose: () => void;
 }) {
   const { agentId, capabilityToken, onClose } = props;
+  const copy = liveHostCopy();
   const [ticket, setTicket] = useState<LiveHostTicketResponse | null>(null);
   const [error, setError] = useState("");
   const [active, setActive] = useState(0);
@@ -299,9 +342,9 @@ export default function LiveHostFeed(props: {
       className="live-host-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label={`${props.hostName} live`}
+      aria-label={copy.liveLabel(props.hostName)}
     >
-      <button type="button" className="live-host-close" onClick={onClose} aria-label="Close live">
+      <button type="button" className="live-host-close" onClick={onClose} aria-label={copy.close}>
         <X size={20} aria-hidden="true" />
       </button>
       {ticket === null ? (
@@ -310,11 +353,11 @@ export default function LiveHostFeed(props: {
             <>
               <p>{error}</p>
               <button type="button" onClick={onClose}>
-                Back to the shop
+                {copy.back}
               </button>
             </>
           ) : (
-            <p>Getting {props.hostName} ready...</p>
+            <p>{copy.ready(props.hostName)}</p>
           )}
         </div>
       ) : (
@@ -336,7 +379,7 @@ export default function LiveHostFeed(props: {
                 hostName={ticket.scenario.host.name}
                 onAddToCart={() => {
                   props.onAddToCart(stream.product.id);
-                  setToast(`${stream.product.name} added to your order`);
+                  setToast(copy.added(stream.product.name));
                   setTimeout(() => setToast(null), 1800);
                 }}
               />
