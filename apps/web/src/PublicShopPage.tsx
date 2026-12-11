@@ -2,9 +2,15 @@ import { useEffect, useState } from "react";
 import type { PublicShopPage as PublicShopPageSummary } from "@grogoni/shared-types";
 
 import { AgentGlyph } from "./AgentGlyph";
-import { fetchFreshJson } from "./api-helpers";
+import { fetchFreshJson, postJson } from "./api-helpers";
 import { formatDate, formatMoney } from "./formatters";
-import { shopPageCopy, shopPageSpeech, shopPageTitles } from "./shop-page-copy";
+import {
+  shortDayName,
+  shopPageCopy,
+  shopPageSpeech,
+  shopPageTitles,
+  weekTotals
+} from "./shop-page-copy";
 import { agentRoles } from "./soko-icons";
 import "./styles.css";
 import "./soko.css";
@@ -37,6 +43,28 @@ function forgetCachedShopPage(token: string) {
   }
 }
 
+/**
+ * Tells the shop this browser opened the page, once: the count is a rough "seen" for the owner,
+ * and the read itself never writes.
+ */
+export function reportShopPageOpen(token: string, post = postJson): void {
+  const key = `grogoni.shop-page-opened.${token}`;
+  try {
+    if (localStorage.getItem(key) !== null) return;
+    localStorage.setItem(key, "1");
+  } catch {
+    return;
+  }
+  // Best effort: a failed count must never change how the page loads.
+  try {
+    void Promise.resolve(post(`/public/pages/${encodeURIComponent(token)}/open`, {})).catch(
+      () => undefined
+    );
+  } catch {
+    // Nothing to do.
+  }
+}
+
 function errorStatus(error: unknown): number | null {
   const status = (error as { status?: unknown } | null)?.status;
   return typeof status === "number" ? status : null;
@@ -63,6 +91,7 @@ export function PublicShopPage({ token }: { token: string }) {
         setPage(next);
         setOffline(false);
         writeCachedShopPage(token, next);
+        reportShopPageOpen(token);
       })
       .catch((error) => {
         if (cancelled) return;
@@ -135,16 +164,67 @@ export function PublicShopPage({ token }: { token: string }) {
 
       {content.kind === "weekly-report" ? (
         <>
-          <section className="soko-shop-page-hero" aria-label={shopPageCopy.sales}>
-            <small>{shopPageCopy.sales}</small>
-            <strong>{formatMoney(content.grossSales)}</strong>
-            <span>{shopPageCopy.orders(content.invoiceCount)}</span>
+          <section
+            className="soko-shop-page-hero"
+            aria-label={content.days === undefined ? shopPageCopy.sales : shopPageCopy.weekSales}
+          >
+            <small>
+              {content.days === undefined ? shopPageCopy.sales : shopPageCopy.weekSales}
+            </small>
+            <strong>
+              {formatMoney(
+                content.days === undefined ? content.grossSales : weekTotals(content).total
+              )}
+            </strong>
+            <span>
+              {shopPageCopy.orders(
+                content.days === undefined ? content.invoiceCount : weekTotals(content).orders
+              )}
+            </span>
           </section>
+          {content.days !== undefined ? (
+            <section className="soko-shop-page-days" aria-label={shopPageCopy.eachDay}>
+              <h2>{shopPageCopy.eachDay}</h2>
+              <ol>
+                {content.days.map((day) => {
+                  const best = Math.max(1, ...(content.days ?? []).map((item) => item.total));
+                  return (
+                    <li key={day.date}>
+                      <span
+                        className="soko-shop-page-bar"
+                        style={{ height: `${Math.max(4, Math.round((day.total / best) * 100))}%` }}
+                      />
+                      <small aria-hidden="true">{shortDayName(day.date)}</small>
+                      <span className="visually-hidden">
+                        {day.date}: {formatMoney(day.total)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ) : null}
+          {content.topProducts !== undefined && content.topProducts.length > 0 ? (
+            <section className="soko-shop-page-best" aria-label={shopPageCopy.bestSellers}>
+              <h2>{shopPageCopy.bestSellers}</h2>
+              <ol>
+                {content.topProducts.map((item) => (
+                  <li key={item.name}>
+                    <span>{item.name}</span>
+                    <strong>{item.quantity}</strong>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
           <dl className="soko-shop-page-facts">
-            <div>
-              <dt>{shopPageCopy.collected}</dt>
-              <dd>{formatMoney(content.collectedTotal)}</dd>
-            </div>
+            {/* All-time collected only on older pages; a week's page shows the week above. */}
+            {content.days === undefined ? (
+              <div>
+                <dt>{shopPageCopy.collected}</dt>
+                <dd>{formatMoney(content.collectedTotal)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt>{shopPageCopy.owed}</dt>
               <dd>

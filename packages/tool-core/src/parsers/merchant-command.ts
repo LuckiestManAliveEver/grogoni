@@ -256,6 +256,23 @@ const intentRules: IntentRule[] = [
     weight: 1.1
   },
   {
+    // A shop page (docs/commerce/shop-pages.md). Phrases outweigh show_reports' bare "ripoti" and
+    // adjust_stock's "stock", so "nipe ripoti ya wiki" makes a page instead of opening Reports.
+    intent: "make_page",
+    keywords: ["ukurasa", "kurasa", "page"],
+    phrases: [
+      "ripoti ya wiki",
+      "weekly report",
+      "hesabu ya stock",
+      "hesabu ya stoo",
+      "stock count",
+      "tengeneza ukurasa",
+      "make a page",
+      "shop page"
+    ],
+    weight: 1.25
+  },
+  {
     intent: "check_debt",
     keywords: ["debt", "deni", "owes", "owe", "balance", "baki", "credit"],
     phrases: [
@@ -572,6 +589,10 @@ function extractSlots(input: string, intent: RuleIntent): ParserSlots {
     if (customerName !== undefined) {
       slots.customerName = customerName;
     }
+  }
+
+  if (intent === "make_page") {
+    slots.pageKind = /\b(stock|stoo|hesabu)\b/u.test(input) ? "stock-count" : "weekly-report";
   }
 
   if (intent === "record_payment") {

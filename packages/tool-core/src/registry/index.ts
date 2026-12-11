@@ -10,6 +10,7 @@ import { commercialRecordsRuntimeTools } from "../domains/commercial-records.js"
 import { procurementRuntimeTools } from "../domains/procurement.js";
 import { invoicesRuntimeTools } from "../domains/invoices.js";
 import { paymentsRuntimeTools } from "../domains/payments.js";
+import { pagesRuntimeTools } from "../domains/pages.js";
 import { logisticsRuntimeTools } from "../domains/logistics.js";
 import { receiptsRuntimeTools } from "../domains/receipts.js";
 import { importsRuntimeTools } from "../domains/imports.js";
@@ -35,6 +36,7 @@ export const runtimeToolRegistry: Record<RuntimeToolName, RuntimeToolDefinition>
   ...procurementRuntimeTools,
   ...invoicesRuntimeTools,
   ...paymentsRuntimeTools,
+  ...pagesRuntimeTools,
   ...logisticsRuntimeTools,
   ...receiptsRuntimeTools,
   ...importsRuntimeTools,

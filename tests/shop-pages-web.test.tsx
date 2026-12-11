@@ -21,8 +21,10 @@ vi.mock("../apps/web/src/api-helpers", async (importOriginal) => ({
 }));
 
 const { ShopPagesShelf } = await import("../apps/web/src/ShopPagesShelf");
-const { PublicShopPage, readCachedShopPage } = await import("../apps/web/src/PublicShopPage");
-const { shopPageSpeech } = await import("../apps/web/src/shop-page-copy");
+const { PublicShopPage, readCachedShopPage, reportShopPageOpen } =
+  await import("../apps/web/src/PublicShopPage");
+const { shopPageSpeech, withShopPageLink, shortDayName } =
+  await import("../apps/web/src/shop-page-copy");
 
 const report: PublicShopPageSummary = {
   kind: "weekly-report",
@@ -77,6 +79,7 @@ describe("shop pages in the app", () => {
     expect(host.textContent).toContain("wateja 2 · 2 customers");
     expect(host.textContent).toContain("Imeandaliwa na Dots");
     expect(readCachedShopPage(token)?.shopName).toBe("Mama Njeri's Duka");
+    expect(host.textContent).not.toContain("Offline copy");
 
     // No signal: the cached copy still opens, marked offline.
     act(() => root.unmount());
@@ -102,7 +105,9 @@ describe("shop pages in the app", () => {
       kind: "stock-count",
       madeBy: "instinct",
       createdAt: "2026-12-10T08:00:00Z",
-      sharedSince: "2026-12-10T08:00:00Z"
+      sharedSince: "2026-12-10T08:00:00Z",
+      opens: 3,
+      lastOpenedAt: "2026-12-11T06:00:00Z"
     };
     fetchFreshJson.mockResolvedValue({ pages: [existing] });
     postJson.mockResolvedValue({
@@ -112,6 +117,8 @@ describe("shop pages in the app", () => {
       madeBy: "dots",
       createdAt: "2026-12-11T10:58:00Z",
       sharedSince: "2026-12-11T10:58:00Z",
+      opens: 0,
+      lastOpenedAt: null,
       path: `/p/${token}`
     });
     deleteJson.mockResolvedValue({ ...existing, sharedSince: null });
@@ -126,6 +133,7 @@ describe("shop pages in the app", () => {
     );
     expect(host.textContent).toContain("Orodha ya bei");
     expect(host.textContent).toContain("Hesabu ya stock");
+    expect(host.textContent).toContain("imefunguliwa mara 3");
     const make = [...host.querySelectorAll<HTMLButtonElement>(".soko-page-make")].find((button) =>
       button.textContent?.includes("Ripoti ya wiki")
     )!;
@@ -139,5 +147,71 @@ describe("shop pages in the app", () => {
     )!;
     await act(async () => stop.click());
     expect(deleteJson).toHaveBeenCalledWith("/businesses/shop-1/pages/p2/link");
+  });
+
+  it("shows the week as day bars and best sellers, and speaks the week's total", async () => {
+    const week: PublicShopPageSummary = {
+      ...report,
+      content: {
+        ...(report.content as Extract<PublicShopPageSummary["content"], { kind: "weekly-report" }>),
+        days: [
+          { date: "2026-12-05", total: 1000, orders: 2 },
+          { date: "2026-12-06", total: 4000, orders: 5 },
+          { date: "2026-12-07", total: 0, orders: 0 },
+          { date: "2026-12-08", total: 500, orders: 1 },
+          { date: "2026-12-09", total: 800, orders: 1 },
+          { date: "2026-12-10", total: 200, orders: 1 },
+          { date: "2026-12-11", total: 1500, orders: 3 }
+        ],
+        topProducts: [
+          { name: "Sukari 2kg", quantity: 14 },
+          { name: "Unga 2kg", quantity: 9 }
+        ]
+      }
+    };
+    fetchFreshJson.mockResolvedValue(week);
+    postJson.mockResolvedValue({ opens: 1 });
+    await act(async () => root.render(<PublicShopPage token={token} />));
+    expect(host.textContent).toContain("Mauzo ya wiki");
+    expect(host.querySelector(".soko-shop-page-hero strong")?.textContent).toContain("8,000");
+    const bars = [...host.querySelectorAll<HTMLElement>(".soko-shop-page-bar")];
+    expect(bars).toHaveLength(7);
+    expect(bars[1]!.style.height).toBe("100%");
+    expect(bars[2]!.style.height).toBe("4%");
+    expect(shortDayName("2026-12-06")).toBe("Jp");
+    expect(
+      [...host.querySelectorAll(".soko-shop-page-best li span")].map((item) => item.textContent)
+    ).toEqual(["Sukari 2kg", "Unga 2kg"]);
+    // A week's page hides the all-time "collected" total.
+    expect(host.textContent).not.toContain("Collected");
+    expect(shopPageSpeech(week)).toContain("Iliyouzwa zaidi: Sukari 2kg.");
+    // The open is reported once per browser.
+    expect(postJson).toHaveBeenCalledWith(`/public/pages/${token}/open`, {});
+  });
+
+  it("reports an open only once per browser", () => {
+    const post = vi.fn(async () => ({ opens: 1 }));
+    reportShopPageOpen("t-once-aaaaaaaaaaaaaaaa", post as never);
+    reportShopPageOpen("t-once-aaaaaaaaaaaaaaaa", post as never);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the page link in a helper's confirmed reply", () => {
+    expect(
+      withShopPageLink(
+        {
+          response: "Your page is ready.",
+          toolResult: { path: `/p/${token}` },
+          plan: { toolName: "pages.make" }
+        },
+        "https://grogoni.com"
+      )
+    ).toBe(`Your page is ready.\nhttps://grogoni.com/p/${token}`);
+    expect(
+      withShopPageLink(
+        { response: "Done.", toolResult: { path: "/x" }, plan: { toolName: "product.create" } },
+        "https://grogoni.com"
+      )
+    ).toBe("Done.");
   });
 });

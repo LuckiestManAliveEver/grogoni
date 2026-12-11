@@ -25,6 +25,8 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "DELETE /businesses/:businessId/contacts/:contactId/link",
   // Stopping a shop page's link only takes a public link away (docs/commerce/shop-pages.md).
   "DELETE /businesses/:businessId/pages/:pageId/link",
+  // A shop page's open count: public, no session, changes nothing but the count.
+  "POST /public/pages/:token/open",
   "DELETE /businesses/:businessId/products/:productId",
   "DELETE /businesses/:businessId/supplier-contacts/:relationshipId",
   "DELETE /businesses/:businessId/suppliers/:supplierId",

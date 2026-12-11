@@ -71,6 +71,17 @@ export function registerShopPageRoutes(app: FastifyInstance, store: Cp2Store): v
     }
   );
 
+  app.post(
+    "/public/pages/:token/open",
+    async (request: FastifyRequest<{ Params: { token: string } }>, reply) => {
+      try {
+        return store.recordShopPageOpen({ token: request.params.token });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.get(
     "/public/pages/:token",
     async (request: FastifyRequest<{ Params: { token: string } }>, reply) => {

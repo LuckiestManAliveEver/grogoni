@@ -179,6 +179,13 @@ export interface AgentRuntimeCommerceDeps {
     payment: PaymentInput;
     now?: Date;
   }) => unknown;
+  /** Makes a shop page (domains/shop-pages); its result carries the link path, shown once. */
+  createShopPage: (input: {
+    sessionId: string | null;
+    businessId: string;
+    kind: unknown;
+    now?: Date;
+  }) => unknown;
   updateLogisticsStatus: (input: {
     sessionId: string | null;
     businessId: string;

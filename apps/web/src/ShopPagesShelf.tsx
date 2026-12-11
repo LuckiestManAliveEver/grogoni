@@ -167,6 +167,7 @@ export function ShopPagesShelf({
                 <span className={page.sharedSince === null ? "off" : "on"}>
                   {page.sharedSince === null ? copy.notShared : copy.shared}
                 </span>
+                {page.opens > 0 ? ` · ${copy.opens(page.opens)}` : ""}
               </small>
             </span>
             <span className="soko-page-actions">
