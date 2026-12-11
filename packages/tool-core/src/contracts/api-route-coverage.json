@@ -157,6 +157,10 @@
       "status": "exempt",
       "reason": "Device sync plumbing."
     },
+    "pages": {
+      "status": "gap",
+      "reason": "Shop pages (docs/commerce/shop-pages.md): the owner makes a weekly report or stock count page and shares its link from the shelf. A helper tool should make a page only after a confirmation, since the link is public; making, re-linking and stopping stay on the screen until then."
+    },
     "payment-settings": {
       "status": "gap",
       "reason": "Where the shop's money goes: its till or paybill and its Daraja keys (docs/commerce/payments.md). The owner sets them on the screen; a helper tool should at most read whether M-Pesa is set up, never change it."
