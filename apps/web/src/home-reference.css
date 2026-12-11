@@ -105,7 +105,7 @@
 }
 .home-welcome h1 {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 22px;
   font-weight: 600;
   line-height: 1.4;

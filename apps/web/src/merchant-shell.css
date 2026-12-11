@@ -106,7 +106,7 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 
 .seller-today-greeting h1 {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 22px;
   margin: 0;
 }
@@ -131,7 +131,7 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 
 .seller-today-waiting h2 {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 17px;
   letter-spacing: 0;
   text-transform: none;
@@ -151,7 +151,7 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 
 .seller-today-numbers dd {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 24px;
   font-weight: 700;
   margin: 2px 0 0;
@@ -266,7 +266,7 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 .merchant-receipt h3,
 .merchant-hire h3 {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 21px;
   margin: 0;
 }
@@ -754,7 +754,7 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 /* First run (MarketplaceOnboardingCard.tsx): one question, three picture answers. */
 .marketplace-onboarding-question {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 22px;
   font-weight: 700;
   margin: 0;
@@ -845,7 +845,7 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 
 .seller-today-away dd {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 22px;
   font-weight: 700;
   margin: 0;
@@ -966,7 +966,7 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 }
 
 .customer-profile-head h2 {
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 21px;
   margin: 0;
 }
@@ -1013,7 +1013,7 @@ body[data-merchant-tabs="on"] .stacked-module-backdrop {
 }
 
 .customer-profile-stats dd {
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 16px;
   font-weight: 700;
   margin: 0;

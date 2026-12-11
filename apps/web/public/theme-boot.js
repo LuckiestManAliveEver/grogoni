@@ -3,7 +3,7 @@
 // readThemePreference and resolveTheme in apps/web/src/theme.ts (tests/theme.test.ts).
 /* global document, localStorage, matchMedia */
 (function () {
-  var preference = "dark";
+  var preference = "light";
   try {
     var stored = localStorage.getItem("grogoni.theme");
     if (stored === "dark" || stored === "light" || stored === "system") preference = stored;

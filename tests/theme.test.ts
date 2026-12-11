@@ -43,11 +43,11 @@ afterEach(() => {
 });
 
 describe("theme preference", () => {
-  it("defaults to dark and ignores anything it did not write", () => {
-    expect(defaultThemePreference).toBe("dark");
-    expect(readThemePreference()).toBe("dark");
+  it("defaults to light (the Soko look) and ignores anything it did not write", () => {
+    expect(defaultThemePreference).toBe("light");
+    expect(readThemePreference()).toBe("light");
     localStorage.setItem(themeStorageKey, "sepia");
-    expect(readThemePreference()).toBe("dark");
+    expect(readThemePreference()).toBe("light");
   });
 
   it("follows the phone only when asked to", () => {
@@ -140,6 +140,31 @@ describe("theme tokens", () => {
     // The app's darkest surface becomes near-white; its lightest text near-black.
     expect(luminance(light("#05060a"))).toBeGreaterThan(0.9);
     expect(luminance(light("#f4f2ee"))).toBeLessThan(0.02);
+  });
+
+  it("uses the Soko palette for the brand colours and the main surfaces and text", () => {
+    const file = readFileSync("apps/web/src/theme-tokens.css", "utf8");
+    const lightBlock = file.slice(file.indexOf(':root[data-theme="light"] {'));
+    const value = (name: string) => new RegExp(`\\s${name}: ([^;]+);`, "u").exec(lightBlock)?.[1];
+    expect(value("--gc-12151c")).toBe("#f6f0e6"); // page
+    expect(value("--gc-1b202b")).toBe("#fffdf8"); // cards
+    expect(value("--gc-f4f2ee")).toBe("#2b1d14"); // ink
+    expect(value("--gc-e3a13c")).toBe("#2f6b4f"); // accent: the Soko green
+    expect(value("--gc-3a2707")).toBe("#fffdf8"); // text on the accent
+    expect(value("--gc-c2543f")).toBe("#8a4b2a"); // sell: clay
+    // A translucent token takes its base's Soko colour at its own alpha.
+    expect(value("--gc-e3a13c-a25")).toBe("rgb(47 107 79 / 25%)");
+    // Hand-set pairs stay readable.
+    expect(contrast(rgb("#2b1d14"), rgb("#f6f0e6"))).toBeGreaterThan(12);
+    expect(contrast(rgb("#fffdf8"), rgb("#2f6b4f"))).toBeGreaterThan(4.5);
+  });
+
+  it("tints derived greys warm and pulls greens to the Soko green", () => {
+    const hue = (hex: string) => (tokens.rgbToOklch(light(hex)).h * 180) / Math.PI;
+    const chroma = (hex: string) => tokens.rgbToOklch(light(hex)).C;
+    expect(chroma("#2a2d33")).toBeGreaterThan(0.005); // a cold grey becomes cream
+    expect(Math.abs(hue("#2a2d33") - 81)).toBeLessThan(6);
+    expect(Math.abs(hue("#168354") - 161)).toBeLessThan(6);
   });
 
   it("keeps shadows dark and turns white highlights into dark ones", () => {

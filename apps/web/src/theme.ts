@@ -8,8 +8,11 @@ export type ThemePreference = "dark" | "light" | "system";
 export type AppliedTheme = "dark" | "light";
 
 export const themeStorageKey = "grogoni.theme";
-/** Dark stays the default: the app was designed dark, and light is opt-in. */
-export const defaultThemePreference: ThemePreference = "dark";
+/**
+ * Light is the default: it is the Soko look (docs/frontend/soko-design-system.md). Dark stays a
+ * choice under Appearance.
+ */
+export const defaultThemePreference: ThemePreference = "light";
 const lightQuery = "(prefers-color-scheme: light)";
 
 export function readThemePreference(storage: Pick<Storage, "getItem"> = localStorage) {
