@@ -1122,7 +1122,8 @@ button:disabled {
   line-height: 1.7;
 }
 
-.account-deletion-primary-action {
+/* Two classes so `.grogoni-surface a` (link green) cannot win over the button text colour. */
+.legal-document-shell .account-deletion-primary-action {
   align-items: center;
   background: var(--gc-0d6943);
   border-radius: 10px;
@@ -1136,7 +1137,7 @@ button:disabled {
   text-decoration: none;
 }
 
-.account-deletion-primary-action:hover {
+.legal-document-shell .account-deletion-primary-action:hover {
   background: var(--gc-0a5638);
 }
 
