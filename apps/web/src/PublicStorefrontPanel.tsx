@@ -1,8 +1,9 @@
 import { commerceAddressFromGrogoniId } from "@grogoni/shared-types";
 import type { AgentSettings, SupportedLanguage } from "./grogoni-application-shared";
+import { LiveHostSettingsCard } from "./LiveHostSettingsCard";
 
 export interface PublicStorefrontPanelProps {
-  business: { grogoniId: string };
+  business: { grogoniId: string; id: string; role?: string };
   storefrontUrl: string;
   ownerLabel: string;
   draftAgent: AgentSettings;
@@ -89,6 +90,9 @@ export function PublicStorefrontPanel({
         </select>
       </label>
       <p className="shell-note">{ownerLabel} owns this public storefront assistant.</p>
+      {business.role === undefined || business.role === "owner" ? (
+        <LiveHostSettingsCard businessId={business.id} />
+      ) : null}
     </div>
   );
 }

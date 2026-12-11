@@ -82,7 +82,8 @@ export const appRouteModuleKeys = {
   accountDeletion: "account-deletion",
   deviceMessaging: "device-messaging-page",
   publicPay: "public-pay",
-  publicShopPage: "public-shop-page"
+  publicShopPage: "public-shop-page",
+  liveHostFeed: "live-host-feed"
 } as const;
 
 export interface BuildMeta {

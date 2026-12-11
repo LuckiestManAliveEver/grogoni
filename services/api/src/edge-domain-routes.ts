@@ -1,3 +1,5 @@
+import { liveHostConfiguration } from "./live-host/config.js";
+import { liveHostPathPattern, registerLiveHostRoutes } from "./live-host/routes.js";
 import {
   executeDaemonBusinessSkill,
   forwardDaemonShopInstruction
@@ -595,6 +597,8 @@ export async function createEdgeDomainRoutes(
       trace: (_request, level, line) =>
         (level === "warn" ? console.warn : console.log)(JSON.stringify(line))
     });
+    // Live host showrunner and video handshake: the signed ticket stands in for the database.
+    registerLiveHostRoutes(imageReader, { configuration: liveHostConfiguration });
     await imageReader.ready();
   }
   const speechRoutes = new Set([
@@ -604,7 +608,7 @@ export async function createEdgeDomainRoutes(
     voiceStatusPath
   ]);
   const isSpeechRoute = (path: string) =>
-    speechRoutes.has(path) || guestVoicePathPattern.test(path);
+    speechRoutes.has(path) || guestVoicePathPattern.test(path) || liveHostPathPattern.test(path);
   /** One attempt's store dependencies: model calls deferred, sends stopped once one is. */
   const realResolver = storeDependencies.modelRuntimeAdapterResolver ?? (() => undefined);
   const newLedger = (streamTurnId: string | null) =>

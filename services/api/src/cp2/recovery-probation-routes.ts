@@ -220,6 +220,11 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /public/storefronts/:agentId/messages",
   "POST /public/storefronts/:agentId/orders",
   "POST /public/storefronts/:agentId/sessions",
+  // Live host (docs/commerce/live-host.md): a storefront guest's ticket and its video and showrunner
+  // calls, like the guest voice routes.
+  "POST /public/storefronts/:agentId/live-host",
+  "POST /public/live-host/beat",
+  "POST /public/live-host/fal",
   "POST /public/storefronts/:agentId/voice/speak",
   "POST /public/storefronts/:agentId/voice/transcribe",
   "POST /roles/check",
@@ -314,6 +319,8 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
 
 /** Write routes refused during probation, and why. Kept so each refusal is a decision. */
 export const probationRefusedWrites: Readonly<Record<string, string>> = {
+  "PUT /businesses/:businessId/live-host":
+    "changes the person shown as the shop's AI video host to every buyer",
   "PUT /businesses/:businessId/payment-settings":
     "changes where the shop's money goes (till, paybill, Daraja keys)",
   "POST /businesses/:businessId/offers":

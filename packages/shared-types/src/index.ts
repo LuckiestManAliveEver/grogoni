@@ -1,3 +1,4 @@
+import type { LiveHostProfile } from "./live-host.js";
 import type { RuntimeActionReceipt } from "./agent-jobs.js";
 export * from "./commerce-sources.js";
 import type { PublishedCommerceOffer, CommerceOfferOrderSnapshot } from "./commerce-sources.js";
@@ -14,6 +15,7 @@ export * from "./computer-runtime.js";
 export * from "./fulfillment.js";
 export * from "./grams.js";
 export * from "./shop-pages.js";
+export * from "./live-host.js";
 export * from "./reply-versions.js";
 import type { AgentTurnEffect, ConversationReplyVersions } from "./reply-versions.js";
 export * from "./recovery-approval.js";
@@ -3482,6 +3484,8 @@ export interface ShopPresenceSummary {
    * rather than Postgres lower(), whose case rules differ from JavaScript's for some letters.
    */
   placeKey?: string | null;
+  /** The shop's AI live host (live-host.ts). Absent or null when the owner has not set one up. */
+  liveHost?: LiveHostProfile | null;
   updatedBy: string;
   updatedAt: string;
 }

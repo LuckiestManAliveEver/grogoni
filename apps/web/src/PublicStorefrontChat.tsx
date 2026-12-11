@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent
+} from "react";
 
 import { Surface } from "@grogoni/ui";
 
@@ -43,6 +51,12 @@ import { ShopSign } from "./ShopSign";
 import { useBuyerHome } from "./BuyerHome";
 import { buyerCopy } from "./buyer-copy";
 import { readCachedAuthSession } from "./auth-bootstrap";
+import { appRouteModuleKeys, loadLazyModuleWithRecovery } from "./lazy-module-recovery";
+
+// The live host feed and its video client load only when a buyer taps Watch live.
+const LiveHostFeed = lazy(() =>
+  loadLazyModuleWithRecovery(appRouteModuleKeys.liveHostFeed, () => import("./LiveHostFeed"))
+);
 
 export function PublicStorefrontChat(props: { agentId: string; productId?: string | null }) {
   const installPrompt = useInstallPrompt();
@@ -68,6 +82,7 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [catalogueOpen, setCatalogueOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
   const [careNotesOpen, setCareNotesOpen] = useState(true);
   const [careRequestType, setCareRequestType] = useState<StorefrontCareRequestType | null>(null);
   const [checkoutDetails, setCheckoutDetails] = useState<StorefrontCheckoutDetails>({
@@ -569,6 +584,20 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
 
   return (
     <Surface title={`${storefront.businessName} storefront`}>
+      {liveOpen && storefront.liveHost ? (
+        <Suspense fallback={null}>
+          <LiveHostFeed
+            agentId={props.agentId}
+            capabilityToken={capabilityToken}
+            hostName={storefront.liveHost.hostName}
+            onAddToCart={(productId) => {
+              const product = availableProducts.find((candidate) => candidate.id === productId);
+              if (product) addProductToCart(product);
+            }}
+            onClose={() => setLiveOpen(false)}
+          />
+        </Suspense>
+      ) : null}
       <main className="public-storefront-shell">
         <section className="public-chat-panel" aria-label="Storefront chat">
           <div className="public-chat-header">
@@ -590,6 +619,16 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
                   onClick={() => void installPrompt.installApp()}
                 >
                   Install
+                </button>
+              ) : null}
+              {storefront.liveHost && capabilityToken ? (
+                <button
+                  className="header-action-button workspace"
+                  type="button"
+                  onClick={() => setLiveOpen(true)}
+                  aria-label={`Watch ${storefront.liveHost.hostName} live`}
+                >
+                  Watch live
                 </button>
               ) : null}
               <button
