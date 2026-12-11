@@ -138,6 +138,22 @@ const en = {
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     back: "Back to customers"
   },
+  contacts: {
+    open: "Contact book",
+    title: "Contact book",
+    summary: (count: number) => `Your people, shops and helpers · ${count}`,
+    search: "Say or type a name…",
+    searchLabel: "Search contacts",
+    back: "Back to chats",
+    filterLabel: "Show",
+    filter: { all: "All", person: "People", business: "Businesses", helper: "Helpers" },
+    kind: { person: "Person", business: "Business", helper: "Helper" },
+    fromPhone: "From your phone",
+    hasChat: "Open the chat",
+    helperOpens: "Opens your assistant chat",
+    lettersLabel: "Jump to a letter",
+    none: "No one matches that name."
+  },
   inbox: {
     importantFirst: "Important first",
     newestFirst: "Newest first",
@@ -442,6 +458,22 @@ const sw: typeof en = {
     status: { pending: "Inakusubiri", approved: "Imeruhusiwa", declined: "Imekataliwa" },
     weekdays: ["Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi"],
     back: "Rudi kwa wateja"
+  },
+  contacts: {
+    open: "Daftari la anwani",
+    title: "Daftari la anwani",
+    summary: (count: number) => `Watu wako, maduka na wasaidizi · ${count}`,
+    search: "Sema au andika jina…",
+    searchLabel: "Tafuta anwani",
+    back: "Rudi kwenye mazungumzo",
+    filterLabel: "Onyesha",
+    filter: { all: "Wote", person: "Watu", business: "Biashara", helper: "Wasaidizi" },
+    kind: { person: "Mtu", business: "Biashara", helper: "Msaidizi" },
+    fromPhone: "Kutoka simu yako",
+    hasChat: "Fungua mazungumzo",
+    helperOpens: "Hufungua mazungumzo na msaidizi wako",
+    lettersLabel: "Ruka kwa herufi",
+    none: "Hakuna jina linalolingana."
   },
   inbox: {
     importantFirst: "Muhimu kwanza",

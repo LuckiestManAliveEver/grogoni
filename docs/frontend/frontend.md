@@ -1201,7 +1201,8 @@ requests so each one can be reviewed and reverted on its own:
 | 3c  | Deliveries by corridor (green "Create manifest") and the chat thread: soft green own bubbles, agent messages with the green edge, Inter for authors, actions and times.            | #148           |
 | 4   | Named agents over the existing jobs and tools (`soko-agents.ts`, `AgentChip`): Kazi job cards, receipts and the hire sheet, the helper suggestion (Duets), Mimi's list of helpers. | This PR        |
 | 5   | Step trace for agent turns and per-agent tool permissions (yes / ask; locked always-ask rows). "No" waits for a planner-enforced block list.                                       | In review      |
-| 6   | One contact book and the shop room.                                                                                                                                                | Planned        |
+| 6   | One contact book (Daftari la anwani): helpers, people and businesses A–Z from the chat list and the phonebook.                                                                     | In review      |
+| 6b  | Shop room: one chat with staff, a supplier and the helpers, on the existing participants route.                                                                                    | Planned        |
 | 7   | Stock from four sources: sheet, copy from a shop, market list pick screen.                                                                                                         | Planned        |
 | 8   | Agent-made mini pages and the pages shelf.                                                                                                                                         | Planned        |
 | 9   | Live host: merge `ccr-41969220-hqajai`, voice questions, Swahili copy.                                                                                                             | Planned        |
