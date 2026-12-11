@@ -18,6 +18,7 @@ import { conversationIntent, sortInboxByValue } from "./inbox-priority";
 import { merchantCopy, merchantLanguage } from "./merchant-copy";
 import { buildContactBook, type ContactEntry } from "./contact-book";
 import { ContactBook } from "./ContactBook";
+import { ShopRoomSetup } from "./ShopRoomSetup";
 import { useState } from "react";
 
 export interface ConversationListPanelProps {
@@ -108,6 +109,7 @@ export function ConversationListPanel({
   const [sortMode, setSortMode] = useState(readInboxSort);
   const inboxCopy = merchantCopy().inbox;
   const [contactsOpen, setContactsOpen] = useState(false);
+  const [roomOpen, setRoomOpen] = useState(false);
   const chooseSort = (mode: "important" | "newest") => {
     setSortMode(mode);
     try {
@@ -153,6 +155,28 @@ export function ConversationListPanel({
       setContactsOpen(false);
       onInboxOpenChange(false);
     };
+    if (roomOpen && ownBusinessId !== null)
+      return (
+        <ShopRoomSetup
+          candidates={devicePhonebook.flatMap((contact) => {
+            const recipient = contact.nodeId
+              ? `network-node:${contact.nodeId}`
+              : (contact.phone ?? contact.email);
+            return recipient && contact.name.trim()
+              ? [{ name: contact.name.trim(), recipient }]
+              : [];
+          })}
+          copy={merchantCopy(language)}
+          language={language}
+          onBack={() => setRoomOpen(false)}
+          onOpenRoom={(conversationId) => {
+            setRoomOpen(false);
+            setContactsOpen(false);
+            onSelectConversation(conversationId);
+            onInboxOpenChange(false);
+          }}
+        />
+      );
     return (
       <ContactBook
         entries={buildContactBook({
@@ -165,6 +189,11 @@ export function ConversationListPanel({
         language={language}
         onOpen={openContact}
         onBack={() => setContactsOpen(false)}
+        onStartRoom={
+          ownBusinessId === null
+            ? undefined
+            : () => (isAuthenticated ? setRoomOpen(true) : onRequireSignIn())
+        }
       />
     );
   }

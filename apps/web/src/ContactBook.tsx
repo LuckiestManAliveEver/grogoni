@@ -41,13 +41,16 @@ export function ContactBook({
   copy,
   language,
   onOpen,
-  onBack
+  onBack,
+  onStartRoom
 }: {
   entries: readonly ContactEntry[];
   copy: MerchantCopy;
   language: MerchantLanguage;
   onOpen: (entry: ContactEntry) => void;
   onBack: () => void;
+  /** Shown for a shop: starts a group chat with staff, suppliers and the helpers. */
+  onStartRoom?: (() => void) | undefined;
 }) {
   const [filter, setFilter] = useState<ContactFilter>("all");
   const [search, setSearch] = useState("");
@@ -66,6 +69,11 @@ export function ContactBook({
       </button>
       <h2>{copy.contacts.title}</h2>
       <p className="soko-contact-summary">{copy.contacts.summary(entries.length)}</p>
+      {onStartRoom ? (
+        <button type="button" className="soko-contacts-open" onClick={onStartRoom}>
+          {copy.contacts.room.start}
+        </button>
+      ) : null}
       <label className="inbox-search-field">
         <span className="visually-hidden">{copy.contacts.searchLabel}</span>
         <span className="inbox-search-icon" aria-hidden="true" />

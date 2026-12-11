@@ -87,6 +87,19 @@ everyone the shop talks to, opened from the chat list:
   The letter index lists only letters that have someone, so each target stays at least 28 px.
 - Nothing new is reachable from the book: every row uses a handler the chat list already had.
 
+## Shop room
+
+A shop room (Chumba cha duka, `ShopRoomSetup.tsx`, `shop-room.ts`) is one group chat for the
+owner, staff, suppliers and the helpers, started from the contact book (shops only):
+
+- Members come from the phone's saved contacts or a typed phone number or email. Each is added
+  with the existing participants route, so the server decides who may join (a Grogoni account the
+  owner may contact). Anyone it refuses is listed with the reason; the room still opens.
+- "Add Dots, Duets and Instinct" adds the shop's one agent, which the three helpers speak for.
+  They read the room and ask before acting, as everywhere else.
+- It is an ordinary personal discussion: encryption and history rules are those of
+  `ChatParticipantsPanel.tsx`.
+
 ## Tools in use
 
 Every helper step is visible, in shop words first and the command second

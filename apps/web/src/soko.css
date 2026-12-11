@@ -750,3 +750,136 @@
   min-height: 28px;
   min-width: 28px;
 }
+
+/* PR 6b — shop room setup. */
+:root .soko-shop-room-setup {
+  align-content: start;
+  display: grid;
+  gap: 10px;
+  padding: 4px 12px 24px;
+}
+
+:root .soko-shop-room-setup h2 {
+  font-family: var(--grogoni-title-font);
+  margin: 4px 0 0;
+}
+
+:root .soko-shop-room-setup form {
+  display: grid;
+  gap: 14px;
+}
+
+:root .soko-room-field {
+  color: var(--grogoni-ink-soft);
+  display: grid;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+:root .soko-room-field input {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 12px;
+  color: var(--grogoni-ink);
+  font-size: 15px;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+:root .soko-room-members {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+  margin: 0;
+  padding: 4px 12px 8px;
+}
+
+:root .soko-room-members legend {
+  color: var(--grogoni-buy);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 0 4px;
+}
+
+:root .soko-room-member {
+  align-items: center;
+  border-bottom: 1px solid var(--grogoni-line);
+  display: flex;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 12px;
+  min-height: 52px;
+}
+
+:root .soko-room-member:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-room-member input,
+:root .soko-room-helpers input {
+  accent-color: var(--grogoni-buy);
+  height: 22px;
+  width: 22px;
+}
+
+:root .soko-room-typed {
+  align-items: end;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root .soko-room-typed button {
+  min-height: 44px;
+}
+
+:root .soko-room-helpers {
+  align-items: center;
+  background: var(--grogoni-buy-soft);
+  border: 1px solid var(--grogoni-buy);
+  border-radius: 16px;
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+}
+
+:root .soko-room-helpers strong {
+  display: block;
+  font-size: 14px;
+}
+
+:root .soko-room-helpers small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-room-helper-glyphs {
+  display: inline-flex;
+}
+
+:root .soko-room-helper-glyphs .soko-agent-avatar {
+  border: 2px solid var(--grogoni-paper);
+  height: 30px;
+  margin-inline-start: -8px;
+  width: 30px;
+}
+
+:root .soko-room-helper-glyphs .soko-agent-avatar:first-child {
+  margin-inline-start: 0;
+}
+
+:root .soko-room-result {
+  background: var(--grogoni-paper-dim);
+  border: 1px dashed var(--grogoni-line-strong);
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+:root .soko-room-result p,
+:root .soko-room-result ul {
+  margin: 0;
+}
