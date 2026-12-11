@@ -1,0 +1,112 @@
+# Soko mockups vs the grogoni web app: review
+
+Date: 2026-12-11. Reviewed against `main` at `9cdc57d` (PR #141) and the unmerged live-host branch
+`ccr-41969220-hqajai` (`e4a0c27`, `34727c7`).
+
+The 35 phone mockups ("Soko shared commerce workspace" design canvas) are the target for the
+redesign. Their sources are in `design-reference/soko-canvas/`. This document says, screen by
+screen, what the app already does, what looks different and what does not exist yet. The design
+rules the mockups follow are in [soko-design-system.md](soko-design-system.md); the delivery plan is
+"Soko redesign" in [frontend.md](frontend.md).
+
+Status words: **Built** (behaviour exists, only the look differs), **Partly** (some of the
+behaviour exists), **New** (nothing in the app yet), **Branch** (exists on an unmerged branch).
+
+## Whole-app differences (every screen)
+
+| Area       | App today                                                                       | Mockups                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Theme      | Dark by default; light mode derived by mirroring every token (`light-mode.md`). | Light only: cream ground `#F6F0E6`, paper `#FFFDF8`, umber ink `#2B1D14`, muted `#6B5B4D`, line `#E6DCCB`.                                  |
+| Accents    | Many greens (`#117a4f`, `#168354` …), sell red `#c2543f`, amber.                | One green `#2F6B4F` for agents and "yes", clay `#8A4B2A` for people, ochre `#7A5C14` for businesses, indigo `#3D4A8A` for models and tools. |
+| Type       | Sora headings, IBM Plex Sans body (self-hosted).                                | Fraunces headings, Inter body. Both OFL; must be self-hosted (CSP `font-src 'self'`).                                                       |
+| Who is who | Initials; kanga avatar for shops (Design D).                                    | Shape and colour per kind: people round (clay), businesses kanga frame, agents rounded square with their own glyph, models indigo ring.     |
+| Agents     | One "msaidizi" (helper) per shop, jobs in Kazi.                                 | Three named agents with personalities: Dots (books), Duets (customers), Instinct (stock). See the design system.                            |
+| Icons      | Lucide-style strokes; `ShopHubIcon` kiondo, `MatatuIcon`.                       | Kiosk with scalloped awning (shop), kiondo (basket, cart), boda boda (delivery), phone with coin (M-Pesa).                                  |
+| Language   | English and Swahili chrome (`merchant-copy.ts`), mostly English elsewhere.      | Swahili first, warm and plain; agents speak in quotes and in the first person.                                                              |
+| Voice      | Voice notes, calls, read-aloud, voice navigation during calls.                  | A mic on every input, search and form field; "Sikiliza" (listen) on reports and agent explanations.                                         |
+| Bottom bar | Leo · Kazi · Duka · Mimi for shop owners (Phase 8).                             | Same bar, restyled. Leo opens Today; chats open from Today's chat button.                                                                   |
+
+## Screen by screen
+
+| #   | Mockup                          | App surface today                                                                        | Status | Main gaps                                                                                                  |
+| --- | ------------------------------- | ---------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| 1   | Chats (Wateja)                  | `ConversationListPanel.tsx`, `inbox-priority.ts`                                         | Built  | Look; agents and models listed as contacts; intent label in the row; voice search; contacts button.        |
+| 2   | Group chat (shop room)          | `ChatSurface.tsx`, `ChatParticipantsPanel.tsx`                                           | Partly | Shop room where staff, supplier and agents talk together; agent cards with inline approve; tool chip.      |
+| 3   | Live voice call                 | `ChatVoiceCall.tsx`, `VoiceCallPanel.tsx`                                                | Partly | Agent answering a customer while the owner listens; "Nichukue" (take over).                                |
+| 4   | Contacts (Anwani)               | `PhoneContactsCard.tsx`, `CanonicalContactsCard.tsx`, `network-contact-conversations.ts` | Partly | One A–Z book of people, shops, agents and models; letter index; legend.                                    |
+| 5   | Agent job + approval (Kazi)     | `AgentJobsPanel.tsx`, `agent-jobs.ts`                                                    | Built  | Look; hold-to-say-Ndiyo; receipts drawn as a paper risiti.                                                 |
+| 6   | Agent contact card + brain      | `AgentProfileSurface.tsx`, `AgentIdentityPanel.tsx`                                      | Partly | Contact-card header (message, call, hear voice); model picker in plain words.                              |
+| 7   | Add stock sheet                 | `ChatComposerActions.tsx` action sheet                                                   | Partly | One sheet with "just say it" and the four sources.                                                         |
+| 8   | From gallery photos             | `GalleryBatchPanel.tsx`, `ProductCapturePanel.tsx`                                       | Built  | Look; rows Dots is unsure about, fixed by voice.                                                           |
+| 9   | From your records               | `ImportSurface.tsx`, `ImportManagementCard.tsx` (document imports)                       | Built  | Look; column mapping in plain words; Google Sheets and "other app" sources.                                |
+| 10  | Copy from another shop          | `CatalogueShareSettingsCard.tsx` (sharing side only)                                     | Partly | Choosing a shop from the phonebook, picking categories, "Omba" (ask to share), price and count options.    |
+| 11  | Shared market list              | `CatalogueBrowsePanel.tsx`, tools `catalogue.marketplace.products` / `.import`           | Partly | Pick-and-add list with pack sizes and a usual-price range.                                                 |
+| 12  | Ask an agent for a page         | `generated-surface-registry.tsx` (cards in chat)                                         | New    | Agents making single-page mini apps (report, price list, invoice) as chat cards.                           |
+| 13  | Mini page: weekly report        | `ReportsSurface.tsx`, `ReportRow.tsx`                                                    | Partly | Shareable, offline, installable single page with read-aloud.                                               |
+| 14  | Mini page: customer price list  | `PublicStorefrontPanel.tsx`, `PublicStorefrontChat.tsx`                                  | Built  | Look; "Agiza kwa sauti" (order by voice); "Watch live" button (Branch).                                    |
+| 15  | Your pages (shelf)              | —                                                                                        | New    | Shelf of agent-made pages with who made them and share state.                                              |
+| 16  | First run                       | `MarketplaceOnboardingCard.tsx`, `PhoneFirstAuthentication.tsx`                          | Built  | Look; listen button per answer; sign-in on the same screen.                                                |
+| 17  | Leo: today                      | `SellerToday.tsx`, `merchant-briefing.ts`                                                | Built  | Look; the briefing names which agent did what.                                                             |
+| 18  | Customer chat: helper suggests  | `HelperSuggestion.tsx`, `order-suggestion.ts`, credit requests                           | Built  | Look.                                                                                                      |
+| 19  | Customer profile                | `CustomerProfile.tsx`                                                                    | Built  | Look; message, call and offer buttons in the header.                                                       |
+| 20  | Tuma ofa                        | `OfferComposer.tsx`                                                                      | Built  | Look; speak the offer; send as a voice note.                                                               |
+| 21  | Duka (Shop Hub)                 | `ShopHub.tsx`                                                                            | Built  | Look; local icons; live host row (Branch).                                                                 |
+| 22  | Mimi                            | `owner-workspace-screens.tsx`, `HelperQuickSettings.tsx`                                 | Built  | Look; switches as sentences already exist.                                                                 |
+| 23  | Uza sasa (POS)                  | `PosTerminal.tsx`                                                                        | Built  | Look; "say what you're selling"; stock left on each tile.                                                  |
+| 24  | Buyer home + basket             | `BuyerHome.tsx`, `UnifiedCartSummary.tsx`                                                | Built  | Look; voice search.                                                                                        |
+| 25  | Deliveries by corridor          | `CorridorDispatchCard.tsx`, `PoolLorryGauge.tsx`, `DriverManifestsCard.tsx`              | Built  | Look.                                                                                                      |
+| 26  | Owner: AI live host setup       | `LiveHostSettingsCard.tsx`                                                               | Branch | Merge the branch; Swahili copy; voice-filled fields.                                                       |
+| 27  | Buyer: Watch live               | `LiveHostFeed.tsx`                                                                       | Branch | Merge; mic for questions (the branch takes typed questions only).                                          |
+| 28  | Buyer asks, host answers        | `live-host/live-stream.ts`                                                               | Branch | As above.                                                                                                  |
+| 29  | Kazi: add a helper              | `AgentJobsPanel.tsx` hire sheet (`merchantCopy.hire`)                                    | Built  | Look; jobs shown with the agent who does them; a stock job that restocks (Instinct) does not exist.        |
+| 30  | Connect your own agent          | `ConnectAgentForm.tsx`, `AgentsWorkingForYouPanel.tsx`                                   | Built  | Look; PIN as four boxes.                                                                                   |
+| 31  | Secret shown once               | `ConnectAgentForm.tsx` result state                                                      | Built  | Look.                                                                                                      |
+| 32  | Models: on-device + own API key | `AiProvidersPanel.tsx`, `OnDeviceModelsCard.tsx`                                         | Partly | Bring-your-own key is New: inference is local-only by design (`ai-providers-view.ts`).                     |
+| 33  | Tools in use (trace on)         | capability trace (`capability-trace-labels.ts`, `ChatSurface.tsx`)                       | Partly | Step list per agent turn (done, working, waiting for you) instead of one label per card; plain tool names. |
+| 34  | "/" shop tools picker           | `ChatHashtagCapabilityPicker.tsx`, `runtimeHashtagCapabilities`                          | Built  | Look; plain Swahili names; read-only / changes / asks-first badges; a visible "/" button.                  |
+| 35  | Which tools an agent may use    | `StandingDelegationsPanel.tsx`, `AssistantPermissionsChecklist.tsx`                      | Partly | Per-agent, per-tool Ndiyo / Aniulize / Hapana; locked rows for payments, messages and supplier orders.     |
+
+Totals: 19 Built, 11 Partly, 2 New, 3 Branch.
+
+## New behaviour the mockups need
+
+Each of these is a feature, not a restyle, and gets its own pull request:
+
+1. **Named agents with personalities** (screens 1, 2, 4–6, 17, 29, 35). Today one helper does
+   every job. Needs an agent identity per job group (name, glyph, voice, tone in prompts) on the
+   existing agent profile and jobs, without a second permission system.
+2. **Shop room** (2, 3). A conversation whose participants include staff, a supplier and the
+   shop's agents, with agent cards that carry their own approve buttons.
+3. **One contact book** (1, 4). People, shops, agents and models in one A–Z list built from the
+   phonebook (`device-contacts.ts`), network contacts and the shop's agents.
+4. **Stock from four sources** (7, 10, 11). The sheet, copy-from-a-shop (request, pick
+   categories, copy without prices by default) and the market list pick screen.
+5. **Agent-made mini pages** (12, 13, 15). A page type the agents generate (report, price list,
+   invoice), served at a short link, offline-capable and installable, plus the shelf.
+6. **Step trace and per-tool permissions** (33, 35). Show every tool call of an agent turn with
+   its state, and let the owner set each tool to yes, ask or no per agent. Payments, messages to
+   people, deletions and supplier orders stay "always asks".
+7. **Bring your own model key** (32, and the model picker on 6). Conflicts with today's
+   local-only inference rule; needs a decision before any code (keys stored server-side, a spend
+   cap, which agents may use it).
+8. **Live host** (26–28). Merge `ccr-41969220-hqajai`, then add voice questions and Swahili copy.
+
+## Accessibility and low-end phones
+
+Found while reviewing the mockups; the restyle must fix these, not copy them:
+
+- **Small text.** Several mockup labels are 10–11 px (badges, legends, the A–Z index). Keep
+  badges at 11 px minimum and give every number that matters at least 12 px.
+- **Contrast.** Muted text `#6B5B4D` is 6.4:1 on `#FFFDF8`, 5.7:1 on `#F6F0E6` and 5.5:1 on
+  `#F2EBDF`. White on the live badge red `#C2361F` is 5.4:1; paper text on green `#2F6B4F` is
+  6.2:1. Taupe `#A8998A` is 2.7:1, so it is used only for borders and disabled states, never text.
+- **Touch targets.** Every button in the mockups is at least 44 px tall except the "Ficha" and
+  "Futa" text buttons (36 px). Raise those to 44.
+- **Colour alone.** People, businesses, agents and models differ in shape as well as colour; keep
+  that. Status chips carry words ("Tayari kutumwa"), not colour alone.
+- **Swahili length.** Swahili strings run about 20–30 % longer than English. Layouts must wrap,
+  not truncate, for actions; truncation is only for chat previews.
+- **Bundle size.** Two new font families add weight. Subset Fraunces to Latin and one or two
+  weights, and keep `check:web-bundle-budgets` green.
+- **Voice everywhere.** Mic buttons must work with the existing `VoiceNoteBar` and permission
+  flow, and every voice action needs a typed fallback.

@@ -1,0 +1,123 @@
+# Soko design system
+
+Status: agreed design, 2026-12-11. Implementation is tracked in "Soko redesign" in
+[frontend.md](frontend.md); what the app already has is in
+[soko-mockup-review.md](soko-mockup-review.md). The mockups are in `design-reference/soko-canvas/`.
+
+Soko is for shop owners who talk more than they type and who are not technical. Everything here
+serves three ideas: **it should feel like the phone's own contacts and chat apps**, **every person,
+shop, agent and model looks different at a glance**, and **voice works everywhere**.
+
+## Colour
+
+Light only. One green means "agent" and "yes"; every other accent names a kind of participant.
+
+| Token (role)     | Value     | Use                                                          |
+| ---------------- | --------- | ------------------------------------------------------------ |
+| `ground`         | `#F6F0E6` | Page background                                              |
+| `paper`          | `#FFFDF8` | Cards, lists, sheets, bars                                   |
+| `wash`           | `#F2EBDF` | Search fields, chips, inactive tiles                         |
+| `chat`           | `#EFE7DA` | Behind chat bubbles                                          |
+| `line`           | `#E6DCCB` | Borders and dividers                                         |
+| `ink`            | `#2B1D14` | Text, primary dark buttons                                   |
+| `muted`          | `#6B5B4D` | Secondary text (5.5:1 or better on every ground above)       |
+| `taupe`          | `#A8998A` | Borders and disabled only, never text                        |
+| `agent` / `yes`  | `#2F6B4F` | Agents, approve buttons, mic, unread badges; tint `#DCEBE2`  |
+| `person`         | `#8A4B2A` | People; tint `#EFD9C8`                                       |
+| `business`       | `#7A5C14` | Shops and suppliers; tint `#F1E6C8`                          |
+| `model` / `tool` | `#3D4A8A` | Models, tool names and commands; tint `#E3E6F5`              |
+| `warn`           | `#9A3F22` | Debts, low stock, things that need checking; tint `#FBEFE3`  |
+| `live`           | `#C2361F` | Live video badge only                                        |
+| `night`          | `#2B1D14` | Calls and live video (cream text `#F6F0E6`, muted `#CDBFAE`) |
+
+No gradients for decoration. Kanga patterns are the only repeating fills.
+
+## Type
+
+- **Fraunces** (600) for screen titles, names on profile screens and big numbers.
+- **Inter** (400/500/600/700) for everything else.
+- Sizes: title 24–30, name 16, body 14–15, secondary 12–13, labels 11 bold with 0.06em tracking.
+  Nothing that carries meaning below 11 px.
+- Self-host both (CSP is `font-src 'self'`), subset to Latin, and keep the web bundle budget.
+
+## Who is who
+
+| Kind     | Shape                                                                  | Colour                | Example               |
+| -------- | ---------------------------------------------------------------------- | --------------------- | --------------------- |
+| Person   | Circle with initials                                                   | `person` on its tint  | Otieno, Mama Wanjiru  |
+| Business | Rounded square in a **kanga frame** with a kiosk icon on a paper plate | kanga palette (below) | Kariuki Wholesale     |
+| Agent    | Rounded square (radius ≈ 30 %) with the agent's **glyph**              | `agent` on its tint   | Dots, Duets, Instinct |
+| Model    | Circle with a 2 px ring and two letters                                | `model` ring on paper | Opus, DeepSeek, Qwen  |
+
+**Kanga frames** reuse Design D (`kanga-identity.ts`): the pattern is picked from the shop id, so a
+shop looks the same everywhere. The mockups use three motifs: diagonal stripes (`#C2543F` on
+`#3A1F18`), dots (`#F1E6C8` on `#2F6B4F`) and lines (`#E3A13C` on `#2F2010`).
+
+## Agents and their personalities
+
+Each agent is a set of jobs with a name, a glyph and a way of talking. Permissions stay those of
+the jobs underneath; the personality changes words, never what an agent may do.
+
+| Agent        | Swahili role                   | Jobs                                       | Glyph                              | Voice                                                     |
+| ------------ | ------------------------------ | ------------------------------------------ | ---------------------------------- | --------------------------------------------------------- |
+| **Dots**     | Mtunza daftari (book-keeper)   | Customer records, invoices, reports, pages | Three dots joined by a dotted line | Calm and exact. "Nimeiandika kwenye daftari la leo."      |
+| **Duets**    | Msemaji (talker)               | Answering customers, offers, calls         | Two overlapping speech bubbles     | Warm and quick, mixes Sheng. "Sawa sawa! Niachie wateja." |
+| **Instinct** | Mlinzi wa stoo (stock-watcher) | Stock, receipts, restock suggestions       | An eye with a small spark          | Brief, looks ahead. "Nimeona sukari itaisha Ijumaa."      |
+
+Agents speak in the first person and in quotes when they suggest something. A suggestion always
+says what will happen, in steps, and what waits for the owner.
+
+## Icons
+
+Stroke icons, 2 px, round caps, `currentColor`, 24 × 24 viewBox. Local ones replace generic ones:
+
+| Meaning      | Icon                            | Path source                  |
+| ------------ | ------------------------------- | ---------------------------- |
+| Shop         | Kiosk with a scalloped awning   | `soko-icons.ts` (`kiosk`)    |
+| Basket, cart | Kiondo                          | `ShopHubIcon.tsx` (`kiondo`) |
+| Delivery     | Boda boda                       | `soko-icons.ts` (`boda`)     |
+| Money        | Phone with a coin (M-Pesa)      | `soko-icons.ts` (`mpesa`)    |
+| Tools        | Spanner                         | `soko-icons.ts` (`tool`)     |
+| Talk         | Microphone, always filled green | existing                     |
+
+The matatu (`MatatuIcon.tsx`) stays for corridor deliveries.
+
+## Layout patterns
+
+- **Chat list like the phone's messenger.** Avatar, name with a kind label ("· agent"), last
+  message or "Voice note · 0:14", time, unread count. Agents and models are contacts too.
+- **Contact book.** A–Z with letter headers and a side index; add buttons on top; a legend of
+  the four kinds at the bottom.
+- **Contact card.** Big avatar, name in Fraunces, role line, then three actions: Ujumbe
+  (message), Piga simu (call), Sikia sauti (hear voice).
+- **Agent suggestion card.** Green border, agent glyph and name, model chip, the suggestion in
+  the agent's words, then Ndiyo / Baadaye. A tool chip ("Zana 3: …") opens the step list.
+- **Step list.** One row per tool call: done (green tick), working (ring), waiting for you
+  (pause, with Ruhusu / Kataa). Plain name on top, `/command` underneath in indigo mono.
+- **Receipts** for finished agent work look like a paper risiti: dashed border, square corners.
+- **Bottom sheets** for choices (add stock, tools), with the chat dimmed behind.
+- **Night screens** (calls, live video) use `night` with captions of what is being said.
+- **Mini pages** made by agents have their own small app bar (icon, title, short link,
+  "Offline ✓") so they read as separate apps.
+
+## Words
+
+- Swahili first; English in a smaller line underneath where a customer or supplier said it.
+- Plain and warm: "Mama Wanjiru, mteja wa kila Ijumaa", not "Customer · Kasarani".
+- Thank and celebrate in small ways ("asante kwa oda!", "hongera").
+- Buttons are verbs: Ndiyo, Baadaye, Ruhusu, Kataa kwa upole, Sikiliza, Tuma.
+- Never blame the user in errors; say what to do next.
+- Prices and other facts the shop has not given are never invented.
+
+## Voice
+
+- A mic sits at the end of every search, message box and long text field.
+- Hold to talk; the big mic is green on paper, dark on night screens.
+- Reports, agent explanations and offers have "Sikiliza" (listen).
+- Approvals can be spoken ("Shika useme Ndiyo") with a tap fallback.
+
+## Accessibility
+
+- 44 px minimum touch targets; 4.5:1 text contrast (all pairs above pass).
+- Kind is shown by shape and words, not colour alone.
+- Swahili runs 20–30 % longer than English: wrap actions, truncate only chat previews.

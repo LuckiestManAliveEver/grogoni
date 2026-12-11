@@ -1182,6 +1182,33 @@ by Leo), `tests/marketplace-onboarding-web.test.tsx` (one-question first run).
 Not done: an e2e certification for the bar itself (the Playwright suite needs the stack running),
 and per-tab deep links.
 
+## Soko redesign (Phase 10 — in progress)
+
+Date: 2026-12-11. Design: the "Soko shared commerce workspace" canvas, 35 phone screens, sources
+in `design-reference/soko-canvas/`. The rules are in [soko-design-system.md](soko-design-system.md);
+the screen-by-screen comparison with this code is [soko-mockup-review.md](soko-mockup-review.md).
+
+The redesign makes the app feel like the phone's own contacts and chat apps, gives every person,
+shop, agent and model its own look, and puts voice on every input. It lands as a series of pull
+requests so each one can be reviewed and reverted on its own:
+
+| PR  | Scope                                                                                                                                                                    | State          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| 1   | Review, design system, mockup sources; `soko-icons.ts` and `AgentGlyph` (no screen changes yet).                                                                         | This PR        |
+| 2   | Look: Soko palette as hand-set light tokens and the default, Fraunces/Inter self-hosted, kanga and agent avatars, local icons in the Shop Hub and bar.                   | Next           |
+| 3   | Screens already built (19 in the review): chat list, Leo, Kazi, Duka, Mimi, customer chat and profile, offer, POS, buyer home, deliveries, first run, agent connections. | Planned        |
+| 4   | Named agents (Dots, Duets, Instinct) over the existing jobs, with their words and glyphs.                                                                                | Planned        |
+| 5   | Step trace for agent turns and per-agent tool permissions (yes / ask / no).                                                                                              | Planned        |
+| 6   | One contact book and the shop room.                                                                                                                                      | Planned        |
+| 7   | Stock from four sources: sheet, copy from a shop, market list pick screen.                                                                                               | Planned        |
+| 8   | Agent-made mini pages and the pages shelf.                                                                                                                               | Planned        |
+| 9   | Live host: merge `ccr-41969220-hqajai`, voice questions, Swahili copy.                                                                                                   | Planned        |
+| 10  | Bring your own model key. Needs a decision first: today inference is local-only.                                                                                         | Needs decision |
+
+Rules for every PR in the series: no route or `ShellView` changes unless the PR says so, existing
+permission and approval paths are reused (a personality never widens what an agent may do), every
+colour goes through `pnpm theme:tokens`, and `pnpm ci` stays green.
+
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)
 
 Found by driving the live app in a phone-sized browser. Every item has a gate test.
