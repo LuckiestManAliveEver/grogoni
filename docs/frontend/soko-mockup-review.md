@@ -61,7 +61,7 @@ behaviour exists), **New** (nothing in the app yet), **Branch** (exists on an un
 | 29  | Kazi: add a helper              | `AgentJobsPanel.tsx` hire sheet (`merchantCopy.hire`)                                   | Built  | Agents shown on each job (PR 4); a stock job that restocks (Instinct) does not exist.                                                                                                |
 | 30  | Connect your own agent          | `ConnectAgentForm.tsx`, `AgentsWorkingForYouPanel.tsx`                                  | Built  | Look; PIN as four boxes.                                                                                                                                                             |
 | 31  | Secret shown once               | `ConnectAgentForm.tsx` result state                                                     | Built  | Look.                                                                                                                                                                                |
-| 32  | Models: on-device + own API key | `AiProvidersPanel.tsx`, `OnDeviceModelsCard.tsx`                                        | Partly | Bring-your-own key is New: inference is local-only by design (`ai-providers-view.ts`).                                                                                               |
+| 32  | Models: on-device + own API key | `AiProvidersPanel.tsx`, `OnDeviceModelsCard.tsx`, `OwnModelKeyCard.tsx`                 | Done   | PR 10: the owner may add their own OpenRouter key; off by default, owner only (docs/agents/own-model-key.md).                                                                        |
 | 33  | Tools in use (trace on)         | `AgentStepTrace.tsx`, `soko-steps.ts`, `ChatSurface.tsx`                                | Built  | PR 5: Kazi "Every step" list (done, working, waiting, stopped) with plain names, `/command` and the agent; chat trace shows glyph + `/command`.                                      |
 | 34  | "/" shop tools picker           | `ChatHashtagCapabilityPicker.tsx`, `runtimeHashtagCapabilities`                         | Built  | Look; plain Swahili names; read-only / changes / asks-first badges; a visible "/" button.                                                                                            |
 | 35  | Which tools an agent may use    | `HelperToolPermissions.tsx`, `soko-steps.ts`, `agent-policy-save.ts`                    | Built  | PR 5 and 11: Ndiyo / Uliza / Hapana per tool; always-ask tools Uliza / Hapana; Hapana is enforced by the server.                                                                     |
@@ -86,9 +86,9 @@ Each of these is a feature, not a restyle, and gets its own pull request:
 6. **Step trace and per-tool permissions** (33, 35). Show every tool call of an agent turn with
    its state, and let the owner set each tool to yes, ask or no per agent. Payments, messages to
    people, deletions and supplier orders stay "always asks".
-7. **Bring your own model key** (32, and the model picker on 6). Conflicts with today's
-   local-only inference rule; needs a decision before any code (keys stored server-side, a spend
-   cap, which agents may use it).
+7. **Own model key** (32). Decided: at the owner's discretion. Built in PR 10: off by default,
+   owner only, sealed server-side, same hosted model on the owner's key
+   (docs/agents/own-model-key.md). Not yet: a spend cap, and picking models per agent on 6.
 8. **Live host** (26–28). Merge `ccr-41969220-hqajai`, then add voice questions and Swahili copy.
 
 ## Accessibility and low-end phones

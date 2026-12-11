@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   createOpenRouterModelAdapter,
   defaultOpenRouterImageReasoningEffort,
@@ -67,6 +68,31 @@ export function createOpenRouterRuntime(environment: NodeJS.ProcessEnv = process
     defaultOpenRouterProviderSort
   );
   const adapters = new Map<string, ModelRuntimeAdapter>();
+  const ownKeyAdapters = new Map<string, ModelRuntimeAdapter>();
+  /**
+   * One configured model on a shop owner's own key (docs/agents/own-model-key.md). Only ids in
+   * OPENROUTER_MODELS, exactly as with the server-held key; cached per model and key.
+   */
+  const resolveWithKey = (input: { modelId: string; apiKey: string }) => {
+    if (!Object.hasOwn(models, input.modelId) || input.apiKey.trim() === "") return undefined;
+    const cacheKey = `${input.modelId}\u0000${createHash("sha256").update(input.apiKey).digest("hex")}`;
+    let adapter = ownKeyAdapters.get(cacheKey);
+    if (!adapter) {
+      if (ownKeyAdapters.size >= 256) ownKeyAdapters.clear();
+      adapter = createOpenRouterModelAdapter({
+        modelId: input.modelId,
+        providerModelId: models[input.modelId]!,
+        apiKey: input.apiKey.trim(),
+        maxOutputTokens,
+        reasoningEffort,
+        imageReasoningEffort,
+        ...(imageConfigurationError === undefined ? {} : { imageConfigurationError }),
+        providerSort
+      });
+      ownKeyAdapters.set(cacheKey, adapter);
+    }
+    return adapter;
+  };
   return {
     catalog() {
       return Object.entries(models).map(([id, providerModelId]) => ({
@@ -82,9 +108,11 @@ export function createOpenRouterRuntime(environment: NodeJS.ProcessEnv = process
         available: Boolean(environment.OPENROUTER_API_KEY?.trim())
       }));
     },
-    resolve(input: { modelId: string; executionTarget: string }) {
+    resolve(input: { modelId: string; executionTarget: string; ownApiKey?: string }) {
       if (input.executionTarget !== "backend" || !Object.hasOwn(models, input.modelId))
         return undefined;
+      if (input.ownApiKey !== undefined)
+        return resolveWithKey({ modelId: input.modelId, apiKey: input.ownApiKey });
       let adapter = adapters.get(input.modelId);
       if (!adapter) {
         adapter = createOpenRouterModelAdapter({
@@ -101,6 +129,7 @@ export function createOpenRouterRuntime(environment: NodeJS.ProcessEnv = process
       }
       return adapter;
     },
+    resolveWithKey,
     /**
      * A plain structured call (openrouter-json-completion.ts) to one configured catalog model, with
      * the same server-held key. Undefined when the model is not mapped in OPENROUTER_MODELS.

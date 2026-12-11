@@ -187,6 +187,7 @@ export const normalizedCollections: NormalizedCollection[] = [
   { key: "payLinks", tableName: "cp2_pay_links" },
   // 153_shop_pages.sql: shop pages (domains/shop-pages), snapshots with a hashed link token.
   { key: "shopPages", tableName: "cp2_shop_pages" },
+  { key: "ownModelKeys", tableName: "cp2_own_model_keys" },
   // 141_whatsapp_linked_device_outbox.sql. Written by any API host (a send or read for a
   // phone-hosted session); claimed and settled by the owner's phone through the same hosts.
   { key: "whatsappLinkedDeviceOutbox", tableName: "cp2_whatsapp_linked_device_outbox" },
@@ -302,6 +303,8 @@ const mutatingMethodNames = new Set([
   // Shop pages (domains/shop-pages): making, re-linking and stopping a page all write.
   "createShopPage",
   "requestCatalogueShare",
+  "setOwnModelKey",
+  "removeOwnModelKey",
   "renewShopPageLink",
   "stopSharingShopPage",
   "recordShopPageOpen",
@@ -5562,6 +5565,7 @@ function emptySnapshot(): Cp2Snapshot {
     mpesaPayments: [],
     payLinks: [],
     shopPages: [],
+    ownModelKeys: [],
     whatsappLinkedDeviceOutbox: [],
     accountDeletionRequests: [],
     accountDeletionProofs: [],

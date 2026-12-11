@@ -91,7 +91,15 @@ export function modelCallFingerprint(
   resolverInput: ResolverInput,
   input: Record<string, unknown>
 ): string {
-  return JSON.stringify({ kind, resolverInput, input }, (_key, value: unknown) =>
+  // An owner's own model key is compared by its hash: the clear key never sits in a fingerprint.
+  const resolver =
+    typeof resolverInput.ownApiKey === "string"
+      ? {
+          ...resolverInput,
+          ownApiKey: createHash("sha256").update(resolverInput.ownApiKey).digest("hex")
+        }
+      : resolverInput;
+  return JSON.stringify({ kind, resolverInput: resolver, input }, (_key, value: unknown) =>
     value instanceof AbortSignal ? undefined : value
   )
     .replace(uuidPattern, "<id>")

@@ -61,10 +61,13 @@ describe("AiProvidersPanel", () => {
     vi.unstubAllEnvs();
   });
 
-  it("lists the configured providers read-only, with no key connection", async () => {
-    fetchFreshJson.mockImplementation(async (path: string) =>
-      path === "/v1/ai/providers" ? { providers: [provider()] } : { models: [] }
-    );
+  it("lists the configured providers read-only; the only key is the owner's own", async () => {
+    // A member who is not the owner: the own-model-key read is refused and no key field shows.
+    fetchFreshJson.mockImplementation(async (path: string) => {
+      if (path === "/v1/ai/providers") return { providers: [provider()] };
+      if (path.endsWith("/own-model-key")) throw new Error("Forbidden");
+      return { models: [] };
+    });
     const root = createRoot(host);
     await act(async () =>
       root.render(<AiProvidersPanel accountId="account-1" businessId="shop-1" />)

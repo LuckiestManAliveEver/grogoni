@@ -1470,3 +1470,34 @@
   color: var(--grogoni-ink-soft);
   font-size: 12px;
 }
+
+/* The owner's own model key (OwnModelKeyCard). */
+:root .soko-model-key {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  background: var(--grogoni-paper);
+}
+
+:root .soko-model-key form {
+  display: grid;
+  gap: 10px;
+}
+
+:root .soko-model-key small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-model-key-status {
+  margin: 0;
+  font-weight: 600;
+  color: var(--grogoni-ink-soft);
+}
+
+:root .soko-model-key-status.is-on {
+  color: var(--grogoni-buy);
+}

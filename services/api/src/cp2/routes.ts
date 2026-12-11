@@ -110,6 +110,7 @@ import { registerOtpRoutes } from "./domains/otp/routes.js";
 import { registerStaffRoutes } from "./domains/staff/routes.js";
 import { registerShopHubRoutes } from "./domains/shop-hub/routes.js";
 import { registerShopPageRoutes } from "./domains/shop-pages/routes.js";
+import { registerOwnModelKeyRoutes } from "./domains/own-model-key/routes.js";
 import { registerDeviceBootstrapRoutes } from "./domains/device-bootstrap/routes.js";
 import { registerModelTemplateRoutes } from "./domains/model-templates/routes.js";
 import {
@@ -2408,6 +2409,7 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
   const fulfillmentService = options.fulfillmentService ?? createUnavailableFulfillmentService();
   registerFulfillmentRoutes(app, store, fulfillmentService);
   registerShopHubRoutes(app, store, fulfillmentService);
+  registerOwnModelKeyRoutes(app, store);
   registerShopPageRoutes(app, store);
 
   app.get(

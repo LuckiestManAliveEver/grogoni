@@ -17,6 +17,7 @@ export * from "./fulfillment.js";
 export * from "./grams.js";
 export * from "./shop-pages.js";
 export * from "./stock-groups.js";
+export * from "./own-model-key.js";
 export * from "./live-host.js";
 export * from "./reply-versions.js";
 import type { AgentTurnEffect, ConversationReplyVersions } from "./reply-versions.js";

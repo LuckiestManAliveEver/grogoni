@@ -272,6 +272,7 @@ import { notificationRuleKey, summarizeNotifications } from "./domains/notificat
 import { NetworkDomain, type NetworkDomainDeps } from "./domains/network/store.js";
 import { BusinessShareLinksDomain } from "./domains/business-share-links/store.js";
 import { ShopPagesDomain, type ShopPageRecord } from "./domains/shop-pages/store.js";
+import { OwnModelKeyDomain, type OwnModelKeyRecord } from "./domains/own-model-key/store.js";
 import {
   normalizeContactEmail,
   protectStoredContactHash,
@@ -1024,6 +1025,7 @@ export interface Cp2Snapshot
   payLinks?: PayLinkRecord[];
   /** Shop pages (domains/shop-pages, migration 153): snapshots with hashed link tokens. */
   shopPages?: ShopPageRecord[];
+  ownModelKeys?: OwnModelKeyRecord[];
   /** WhatsApp Linked Devices outbox for phone-hosted sessions (device-outbox.ts). */
   whatsappLinkedDeviceOutbox?: LinkedDeviceOutboxEntry[];
   accountDeletionRequests: AccountDeletionRequestSummary[];
@@ -1125,6 +1127,11 @@ export interface Cp2StoreOptions {
     executionTarget: ModelExecutionTarget;
     agentId: string;
     shopId: string;
+    /**
+     * The shop owner's own model key, when they turned it on (docs/agents/own-model-key.md).
+     * Hosted resolvers serve the same configured model on it; others ignore it.
+     */
+    ownApiKey?: string;
   }) => ModelRuntimeAdapter | undefined;
   agentRuntimeAdapterResolver?: (adapterId: string) => AgentRuntimeAdapter | undefined;
   /**
@@ -1342,12 +1349,17 @@ export class Cp2Store {
     this.modelRuntimeAdapterResolver =
       explicitAdapterResolver === undefined && routedPlatform === undefined
         ? undefined
-        : (input) =>
-            explicitAdapterResolver?.(input) ??
-            routedPlatform?.adapterFor({
-              modelId: input.modelId,
-              executionTarget: input.executionTarget
-            });
+        : (input) => {
+            // The owner's own key, when they turned it on (docs/agents/own-model-key.md).
+            const ownApiKey = this.ownModelKeyDomain.activeKeyFor(input.shopId);
+            return (
+              explicitAdapterResolver?.(ownApiKey === null ? input : { ...input, ownApiKey }) ??
+              routedPlatform?.adapterFor({
+                modelId: input.modelId,
+                executionTarget: input.executionTarget
+              })
+            );
+          };
     this.agentSkills = new AgentSkillsDomain({
       authorize: (input) => {
         const now = input.now ?? new Date();
@@ -1547,6 +1559,14 @@ export class Cp2Store {
       requireAuthorizedSession: (sessionId, businessId, permission, now) =>
         this.requireAuthorizedActor(sessionId, businessId, permission, now),
       businesses: this.businesses
+    });
+    this.ownModelKeyDomain = new OwnModelKeyDomain({
+      requireAuthorizedSession: (sessionId, businessId, permission, now) =>
+        this.requireAuthorizedSession(sessionId, businessId, permission, now),
+      requireOwnerMembership: (businessId, userId) => {
+        this.requireOwnerMembership(businessId, userId);
+      },
+      recordAuditEvent: (input) => this.recordAuditEvent(input)
     });
     this.shopPagesDomain = new ShopPagesDomain({
       requireAuthorizedSession: (sessionId, businessId, permission, now) =>
@@ -3011,6 +3031,7 @@ export class Cp2Store {
   private readonly networkDomain: NetworkDomain;
   private readonly businessShareLinksDomain: BusinessShareLinksDomain;
   private readonly shopPagesDomain: ShopPagesDomain;
+  private readonly ownModelKeyDomain: OwnModelKeyDomain;
   private readonly auditEvents: BusinessEvent[] = [];
 
   continueWithDevice(
@@ -13879,6 +13900,15 @@ export class Cp2Store {
   updateBusinessShareLinks(...args: Parameters<BusinessShareLinksDomain["updateShareLinks"]>) {
     return this.businessShareLinksDomain.updateShareLinks(...args);
   }
+  getOwnModelKey(...args: Parameters<OwnModelKeyDomain["get"]>) {
+    return this.ownModelKeyDomain.get(...args);
+  }
+  setOwnModelKey(...args: Parameters<OwnModelKeyDomain["set"]>) {
+    return this.ownModelKeyDomain.set(...args);
+  }
+  removeOwnModelKey(...args: Parameters<OwnModelKeyDomain["remove"]>) {
+    return this.ownModelKeyDomain.remove(...args);
+  }
   createShopPage(...args: Parameters<ShopPagesDomain["createPage"]>) {
     return this.shopPagesDomain.createPage(...args);
   }
@@ -14576,6 +14606,7 @@ export class Cp2Store {
       mpesaPayments: [...this.mpesaPayments.values()],
       payLinks: [...this.payLinks.values()],
       shopPages: this.shopPagesDomain.snapshot(),
+      ownModelKeys: this.ownModelKeyDomain.snapshot(),
       whatsappLinkedDeviceOutbox: [...this.linkedDeviceOutbox.values()],
       accountDeletionRequests: [...this.accountDeletionRequests.values()],
       accountDeletionProofs: [...this.accountDeletionProofs.values()],
@@ -14683,6 +14714,7 @@ export class Cp2Store {
     this.mpesaPayments.clear();
     this.payLinks.clear();
     this.shopPagesDomain.clear();
+    this.ownModelKeyDomain.clear();
     this.linkedReadReceipts.clear();
     this.linkedDeviceOutbox.clear();
     this.accountDeletionRequests.clear();
@@ -14888,6 +14920,7 @@ export class Cp2Store {
     for (const record of snapshot.payLinks ?? [])
       if (isPayLinkRecord(record)) this.payLinks.set(record.id, record);
     this.shopPagesDomain.hydrate(snapshot.shopPages);
+    this.ownModelKeyDomain.hydrate(snapshot.ownModelKeys);
     for (const entry of snapshot.whatsappLinkedDeviceOutbox ?? [])
       if (isLinkedDeviceOutboxEntry(entry)) this.linkedDeviceOutbox.set(entry.id, entry);
 
@@ -18957,6 +18990,7 @@ export class Cp2Store {
     for (const [id, link] of this.payLinks)
       if (link.businessId === businessId) this.payLinks.delete(id);
     this.shopPagesDomain.deleteBusiness(businessId);
+    this.ownModelKeyDomain.deleteBusiness(businessId);
     for (const [id, entry] of this.linkedReadReceipts.entries()) {
       if (entry.businessId === businessId) this.linkedReadReceipts.delete(id);
     }
@@ -19246,6 +19280,7 @@ export class Cp2Store {
       deletedRecordCount += deleteScopedMapRecords(this.mpesaPayments, scope);
       deletedRecordCount += deleteScopedMapRecords(this.payLinks, scope);
       deletedRecordCount += deleteScopedMapRecords(this.shopPagesDomain.pages, scope);
+      deletedRecordCount += deleteScopedMapRecords(this.ownModelKeyDomain.keys, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedDeviceOutbox, scope);
       deletedRecordCount += deleteScopedMapRecords(this.accountDeletionRequests, scope);
       deletedRecordCount += deleteScopedMapRecords(this.shopPresences, scope);

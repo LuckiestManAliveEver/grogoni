@@ -202,6 +202,23 @@ const en = {
       already: (name: string) => `${name} already shares its list. Find it above.`
     }
   },
+  modelKey: {
+    title: "Your own model key",
+    intro:
+      "Your helpers use Soko's model. If you have an OpenRouter account, you can add your own key so your shop's chats run on your account instead. You pay OpenRouter for them.",
+    off: "Off · your shop uses Soko's model",
+    on: (hint: string) => `On · chats run on your OpenRouter key (…${hint})`,
+    saved: (hint: string) => `Key saved (…${hint}), not in use`,
+    label: "OpenRouter key",
+    replaceLabel: "New key (leave empty to keep the saved one)",
+    placeholder: "sk-or-…",
+    use: "Use my key",
+    save: "Save key",
+    remove: "Remove key",
+    locked: "The key is locked on our server and never shown again, not even to you.",
+    savedNote: "Saved.",
+    removedNote: "Key removed. Your shop uses Soko's model."
+  },
   contacts: {
     open: "Contact book",
     title: "Contact book",
@@ -616,6 +633,23 @@ const sw: typeof en = {
       sent: (name: string) => `Imetumwa. ${name} wataona ombi lako.`,
       already: (name: string) => `${name} tayari wanashiriki orodha yao. Itafute hapo juu.`
     }
+  },
+  modelKey: {
+    title: "Ufunguo wako wa akili",
+    intro:
+      "Wasaidizi wako wanatumia akili ya Soko. Ukiwa na akaunti ya OpenRouter, unaweza kuweka ufunguo wako ili mazungumzo ya duka lako yatumie akaunti yako. Utailipa OpenRouter.",
+    off: "Imezimwa · duka lako linatumia akili ya Soko",
+    on: (hint: string) => `Imewashwa · mazungumzo yanatumia ufunguo wako (…${hint})`,
+    saved: (hint: string) => `Ufunguo umehifadhiwa (…${hint}), hautumiki`,
+    label: "Ufunguo wa OpenRouter",
+    replaceLabel: "Ufunguo mpya (acha tupu kubaki na uliohifadhiwa)",
+    placeholder: "sk-or-…",
+    use: "Tumia ufunguo wangu",
+    save: "Hifadhi ufunguo",
+    remove: "Ondoa ufunguo",
+    locked: "Ufunguo unafungiwa kwenye seva yetu na hauonyeshwi tena, hata kwako.",
+    savedNote: "Imehifadhiwa.",
+    removedNote: "Ufunguo umeondolewa. Duka lako linatumia akili ya Soko."
   },
   contacts: {
     open: "Daftari la anwani",
