@@ -1200,7 +1200,7 @@ requests so each one can be reviewed and reverted on its own:
 | 3b  | Kazi (paper waiting card, risiti receipts), helper suggestion, customer page, first-run pictures, POS tiles; paper text on every green "yes" button.                               | #147           |
 | 3c  | Deliveries by corridor (green "Create manifest") and the chat thread: soft green own bubbles, agent messages with the green edge, Inter for authors, actions and times.            | #148           |
 | 4   | Named agents over the existing jobs and tools (`soko-agents.ts`, `AgentChip`): Kazi job cards, receipts and the hire sheet, the helper suggestion (Duets), Mimi's list of helpers. | This PR        |
-| 5   | Step trace for agent turns and per-agent tool permissions (yes / ask / no).                                                                                                        | Planned        |
+| 5   | Step trace for agent turns and per-agent tool permissions (yes / ask; locked always-ask rows). "No" waits for a planner-enforced block list.                                       | In review      |
 | 6   | One contact book and the shop room.                                                                                                                                                | Planned        |
 | 7   | Stock from four sources: sheet, copy from a shop, market list pick screen.                                                                                                         | Planned        |
 | 8   | Agent-made mini pages and the pages shelf.                                                                                                                                         | Planned        |

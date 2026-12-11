@@ -177,7 +177,27 @@ const en = {
     workingOn: (text: string) => `Working on: ${text}`,
     allowed: "Allowed. Your helper did it.",
     refused: "Refused. Nothing was changed.",
-    stopped: "Stopped."
+    stopped: "Stopped.",
+    everyStep: "Every step",
+    stepsTitle: "Every step today",
+    stepsEmpty: "No steps yet today.",
+    stepState: {
+      done: "Done",
+      working: "Working",
+      waiting: "Needs your yes",
+      blocked: "Stopped"
+    },
+    nothingChangedYet: "Nothing in the shop has changed yet.",
+    tools: "Tools and permissions",
+    toolsIntro: "Choose what each helper may do without asking you first.",
+    toolYes: "Yes",
+    toolAsk: "Ask",
+    toolLocked: "Always asks",
+    toolYesNote: (days: number) => `Without asking, for ${days} days`,
+    toolLockedWhy: "Money, messages to people and supplier orders always wait for you.",
+    toolsOwnerOnly: "Only the owner or a manager can change these.",
+    toolsSaved: "Saved.",
+    toolsNone: "Nothing to change here: every tool this helper uses asks you first."
   },
   receipt: {
     back: "Back",
@@ -462,7 +482,27 @@ const sw: typeof en = {
     workingOn: (text: string) => `Anashughulikia: ${text}`,
     allowed: "Umeruhusu. Msaidizi amefanya.",
     refused: "Umekataa. Hakuna kilichobadilishwa.",
-    stopped: "Imesimamishwa."
+    stopped: "Imesimamishwa.",
+    everyStep: "Kila hatua",
+    stepsTitle: "Kila hatua leo",
+    stepsEmpty: "Hakuna hatua leo bado.",
+    stepState: {
+      done: "Imekamilika",
+      working: "Inafanya kazi",
+      waiting: "Inasubiri ruhusa yako",
+      blocked: "Imesimama"
+    },
+    nothingChangedYet: "Hakuna kilichobadilishwa dukani bado.",
+    tools: "Zana na ruhusa",
+    toolsIntro: "Chagua kile kila msaidizi anaweza kufanya bila kukuuliza kwanza.",
+    toolYes: "Ndiyo",
+    toolAsk: "Uliza",
+    toolLocked: "Huuliza kila mara",
+    toolYesNote: (days: number) => `Bila kuuliza, kwa siku ${days}`,
+    toolLockedWhy: "Pesa, ujumbe kwa watu na oda za wasambazaji husubiri wewe kila mara.",
+    toolsOwnerOnly: "Mwenye duka au meneja pekee anaweza kubadilisha haya.",
+    toolsSaved: "Imehifadhiwa.",
+    toolsNone: "Hakuna cha kubadilisha hapa: kila zana ya msaidizi huyu hukuuliza kwanza."
   },
   receipt: {
     back: "Rudi",
