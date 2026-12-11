@@ -24,6 +24,7 @@ import {
   type ProductInput
 } from "@grogoni/business-core";
 import type { AuthenticatedActorView } from "@grogoni/shared-types";
+import { packSizeFromName, stockGroupFor } from "@grogoni/shared-types";
 import { assertValid, Cp2Error } from "../../cp2-error.js";
 import {
   seedCatalogue,
@@ -70,6 +71,16 @@ export interface CatalogueSharingDomainDeps {
 }
 
 const maximumDuplicateProductsPerRequest = 50;
+
+const seedDepartments = new Map(
+  seedCatalogue.products.map((product) => [product.id, product.department])
+);
+
+/** A shop product copied from the starter dataset keeps that item's department for grouping. */
+function seedDepartmentFor(product: ProductSummary): string | null {
+  const source = product.catalogueSource;
+  return source === undefined ? null : (seedDepartments.get(source.sourceProductId) ?? null);
+}
 
 export class CatalogueSharingDomain {
   constructor(private readonly deps: CatalogueSharingDomainDeps) {}
@@ -159,7 +170,9 @@ export class CatalogueSharingDomain {
           name: product.name,
           unit: "unit",
           sellingPrice: null,
-          image: null
+          image: null,
+          group: stockGroupFor(product.name, product.department),
+          pack: packSizeFromName(product.name)
         }));
     }
     if (isSystemShopBusinessId(input.sourceBusinessId)) {
@@ -190,7 +203,9 @@ export class CatalogueSharingDomain {
           name: product.name,
           unit: "unit",
           sellingPrice: null,
-          image: null
+          image: null,
+          group: stockGroupFor(product.name, product.department),
+          pack: packSizeFromName(product.name)
         }));
     }
     const business = this.requireShareableSourceBusiness(
@@ -216,7 +231,9 @@ export class CatalogueSharingDomain {
         name: product.name,
         unit: product.unit,
         sellingPrice: product.sellingPrice,
-        image: this.deps.publicProductImage(product)
+        image: this.deps.publicProductImage(product),
+        group: stockGroupFor(product.name, seedDepartmentFor(product)),
+        pack: packSizeFromName(product.name)
       }));
   }
 
@@ -225,6 +242,8 @@ export class CatalogueSharingDomain {
     viewerBusinessId: string;
     sourceBusinessId: string;
     productIds: string[];
+    /** Copy the source shop's selling prices; false starts every copy with no price. */
+    copyPrices?: boolean;
     now?: Date;
   }): ProductSummary[] {
     const now = input.now ?? new Date();
@@ -269,7 +288,7 @@ export class CatalogueSharingDomain {
       unit: product.unit,
       quantity: 0,
       buyingPrice: null,
-      sellingPrice: product.sellingPrice,
+      sellingPrice: input.copyPrices === false ? null : product.sellingPrice,
       ...(product.aliases === undefined ? {} : { aliases: product.aliases })
     }));
     // Validate every draft before creating any of them - createProduct persists as it goes, so

@@ -111,7 +111,9 @@ describe("CatalogueBrowsePanel", () => {
     );
     expect(host.textContent).toContain("Sukuma wiki bundle");
 
-    const checkbox = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    const checkbox = host.querySelector<HTMLInputElement>(
+      '.catalogue-browse-item input[type="checkbox"]'
+    );
     expect(checkbox).not.toBeNull();
     act(() => checkbox!.click());
 
@@ -127,7 +129,7 @@ describe("CatalogueBrowsePanel", () => {
 
     expect(postJson).toHaveBeenCalledWith(
       "/businesses/shop-b/catalogue-marketplace/shops/shop-a/duplicate",
-      { productIds: ["product-1"] }
+      { productIds: ["product-1"], copyPrices: false }
     );
     expect(onDuplicated).toHaveBeenCalledWith([duplicatedProduct]);
     expect(host.textContent).toContain("1 product added to your catalogue from");
@@ -188,7 +190,10 @@ describe("CatalogueBrowsePanel", () => {
     await act(async () => add.click());
     expect(postJson).toHaveBeenCalledWith(
       "/businesses/shop-b/catalogue-marketplace/shops/dataset%3Akenyan-commerce-v1/duplicate",
-      { productIds: Array.from({ length: 50 }, (_, index) => `seed-${index + 1}`) }
+      {
+        productIds: Array.from({ length: 50 }, (_, index) => `seed-${index + 1}`),
+        copyPrices: false
+      }
     );
     expect(host.textContent).toContain("Previously imported items were kept.");
   });

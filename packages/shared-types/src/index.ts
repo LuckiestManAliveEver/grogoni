@@ -1,3 +1,4 @@
+import type { StockGroup } from "./stock-groups.js";
 import type { LiveHostProfile } from "./live-host.js";
 import type { RuntimeActionReceipt } from "./agent-jobs.js";
 export * from "./commerce-sources.js";
@@ -15,6 +16,7 @@ export * from "./computer-runtime.js";
 export * from "./fulfillment.js";
 export * from "./grams.js";
 export * from "./shop-pages.js";
+export * from "./stock-groups.js";
 export * from "./live-host.js";
 export * from "./reply-versions.js";
 import type { AgentTurnEffect, ConversationReplyVersions } from "./reply-versions.js";
@@ -3519,6 +3521,10 @@ export interface ShareableCatalogueProductSummary {
   unit: string;
   sellingPrice: number | null;
   image: string | null;
+  /** For picking by category (stock-groups.ts): read from the name, else the dataset department. */
+  group?: StockGroup;
+  /** Pack size read from the name ("2 kg", "72×4"), when it gives one. */
+  pack?: string | null;
 }
 
 export type NetworkInviteChannel = "phone" | "email";
