@@ -138,6 +138,24 @@ const en = {
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     back: "Back to customers"
   },
+  stock: {
+    open: "Add stock",
+    title: "Add stock",
+    intro: "Let's start with your stock. Where is it now?",
+    say: { title: "Just say it", note: "“I have ten bags of sugar, eight packets of flour…”" },
+    gallery: { title: "Photos", note: "Shelves, receipts, price lists" },
+    records: { title: "Your records", note: "Excel, Sheets, a list from another app" },
+    shop: { title: "Another shop", note: "Copy a list a shop has shared" },
+    market: { title: "Market list", note: "Common items, ready to pick" },
+    sayDraft: "I have ",
+    dots: "Dots: “I'll check everything first. Nothing is added until you say Yes.”",
+    back: "Back",
+    recordsPick: "Choose a file",
+    recordsHint: "CSV, Excel or a list exported from another app.",
+    recordsReading: "Reading your file…",
+    copyNote: "Copies start with no price and a count of 0. Your prices are yours to set.",
+    noMarket: "The market list is not available right now."
+  },
   contacts: {
     open: "Contact book",
     title: "Contact book",
@@ -485,6 +503,24 @@ const sw: typeof en = {
     status: { pending: "Inakusubiri", approved: "Imeruhusiwa", declined: "Imekataliwa" },
     weekdays: ["Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi"],
     back: "Rudi kwa wateja"
+  },
+  stock: {
+    open: "Ongeza bidhaa",
+    title: "Ongeza bidhaa",
+    intro: "Tuanze na bidhaa zako — zinatoka wapi?",
+    say: { title: "Sema tu", note: "“Nina sukari bags kumi, unga pakiti nane…”" },
+    gallery: { title: "Picha", note: "Rafu, risiti, orodha za bei" },
+    records: { title: "Daftari lako", note: "Excel, Sheets, orodha kutoka app nyingine" },
+    shop: { title: "Duka lingine", note: "Nakili orodha ambayo duka limeshiriki" },
+    market: { title: "Orodha ya Soko", note: "Bidhaa za kawaida, tayari kuchagua" },
+    sayDraft: "Nina ",
+    dots: "Dots: “Nitakagua kila kitu kwanza. Hakuna kinachoongezwa hadi useme Ndiyo.”",
+    back: "Rudi",
+    recordsPick: "Chagua faili",
+    recordsHint: "CSV, Excel au orodha kutoka app nyingine.",
+    recordsReading: "Inasoma faili lako…",
+    copyNote: "Nakala huanza bila bei na idadi 0. Bei zako ni zako — weka mwenyewe.",
+    noMarket: "Orodha ya Soko haipatikani sasa hivi."
   },
   contacts: {
     open: "Daftari la anwani",
