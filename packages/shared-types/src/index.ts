@@ -13,6 +13,7 @@ export * from "./purchase-orders.js";
 export * from "./computer-runtime.js";
 export * from "./fulfillment.js";
 export * from "./grams.js";
+export * from "./shop-pages.js";
 export * from "./reply-versions.js";
 import type { AgentTurnEffect, ConversationReplyVersions } from "./reply-versions.js";
 export * from "./recovery-approval.js";

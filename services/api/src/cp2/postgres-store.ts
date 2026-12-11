@@ -185,6 +185,8 @@ export const normalizedCollections: NormalizedCollection[] = [
   { key: "mpesaPayments", tableName: "cp2_mpesa_payments" },
   // 151_pay_links.sql: links that let anyone pay one invoice (hashed token).
   { key: "payLinks", tableName: "cp2_pay_links" },
+  // 153_shop_pages.sql: shop pages (domains/shop-pages), snapshots with a hashed link token.
+  { key: "shopPages", tableName: "cp2_shop_pages" },
   // 141_whatsapp_linked_device_outbox.sql. Written by any API host (a send or read for a
   // phone-hosted session); claimed and settled by the owner's phone through the same hosts.
   { key: "whatsappLinkedDeviceOutbox", tableName: "cp2_whatsapp_linked_device_outbox" },
@@ -297,6 +299,10 @@ const mutatingMethodNames = new Set([
   "chooseBuyerPayOnDelivery",
   "requestBuyerPayLater",
   "createPayLink",
+  // Shop pages (domains/shop-pages): making, re-linking and stopping a page all write.
+  "createShopPage",
+  "renewShopPageLink",
+  "stopSharingShopPage",
   "startPayLinkMpesa",
   "pullLinkedWhatsAppDeviceOutbox",
   "acknowledgeLinkedWhatsAppDeviceOutbox",
@@ -5549,6 +5555,7 @@ function emptySnapshot(): Cp2Snapshot {
     paymentSettings: [],
     mpesaPayments: [],
     payLinks: [],
+    shopPages: [],
     whatsappLinkedDeviceOutbox: [],
     accountDeletionRequests: [],
     accountDeletionProofs: [],
