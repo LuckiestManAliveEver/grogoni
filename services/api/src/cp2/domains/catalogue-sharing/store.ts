@@ -13,6 +13,8 @@
  */
 import type {
   BusinessSummary,
+  CatalogueShareRequestResult,
+  MarketPriceRange,
   ProductSummary,
   ShareableCatalogueProductSummary,
   ShareableCatalogueSummary,
@@ -24,7 +26,12 @@ import {
   type ProductInput
 } from "@grogoni/business-core";
 import type { AuthenticatedActorView } from "@grogoni/shared-types";
-import { packSizeFromName, stockGroupFor } from "@grogoni/shared-types";
+import {
+  grogoniIdFromCommerceAddress,
+  marketPriceRanges,
+  packSizeFromName,
+  stockGroupFor
+} from "@grogoni/shared-types";
 import { assertValid, Cp2Error } from "../../cp2-error.js";
 import {
   seedCatalogue,
@@ -68,6 +75,19 @@ export interface CatalogueSharingDomainDeps {
   }) => ProductSummary;
   /** Jane's Shop exists (loaded here, or known provisioned by the deployment). */
   systemShopListed?: () => boolean;
+  /** Every shop's products (to work out usual market prices when no faster source is given). */
+  allProducts: () => Iterable<ProductSummary>;
+  /** Usual prices read straight from the database (Edge loads only some shops' products). */
+  marketPriceRanges?: () => Map<string, MarketPriceRange>;
+  /** Tells a shop's owners something, once per sender (a repeat updates the same notice). */
+  notifyBusiness: (input: {
+    businessId: string;
+    type: "catalogue_share_request";
+    title: string;
+    body: string;
+    sourceId: string;
+    now: Date;
+  }) => void;
 }
 
 const maximumDuplicateProductsPerRequest = 50;
@@ -158,6 +178,7 @@ export class CatalogueSharingDomain {
         limit > 1000
       )
         throw new Cp2Error(400, "catalogue_page_invalid", "Choose a valid catalogue page.");
+      const usual = this.usualMarketPrices();
       return seedCatalogue.products
         .filter((product) =>
           [product.name, product.category ?? "", product.department].some((value) =>
@@ -172,7 +193,8 @@ export class CatalogueSharingDomain {
           sellingPrice: null,
           image: null,
           group: stockGroupFor(product.name, product.department),
-          pack: packSizeFromName(product.name)
+          pack: packSizeFromName(product.name),
+          usualPrice: usual.get(product.id) ?? null
         }));
     }
     if (isSystemShopBusinessId(input.sourceBusinessId)) {
@@ -469,6 +491,90 @@ export class CatalogueSharingDomain {
         "shareable_catalogue_not_found",
         "This shop's catalogue isn't available to duplicate."
       );
+  }
+
+  /**
+   * "Omba": ask a shop that does not share its stock list yet to share it. The shop's owners get
+   * one notice per asking shop; asking again only refreshes it. Nothing is shared until the
+   * owner turns sharing on themselves.
+   */
+  requestCatalogueShare(input: {
+    sessionId: string | null;
+    viewerBusinessId: string;
+    /** The shop's address (name@grogoni.com), Grogoni ID or id. */
+    shop: string;
+    now?: Date;
+  }): CatalogueShareRequestResult {
+    const now = input.now ?? new Date();
+    this.deps.requireAuthorizedSession(
+      input.sessionId,
+      input.viewerBusinessId,
+      "product:read",
+      now
+    );
+    const asking = this.deps.businesses.get(input.viewerBusinessId);
+    const wanted = input.shop.trim().toLowerCase();
+    const grogoniId = wanted.length === 0 ? "" : grogoniIdFromCommerceAddress(wanted);
+    const target = [...this.deps.businesses.values()].find(
+      (business) =>
+        business.id === input.shop.trim() || business.grogoniId.toLowerCase() === grogoniId
+    );
+    if (
+      asking === undefined ||
+      target === undefined ||
+      isSystemShopBusinessId(target.id) ||
+      this.deps.quarantinedBusinessIds.has(target.id)
+    )
+      throw new Cp2Error(404, "catalogue_shop_not_found", "No shop has that address.");
+    if (target.id === input.viewerBusinessId)
+      throw new Cp2Error(400, "catalogue_self_duplicate", "You already own this catalogue.");
+    const result = { businessId: target.id, businessName: target.name };
+    if (this.deps.shopPresenceForBusiness(target.id).catalogueShareable)
+      return { status: "already_shared", ...result };
+    this.deps.notifyBusiness({
+      businessId: target.id,
+      type: "catalogue_share_request",
+      title: `${asking.name} anaomba orodha yako ya bidhaa · asks for your stock list`,
+      body:
+        `${asking.name} would like to copy items from your stock list. ` +
+        "To say yes, turn on sharing your stock list in your shop settings. " +
+        "Your prices are only copied if they choose to.",
+      sourceId: asking.id,
+      now
+    });
+    this.deps.recordAuditEvent({
+      type: "catalogue.share_requested",
+      aggregateType: "business",
+      aggregateId: target.id,
+      actorId: asking.id,
+      occurredAt: now.toISOString(),
+      payload: { askingBusinessId: asking.id }
+    });
+    return { status: "sent", ...result };
+  }
+
+  /** What most shops charge for each market-list item they copied (see marketPriceRanges). */
+  private usualMarketPrices(): Map<string, MarketPriceRange> {
+    if (this.deps.marketPriceRanges !== undefined) return this.deps.marketPriceRanges();
+    const prices: { itemId: string; businessId: string; price: number }[] = [];
+    for (const product of this.deps.allProducts()) {
+      const source = product.catalogueSource;
+      if (
+        source === undefined ||
+        source.datasetId !== seedCatalogue.id ||
+        product.sellingPrice === null ||
+        // Jane's Shop prices are demo prices: they never count as what shops charge.
+        isSystemShopBusinessId(product.businessId) ||
+        this.deps.quarantinedBusinessIds.has(product.businessId)
+      )
+        continue;
+      prices.push({
+        itemId: source.sourceProductId,
+        businessId: product.businessId,
+        price: product.sellingPrice
+      });
+    }
+    return marketPriceRanges(prices);
   }
 
   private requireShareableSourceBusiness(

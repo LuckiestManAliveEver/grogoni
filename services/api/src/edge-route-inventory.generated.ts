@@ -900,6 +900,11 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   },
   {
     method: "POST",
+    path: "/businesses/:businessId/catalogue-marketplace/requests",
+    websocket: false
+  },
+  {
+    method: "POST",
     path: "/businesses/:businessId/catalogue-marketplace/shops/:sourceBusinessId/duplicate",
     websocket: false
   },

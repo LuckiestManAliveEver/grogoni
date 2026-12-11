@@ -7,6 +7,7 @@ import {
   sendCp2Error,
   type BusinessParams
 } from "../../route-helpers.js";
+import { Cp2Error } from "../../cp2-error.js";
 
 interface CatalogueMarketplaceParams extends BusinessParams {
   sourceBusinessId: string;
@@ -16,6 +17,10 @@ interface CatalogueMarketplaceSearchQuery {
   search?: string;
   limit?: string;
   offset?: string;
+}
+
+interface CatalogueShareRequestBody {
+  recipient?: unknown;
 }
 
 interface CatalogueDuplicateBody {
@@ -72,6 +77,29 @@ export function registerCatalogueSharingRoutes(app: FastifyInstance, store: Cp2S
           ...(request.query.limit === undefined
             ? {}
             : { limit: parseIntegerString(request.query.limit, "limit") })
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  // "Omba": the asked shop travels as `recipient` (its Grogoni ID or id), the field Edge
+  // already uses to load one other shop for a request.
+  app.post(
+    "/businesses/:businessId/catalogue-marketplace/requests",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams; Body: CatalogueShareRequestBody }>,
+      reply
+    ) => {
+      try {
+        const shop = typeof request.body?.recipient === "string" ? request.body.recipient : "";
+        if (shop.trim().length === 0 || shop.length > 200)
+          throw new Cp2Error(400, "catalogue_shop_required", "Enter the shop's address.");
+        return store.requestCatalogueShare({
+          sessionId: readSessionCookie(request.headers.cookie),
+          viewerBusinessId: request.params.businessId,
+          shop
         });
       } catch (error) {
         return sendCp2Error(reply, error);

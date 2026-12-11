@@ -1,4 +1,4 @@
-import type { StockGroup } from "./stock-groups.js";
+import type { MarketPriceRange, StockGroup } from "./stock-groups.js";
 import type { LiveHostProfile } from "./live-host.js";
 import type { RuntimeActionReceipt } from "./agent-jobs.js";
 export * from "./commerce-sources.js";
@@ -3525,6 +3525,15 @@ export interface ShareableCatalogueProductSummary {
   group?: StockGroup;
   /** Pack size read from the name ("2 kg", "72×4"), when it gives one. */
   pack?: string | null;
+  /** Market list only: what most shops charge, once at least three shops price it. */
+  usualPrice?: MarketPriceRange | null;
+}
+
+/** Answer to "Omba": asking a shop that does not share its stock list yet to share it. */
+export interface CatalogueShareRequestResult {
+  status: "sent" | "already_shared";
+  businessId: string;
+  businessName: string;
 }
 
 export type NetworkInviteChannel = "phone" | "email";
@@ -4409,7 +4418,8 @@ export type BusinessNotificationType =
   | "beta_readiness"
   | "launch_readiness"
   | "security_event"
-  | "shop_deletion";
+  | "shop_deletion"
+  | "catalogue_share_request";
 
 export type BusinessNotificationSeverity = "info" | "warning" | "critical";
 
@@ -4433,7 +4443,8 @@ export interface BusinessNotificationSummary {
     | "beta_readiness"
     | "launch_readiness"
     | "security"
-    | "shop_deletion";
+    | "shop_deletion"
+    | "catalogue_share_request";
   sourceId: string | null;
   createdAt: string;
   updatedAt: string;

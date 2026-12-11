@@ -181,3 +181,49 @@ export function packSizeFromName(name: string): string | null {
   const normal = /^k/u.test(unit) ? "kg" : /^g/u.test(unit) ? "g" : /^m/u.test(unit) ? "ml" : "L";
   return `${size[1]!.replace(",", ".")} ${normal}`;
 }
+
+/** What most shops charge for one market-list item: the middle half of their prices. */
+export interface MarketPriceRange {
+  low: number;
+  high: number;
+  shops: number;
+}
+
+/** A range is only shown once this many different shops price the item. */
+export const marketPriceMinimumShops = 3;
+
+/** Linear-interpolated percentile, the same rule as Postgres `percentile_cont`. */
+function percentile(sorted: number[], fraction: number): number {
+  const position = (sorted.length - 1) * fraction;
+  const below = Math.floor(position);
+  const above = Math.ceil(position);
+  return sorted[below]! + (sorted[above]! - sorted[below]!) * (position - below);
+}
+
+/**
+ * Usual price per market-list item from the prices shops set on their copies. Keyed by the
+ * market-list item id. Items priced by fewer than three shops get no range.
+ */
+export function marketPriceRanges(
+  prices: { itemId: string; businessId: string; price: number }[]
+): Map<string, MarketPriceRange> {
+  const byItem = new Map<string, { prices: number[]; shops: Set<string> }>();
+  for (const entry of prices) {
+    if (!Number.isFinite(entry.price) || entry.price <= 0) continue;
+    const item = byItem.get(entry.itemId) ?? { prices: [], shops: new Set<string>() };
+    item.prices.push(entry.price);
+    item.shops.add(entry.businessId);
+    byItem.set(entry.itemId, item);
+  }
+  const ranges = new Map<string, MarketPriceRange>();
+  for (const [itemId, item] of byItem) {
+    if (item.shops.size < marketPriceMinimumShops) continue;
+    const sorted = [...item.prices].sort((left, right) => left - right);
+    ranges.set(itemId, {
+      low: Math.round(percentile(sorted, 0.25)),
+      high: Math.round(percentile(sorted, 0.75)),
+      shops: item.shops.size
+    });
+  }
+  return ranges;
+}

@@ -1453,3 +1453,20 @@
   color: var(--grogoni-ink-soft);
   font-size: 12px;
 }
+
+/* "Omba": ask a shop for its stock list (AskShopToShare). */
+:root .soko-ask-shop {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px dashed var(--grogoni-line-strong);
+  border-radius: 14px;
+  background: var(--grogoni-paper-dim);
+}
+
+:root .soko-ask-shop small,
+:root .soko-usual-price {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}

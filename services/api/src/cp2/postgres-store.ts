@@ -301,6 +301,7 @@ const mutatingMethodNames = new Set([
   "createPayLink",
   // Shop pages (domains/shop-pages): making, re-linking and stopping a page all write.
   "createShopPage",
+  "requestCatalogueShare",
   "renewShopPageLink",
   "stopSharingShopPage",
   "recordShopPageOpen",
