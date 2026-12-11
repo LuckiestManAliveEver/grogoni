@@ -239,3 +239,53 @@
   font-family: inherit;
   font-size: 14px;
 }
+
+/* Chat thread (mockups 2 and 18): your own messages are a soft green bubble with ink text, the
+   agent's carry the green agent edge, everyone else is plain paper. Text and actions read in
+   Inter at sizes that carry meaning. */
+:root .message.merchant {
+  background: var(--grogoni-buy-soft);
+  border-color: var(--grogoni-buy-soft);
+  color: var(--grogoni-ink);
+}
+
+:root .message.merchant p,
+:root .message.merchant .message-meta,
+:root .message.merchant .message-actions button {
+  color: var(--grogoni-ink-soft);
+}
+
+:root .message.merchant .message-author {
+  color: var(--grogoni-buy);
+}
+
+:root .message.grogoniclaw {
+  border: 1.5px solid var(--grogoni-buy);
+}
+
+:root .message p {
+  font-size: 14px;
+}
+
+:root .message-author {
+  font-size: 12px !important;
+}
+
+:root .message-actions button,
+:root .conversation-actions button {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Deliveries by corridor (mockup 25): making a trip list is the green "yes" action. */
+:root .corridor-pool .row-actions button:not(.secondary) {
+  background: var(--grogoni-accent);
+  color: var(--grogoni-accent-ink);
+}
+
+:root .message-meta time,
+:root .message-meta {
+  font-family: inherit;
+  font-size: 11px;
+}

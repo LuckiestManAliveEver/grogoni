@@ -1197,8 +1197,8 @@ requests so each one can be reviewed and reverted on its own:
 | 1   | Review, design system, mockup sources; `soko-icons.ts` and `AgentGlyph` (no screen changes yet).                                                                               | #144           |
 | 2   | Look: Soko palette as hand-set light tokens and the default, Fraunces (titles) and Inter self-hosted, local icons in the Shop Hub and bar.                                     | #145           |
 | 3a  | Shell and lists (`soko.css`): voice-first composer, bar's active pill, Shop Hub tile icons, pill switches in Mimi, agent avatar, chat list kinds (people, agents, businesses). | #146           |
-| 3b  | Kazi (paper waiting card, risiti receipts), helper suggestion, customer page, first-run pictures, POS tiles; paper text on every green "yes" button.                           | This PR        |
-| 3c  | Deliveries by corridor and the customer chat thread.                                                                                                                           | Planned        |
+| 3b  | Kazi (paper waiting card, risiti receipts), helper suggestion, customer page, first-run pictures, POS tiles; paper text on every green "yes" button.                           | #147           |
+| 3c  | Deliveries by corridor (green "Create manifest") and the chat thread: soft green own bubbles, agent messages with the green edge, Inter for authors, actions and times.        | This PR        |
 | 4   | Named agents (Dots, Duets, Instinct) over the existing jobs, with their words, glyphs and avatars.                                                                             | Planned        |
 | 5   | Step trace for agent turns and per-agent tool permissions (yes / ask / no).                                                                                                    | Planned        |
 | 6   | One contact book and the shop room.                                                                                                                                            | Planned        |
