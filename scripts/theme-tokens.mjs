@@ -20,8 +20,50 @@ import { join } from "node:path";
 const sourceDirectory = "apps/web/src";
 export const tokenFileName = "theme-tokens.css";
 
-/** Light values chosen by hand where the mirrored one reads wrong. Keyed by token name. */
-const lightOverrides = {};
+/**
+ * Light values chosen by hand, keyed by the token's base name (`--gc-<rrggbb>`); a translucent
+ * token of the same base (`-aNN`) takes the same colour at its own alpha. These are the Soko
+ * palette (docs/frontend/soko-design-system.md): the brand variables and the most used surfaces
+ * and text of the app, so the light theme is the Soko look and not a mirror of the dark one.
+ */
+const sokoLight = {
+  // Brand variables (styles.css, Design D :root).
+  "--gc-12151c": "#f6f0e6", // --grogoni-paper: the page
+  "--gc-1b202b": "#fffdf8", // --grogoni-paper-dim: cards
+  "--gc-f4f2ee": "#2b1d14", // --grogoni-ink
+  "--gc-c7cbd4": "#4a3426", // --grogoni-ink-soft
+  "--gc-8b93a3": "#6b5b4d", // --grogoni-ink-faint
+  "--gc-323a48": "#e6dccb", // --grogoni-line
+  "--gc-454e60": "#d8ccb9", // --grogoni-line-strong
+  "--gc-e3a13c": "#2f6b4f", // --grogoni-accent: one green for "yes" and agents
+  "--gc-3a2707": "#fffdf8", // --grogoni-accent-ink: text on the accent
+  "--gc-2f2010": "#dcebe2", // --grogoni-accent-soft
+  "--gc-2f6b56": "#2f6b4f", // --grogoni-buy
+  "--gc-1f4438": "#dcebe2", // --grogoni-buy-soft
+  "--gc-142520": "#eef5f0", // --grogoni-buy-tint
+  "--gc-c2543f": "#8a4b2a", // --grogoni-sell: clay
+  "--gc-3a1f18": "#efd9c8", // --grogoni-sell-soft
+  "--gc-241612": "#fbefe3", // --grogoni-sell-tint
+  // The app's most used surfaces, text and borders (styles.css :root and panels).
+  "--gc-2b3621": "#f6f0e6", // :root background
+  "--gc-242424": "#fffdf8", // panels and cards
+  "--gc-dee8e2": "#2b1d14", // :root text
+  "--gc-ebebeb": "#2b1d14", // headings
+  "--gc-cbdcd2": "#4a3426", // secondary text
+  "--gc-9daea4": "#6b5b4d", // muted text
+  "--gc-85eec3": "#2f6b4f", // green text and links
+  "--gc-344636": "#e6dccb" // panel borders
+};
+
+const lightOverrides = Object.fromEntries(
+  Object.entries(sokoLight).map(([name, hex]) => [name, parseColor(hex).rgb])
+);
+
+/** The hand-set light value of a token, if its base colour has one. */
+function lightOverride(name, color) {
+  const rgb = lightOverrides[name.replace(/-a\d+$/u, "")];
+  return rgb === undefined ? undefined : { rgb, alpha: color.alpha };
+}
 
 /**
  * Surfaces already designed light (install page, sign-in, the Android device messenger and two
@@ -120,7 +162,33 @@ export function lightCounterpart(rgb) {
   const color = rgbToOklch(rgb);
   const L = mirroredLightness(color.L);
   const C = L > 0.9 ? color.C * 0.6 : color.C;
-  return oklchToRgb({ L, C, h: color.h });
+  return oklchToRgb(sokoHue({ L, C, h: color.h }));
+}
+
+const degrees = (value) => (value * Math.PI) / 180;
+/** Soko hues (docs/frontend/soko-design-system.md): cream/umber, green, clay, indigo. */
+const sokoHues = {
+  warm: degrees(81),
+  umber: degrees(54),
+  green: degrees(161),
+  indigo: degrees(-87)
+};
+
+/**
+ * Pull a light colour toward the Soko palette without changing its lightness, so contrast order
+ * is kept: greys become warm (cream surfaces, umber text), greens become the Soko green and blues
+ * the Soko indigo. Reds, ambers and other accents keep their hue.
+ */
+export function sokoHue({ L, C, h }) {
+  const hue = ((h * 180) / Math.PI + 360) % 360;
+  if (C < 0.03) {
+    return L > 0.7
+      ? { L, C: 0.012, h: sokoHues.warm }
+      : { L, C: Math.max(C, 0.024), h: L < 0.45 ? sokoHues.umber : sokoHues.warm };
+  }
+  if (hue >= 120 && hue <= 185) return { L, C: L > 0.9 ? Math.min(C, 0.02) : C, h: sokoHues.green };
+  if (hue >= 230 && hue <= 300) return { L, C, h: sokoHues.indigo };
+  return { L, C, h };
 }
 
 // --- literals ----------------------------------------------------------------------------------
@@ -254,7 +322,7 @@ ${lines((_name, color) => color)}
 }
 
 :root[data-theme="light"] {
-${lines((name, color) => lightOverrides[name] ?? lightValue(color))}
+${lines((name, color) => lightOverride(name, color) ?? lightValue(color))}
 }
 `;
 }

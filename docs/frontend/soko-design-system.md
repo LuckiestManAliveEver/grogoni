@@ -1,6 +1,7 @@
 # Soko design system
 
-Status: agreed design, 2026-12-11. Implementation is tracked in "Soko redesign" in
+Status: agreed design, 2026-12-11. Colour, type and the Shop Hub and bar icons are in the app
+(PR 2: `scripts/theme-tokens.mjs` `sokoLight`, `styles.css` fonts, `soko-icons.ts`). Implementation is tracked in "Soko redesign" in
 [frontend.md](frontend.md); what the app already has is in
 [soko-mockup-review.md](soko-mockup-review.md). The mockups are in `design-reference/soko-canvas/`.
 
@@ -34,8 +35,10 @@ No gradients for decoration. Kanga patterns are the only repeating fills.
 
 ## Type
 
-- **Fraunces** (600) for screen titles, names on profile screens and big numbers.
-- **Inter** (400/500/600/700) for everything else.
+- **Fraunces** (600) for screen titles, names on profile screens and big numbers:
+  `--grogoni-title-font`.
+- **Inter** (400/500/600/700) for everything else, including names in lists, labels and buttons:
+  `--grogoni-display-font` and the base font.
 - Sizes: title 24–30, name 16, body 14–15, secondary 12–13, labels 11 bold with 0.06em tracking.
   Nothing that carries meaning below 11 px.
 - Self-host both (CSP is `font-src 'self'`), subset to Latin, and keep the web bundle budget.

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
 import { merchantCopy, merchantLanguage, type MerchantLanguage } from "./merchant-copy";
+import { sokoIconPaths } from "./soko-icons";
 import "./merchant-shell.css";
 
 export type MerchantTab = "leo" | "kazi" | "duka" | "mimi";
@@ -17,7 +18,7 @@ export interface MerchantTabBarProps {
 const icons: Record<MerchantTab, string> = {
   leo: "M3 11l9-7 9 7v9H3z",
   kazi: "M9 4h6l1 3h4v13H4V7h4zM9 12h6M9 16h4",
-  duka: "M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6",
+  duka: sokoIconPaths.kiosk,
   mimi: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"
 };
 

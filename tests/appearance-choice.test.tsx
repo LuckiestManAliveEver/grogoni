@@ -21,7 +21,11 @@ describe("AppearanceChoice", () => {
         .find((item) => item.textContent === label)!
         .querySelector("input")!;
     expect(host.querySelector("legend")?.textContent).toBe("Appearance");
-    expect(radio("Dark").checked).toBe(true);
+    // Light (the Soko look) is the default.
+    expect(radio("Light").checked).toBe(true);
+    act(() => radio("Dark").click());
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("grogoni.theme")).toBe("dark");
     act(() => radio("Light").click());
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(localStorage.getItem("grogoni.theme")).toBe("light");

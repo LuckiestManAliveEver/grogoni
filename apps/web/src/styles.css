@@ -1,22 +1,22 @@
-/* Self-hosted (SIL OFL 1.1 - see public/fonts/*-OFL.txt) variable fonts matching the reference
-   (audit A03: family names were referenced in CSS with no @font-face rules or font assets, so
-   every browser fell back to a system font). Both are single variable-weight files; the
-   `font-weight` range on each face lets the browser pick out 500/600/700 (Sora) and 400/500/600
-   (IBM Plex Sans) from that one file instead of downloading a static instance per weight. */
+/* Self-hosted (SIL OFL 1.1 - see public/fonts/*-OFL.txt) variable fonts for the Soko look
+   (docs/frontend/soko-design-system.md, "Type"): Fraunces for titles and big numbers, Inter for
+   everything else. Latin subset, one variable-weight file each, so the browser picks 500-700
+   (Fraunces) and 400-700 (Inter) from that one file instead of a static instance per weight. CSP
+   allows fonts from 'self' only, so they cannot come from a font CDN. */
 @font-face {
-  font-family: "Sora";
+  font-family: "Fraunces";
   font-style: normal;
   font-weight: 500 700;
   font-display: swap;
-  src: url("/fonts/sora-variable.woff2") format("woff2");
+  src: url("/fonts/fraunces-variable.woff2") format("woff2");
 }
 
 @font-face {
-  font-family: "IBM Plex Sans";
+  font-family: "Inter";
   font-style: normal;
-  font-weight: 400 600;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("/fonts/ibm-plex-sans-variable.woff2") format("woff2");
+  src: url("/fonts/inter-variable.woff2") format("woff2");
 }
 
 :root {
@@ -24,7 +24,6 @@
   color: var(--gc-dee8e2);
   background: var(--gc-2b3621);
   font-family:
-    "IBM Plex Sans",
     Inter,
     ui-sans-serif,
     system-ui,
@@ -1123,7 +1122,8 @@ button:disabled {
   line-height: 1.7;
 }
 
-.account-deletion-primary-action {
+/* Two classes so `.grogoni-surface a` (link green) cannot win over the button text colour. */
+.legal-document-shell .account-deletion-primary-action {
   align-items: center;
   background: var(--gc-0d6943);
   border-radius: 10px;
@@ -1137,7 +1137,7 @@ button:disabled {
   text-decoration: none;
 }
 
-.account-deletion-primary-action:hover {
+.legal-document-shell .account-deletion-primary-action:hover {
   background: var(--gc-0a5638);
 }
 
@@ -2963,7 +2963,7 @@ a.button-like {
 
 .storefront-preview-heading h2 {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 21px;
   font-weight: 600;
   margin: 0;
@@ -5964,7 +5964,7 @@ details.nested-form-section summary {
   color: var(--gc-dce8df);
   box-shadow: 0 16px 36px var(--gc-000000-a30);
   font:
-    12px/1.35 "IBM Plex Sans",
+    12px/1.35 Inter,
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -6192,8 +6192,9 @@ details.nested-form-section summary {
   --grogoni-sell-soft: var(--gc-3a1f18);
   --grogoni-sell-tint: var(--gc-241612);
   --grogoni-bezel: var(--gc-05060a);
-  --grogoni-display-font:
-    "Sora", "Avenir Next", Avenir, Inter, ui-sans-serif, system-ui, sans-serif;
+  /* Names, labels and buttons: Inter semibold. Titles and big numbers: Fraunces (Soko). */
+  --grogoni-display-font: Inter, ui-sans-serif, system-ui, sans-serif;
+  --grogoni-title-font: Fraunces, Georgia, "Iowan Old Style", ui-serif, serif;
   --grogoni-mono-font: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --grogoni-serif-font:
     Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, "Times New Roman",
@@ -6206,7 +6207,7 @@ body {
     radial-gradient(circle at 88% 100%, var(--gc-2f6b56-a09), transparent 34rem),
     var(--grogoni-bezel);
   color: var(--grogoni-ink);
-  font-family: "IBM Plex Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
 .app-frame:not(.auth-frame) {
@@ -6283,7 +6284,7 @@ body {
 
 .app-frame:not(.auth-frame) .brand-lockup strong {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 17px;
   font-weight: 700;
   letter-spacing: 0.18em;
@@ -6294,7 +6295,7 @@ body {
    legacy light-theme green it inherits by default. */
 .app-frame:not(.auth-frame) .auth-brand-title {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
 }
 
 .app-frame:not(.auth-frame) .auth-header-icon {
@@ -7072,7 +7073,7 @@ body {
 
 .stacked-module-heading h2 {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 16px;
 }
 
@@ -7110,7 +7111,7 @@ body {
 .mode-card-heading h2,
 .section-heading h3 {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   letter-spacing: -0.025em;
 }
 
@@ -7296,7 +7297,7 @@ body {
   border-top: 1px dashed var(--grogoni-line-strong);
   color: var(--grogoni-ink);
   display: flex;
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   justify-content: space-between;
   margin-top: 4px;
   padding: 14px 2px 7px;
@@ -7602,7 +7603,7 @@ body {
 
 .pos-totals .pos-grand-total {
   color: var(--grogoni-ink);
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 15px;
   padding-top: 4px;
 }
@@ -8029,7 +8030,7 @@ body {
 }
 
 .shop-hub-identity-text h3 {
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 18px;
   line-height: 1.2;
   margin: 0;
@@ -8351,7 +8352,7 @@ body {
 .shop-hub-detail-heading h3 {
   align-items: center;
   display: flex;
-  font-family: var(--grogoni-display-font);
+  font-family: var(--grogoni-title-font);
   font-size: 18px;
   gap: 10px;
   margin: 0;
