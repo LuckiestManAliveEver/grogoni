@@ -161,6 +161,10 @@
       "status": "exempt",
       "reason": "Device sync plumbing."
     },
+    "own-model-key": {
+      "status": "exempt",
+      "reason": "The owner's own model key (docs/agents/own-model-key.md). Owner only, on the screen: a key must never pass through a helper's chat."
+    },
     "pages": { "status": "tool", "tools": ["pages.make"] },
     "payment-settings": {
       "status": "gap",

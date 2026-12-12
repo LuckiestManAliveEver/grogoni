@@ -25,6 +25,8 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "DELETE /businesses/:businessId/contacts/:contactId/link",
   // Stopping a shop page's link only takes a public link away (docs/commerce/shop-pages.md).
   "DELETE /businesses/:businessId/pages/:pageId/link",
+  // Removing the owner's own model key only returns the shop to the platform's model.
+  "DELETE /businesses/:businessId/own-model-key",
   // A shop page's open count: public, no session, changes nothing but the count.
   "POST /public/pages/:token/open",
   "DELETE /businesses/:businessId/products/:productId",
@@ -319,6 +321,7 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
 
 /** Write routes refused during probation, and why. Kept so each refusal is a decision. */
 export const probationRefusedWrites: Readonly<Record<string, string>> = {
+  "PUT /businesses/:businessId/own-model-key": "changes which model account reads the shop's chats",
   "POST /businesses/:businessId/catalogue-marketplace/requests":
     "sends a notice to another shop's owners in the shop's name",
   "PUT /businesses/:businessId/live-host":

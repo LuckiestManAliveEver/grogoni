@@ -279,7 +279,9 @@ export class NotificationsDomain {
       title: input.title,
       body: input.body,
       sourceType:
-        input.type === "shop_deletion" || input.type === "catalogue_share_request"
+        input.type === "shop_deletion" ||
+        input.type === "catalogue_share_request" ||
+        input.type === "own_model_key_paused"
           ? input.type
           : "security",
       sourceId: input.sourceId,

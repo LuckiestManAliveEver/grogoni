@@ -63,6 +63,8 @@ export interface ModelRuntimeGenerationResult {
   firstTokenMs?: number;
   /** Hosted calls: the host that served it (OpenRouter provider name), so fallbacks are visible. */
   providerHost?: string;
+  /** Hosted calls: whose account paid (docs/agents/own-model-key.md). */
+  billedTo?: "platform" | "owner_key";
   latencyMs: number;
   finishReason?: string;
   inferenceRequestId?: string;
@@ -467,6 +469,7 @@ export function runtimeProviderFromAdapter(input: {
               : { cachedPromptTokens: result.cachedPromptTokens }),
             ...(result.firstTokenMs === undefined ? {} : { firstTokenMs: result.firstTokenMs }),
             ...(result.providerHost === undefined ? {} : { providerHost: result.providerHost }),
+            ...(result.billedTo === undefined ? {} : { billedTo: result.billedTo }),
             ...(result.completionTokens === undefined
               ? {}
               : { completionTokens: result.completionTokens }),
