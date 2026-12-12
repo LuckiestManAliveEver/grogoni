@@ -728,6 +728,18 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "POST", path: "/public/storefronts/:agentId/messages", websocket: false },
   { method: "GET", path: "/public/storefronts/:agentId/conversation", websocket: false },
   { method: "HEAD", path: "/public/storefronts/:agentId/conversation", websocket: false },
+  { method: "GET", path: "/businesses/:businessId/storefront/live", websocket: false },
+  { method: "HEAD", path: "/businesses/:businessId/storefront/live", websocket: false },
+  {
+    method: "PUT",
+    path: "/businesses/:businessId/storefront/conversations/:conversationId/takeover",
+    websocket: false
+  },
+  {
+    method: "DELETE",
+    path: "/businesses/:businessId/storefront/conversations/:conversationId/takeover",
+    websocket: false
+  },
   { method: "GET", path: "/businesses/:businessId/storefront/messages", websocket: false },
   { method: "HEAD", path: "/businesses/:businessId/storefront/messages", websocket: false },
   { method: "POST", path: "/auth/logout", websocket: false },

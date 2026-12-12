@@ -1511,3 +1511,178 @@
   font-size: 13px;
   color: var(--grogoni-ink-soft);
 }
+
+/* The helper's contact card (mockup 6): voice line, actions, and Akili. */
+:root .soko-helper-voice-line {
+  font-size: 13px;
+  color: var(--grogoni-ink-soft);
+}
+
+:root .soko-helper-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+:root .soko-brain {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  background: var(--grogoni-paper);
+}
+
+:root .soko-brain > small,
+:root .soko-brain-option small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-brain-list {
+  display: grid;
+  gap: 8px;
+}
+
+:root .soko-brain-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+:root .soko-brain-option.is-picked {
+  border-color: var(--grogoni-buy);
+  background: var(--grogoni-buy-soft);
+}
+
+:root .soko-brain-option span {
+  display: grid;
+  gap: 2px;
+}
+
+:root .soko-brain-option em {
+  margin-left: 8px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--grogoni-buy);
+}
+
+/* Nichukue (mockup 3): a live storefront chat the owner can listen to and take over. */
+:root .soko-live-list {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+:root .soko-live {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--grogoni-line-strong);
+  background: var(--grogoni-paper);
+}
+
+:root .soko-live.is-taken {
+  border-color: var(--grogoni-buy);
+}
+
+:root .soko-live header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+:root .soko-live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--grogoni-sell);
+}
+
+:root .soko-live > p {
+  margin: 0;
+}
+
+:root .soko-live-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+:root .soko-live-people li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+:root .soko-live-people span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--grogoni-buy-soft);
+  color: var(--grogoni-buy);
+  font-weight: 700;
+}
+
+:root .soko-live-people small {
+  color: var(--grogoni-buy);
+}
+
+:root .soko-live-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root .soko-live-lines li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--grogoni-paper-dim);
+}
+
+:root .soko-live-lines li[data-author="agent"],
+:root .soko-live-lines li[data-author="shop"] {
+  background: var(--grogoni-buy-soft);
+}
+
+:root .soko-live-lines small {
+  color: var(--grogoni-ink-soft);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+:root .soko-live-reply {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+:root .soko-live-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+:root .soko-brain-option input {
+  accent-color: var(--grogoni-buy);
+}

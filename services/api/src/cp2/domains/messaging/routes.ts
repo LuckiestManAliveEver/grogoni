@@ -1769,6 +1769,58 @@ export function registerMessagingRoutes(
     }
   );
 
+  // Nichukue (docs/commerce/live-storefront.md): live storefront chats, and taking one over.
+  app.get(
+    "/businesses/:businessId/storefront/live",
+    async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.listLiveStorefrontConversations({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.put(
+    "/businesses/:businessId/storefront/conversations/:conversationId/takeover",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams & { conversationId: string } }>,
+      reply
+    ) => {
+      try {
+        return store.setStorefrontTakeover({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          conversationId: parseString(request.params.conversationId, "conversationId"),
+          takeOver: true
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.delete(
+    "/businesses/:businessId/storefront/conversations/:conversationId/takeover",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams & { conversationId: string } }>,
+      reply
+    ) => {
+      try {
+        return store.setStorefrontTakeover({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          conversationId: parseString(request.params.conversationId, "conversationId"),
+          takeOver: false
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.get(
     "/businesses/:businessId/storefront/messages",
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {

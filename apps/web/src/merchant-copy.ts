@@ -202,6 +202,54 @@ const en = {
       already: (name: string) => `${name} already shares its list. Find it above.`
     }
   },
+  live: {
+    title: "Live",
+    withHelper: "A customer is talking with your helper",
+    withYou: "You are talking with the customer",
+    customer: "Customer",
+    helper: "Helper",
+    shop: "You",
+    speaking: "Speaking",
+    listening: "You, listening",
+    talking: "You, talking",
+    listen: "Sikiliza · Listen",
+    mute: "Nyamazisha · Mute",
+    takeOver: "Nichukue · Take over",
+    handBack: "Rudisha · Hand back",
+    replyLabel: "Your reply",
+    replyPlaceholder: "Andika jibu…",
+    send: "Tuma · Send",
+    paused: (time: string) =>
+      `Your helper is quiet for this customer until ${time}, or until you hand back.`,
+    failed: "That did not go through. Try again."
+  },
+  brain: {
+    title: (name: string) => `Akili · which brain should ${name} use?`,
+    hint: "Pick one. You can change it any time.",
+    chosen: "Chosen",
+    thinks: "Thinks things through",
+    photos: "Reads photos and receipts",
+    languages: "Kiswahili, English and more",
+    everyday: "Everyday replies",
+    included: "Included with Soko",
+    youPay: "You pay for this one",
+    needsInternet: "Needs internet",
+    shopComputer: "Runs on your shop's computer",
+    save: "Hifadhi · Save",
+    saving: "Checking the brain…",
+    saved: (name: string) => `Your helper now uses ${name}.`,
+    payNote: "This brain is paid by your shop. Saving it means you accept that cost.",
+    none: "No other brains are set up on this Soko yet."
+  },
+  helperCard: {
+    role: "Your shop helper",
+    message: "Ujumbe · Message",
+    call: "Piga simu · Call",
+    hear: "Sikia sauti · Hear voice",
+    stop: "Simamisha · Stop",
+    sample: "Sawa sawa! Niachie wateja. I'll look after your customers.",
+    languages: "Kiswahili · English"
+  },
   modelKey: {
     title: "Your own model key",
     intro:
@@ -646,6 +694,54 @@ const sw: typeof en = {
       sent: (name: string) => `Imetumwa. ${name} wataona ombi lako.`,
       already: (name: string) => `${name} tayari wanashiriki orodha yao. Itafute hapo juu.`
     }
+  },
+  live: {
+    title: "Moja kwa moja",
+    withHelper: "Mteja anaongea na msaidizi wako",
+    withYou: "Unaongea na mteja",
+    customer: "Mteja",
+    helper: "Msaidizi",
+    shop: "Wewe",
+    speaking: "Anaongea",
+    listening: "Wewe, unasikiliza",
+    talking: "Wewe, unaongea",
+    listen: "Sikiliza",
+    mute: "Nyamazisha",
+    takeOver: "Nichukue",
+    handBack: "Rudisha",
+    replyLabel: "Jibu lako",
+    replyPlaceholder: "Andika jibu…",
+    send: "Tuma",
+    paused: (time: string) =>
+      `Msaidizi amenyamaza kwa mteja huyu hadi ${time}, au hadi umrudishie.`,
+    failed: "Haikufaulu. Jaribu tena."
+  },
+  brain: {
+    title: (name: string) => `Akili · ${name} atumie akili ipi?`,
+    hint: "Chagua moja. Unaweza kubadilisha wakati wowote.",
+    chosen: "Imechaguliwa",
+    thinks: "Hufikiri kwa kina",
+    photos: "Husoma picha na risiti",
+    languages: "Kiswahili, Kiingereza na zaidi",
+    everyday: "Majibu ya kila siku",
+    included: "Imo ndani ya Soko",
+    youPay: "Unalipia hii",
+    needsInternet: "Inahitaji intaneti",
+    shopComputer: "Inaendeshwa kwenye kompyuta ya duka lako",
+    save: "Hifadhi",
+    saving: "Tunakagua akili…",
+    saved: (name: string) => `Msaidizi wako sasa anatumia ${name}.`,
+    payNote: "Akili hii inalipiwa na duka lako. Ukihifadhi, unakubali gharama hiyo.",
+    none: "Hakuna akili nyingine iliyowekwa kwenye Soko hii bado."
+  },
+  helperCard: {
+    role: "Msaidizi wa duka lako",
+    message: "Ujumbe",
+    call: "Piga simu",
+    hear: "Sikia sauti",
+    stop: "Simamisha",
+    sample: "Sawa sawa! Niachie wateja.",
+    languages: "Kiswahili · English"
   },
   modelKey: {
     title: "Ufunguo wako wa akili",

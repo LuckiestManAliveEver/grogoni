@@ -2150,6 +2150,7 @@ export function OwnerApp() {
                         initialOpenSection={agentProfileInitialSection}
                         onMessageHistory={merchantTabsVisible ? openMessageHistory : null}
                         onBrowseMarketplace={merchantTabsVisible ? browseShops : null}
+                        onCallHelper={returnToChat}
                         conversationId={activeConversationId}
                         chatMessages={chatMessages}
                         agent={agentSettings}
