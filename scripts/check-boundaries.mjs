@@ -266,9 +266,9 @@ const lineBudgets = new Map([
   // HelperSuggestion.tsx and order-suggestion.ts.
   // +4 (2026-12-06): the buyer's order card in a shop chat; both cards are chosen in
   // ChatOrderSuggestion.tsx and the buyer's logic lives in CustomerOrderCard.tsx.
-  // +10 (2026-12-12): Today as contact book and messages; the list, strip and buyer welcome live
+  // +9 (2026-12-12): Today as contact book and messages; the list, strip and buyer welcome live
   // in TodayInbox.tsx, ChatSurface only wraps Leo and passes the inbox's handlers.
-  ["apps/web/src/ChatSurface.tsx", 1278],
+  ["apps/web/src/ChatSurface.tsx", 1277],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).

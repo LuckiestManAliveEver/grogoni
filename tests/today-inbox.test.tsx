@@ -5,11 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationInboxItem } from "@grogoni/shared-types";
 
 // Today as a contact book and messages in one (docs/frontend/frontend.md, "Today: contact book and
-// messages"): people on top, the assistant's message first, the other chats after it, previews
-// blurred until the owner shows them.
+// messages"): saved phone contacts on top, the assistant's message first, the other chats after
+// it, and nobody shown twice.
 
-const { TodayInbox, todayConversations, todayPreviewsKey } =
-  await import("../apps/web/src/TodayInbox");
+const { TodayInbox, todayConversations } = await import("../apps/web/src/TodayInbox");
 
 function chat(id: string, overrides: Partial<ConversationInboxItem> = {}): ConversationInboxItem {
   return {
@@ -46,10 +45,16 @@ describe("Today inbox", () => {
   let root: Root;
   const handlers = {
     onSelectConversation: vi.fn(),
+    onCreateConversation: vi.fn(),
     onNewMessage: vi.fn(),
     onOpenContactBook: vi.fn(),
     onOpenAllMessages: vi.fn()
   };
+
+  const phonebook = [
+    { name: "Mama Njeri", phone: "+254700000001" },
+    { name: "Baba Otieno", phone: "+254700000002" }
+  ];
 
   function render(conversations: ConversationInboxItem[], language: "en" | "sw" = "en") {
     act(() => {
@@ -58,6 +63,7 @@ describe("Today inbox", () => {
           role="seller"
           conversations={conversations}
           homeConversationId="home"
+          devicePhonebook={phonebook as never}
           language={language}
           {...handlers}
         >
@@ -88,10 +94,11 @@ describe("Today inbox", () => {
       todayConversations([home, session, help, mama, supplier], "home").map((c) => c.id)
     ).toEqual(["mama", "supplier"]);
     render([home, session, help, mama, supplier]);
+    // Mama Njeri has a chat, so she is only in the list; the strip has the saved contact without one.
     const people = [...host.querySelectorAll(".today-people .today-person")].map(
       (button) => button.textContent
     );
-    expect(people).toEqual(["MMama Njeri", "UUnga Suppliers", "Contacts"]);
+    expect(people).toEqual(["BBaba Otieno"]);
     const rows = [...host.querySelectorAll(".today-row")].map((row) =>
       row.getAttribute("data-conversation-id")
     );
@@ -114,39 +121,29 @@ describe("Today inbox", () => {
     expect(handlers.onNewMessage).toHaveBeenCalledOnce();
   });
 
-  it("opens a chat from its row or its face, and the contact book from the strip", () => {
+  it("opens a chat from its row, starts one with a saved contact, and opens the contact book", () => {
     render([home, mama]);
     act(() =>
       host.querySelector<HTMLButtonElement>('.today-row[data-conversation-id="mama"]')!.click()
     );
+    expect(handlers.onSelectConversation.mock.calls).toEqual([["mama"]]);
     act(() => host.querySelector<HTMLButtonElement>(".today-people .today-person")!.click());
-    expect(handlers.onSelectConversation.mock.calls).toEqual([["mama"], ["mama"]]);
+    expect(handlers.onCreateConversation.mock.calls).toEqual([["+254700000002", "Baba Otieno"]]);
     act(() => host.querySelector<HTMLButtonElement>(".today-contact-book")!.click());
     expect(handlers.onOpenContactBook).toHaveBeenCalledOnce();
   });
 
-  it("hides previews until the eye shows them, and keeps the choice on the device", () => {
+  it("blurs nothing and has no previews switch", () => {
     render([home, mama]);
-    const inbox = () => host.querySelector('[data-testid="today-inbox"]')!;
-    const toggle = () => host.querySelector<HTMLButtonElement>(".today-previews-toggle")!;
-    expect(inbox().getAttribute("data-previews")).toBe("hidden");
-    expect(toggle().getAttribute("aria-pressed")).toBe("false");
-    expect(toggle().getAttribute("aria-label")).toBe("Show message previews");
-    act(() => toggle().click());
-    expect(inbox().getAttribute("data-previews")).toBe("shown");
-    expect(localStorage.getItem(todayPreviewsKey)).toBe("shown");
-
-    act(() => root.unmount());
-    root = createRoot(host);
-    render([home, mama]);
-    expect(inbox().getAttribute("data-previews")).toBe("shown");
+    expect(host.querySelector("[data-previews]")).toBeNull();
+    expect(host.querySelector(".today-previews-toggle")).toBeNull();
+    expect(host.querySelector(".today-preview")?.textContent).toBe("Last words in mama");
   });
 
   it("caps the list and links to all messages", () => {
     const many = Array.from({ length: 15 }, (_, index) => chat(`c${index}`));
     render([home, ...many]);
     expect(host.querySelectorAll(".today-row")).toHaveLength(12);
-    expect(host.querySelectorAll(".today-people .today-person")).toHaveLength(9);
     const all = host.querySelector<HTMLButtonElement>(".today-all-messages")!;
     expect(all.textContent).toBe("See all 15 messages");
     act(() => all.click());

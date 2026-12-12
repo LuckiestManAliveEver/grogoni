@@ -1767,9 +1767,8 @@
   font-size: 12px;
 }
 
-/* Today: contact book and messages on one home (TodayInbox.tsx). The people strip, then the
-   assistant's message (Leo or the buyer welcome), then the other chats. Previews and Today's
-   numbers blur until the eye button shows them. */
+/* Today: contact book and messages on one home (TodayInbox.tsx). Saved phone contacts with no
+   chat yet, then the assistant's message (Leo or the buyer welcome), then the other chats. */
 :root .today-inbox {
   display: grid;
   gap: 10px;
@@ -1816,19 +1815,23 @@
   width: 52px;
 }
 
-:root .today-contact-book-icon.conversation-avatar {
-  background: transparent;
-  border: 1.5px dashed var(--grogoni-line-strong);
-  border-radius: 50%;
-  color: var(--grogoni-ink-soft);
-}
-
 :root .today-messages-heading {
   align-items: center;
   border-top: 1px solid var(--grogoni-line);
   display: flex;
   justify-content: space-between;
   padding: 8px 4px 0;
+}
+
+:root .today-contact-book {
+  background: none;
+  border: 0;
+  color: var(--grogoni-buy);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 4px;
 }
 
 :root .today-messages-heading h2 {
@@ -1838,26 +1841,6 @@
   letter-spacing: 0.06em;
   margin: 0;
   text-transform: uppercase;
-}
-
-:root .today-previews-toggle {
-  align-items: center;
-  background: var(--grogoni-paper-dim);
-  border: 1px solid var(--grogoni-line);
-  border-radius: 999px;
-  color: var(--grogoni-ink-soft);
-  cursor: pointer;
-  display: inline-flex;
-  font-size: 12px;
-  font-weight: 600;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
-}
-
-:root .today-previews-toggle[aria-pressed="true"] {
-  border-color: var(--grogoni-buy);
-  color: var(--grogoni-buy);
 }
 
 :root .today-assistant-message {
@@ -1979,7 +1962,6 @@
   font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: filter 0.25s ease;
   white-space: nowrap;
 }
 
@@ -2003,16 +1985,4 @@
   font-weight: 600;
   justify-self: center;
   min-height: 44px;
-}
-
-:root .today-inbox[data-previews="hidden"] .today-preview,
-:root .today-inbox[data-previews="hidden"] .seller-today-numbers dd,
-:root .today-inbox[data-previews="hidden"] .seller-today-away dd {
-  filter: blur(6px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root .today-preview {
-    transition: none;
-  }
 }

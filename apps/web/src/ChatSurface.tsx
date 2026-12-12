@@ -56,7 +56,7 @@ import { ReadAloudButton } from "./ReadAloudButton";
 import { AgentTitleRow } from "./AgentTitleRow";
 import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
-import { SellerWaitingStrip, waitingChatCount } from "./SellerWaitingStrip";
+import { SellerWaitingStrip } from "./SellerWaitingStrip";
 import { SellerToday } from "./SellerToday";
 import { HomeWelcome, TodayInbox } from "./TodayInbox";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
@@ -472,6 +472,7 @@ export function ChatSurface({
     devicePhonebook: networkDevicePhonebook,
     ownBusinessId: businessId,
     onSelectConversation,
+    onCreateConversation: newMessage.listActions.onCreateConversation,
     onNewMessage: startNewMessage,
     onOpenContactBook: () => onNavigate("network"),
     onOpenAllMessages: () => onInboxOpenChange(true)
@@ -691,8 +692,6 @@ export function ChatSurface({
                 invoices={invoices}
                 products={products}
                 waitingJobs={waitingJobs}
-                waitingChats={waitingChatCount(conversations)}
-                onOpenChats={() => onInboxOpenChange(true)}
                 onOpenJobs={() => onOpenAgentJobs?.("list")}
                 onOpenInvoices={() => onNavigate("invoices")}
                 onOpenCatalogue={() => {

@@ -1,25 +1,16 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { permanentDaemonDisplayName, type ConversationInboxItem } from "@grogoni/shared-types";
 
 import { conversationMessageText } from "./chat-message-plumbing";
+import { buildContactBook } from "./contact-book";
 import { ConversationAvatar, conversationDisplayTitle } from "./ConversationListPanel";
 import { formatMessageTime } from "./formatters";
 import { merchantCopy, merchantLanguage, type MerchantLanguage } from "./merchant-copy";
 import type { DevicePhonebookContact } from "./phonebook-device-cache";
 
-/** Whether message previews (and Today's numbers) show on this device. Hidden by default. */
-export const todayPreviewsKey = "grogoni:today-previews";
 const peopleLimit = 8;
 const rowLimit = 12;
-
-function readPreviewsShown(): boolean {
-  try {
-    return localStorage.getItem(todayPreviewsKey) === "shown";
-  } catch {
-    return false;
-  }
-}
 
 /** The chats Today lists: people and shops, not the owner's own agent sessions or help topics. */
 export function todayConversations(
@@ -45,6 +36,8 @@ export interface TodayInboxProps {
   devicePhonebook?: readonly DevicePhonebookContact[];
   ownBusinessId?: string | null;
   onSelectConversation: (conversationId: string) => void;
+  /** Starts a chat with a saved phone contact who has none yet. */
+  onCreateConversation: (recipient: string, title: string) => unknown;
   onNewMessage: () => void;
   onOpenContactBook: () => void;
   onOpenAllMessages: () => void;
@@ -52,11 +45,11 @@ export interface TodayInboxProps {
 }
 
 /**
- * Today: the home reads like the phone's contact book and messages in one. The people and shops
- * the viewer talks to sit in a strip on top; the first message is always the assistant's (Leo's
+ * Today: the home reads like the phone's contact book and messages in one. People saved on the
+ * phone sit in a strip on top; the first message is always the assistant's (Leo's
  * numbers and jobs for a shop owner, the welcome for a buyer) with a way to start a new message;
- * the other chats follow. Previews and Today's numbers stay blurred until the eye button shows
- * them, so a customer at the counter cannot read the screen. The choice is kept on the device.
+ * the other chats follow. The strip holds only saved phone contacts with no chat yet, so nobody
+ * shows twice: everyone with a chat is in the list below.
  * See docs/frontend/frontend.md, "Today: contact book and messages".
  */
 export function TodayInbox({
@@ -67,107 +60,50 @@ export function TodayInbox({
   devicePhonebook = [],
   ownBusinessId = null,
   onSelectConversation,
+  onCreateConversation,
   onNewMessage,
   onOpenContactBook,
   onOpenAllMessages,
   language = merchantLanguage()
 }: TodayInboxProps) {
   const copy = merchantCopy(language).today;
-  const [previewsShown, setPreviewsShown] = useState(readPreviewsShown);
-  const togglePreviews = () => {
-    const next = !previewsShown;
-    setPreviewsShown(next);
-    try {
-      localStorage.setItem(todayPreviewsKey, next ? "shown" : "hidden");
-    } catch {
-      // Private mode: the choice lasts for this visit.
-    }
-  };
   const listed = todayConversations(conversations, homeConversationId);
-  const people = listed.slice(0, peopleLimit);
   const rows = listed.slice(0, rowLimit);
   const titleOf = (conversation: ConversationInboxItem) =>
     conversationDisplayTitle(conversation, devicePhonebook);
+  const people = buildContactBook({
+    conversations,
+    phonebook: devicePhonebook,
+    ownBusinessId,
+    titleOf
+  })
+    .flatMap((entry) => (entry.action.type === "phonebook" ? [entry.action] : []))
+    .slice(0, peopleLimit);
 
   return (
-    <section
-      className="today-inbox"
-      data-previews={previewsShown ? "shown" : "hidden"}
-      data-testid="today-inbox"
-      lang={language}
-    >
-      <nav className="today-people" aria-label={copy.people}>
-        {people.map((conversation) => (
-          <button
-            key={conversation.id}
-            type="button"
-            className="today-person"
-            onClick={() => onSelectConversation(conversation.id)}
-          >
-            <ConversationAvatar
-              conversation={conversation}
-              ownBusinessId={ownBusinessId}
-              title={titleOf(conversation)}
-            />
-            <span>{titleOf(conversation)}</span>
-          </button>
-        ))}
-        <button
-          type="button"
-          className="today-person today-contact-book"
-          onClick={onOpenContactBook}
-        >
-          <span className="conversation-avatar today-contact-book-icon" aria-hidden="true">
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
+    <section className="today-inbox" data-testid="today-inbox" lang={language}>
+      {people.length > 0 ? (
+        <nav className="today-people" aria-label={copy.people}>
+          {people.map((person) => (
+            <button
+              key={person.recipient}
+              type="button"
+              className="today-person"
+              onClick={() => void onCreateConversation(person.recipient, person.name)}
             >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </span>
-          <span>{copy.contactBook}</span>
-        </button>
-      </nav>
+              <span className="conversation-avatar" aria-hidden="true">
+                {person.name.trim().slice(0, 1).toUpperCase()}
+              </span>
+              <span>{person.name}</span>
+            </button>
+          ))}
+        </nav>
+      ) : null}
 
       <div className="today-messages-heading">
         <h2>{copy.messages}</h2>
-        <button
-          type="button"
-          className="today-previews-toggle"
-          aria-pressed={previewsShown}
-          aria-label={previewsShown ? copy.hidePreviews : copy.showPreviews}
-          onClick={togglePreviews}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            {previewsShown ? (
-              <>
-                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-                <circle cx="12" cy="12" r="3" />
-              </>
-            ) : (
-              <>
-                <path d="M3 3l18 18" />
-                <path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1" />
-                <path d="M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6" />
-              </>
-            )}
-          </svg>
-          <span>{previewsShown ? copy.previewsShown : copy.previewsHidden}</span>
+        <button type="button" className="today-contact-book" onClick={onOpenContactBook}>
+          {copy.contactBook}
         </button>
       </div>
 

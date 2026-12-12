@@ -345,13 +345,9 @@ const en = {
   },
   // Today: the contact book and the messages on one home (TodayInbox.tsx).
   today: {
-    people: "Your people and shops",
+    people: "Saved on your phone",
     contactBook: "Contacts",
     messages: "Messages",
-    showPreviews: "Show message previews",
-    hidePreviews: "Hide message previews",
-    previewsHidden: "Previews hidden",
-    previewsShown: "Previews shown",
     assistantRole: "Your assistant",
     buyerAssistantRole: "Your shopping assistant",
     newMessage: "Start a new message",
@@ -862,13 +858,9 @@ const sw: typeof en = {
     }
   },
   today: {
-    people: "Watu na maduka yako",
+    people: "Waliohifadhiwa kwenye simu",
     contactBook: "Anwani",
     messages: "Ujumbe",
-    showPreviews: "Onyesha ujumbe",
-    hidePreviews: "Ficha ujumbe",
-    previewsHidden: "Ujumbe umefichwa",
-    previewsShown: "Ujumbe unaonekana",
     assistantRole: "Msaidizi wako",
     buyerAssistantRole: "Msaidizi wako wa ununuzi",
     newMessage: "Anza ujumbe mpya",
