@@ -883,3 +883,41 @@
 :root .soko-room-result ul {
   margin: 0;
 }
+
+/* PR 6c — inside the shop room: who is here, and helpers asking for a yes. */
+:root .discussion-members {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+:root .discussion-members-helpers {
+  color: var(--grogoni-buy);
+  display: inline-flex;
+  gap: 2px;
+}
+
+:root .soko-room-approvals {
+  display: grid;
+  gap: 8px;
+  margin: 0 12px 8px;
+}
+
+:root .soko-room-approvals .merchant-job-card {
+  display: grid;
+  gap: 4px;
+}
+
+:root .soko-room-approvals code {
+  color: var(--grogoni-ink-soft);
+  font-family: var(--grogoni-mono-font);
+  font-size: 12px;
+}
+
+:root .soko-room-approvals p {
+  margin: 0;
+}
+
+:root .soko-room-approvals .merchant-note:empty {
+  display: none;
+}

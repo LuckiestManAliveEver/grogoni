@@ -1261,6 +1261,17 @@ export class MessagingDomain {
       const recipient = input.recipient!.trim();
       if (recipient.startsWith("network-node:")) {
         accountId = this.deps.resolvePhonebookAccount(session.user.id, recipient.slice(13).trim());
+      } else if (recipient.startsWith("conversation:")) {
+        // The one other person in a chat the owner is already in (the shop room's contact book):
+        // no number changes hands, and requireContactAllowed below still applies.
+        const source = this.requireAccountConversation(
+          recipient.slice(13).trim(),
+          session.account.id
+        );
+        const others = this.humanConversationAccountIds(source.id).filter(
+          (candidate) => candidate !== session.account.id
+        );
+        accountId = others.length === 1 ? others[0]! : null;
       } else {
         const channel: AuthChannel = recipient.includes("@") ? "email" : "phone";
         accountId =

@@ -15,7 +15,10 @@ describe("createShopRoom", () => {
     const calls: [string, unknown][] = [];
     const post = vi.fn(async (path: string, body: Record<string, unknown>) => {
       calls.push([path, body]);
-      if (body.recipient === "+254700000000") throw new Error("No Grogoni account matches.");
+      if (body.recipient === "+254700000000")
+        throw Object.assign(new Error("No Grogoni account matches."), {
+          code: "recipient_not_found"
+        });
       return { conversation: { id: "room-1" } };
     });
     const result = await createShopRoom(
@@ -40,7 +43,9 @@ describe("createShopRoom", () => {
     expect(result).toEqual({
       conversationId: "room-1",
       added: ["Otieno", "Kariuki"],
-      notAdded: [{ name: "Unknown", reason: "No Grogoni account matches." }],
+      notAdded: [
+        { name: "Unknown", code: "recipient_not_found", reason: "No Grogoni account matches." }
+      ],
       helpersAdded: true
     });
   });
@@ -70,7 +75,7 @@ describe("shop room setup", () => {
     const create = vi.fn(async () => ({
       conversationId: "room-9",
       added: ["Otieno", "0722 000 000"],
-      notAdded: [],
+      notAdded: [{ name: "Juma", code: "recipient_not_found", reason: "No Grogoni account." }],
       helpersAdded: true
     }));
     const onOpenRoom = vi.fn();
@@ -108,6 +113,9 @@ describe("shop room setup", () => {
     });
     expect(host.textContent).toContain("Chumbani: Otieno, 0722 000 000.");
     expect(host.textContent).toContain("Dots, Duets na Instinct wako chumbani.");
+    expect(host.textContent).toContain(
+      "Juma hakuweza kuongezwa: hayuko Grogoni bado, au huwezi kumwongeza"
+    );
     act(() =>
       [...host.querySelectorAll("button")]
         .find((button) => button.textContent === "Fungua chumba")!

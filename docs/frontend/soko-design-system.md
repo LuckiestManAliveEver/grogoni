@@ -99,6 +99,13 @@ owner, staff, suppliers and the helpers, started from the contact book (shops on
   They read the room and ask before acting, as everywhere else.
 - It is an ordinary personal discussion: encryption and history rules are those of
   `ChatParticipantsPanel.tsx`.
+- People from an existing chat are added as `conversation:<id>`: the server adds the one other
+  person in a chat the owner is in, so no number changes hands, and its contact rules still apply.
+- Refusals are worded in the shop's language from the error code (`room.reason`).
+- Inside the room, the title line names everyone, with the helpers' glyphs when the agent is in
+  (`DiscussionMembersButton.tsx`). Helper jobs from this chat that wait for the owner show above
+  the composer with Allow / Refuse and their `/command` (`RoomApprovals.tsx`), the same calls as
+  Kazi.
 
 ## Tools in use
 

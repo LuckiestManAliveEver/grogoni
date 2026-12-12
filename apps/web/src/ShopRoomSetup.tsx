@@ -160,7 +160,7 @@ export function ShopRoomSetup({
             <ul>
               {result.notAdded.map((item) => (
                 <li key={item.name}>
-                  {room.notAdded(item.name)}: {item.reason}
+                  {room.notAdded(item.name)}: {room.reason(item.code)}
                 </li>
               ))}
             </ul>
