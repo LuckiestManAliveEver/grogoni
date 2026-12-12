@@ -1,0 +1,158 @@
+/* Soko screens (docs/frontend/soko-design-system.md; mockups in design-reference/soko-canvas/).
+   Loaded after the other stylesheets. Colours come only from the brand variables, so these rules
+   follow both themes: the Soko palette in light (the default) and Design D in dark. */
+
+/* Voice first: the mic is the main action in the composer, a filled green circle. */
+:root .app-frame:not(.auth-frame) .composer .composer-mic-button {
+  background: var(--grogoni-accent);
+  border-color: var(--grogoni-accent);
+  color: var(--grogoni-accent-ink);
+  height: 44px;
+  min-width: 44px;
+  width: 44px;
+}
+
+/* Send is secondary until there is something to send. */
+:root .app-frame:not(.auth-frame) .composer .send-button:disabled {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  box-shadow: none;
+  color: var(--grogoni-ink-faint);
+}
+
+/* The voice language reads as a chip, not a bare system dropdown. */
+:root .composer-bottom-row-trailing select[aria-label="Voice language"] {
+  appearance: none;
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 999px;
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+/* Bottom bar: the active tab sits on a soft green pill; the badge stays readable. */
+:root .merchant-tab-bar {
+  background: var(--grogoni-paper-dim);
+}
+
+:root .merchant-tab.active .merchant-tab-icon {
+  background: var(--grogoni-buy-soft);
+  border-radius: 999px;
+  padding: 2px 14px;
+}
+
+:root .merchant-tab-badge {
+  color: var(--grogoni-accent-ink);
+}
+
+/* Shop Hub quick jobs carry an icon above the words, as in the mockups. */
+:root .shop-hub-quick-icon {
+  color: var(--grogoni-buy);
+  margin-bottom: 6px;
+}
+
+:root .shop-hub-quick-tile.primary .shop-hub-quick-icon {
+  color: var(--grogoni-accent-ink);
+}
+
+/* Agents look like agents: a rounded square on the green tint. */
+:root .agent-avatar {
+  background: var(--grogoni-buy-soft);
+  border-radius: 30%;
+  color: var(--grogoni-buy);
+  font-family: var(--grogoni-title-font);
+  font-weight: 700;
+}
+
+/* Settings written as sentences use pill switches, like the phone's own settings. */
+:root .mimi-switch input {
+  appearance: none;
+  background: var(--grogoni-line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  height: 30px;
+  position: relative;
+  transition: background 120ms ease;
+  width: 50px;
+}
+
+:root .mimi-switch input::after {
+  background: var(--grogoni-paper-dim);
+  border-radius: 50%;
+  content: "";
+  height: 24px;
+  left: 3px;
+  position: absolute;
+  top: 3px;
+  transition: transform 120ms ease;
+  width: 24px;
+}
+
+:root .mimi-switch input:checked {
+  background: var(--grogoni-buy);
+}
+
+:root .mimi-switch input:checked::after {
+  transform: translateX(20px);
+}
+
+:root .mimi-switch input:focus-visible {
+  outline: 2px solid var(--grogoni-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .mimi-switch input,
+  :root .mimi-switch input::after {
+    transition: none;
+  }
+}
+
+/* Chat list: who is who at a glance (soko-design-system.md, "Who is who"). People are clay
+   circles, agents green rounded squares, businesses rounded squares; a shop that is not yours
+   keeps its kanga frame. Times and kinds read in Inter at a size that carries meaning. */
+:root .conversation-avatar:not(.kanga-avatar) {
+  background: var(--grogoni-sell-soft);
+  border-radius: 50%;
+  color: var(--grogoni-sell);
+  font-family: var(--grogoni-title-font);
+  font-size: 16px;
+}
+
+:root .conversation-avatar[data-conversation-type="DAEMON"] {
+  background: var(--grogoni-buy-soft);
+  border-radius: 30%;
+  color: var(--grogoni-buy);
+}
+
+:root .conversation-avatar[data-conversation-type="BUSINESS"]:not(.kanga-avatar) {
+  background: var(--grogoni-sell-tint);
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 28%;
+  color: var(--grogoni-ink-soft);
+}
+
+:root .conversation-title-line time {
+  font-family: inherit;
+  font-size: 12px;
+}
+
+:root .conversation-select small {
+  font-size: 13px;
+}
+
+:root .session-badge {
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0;
+  padding: 3px 8px;
+}
+
+:root .new-direct-message-link {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}

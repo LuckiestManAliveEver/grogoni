@@ -1205,6 +1205,10 @@ requests so each one can be reviewed and reverted on its own:
 | 9   | Live host: merge `ccr-41969220-hqajai`, voice questions, Swahili copy.                                                                                                   | Planned        |
 | 10  | Bring your own model key. Needs a decision first: today inference is local-only.                                                                                         | Needs decision |
 
+Screen-level Soko rules live in `apps/web/src/soko.css`, loaded after the other stylesheets. They
+use only the brand variables (`--grogoni-*`), so they follow both themes, and they are prefixed
+with `:root` so stylesheets that load later with their component never override them.
+
 Rules for every PR in the series: no route or `ShellView` changes unless the PR says so, existing
 permission and approval paths are reused (a personality never widens what an agent may do), every
 colour goes through `pnpm theme:tokens`, and `pnpm ci` stays green.
