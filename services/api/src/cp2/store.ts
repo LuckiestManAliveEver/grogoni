@@ -106,7 +106,26 @@ import {
   CommerceSourcesDomain,
   type CommerceSourceRequest
 } from "./domains/commerce-sources/store.js";
-import type { UnifiedCommerceRecord, CommerceSource } from "@grogoni/shared-types";
+import type {
+  UnifiedCommerceRecord,
+  CommerceSource,
+  MarketPriceRange
+} from "@grogoni/shared-types";
+import type {
+  LiveHostSettingsInput,
+  LiveHostSettingsResponse,
+  LiveHostTicketResponse,
+  PublicLiveHostSummary
+} from "@grogoni/shared-types";
+import { liveHostLimits } from "@grogoni/shared-types";
+import { liveHostConfiguration } from "../live-host/config.js";
+import {
+  liveHostPhotoPath,
+  parseLiveHostPhoto,
+  parseLiveHostProfileInput
+} from "../live-host/profile.js";
+import { signLiveHostTicket } from "../live-host/ticket.js";
+import { directorPrompt, openingClip } from "../live-host/prompts.js";
 import {
   AgentSkillsDomain,
   type SkillRecord,
@@ -252,6 +271,20 @@ import { NotificationsDomain } from "./domains/notifications/store.js";
 import { notificationRuleKey, summarizeNotifications } from "./domains/notifications/shared.js";
 import { NetworkDomain, type NetworkDomainDeps } from "./domains/network/store.js";
 import { BusinessShareLinksDomain } from "./domains/business-share-links/store.js";
+import { ShopPagesDomain, type ShopPageRecord } from "./domains/shop-pages/store.js";
+import { OwnModelKeyDomain, type OwnModelKeyRecord } from "./domains/own-model-key/store.js";
+import {
+  checkOpenRouterKey,
+  openRouterKeysUrl,
+  type OwnModelKeyCheck,
+  type OwnModelKeyChecker
+} from "../inference/openrouter-key-check.js";
+import type {
+  OwnModelKeyInput,
+  OwnModelKeySpendResponse,
+  OwnModelKeySummary
+} from "@grogoni/shared-types";
+import { withOwnKeyFallback } from "./domains/own-model-key/fallback.js";
 import {
   normalizeContactEmail,
   protectStoredContactHash,
@@ -1002,6 +1035,9 @@ export interface Cp2Snapshot
   paymentSettings?: ShopPaymentSettingsRecord[];
   mpesaPayments?: MpesaPaymentRecord[];
   payLinks?: PayLinkRecord[];
+  /** Shop pages (domains/shop-pages, migration 153): snapshots with hashed link tokens. */
+  shopPages?: ShopPageRecord[];
+  ownModelKeys?: OwnModelKeyRecord[];
   /** WhatsApp Linked Devices outbox for phone-hosted sessions (device-outbox.ts). */
   whatsappLinkedDeviceOutbox?: LinkedDeviceOutboxEntry[];
   accountDeletionRequests: AccountDeletionRequestSummary[];
@@ -1071,6 +1107,8 @@ export interface Cp2StoreOptions {
    * deterministic seed plan instead. Node loads it and does not need this.
    */
   systemShopProvisioned?: boolean;
+  /** Usual market-list prices read from the database (Edge only; see catalogue-sharing). */
+  marketPriceRanges?: () => Map<string, MarketPriceRange>;
   /** M-Pesa STK push (payments/mpesa-daraja.ts); tests pass a fake. Defaults to Daraja itself. */
   mpesaGateway?: MpesaGateway;
   /** Public https base for Daraja callbacks; defaults to API_PUBLIC_URL. */
@@ -1101,7 +1139,14 @@ export interface Cp2StoreOptions {
     executionTarget: ModelExecutionTarget;
     agentId: string;
     shopId: string;
+    /**
+     * The shop owner's own model key, when they turned it on (docs/agents/own-model-key.md).
+     * Hosted resolvers serve the same configured model on it; others ignore it.
+     */
+    ownApiKey?: string;
   }) => ModelRuntimeAdapter | undefined;
+  /** Checks an owner's own model key with OpenRouter; tests pass a fake. */
+  ownModelKeyChecker?: OwnModelKeyChecker;
   agentRuntimeAdapterResolver?: (adapterId: string) => AgentRuntimeAdapter | undefined;
   /**
    * Models installed in local Ollama (inference/ollama-model-catalog.ts), listed alongside the
@@ -1318,12 +1363,25 @@ export class Cp2Store {
     this.modelRuntimeAdapterResolver =
       explicitAdapterResolver === undefined && routedPlatform === undefined
         ? undefined
-        : (input) =>
-            explicitAdapterResolver?.(input) ??
-            routedPlatform?.adapterFor({
-              modelId: input.modelId,
-              executionTarget: input.executionTarget
+        : (input) => {
+            // The owner's own key, when they turned it on (docs/agents/own-model-key.md).
+            const ownApiKey = this.ownModelKeyDomain.activeKeyFor(input.shopId);
+            const platform =
+              explicitAdapterResolver?.(input) ??
+              routedPlatform?.adapterFor({
+                modelId: input.modelId,
+                executionTarget: input.executionTarget
+              });
+            if (ownApiKey === null) return platform;
+            const own = explicitAdapterResolver?.({ ...input, ownApiKey });
+            if (own === undefined) return platform;
+            // A refused or exhausted key pauses itself; that chat goes on with the platform.
+            return withOwnKeyFallback({
+              own,
+              platform,
+              pause: (reason) => this.ownModelKeyDomain.pause(input.shopId, reason, new Date())
             });
+          };
     this.agentSkills = new AgentSkillsDomain({
       authorize: (input) => {
         const now = input.now ?? new Date();
@@ -1524,6 +1582,37 @@ export class Cp2Store {
         this.requireAuthorizedActor(sessionId, businessId, permission, now),
       businesses: this.businesses
     });
+    this.ownModelKeyDomain = new OwnModelKeyDomain({
+      requireAuthorizedSession: (sessionId, businessId, permission, now) =>
+        this.requireAuthorizedSession(sessionId, businessId, permission, now),
+      requireOwnerMembership: (businessId, userId) => {
+        this.requireOwnerMembership(businessId, userId);
+      },
+      recordAuditEvent: (input) => this.recordAuditEvent(input),
+      notifyOwner: (input) =>
+        this.notificationsDomain.recordSecurityNotification({
+          ...input,
+          type: "own_model_key_paused",
+          sourceId: "own-model-key",
+          severity: "warning"
+        })
+    });
+    this.shopPagesDomain = new ShopPagesDomain({
+      requireAuthorizedSession: (sessionId, businessId, permission, now) =>
+        this.requireAuthorizedActor(sessionId, businessId, permission, now),
+      buildBusinessReport: (businessId, now) => this.buildBusinessReport(businessId, now),
+      productsForBusiness: (businessId) =>
+        [...this.salesDomain.productsMap.values()].filter(
+          (product) => product.businessId === businessId
+        ),
+      invoicesForBusiness: (businessId) =>
+        [...this.salesDomain.invoicesMap.values()].filter(
+          (invoice) => invoice.businessId === businessId
+        ),
+      businesses: this.businesses,
+      isQuarantined: (businessId) => this.quarantinedBusinessIds.has(businessId),
+      recordAuditEvent: (event) => this.recordAuditEvent(event)
+    });
     this.salesDomain = new SalesDomain({
       requireAuthorizedSession: (sessionId, businessId, permission, now) =>
         this.requireAuthorizedActor(sessionId, businessId, permission, now),
@@ -1619,7 +1708,13 @@ export class Cp2Store {
       publicProductImage: (product) => this.salesDomain.publicProductImage(product),
       createProduct: (input) => this.salesDomain.createProduct(input),
       systemShopListed: () =>
-        this.businesses.has(systemShop.businessId) || this.options.systemShopProvisioned === true
+        this.businesses.has(systemShop.businessId) || this.options.systemShopProvisioned === true,
+      allProducts: () => this.salesDomain.productsMap.values(),
+      ...(this.options.marketPriceRanges === undefined
+        ? {}
+        : { marketPriceRanges: this.options.marketPriceRanges }),
+      notifyBusiness: (input) =>
+        this.notificationsDomain.recordSecurityNotification({ ...input, severity: "info" })
     });
     this.mcpTokensDomain = new McpTokensDomain({
       requirePinVerifiedSession: (sessionId, now) => this.requirePinVerifiedSession(sessionId, now),
@@ -2217,6 +2312,7 @@ export class Cp2Store {
       updateSupplier: (input) => this.supplierDomain.updateSupplier(input),
       createInvoice: (input) => this.salesDomain.createInvoice(input),
       recordPayment: (input) => this.salesDomain.recordPayment(input),
+      createShopPage: (input) => this.shopPagesDomain.createPage(input),
       listPurchaseReceipts: (input) => this.listPurchaseReceipts(input),
       listContacts: (input) => this.commercialRecordsDomain.listContacts(input),
       attachSupplierContact: (input) => this.commercialRecordsDomain.attachSupplierContact(input),
@@ -2963,6 +3059,8 @@ export class Cp2Store {
   // sweeps below.
   private readonly networkDomain: NetworkDomain;
   private readonly businessShareLinksDomain: BusinessShareLinksDomain;
+  private readonly shopPagesDomain: ShopPagesDomain;
+  private readonly ownModelKeyDomain: OwnModelKeyDomain;
   private readonly auditEvents: BusinessEvent[] = [];
 
   continueWithDevice(
@@ -9389,6 +9487,209 @@ export class Cp2Store {
     return presence;
   }
 
+  // ---- Live host (docs/commerce/live-host.md) -------------------------------------------------
+
+  /** The shop's AI live host settings. Owner only, like presence. */
+  getLiveHostSettings(input: {
+    sessionId: string | null;
+    businessId: string;
+    now?: Date;
+  }): LiveHostSettingsResponse {
+    const now = input.now ?? new Date();
+    const session = this.requireAuthorizedSession(
+      input.sessionId,
+      input.businessId,
+      "business:read",
+      now
+    );
+    this.requireOwnerMembership(input.businessId, session.user.id);
+    return this.liveHostSettingsFor(input.businessId);
+  }
+
+  /**
+   * Sets up, changes or removes (profile null) the shop's live host. A new photo replaces the old
+   * one; the host is offered to buyers only once there is a photo.
+   */
+  setLiveHostSettings(input: {
+    sessionId: string | null;
+    businessId: string;
+    settings: LiveHostSettingsInput;
+    now?: Date;
+  }): LiveHostSettingsResponse {
+    const now = input.now ?? new Date();
+    const session = this.requireAuthorizedSession(
+      input.sessionId,
+      input.businessId,
+      "business:read",
+      now
+    );
+    this.requireOwnerMembership(input.businessId, session.user.id);
+    const settings = input.settings ?? { profile: null };
+    const profile = parseLiveHostProfileInput(settings.profile);
+    const photo = profile === null ? null : parseLiveHostPhoto(settings.photo);
+    const previous = this.shopPresenceForBusiness(input.businessId);
+    const oldPhotoId = previous.liveHost?.photoMediaId ?? null;
+    let photoMediaId = profile === null ? null : oldPhotoId;
+    const media = this.salesDomain.productMediaMap;
+    if (photo !== null) {
+      photoMediaId = randomUUID();
+      media.set(photoMediaId, {
+        id: photoMediaId,
+        businessId: input.businessId,
+        productId: null,
+        contentType: photo.contentType,
+        fileName: "live-host-photo",
+        checksum: createHash("sha256").update(photo.contentBase64).digest("hex"),
+        byteLength: photo.byteLength,
+        publicUrl: liveHostPhotoPath(this.requireBusiness(input.businessId).grogoniId),
+        createdBy: session.user.id,
+        createdAt: now.toISOString(),
+        contentBase64: photo.contentBase64
+      });
+    }
+    if (oldPhotoId !== null && oldPhotoId !== photoMediaId) media.delete(oldPhotoId);
+    const presence: ShopPresenceSummary = {
+      ...previous,
+      liveHost: profile === null ? null : { ...profile, photoMediaId },
+      updatedBy: session.user.id,
+      updatedAt: now.toISOString()
+    };
+    this.shopPresences.set(input.businessId, presence);
+    this.recordAuditEvent({
+      type: "shop.live_host_updated",
+      aggregateType: "business",
+      aggregateId: input.businessId,
+      actorId: session.user.id,
+      occurredAt: now.toISOString(),
+      payload: { enabled: profile !== null, photoReplaced: photo !== null }
+    });
+    return this.liveHostSettingsFor(input.businessId);
+  }
+
+  /** What a storefront shows about its live host: present only when a buyer could watch it. */
+  publicLiveHost(input: { agentId: string }): PublicLiveHostSummary | null {
+    if (!liveHostConfiguration().enabled) return null;
+    const business = requirePublicStorefrontBusiness(
+      this.businesses,
+      this.quarantinedBusinessIds,
+      input.agentId
+    );
+    const host = this.shopPresenceForBusiness(business.id).liveHost;
+    if (!host?.photoMediaId || !this.liveHostPhotoMedia(business.id)) return null;
+    if (this.shopPresenceForBusiness(business.id).status === "private") return null;
+    return { hostName: host.name };
+  }
+
+  /** The host photo, public so the video model can fetch it. */
+  getLiveHostPhoto(input: { agentId: string }): ProductMediaRecord {
+    const business = requirePublicStorefrontBusiness(
+      this.businesses,
+      this.quarantinedBusinessIds,
+      input.agentId
+    );
+    const media = this.liveHostPhotoMedia(business.id);
+    if (!media)
+      throw new Cp2Error(404, "live_host_photo_not_found", "This shop has no host photo.");
+    return media;
+  }
+
+  /**
+   * A signed ticket for one storefront visitor (with a valid storefront capability) to watch the
+   * shop's live host: the products and host go in it, so the showrunner and video routes need no
+   * database (live-host/routes.ts).
+   */
+  issueLiveHostTicket(input: {
+    agentId: string;
+    capabilityToken: string;
+    now?: Date;
+  }): LiveHostTicketResponse {
+    const now = input.now ?? new Date();
+    const configuration = liveHostConfiguration();
+    if (!configuration.enabled)
+      throw new Cp2Error(
+        503,
+        "live_host_unavailable",
+        "Live hosts are not available right now.",
+        false
+      );
+    const business = requirePublicStorefrontBusiness(
+      this.businesses,
+      this.quarantinedBusinessIds,
+      input.agentId
+    );
+    const capability = this.messagingDomain.requireCustomerCapability(
+      input.capabilityToken,
+      business.id,
+      now
+    );
+    const host = this.shopPresenceForBusiness(business.id).liveHost;
+    if (!host || !this.publicLiveHost({ agentId: input.agentId }))
+      throw new Cp2Error(404, "live_host_not_found", "This shop has no live host.");
+    const storefront = this.publicStorefrontForBusiness(business);
+    const products = storefront.products
+      .filter((product) => product.available)
+      .slice(0, liveHostLimits.productsPerTicket)
+      .map((product) => ({
+        id: product.id,
+        name: product.name.slice(0, 120),
+        unit: product.unit.slice(0, 40),
+        sellingPrice: product.sellingPrice,
+        image: product.image
+      }));
+    if (products.length === 0)
+      throw new Cp2Error(
+        409,
+        "live_host_no_products",
+        "This shop has nothing in stock to show live."
+      );
+    const expiresAt = now.getTime() + configuration.ticketTtlMs;
+    const scenario = {
+      shopName: business.name.slice(0, 80),
+      host: { name: host.name, pronoun: host.pronoun, look: host.look },
+      shopNotes: host.shopNotes,
+      products,
+      photoPath: liveHostPhotoPath(business.grogoniId)
+    };
+    return {
+      ticket: signLiveHostTicket(configuration.ticketKey, {
+        v: 1,
+        capabilityId: capability.id,
+        businessId: business.id,
+        exp: expiresAt,
+        scenario
+      }),
+      expiresAt: new Date(expiresAt).toISOString(),
+      scenario,
+      video: { resolution: configuration.resolution, maxSeconds: configuration.maxSeconds },
+      openings: Object.fromEntries(
+        products.map((product) => {
+          const opening = openingClip(scenario, product);
+          return [
+            product.id,
+            { ...opening, prompt: directorPrompt(scenario, opening.action, opening.line, true) }
+          ];
+        })
+      )
+    };
+  }
+
+  private liveHostPhotoMedia(businessId: string): ProductMediaRecord | null {
+    const id = this.shopPresenceForBusiness(businessId).liveHost?.photoMediaId;
+    const media = id ? this.salesDomain.productMediaMap.get(id) : undefined;
+    return media && media.businessId === businessId && media.productId === null ? media : null;
+  }
+
+  private liveHostSettingsFor(businessId: string): LiveHostSettingsResponse {
+    const profile = this.shopPresenceForBusiness(businessId).liveHost ?? null;
+    return {
+      platformEnabled: liveHostConfiguration().enabled,
+      profile,
+      photoUrl: this.liveHostPhotoMedia(businessId)
+        ? liveHostPhotoPath(this.requireBusiness(businessId).grogoniId)
+        : null
+    };
+  }
+
   // ---- Staff invitations (domains/staff) ----------------------------------------------------
 
   inviteStaff(
@@ -9463,6 +9764,12 @@ export class Cp2Store {
     ...args: Parameters<CatalogueSharingDomain["duplicateProducts"]>
   ): ReturnType<CatalogueSharingDomain["duplicateProducts"]> {
     return this.catalogueSharing.duplicateProducts(...args);
+  }
+
+  requestCatalogueShare(
+    ...args: Parameters<CatalogueSharingDomain["requestCatalogueShare"]>
+  ): ReturnType<CatalogueSharingDomain["requestCatalogueShare"]> {
+    return this.catalogueSharing.requestCatalogueShare(...args);
   }
 
   createNetworkInvites(input: {
@@ -9699,6 +10006,8 @@ export class Cp2Store {
     now: Date;
   }): Promise<PublicStorefrontMessageSummary | null> {
     const { businessId, visitorId, body, now } = input;
+    // Nichukue: a person at the shop has this customer; the helper stays quiet.
+    if (this.messagingDomain.storefrontTakenOver(input.capability.conversationId, now)) return null;
     if (this.publicAgentReplyRateLimited(businessId, visitorId, now)) return null;
 
     const catalogueRuntime = this.agentRuntimeDomain.createCustomerCatalogueRuntimeTurn({
@@ -9880,6 +10189,21 @@ export class Cp2Store {
     ...args: Parameters<MessagingDomain["listPublicStorefrontMessages"]>
   ): ReturnType<MessagingDomain["listPublicStorefrontMessages"]> {
     return this.messagingDomain.listPublicStorefrontMessages(...args);
+  }
+  listLiveStorefrontConversations(
+    ...args: Parameters<MessagingDomain["listLiveStorefrontConversations"]>
+  ): ReturnType<MessagingDomain["listLiveStorefrontConversations"]> {
+    return this.messagingDomain.listLiveStorefrontConversations(...args);
+  }
+  setStorefrontTakeover(
+    ...args: Parameters<MessagingDomain["setStorefrontTakeover"]>
+  ): ReturnType<MessagingDomain["setStorefrontTakeover"]> {
+    return this.messagingDomain.setStorefrontTakeover(...args);
+  }
+  recordStorefrontCall(
+    ...args: Parameters<MessagingDomain["recordStorefrontCall"]>
+  ): ReturnType<MessagingDomain["recordStorefrontCall"]> {
+    return this.messagingDomain.recordStorefrontCall(...args);
   }
   listPublicOrders(
     ...args: Parameters<SalesDomain["listPublicOrders"]>
@@ -13622,6 +13946,58 @@ export class Cp2Store {
   updateBusinessShareLinks(...args: Parameters<BusinessShareLinksDomain["updateShareLinks"]>) {
     return this.businessShareLinksDomain.updateShareLinks(...args);
   }
+  getOwnModelKey(...args: Parameters<OwnModelKeyDomain["get"]>) {
+    return this.ownModelKeyDomain.get(...args);
+  }
+  /**
+   * Saves the owner's choice. A new key, or the saved one being turned on, is checked with
+   * OpenRouter first (inference/openrouter-key-check.ts); turning it off needs no check.
+   */
+  async saveOwnModelKey(input: {
+    sessionId: string | null;
+    businessId: string;
+    key: OwnModelKeyInput;
+  }): Promise<OwnModelKeySummary> {
+    const toCheck = this.ownModelKeyDomain.keyToCheck(input);
+    const checked = toCheck === null ? undefined : await this.checkOwnModelKey(toCheck);
+    return this.ownModelKeyDomain.set({ ...input, ...(checked === undefined ? {} : { checked }) });
+  }
+  /** What OpenRouter says the saved key has spent, and its limit. Reads only. */
+  async getOwnModelKeySpend(input: {
+    sessionId: string | null;
+    businessId: string;
+  }): Promise<OwnModelKeySpendResponse> {
+    const checked = await this.checkOwnModelKey(this.ownModelKeyDomain.keyForSpend(input));
+    return {
+      status: checked.status,
+      spend: checked.status === "accepted" ? checked.spend : null,
+      manageUrl: openRouterKeysUrl
+    };
+  }
+  private checkOwnModelKey(apiKey: string): Promise<OwnModelKeyCheck> {
+    return (this.options.ownModelKeyChecker ?? checkOpenRouterKey)(apiKey);
+  }
+  removeOwnModelKey(...args: Parameters<OwnModelKeyDomain["remove"]>) {
+    return this.ownModelKeyDomain.remove(...args);
+  }
+  createShopPage(...args: Parameters<ShopPagesDomain["createPage"]>) {
+    return this.shopPagesDomain.createPage(...args);
+  }
+  listShopPages(...args: Parameters<ShopPagesDomain["listPages"]>) {
+    return this.shopPagesDomain.listPages(...args);
+  }
+  renewShopPageLink(...args: Parameters<ShopPagesDomain["renewLink"]>) {
+    return this.shopPagesDomain.renewLink(...args);
+  }
+  stopSharingShopPage(...args: Parameters<ShopPagesDomain["stopSharing"]>) {
+    return this.shopPagesDomain.stopSharing(...args);
+  }
+  getPublicShopPage(...args: Parameters<ShopPagesDomain["getPublicPage"]>) {
+    return this.shopPagesDomain.getPublicPage(...args);
+  }
+  recordShopPageOpen(...args: Parameters<ShopPagesDomain["recordOpen"]>) {
+    return this.shopPagesDomain.recordOpen(...args);
+  }
   getNetworkPrivacy(...args: Parameters<NetworkDomain["getNetworkPrivacy"]>) {
     return this.networkDomain.getNetworkPrivacy(...args);
   }
@@ -14300,6 +14676,8 @@ export class Cp2Store {
       paymentSettings: [...this.paymentSettings.values()],
       mpesaPayments: [...this.mpesaPayments.values()],
       payLinks: [...this.payLinks.values()],
+      shopPages: this.shopPagesDomain.snapshot(),
+      ownModelKeys: this.ownModelKeyDomain.snapshot(),
       whatsappLinkedDeviceOutbox: [...this.linkedDeviceOutbox.values()],
       accountDeletionRequests: [...this.accountDeletionRequests.values()],
       accountDeletionProofs: [...this.accountDeletionProofs.values()],
@@ -14406,6 +14784,8 @@ export class Cp2Store {
     this.paymentSettings.clear();
     this.mpesaPayments.clear();
     this.payLinks.clear();
+    this.shopPagesDomain.clear();
+    this.ownModelKeyDomain.clear();
     this.linkedReadReceipts.clear();
     this.linkedDeviceOutbox.clear();
     this.accountDeletionRequests.clear();
@@ -14610,6 +14990,8 @@ export class Cp2Store {
       if (isMpesaPaymentRecord(record)) this.mpesaPayments.set(record.id, record);
     for (const record of snapshot.payLinks ?? [])
       if (isPayLinkRecord(record)) this.payLinks.set(record.id, record);
+    this.shopPagesDomain.hydrate(snapshot.shopPages);
+    this.ownModelKeyDomain.hydrate(snapshot.ownModelKeys);
     for (const entry of snapshot.whatsappLinkedDeviceOutbox ?? [])
       if (isLinkedDeviceOutboxEntry(entry)) this.linkedDeviceOutbox.set(entry.id, entry);
 
@@ -18678,6 +19060,8 @@ export class Cp2Store {
       if (payment.businessId === businessId) this.mpesaPayments.delete(id);
     for (const [id, link] of this.payLinks)
       if (link.businessId === businessId) this.payLinks.delete(id);
+    this.shopPagesDomain.deleteBusiness(businessId);
+    this.ownModelKeyDomain.deleteBusiness(businessId);
     for (const [id, entry] of this.linkedReadReceipts.entries()) {
       if (entry.businessId === businessId) this.linkedReadReceipts.delete(id);
     }
@@ -18966,6 +19350,8 @@ export class Cp2Store {
       deletedRecordCount += deleteScopedMapRecords(this.paymentSettings, scope);
       deletedRecordCount += deleteScopedMapRecords(this.mpesaPayments, scope);
       deletedRecordCount += deleteScopedMapRecords(this.payLinks, scope);
+      deletedRecordCount += deleteScopedMapRecords(this.shopPagesDomain.pages, scope);
+      deletedRecordCount += deleteScopedMapRecords(this.ownModelKeyDomain.keys, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedDeviceOutbox, scope);
       deletedRecordCount += deleteScopedMapRecords(this.accountDeletionRequests, scope);
       deletedRecordCount += deleteScopedMapRecords(this.shopPresences, scope);

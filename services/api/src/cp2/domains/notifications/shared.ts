@@ -33,6 +33,8 @@ function deterministicNotificationRuleKeySuffix(type: BusinessNotificationType):
       return "launch.readiness";
     case "security_event":
     case "shop_deletion":
+    case "catalogue_share_request":
+    case "own_model_key_paused":
       return type;
   }
 }

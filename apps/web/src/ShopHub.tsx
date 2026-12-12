@@ -4,6 +4,7 @@ import type { ShopCapabilitiesSummary, ShopCapabilityModule } from "@grogoni/sha
 import { getJson } from "./api-helpers";
 import { useApiMutationRevision } from "./hooks/useApiMutationRevision";
 import { shopHubCopy, shopHubLanguage, type ShopHubLanguage } from "./shop-hub-copy";
+import { ShopPagesShelf } from "./ShopPagesShelf";
 import { surfacesForModule, type ShopHubSurface } from "./shop-hub-surfaces";
 import { ShopHubSkeleton } from "./ShopHubEntryCard";
 import { ShopHubIcon } from "./ShopHubIcon";
@@ -11,6 +12,7 @@ import { createStorefrontUrl, isGrogoniId } from "./grogoniid-and-storefront";
 import { merchantCopy } from "./merchant-copy";
 import { OfferComposer } from "./OfferComposer";
 import { PaymentSettingsCard } from "./PaymentSettingsCard";
+import { sokoIconPaths } from "./soko-icons";
 import "./merchant-shell.css";
 
 /**
@@ -21,13 +23,35 @@ import "./merchant-shell.css";
 export const shopHubQuickJobs: {
   id: "sell" | "products" | "money" | "people" | "deliveries" | "report";
   surface: ShopHubSurface;
+  /** Soko icon path (docs/frontend/soko-design-system.md, "Icons"). */
+  icon: string;
 }[] = [
-  { id: "sell", surface: { kind: "view", view: "pos", label: "pos" } },
-  { id: "products", surface: { kind: "workspace", view: "catalogue", label: "catalogue" } },
-  { id: "money", surface: { kind: "view", view: "payments", label: "payments" } },
-  { id: "people", surface: { kind: "view", view: "customers", label: "customers" } },
-  { id: "deliveries", surface: { kind: "view", view: "logistics", label: "logistics" } },
-  { id: "report", surface: { kind: "view", view: "reports", label: "reports" } }
+  { id: "sell", surface: { kind: "view", view: "pos", label: "pos" }, icon: sokoIconPaths.cash },
+  {
+    id: "products",
+    surface: { kind: "workspace", view: "catalogue", label: "catalogue" },
+    icon: "M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"
+  },
+  {
+    id: "money",
+    surface: { kind: "view", view: "payments", label: "payments" },
+    icon: sokoIconPaths.mpesa
+  },
+  {
+    id: "people",
+    surface: { kind: "view", view: "customers", label: "customers" },
+    icon: sokoIconPaths.people
+  },
+  {
+    id: "deliveries",
+    surface: { kind: "view", view: "logistics", label: "logistics" },
+    icon: sokoIconPaths.boda
+  },
+  {
+    id: "report",
+    surface: { kind: "view", view: "reports", label: "reports" },
+    icon: "M5 20V10M10 20V4M15 20v-7M20 20v-11"
+  }
 ];
 
 export interface ShopHubProps {
@@ -257,6 +281,21 @@ export function ShopHub({
                     data-quick-job={job.id}
                     onClick={() => openSurface(job.surface)}
                   >
+                    <svg
+                      className="shop-hub-quick-icon"
+                      aria-hidden="true"
+                      focusable="false"
+                      viewBox="0 0 24 24"
+                      width="26"
+                      height="26"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d={job.icon} />
+                    </svg>
                     <strong>{quick[job.id]}</strong>
                     <small>{quick[`${job.id}Hint`]}</small>
                   </button>
@@ -269,6 +308,11 @@ export function ShopHub({
             <>
               <OfferComposer businessId={businessId} language={language} />
               <PaymentSettingsCard businessId={businessId} language={language} />
+              <ShopPagesShelf
+                businessId={businessId}
+                language={language}
+                storefrontUrl={storefrontUrl}
+              />
             </>
           ) : null}
 

@@ -248,6 +248,9 @@ export async function createEdgeSnapshotScope(
   const buyOrderId = /^\/buy\/orders\/([^/]+)(?:\/pay(?:\/[a-z-]+)?)?$/u.exec(path)?.[1] ?? null;
   const payLinkToken =
     /^\/public\/pay\/([A-Za-z0-9_-]{16,64})(?:\/mpesa)?$/u.exec(path)?.[1] ?? null;
+  // A shop page link (docs/commerce/shop-pages.md) names its shop by the hash of its token.
+  const shopPageToken =
+    /^\/public\/pages\/([A-Za-z0-9_-]{16,64})(?:\/open)?$/u.exec(path)?.[1] ?? null;
   const mpesaPaymentId = /^\/buy\/payments\/mpesa\/([^/]+)$/u.exec(path)?.[1] ?? null;
   const mpesaCallbackToken =
     /^\/public\/payments\/mpesa\/callback\/([A-Za-z0-9_-]{16,64})$/u.exec(path)?.[1] ?? null;
@@ -375,9 +378,11 @@ export async function createEdgeSnapshotScope(
             ? `union select business_id from public.cp2_mpesa_payments where entity_id = ${escapeLiteral(mpesaPaymentId)} and account_id = ${actorAccount} and ${actorAccount} <> ''`
             : payLinkToken !== null
               ? `union select business_id from public.cp2_pay_links where record->>'tokenHash' = encode(sha256(convert_to(${escapeLiteral(payLinkToken)}, 'UTF8')), 'hex')`
-              : mpesaCallbackToken !== null
-                ? `union select business_id from public.cp2_mpesa_payments where record->>'callbackTokenHash' = encode(sha256(convert_to(${escapeLiteral(mpesaCallbackToken)}, 'UTF8')), 'hex')`
-                : ""
+              : shopPageToken !== null
+                ? `union select business_id from public.cp2_shop_pages where record->>'tokenHash' = encode(sha256(convert_to(${escapeLiteral(shopPageToken)}, 'UTF8')), 'hex')`
+                : mpesaCallbackToken !== null
+                  ? `union select business_id from public.cp2_mpesa_payments where record->>'callbackTokenHash' = encode(sha256(convert_to(${escapeLiteral(mpesaCallbackToken)}, 'UTF8')), 'hex')`
+                  : ""
       }
       ${
         // The buyer's Nunua home (domains/commerce/buyer-home.ts) reads the invoices and payments

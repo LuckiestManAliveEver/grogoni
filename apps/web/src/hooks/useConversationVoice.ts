@@ -14,6 +14,7 @@ import {
   postVoice
 } from "../messaging/voice-speech";
 import { preferDeviceVoice } from "../messaging/voice-device";
+import { takeHelperCallRequest } from "../messaging/call-request";
 import { holdReload } from "../reload-guard";
 import { useScreenWakeLock } from "../wake-lock/screen-wake-lock";
 
@@ -190,6 +191,15 @@ export function useConversationVoice(input: {
   }, [input.available]);
 
   useEffect(() => () => latestStop.current(), [input.conversationId]);
+
+  const latestToggle = useRef(toggle);
+  latestToggle.current = toggle;
+  // "Piga simu" on the helper's contact card (messaging/call-request.ts): start the call once this
+  // chat can call. The page was just tapped, so the browser lets the call's audio play.
+  useEffect(() => {
+    if (input.available && input.conversationId !== null && input.accountId !== null)
+      if (takeHelperCallRequest()) void latestToggle.current();
+  }, [input.available, input.conversationId, input.accountId]);
 
   useEffect(() => {
     // Release the microphone in the background but keep the call until the person ends it.

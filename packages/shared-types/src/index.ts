@@ -1,3 +1,5 @@
+import type { MarketPriceRange, StockGroup } from "./stock-groups.js";
+import type { LiveHostProfile } from "./live-host.js";
 import type { RuntimeActionReceipt } from "./agent-jobs.js";
 export * from "./commerce-sources.js";
 import type { PublishedCommerceOffer, CommerceOfferOrderSnapshot } from "./commerce-sources.js";
@@ -13,6 +15,10 @@ export * from "./purchase-orders.js";
 export * from "./computer-runtime.js";
 export * from "./fulfillment.js";
 export * from "./grams.js";
+export * from "./shop-pages.js";
+export * from "./stock-groups.js";
+export * from "./own-model-key.js";
+export * from "./live-host.js";
 export * from "./reply-versions.js";
 import type { AgentTurnEffect, ConversationReplyVersions } from "./reply-versions.js";
 export * from "./recovery-approval.js";
@@ -3481,6 +3487,8 @@ export interface ShopPresenceSummary {
    * rather than Postgres lower(), whose case rules differ from JavaScript's for some letters.
    */
   placeKey?: string | null;
+  /** The shop's AI live host (live-host.ts). Absent or null when the owner has not set one up. */
+  liveHost?: LiveHostProfile | null;
   updatedBy: string;
   updatedAt: string;
 }
@@ -3514,6 +3522,19 @@ export interface ShareableCatalogueProductSummary {
   unit: string;
   sellingPrice: number | null;
   image: string | null;
+  /** For picking by category (stock-groups.ts): read from the name, else the dataset department. */
+  group?: StockGroup;
+  /** Pack size read from the name ("2 kg", "72×4"), when it gives one. */
+  pack?: string | null;
+  /** Market list only: what most shops charge, once at least three shops price it. */
+  usualPrice?: MarketPriceRange | null;
+}
+
+/** Answer to "Omba": asking a shop that does not share its stock list yet to share it. */
+export interface CatalogueShareRequestResult {
+  status: "sent" | "already_shared";
+  businessId: string;
+  businessName: string;
 }
 
 export type NetworkInviteChannel = "phone" | "email";
@@ -3555,6 +3576,44 @@ export interface PublicStorefrontMessageSummary {
   body: string;
   attachmentNames: string[];
   createdAt: string;
+}
+
+/**
+ * Nichukue (mockup 3, docs/commerce/live-storefront.md): a person at the shop has taken over one
+ * storefront conversation, so the helper stops answering that customer. It lapses by itself after
+ * a quiet spell, so a customer is never left with nobody answering.
+ */
+export interface StorefrontTakeoverSummary {
+  conversationId: string;
+  takenOverBy: string | null;
+  takenOverAt: string | null;
+  /** The helper is paused for this customer right now. */
+  active: boolean;
+  /** When the take-over lapses unless the shop writes again; null when not active. */
+  lapsesAt: string | null;
+}
+
+/**
+ * A storefront customer on a hands-free call (docs/commerce/live-storefront.md). The customer's
+ * page says when the call starts and ends and pings while it lasts; a call with no ping for
+ * 45 seconds counts as over (a closed tab or lost signal).
+ */
+export interface StorefrontCallSummary {
+  active: boolean;
+  startedAt: string | null;
+}
+
+export type StorefrontCallState = "start" | "ping" | "end";
+
+/** A storefront conversation with a recent message, for the owner to listen to and take over. */
+export interface StorefrontLiveConversation {
+  conversationId: string;
+  visitorId: string;
+  lastMessageAt: string;
+  takeover: StorefrontTakeoverSummary;
+  call: StorefrontCallSummary;
+  /** The latest messages, oldest first. */
+  messages: PublicStorefrontMessageSummary[];
 }
 
 export interface PublicOrderItemSummary {
@@ -4398,7 +4457,9 @@ export type BusinessNotificationType =
   | "beta_readiness"
   | "launch_readiness"
   | "security_event"
-  | "shop_deletion";
+  | "shop_deletion"
+  | "catalogue_share_request"
+  | "own_model_key_paused";
 
 export type BusinessNotificationSeverity = "info" | "warning" | "critical";
 
@@ -4422,7 +4483,9 @@ export interface BusinessNotificationSummary {
     | "beta_readiness"
     | "launch_readiness"
     | "security"
-    | "shop_deletion";
+    | "shop_deletion"
+    | "catalogue_share_request"
+    | "own_model_key_paused";
   sourceId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -4518,6 +4581,7 @@ export type RuntimeToolName =
   | "invoice.draft"
   | "payments.debtors"
   | "payment.record"
+  | "pages.make"
   | "logistics.update_status"
   | "receipt.scan"
   | "receipt.review"
@@ -4567,6 +4631,7 @@ export type RuntimeParserIntent =
   | "show_invoices"
   | "show_reports"
   | "show_notifications"
+  | "make_page"
   | "confirm_document_import"
   | "unknown";
 
@@ -4881,6 +4946,8 @@ export interface RuntimeModelTrace {
   firstTokenMs?: number;
   /** Hosted calls: the host that served the call (OpenRouter provider name), so fallbacks show. */
   providerHost?: string;
+  /** Hosted calls: whose account paid, the platform's or the owner's own key (own-model-key.md). */
+  billedTo?: "platform" | "owner_key";
   completionTokens?: number;
   executionTarget?: ModelExecutionTarget;
   executionHostId?: string | null;

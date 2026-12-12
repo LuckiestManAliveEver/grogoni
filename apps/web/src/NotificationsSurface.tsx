@@ -12,8 +12,11 @@ import {
 import { formatDate, formatCareRequestType } from "./formatters";
 
 import { EmptyStateSurface } from "./EmptyStateSurface";
+import { LiveStorefrontChats } from "./LiveStorefrontChats";
 
 export interface NotificationsSurfaceProps {
+  /** Live storefront chats (Nichukue) show at the top when given. */
+  businessId?: string;
   careRequests: PublicCustomerCareRequestSummary[];
   inbox: NotificationInbox;
   messages: PublicStorefrontMessageSummary[];
@@ -23,6 +26,7 @@ export interface NotificationsSurfaceProps {
 }
 
 export function NotificationsSurface({
+  businessId,
   careRequests,
   inbox,
   messages,
@@ -36,6 +40,7 @@ export function NotificationsSurface({
 
   return (
     <div className="records-surface">
+      {businessId ? <LiveStorefrontChats businessId={businessId} /> : null}
       <section className="record-form" aria-label="Notification controls">
         <div className="section-heading">
           <p className="eyebrow">Alerts</p>

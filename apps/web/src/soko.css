@@ -1,0 +1,1768 @@
+/* Soko screens (docs/frontend/soko-design-system.md; mockups in design-reference/soko-canvas/).
+   Loaded after the other stylesheets. Colours come only from the brand variables, so these rules
+   follow both themes: the Soko palette in light (the default) and Design D in dark. */
+
+/* Voice first: the mic is the main action in the composer, a filled green circle. */
+:root .app-frame:not(.auth-frame) .composer .composer-mic-button {
+  background: var(--grogoni-accent);
+  border-color: var(--grogoni-accent);
+  color: var(--grogoni-accent-ink);
+  height: 44px;
+  min-width: 44px;
+  width: 44px;
+}
+
+/* Send is secondary until there is something to send. */
+:root .app-frame:not(.auth-frame) .composer .send-button:disabled {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  box-shadow: none;
+  color: var(--grogoni-ink-faint);
+}
+
+/* The voice language reads as a chip, not a bare system dropdown. */
+:root .composer-bottom-row-trailing select[aria-label="Voice language"] {
+  appearance: none;
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 999px;
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+/* Bottom bar: the active tab sits on a soft green pill; the badge stays readable. */
+:root .merchant-tab-bar {
+  background: var(--grogoni-paper-dim);
+}
+
+:root .merchant-tab.active .merchant-tab-icon {
+  background: var(--grogoni-buy-soft);
+  border-radius: 999px;
+  padding: 2px 14px;
+}
+
+:root .merchant-tab-badge {
+  color: var(--grogoni-accent-ink);
+}
+
+/* Shop Hub quick jobs carry an icon above the words, as in the mockups. */
+:root .shop-hub-quick-icon {
+  color: var(--grogoni-buy);
+  margin-bottom: 6px;
+}
+
+:root .shop-hub-quick-tile.primary .shop-hub-quick-icon {
+  color: var(--grogoni-accent-ink);
+}
+
+/* Agents look like agents: a rounded square on the green tint. */
+:root .agent-avatar {
+  background: var(--grogoni-buy-soft);
+  border-radius: 30%;
+  color: var(--grogoni-buy);
+  font-family: var(--grogoni-title-font);
+  font-weight: 700;
+}
+
+/* Settings written as sentences use pill switches, like the phone's own settings. */
+:root .mimi-switch input {
+  appearance: none;
+  background: var(--grogoni-line-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  height: 30px;
+  position: relative;
+  transition: background 120ms ease;
+  width: 50px;
+}
+
+:root .mimi-switch input::after {
+  background: var(--grogoni-paper-dim);
+  border-radius: 50%;
+  content: "";
+  height: 24px;
+  left: 3px;
+  position: absolute;
+  top: 3px;
+  transition: transform 120ms ease;
+  width: 24px;
+}
+
+:root .mimi-switch input:checked {
+  background: var(--grogoni-buy);
+}
+
+:root .mimi-switch input:checked::after {
+  transform: translateX(20px);
+}
+
+:root .mimi-switch input:focus-visible {
+  outline: 2px solid var(--grogoni-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .mimi-switch input,
+  :root .mimi-switch input::after {
+    transition: none;
+  }
+}
+
+/* Chat list: who is who at a glance (soko-design-system.md, "Who is who"). People are clay
+   circles, agents green rounded squares, businesses rounded squares; a shop that is not yours
+   keeps its kanga frame. Times and kinds read in Inter at a size that carries meaning. */
+:root .conversation-avatar:not(.kanga-avatar) {
+  background: var(--grogoni-sell-soft);
+  border-radius: 50%;
+  color: var(--grogoni-sell);
+  font-family: var(--grogoni-title-font);
+  font-size: 16px;
+}
+
+:root .conversation-avatar[data-conversation-type="DAEMON"] {
+  background: var(--grogoni-buy-soft);
+  border-radius: 30%;
+  color: var(--grogoni-buy);
+}
+
+:root .conversation-avatar[data-conversation-type="BUSINESS"]:not(.kanga-avatar) {
+  background: var(--grogoni-sell-tint);
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 28%;
+  color: var(--grogoni-ink-soft);
+}
+
+:root .conversation-title-line time {
+  font-family: inherit;
+  font-size: 12px;
+}
+
+:root .conversation-select small {
+  font-size: 13px;
+}
+
+:root .session-badge {
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0;
+  padding: 3px 8px;
+}
+
+:root .new-direct-message-link {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Text on the green "yes" buttons is paper, never ink (it was umber on green in light). */
+:root .merchant-allow,
+:root .merchant-primary {
+  color: var(--grogoni-accent-ink);
+}
+
+/* Kazi: a job waiting for the owner is a paper card with a green edge (mockup 5); finished work
+   reads as a paper risiti, with dashed rules and square corners. */
+:root .merchant-job-card.waiting {
+  background: var(--grogoni-paper-dim);
+  border: 1.5px solid var(--grogoni-buy);
+}
+
+:root .merchant-jobs-group:not(.waiting) .merchant-job-list {
+  border: 1.5px dashed var(--grogoni-line-strong);
+  border-radius: 4px;
+}
+
+:root .merchant-jobs-group:not(.waiting) .merchant-job-list > li + li {
+  border-top-style: dashed;
+}
+
+/* Customer page: people are clay circles; money fits its tile on one line. */
+:root .customer-profile-avatar {
+  background: var(--grogoni-sell-soft);
+  color: var(--grogoni-sell);
+  font-family: var(--grogoni-title-font);
+}
+
+:root .customer-profile-stats dd {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The helper's suggestion sits on a green top edge, its title in the agent green, and the
+   drafted reply in its own bubble (mockup 18). */
+:root .helper-suggestion {
+  border-top: 2px solid var(--grogoni-buy);
+}
+
+:root .helper-suggestion > header strong {
+  color: var(--grogoni-buy);
+}
+
+:root .helper-suggestion-reply {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+/* First run: each answer's picture sits in a tinted square (mockup 16). */
+:root .marketplace-onboarding-answer > svg {
+  background: var(--grogoni-buy-soft);
+  border-radius: 16px;
+  box-sizing: content-box;
+  color: var(--grogoni-buy);
+  flex-shrink: 0;
+  padding: 14px;
+}
+
+:root .marketplace-onboarding-answer:nth-child(3n + 1) > svg {
+  background: var(--grogoni-sell-tint);
+  color: var(--grogoni-sell);
+}
+
+/* POS: product tiles are paper, prices and stock read in Inter at sizes that matter. */
+:root .pos-product-button {
+  background: var(--grogoni-paper-dim);
+  border-color: var(--grogoni-line);
+}
+
+:root .pos-product-button small {
+  font-size: 12px;
+}
+
+:root .pos-product-button > span:last-child strong {
+  color: var(--grogoni-ink);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+/* Chat thread (mockups 2 and 18): your own messages are a soft green bubble with ink text, the
+   agent's carry the green agent edge, everyone else is plain paper. Text and actions read in
+   Inter at sizes that carry meaning. */
+:root .message.merchant {
+  background: var(--grogoni-buy-soft);
+  border-color: var(--grogoni-buy-soft);
+  color: var(--grogoni-ink);
+}
+
+:root .message.merchant p,
+:root .message.merchant .message-meta,
+:root .message.merchant .message-actions button {
+  color: var(--grogoni-ink-soft);
+}
+
+:root .message.merchant .message-author {
+  color: var(--grogoni-buy);
+}
+
+:root .message.grogoniclaw {
+  border: 1.5px solid var(--grogoni-buy);
+}
+
+:root .message p {
+  font-size: 14px;
+}
+
+:root .message-author {
+  font-size: 12px !important;
+}
+
+:root .message-actions button,
+:root .conversation-actions button {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Deliveries by corridor (mockup 25): making a trip list is the green "yes" action. */
+:root .corridor-pool .row-actions button:not(.secondary) {
+  background: var(--grogoni-accent);
+  color: var(--grogoni-accent-ink);
+}
+
+:root .message-meta time,
+:root .message-meta {
+  font-family: inherit;
+  font-size: 11px;
+}
+
+/* Named agents (PR 4): an agent's glyph on its green tile, with its name and role. */
+:root .soko-agent-chip {
+  align-items: center;
+  color: var(--grogoni-buy);
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+:root .soko-agent-avatar {
+  align-items: center;
+  background: var(--grogoni-buy-soft);
+  border-radius: 30%;
+  color: var(--grogoni-buy);
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 26px;
+  justify-content: center;
+  width: 26px;
+}
+
+:root .merchant-job-row .soko-agent-chip > span:last-child {
+  display: none;
+}
+
+:root .merchant-hire-option .soko-agent-chip {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+:root .mimi-agents {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 4px 16px;
+}
+
+:root .mimi-agents li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+}
+
+:root .mimi-agents li + li {
+  border-top: 1px solid var(--grogoni-line);
+}
+
+:root .mimi-agents small {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  padding-left: 32px;
+}
+
+/* PR 5 — step trace and tool permissions (soko-design-system.md, "Tools in use"). */
+:root .soko-kazi-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+:root .soko-kazi-views button[aria-pressed="true"] {
+  background: var(--grogoni-buy-soft);
+  border-color: var(--grogoni-buy);
+  color: var(--grogoni-buy);
+}
+
+:root .soko-step-trace h4 {
+  margin: 0 0 8px;
+}
+
+:root .soko-steps {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 4px 14px;
+}
+
+:root .soko-step {
+  align-items: start;
+  border-bottom: 1px solid var(--grogoni-line);
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  padding: 12px 0;
+}
+
+:root .soko-step:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-step-state {
+  align-items: center;
+  background: var(--grogoni-buy-soft);
+  border-radius: 50%;
+  color: var(--grogoni-buy);
+  display: inline-flex;
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+:root .soko-step-state svg {
+  height: 16px;
+  width: 16px;
+}
+
+:root .soko-step.waiting .soko-step-state {
+  background: var(--grogoni-sell-soft);
+  color: var(--grogoni-sell);
+}
+
+:root .soko-step.working .soko-step-state {
+  background: var(--grogoni-paper);
+  border: 2px dashed var(--grogoni-buy);
+  color: var(--grogoni-buy);
+}
+
+:root .soko-step.blocked .soko-step-state {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line-strong);
+  color: var(--grogoni-ink-soft);
+}
+
+:root .soko-step-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root .soko-step-body strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+:root .soko-step code,
+:root .soko-helper-tool code,
+:root .capability-trace {
+  color: var(--grogoni-ink-soft);
+  font-family: var(--grogoni-mono-font);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+:root .soko-step-body small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-step.waiting .soko-step-state-label {
+  color: var(--grogoni-sell);
+  font-weight: 700;
+}
+
+:root .soko-step-side {
+  align-items: end;
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+}
+
+:root .soko-step-side .soko-agent-chip > span:last-child {
+  display: none;
+}
+
+:root .soko-step-note {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  margin: 10px 2px;
+}
+
+:root .capability-trace-visible .capability-trace {
+  align-items: center;
+  background: var(--grogoni-paper-dim);
+  border-color: var(--grogoni-line);
+  display: inline-flex;
+  gap: 4px;
+}
+
+:root .soko-helper-tools h3 {
+  margin: 8px 0 4px;
+}
+
+:root .soko-helper-tools-card {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  margin: 0 0 12px;
+  padding: 12px 14px 4px;
+}
+
+:root .soko-helper-tools-card header {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+:root .soko-helper-tools-card header small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-helper-tools-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root .soko-helper-tool {
+  align-items: center;
+  border-top: 1px solid var(--grogoni-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+
+:root .soko-helper-tool-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root .soko-helper-tool-name small {
+  color: var(--grogoni-buy);
+  font-size: 12px;
+}
+
+:root .soko-permission-switch {
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 999px;
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+}
+
+:root .soko-permission-switch label {
+  cursor: pointer;
+  position: relative;
+}
+
+:root .soko-permission-switch input {
+  height: 100%;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+}
+
+:root .soko-permission-switch span {
+  border-radius: 999px;
+  color: var(--grogoni-ink-soft);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 40px;
+  align-items: center;
+  min-width: 56px;
+  justify-content: center;
+  padding: 0 14px;
+}
+
+:root .soko-permission-switch input:checked + span {
+  background: var(--grogoni-buy);
+  color: var(--grogoni-paper);
+}
+
+:root .soko-permission-switch input:focus-visible + span {
+  outline: 2px solid var(--grogoni-buy);
+  outline-offset: 2px;
+}
+
+:root .soko-permission-switch:disabled {
+  opacity: 0.6;
+}
+
+:root .soko-helper-tool-locked {
+  align-items: center;
+  color: var(--grogoni-ink-soft);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+:root .soko-helper-tool-locked svg {
+  height: 14px;
+  width: 14px;
+}
+
+/* PR 6 — one contact book (Anwani). */
+:root .soko-contacts-open {
+  justify-self: start;
+  width: fit-content;
+  background: var(--grogoni-buy-soft);
+  border: 1px solid var(--grogoni-buy);
+  border-radius: 999px;
+  color: var(--grogoni-buy);
+  font-weight: 700;
+  min-height: 40px;
+  padding: 0 16px;
+}
+
+:root .soko-contact-book {
+  align-content: start;
+  display: grid;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 12px 24px;
+}
+
+:root .soko-contact-book .inbox-search-field input {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 999px;
+  color: var(--grogoni-ink);
+  min-height: 44px;
+  padding: 8px 16px 8px 36px;
+  width: 100%;
+}
+
+:root .soko-contact-book h2 {
+  font-family: var(--grogoni-title-font);
+  margin: 4px 0 0;
+}
+
+:root .soko-contact-summary {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  margin: 0;
+}
+
+:root .soko-contact-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root .soko-contact-filters button {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 999px;
+  color: var(--grogoni-ink);
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+:root .soko-contact-filters button[aria-pressed="true"] {
+  background: var(--grogoni-buy);
+  border-color: var(--grogoni-buy);
+  color: var(--grogoni-paper);
+}
+
+:root .soko-contact-body {
+  align-items: start;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root .soko-contact-groups section h3 {
+  color: var(--grogoni-buy);
+  font-size: 13px;
+  font-weight: 800;
+  margin: 12px 0 4px;
+  scroll-margin-top: 12px;
+}
+
+:root .soko-contact-groups ul {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 2px 12px;
+}
+
+:root .soko-contact-groups li + li {
+  border-top: 1px solid var(--grogoni-line);
+}
+
+:root .soko-contact {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--grogoni-ink);
+  display: flex;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  text-align: start;
+  width: 100%;
+}
+
+:root .soko-contact-avatar {
+  align-items: center;
+  border-radius: 30%;
+  display: inline-flex;
+  flex: 0 0 40px;
+  font-weight: 800;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+:root .soko-contact-avatar.person {
+  background: var(--grogoni-sell-soft);
+  border-radius: 50%;
+  color: var(--grogoni-sell);
+}
+
+:root .soko-contact-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root .soko-contact-copy strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+:root .soko-contact-copy small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-contact.helper .soko-contact-copy small {
+  color: var(--grogoni-buy);
+  font-weight: 700;
+}
+
+:root .soko-contact-letters {
+  display: grid;
+  gap: 2px;
+  position: sticky;
+  top: 8px;
+}
+
+:root .soko-contact-letters button {
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--grogoni-buy);
+  font-size: 12px;
+  font-weight: 800;
+  min-height: 28px;
+  min-width: 28px;
+}
+
+/* PR 6b — shop room setup. */
+:root .soko-shop-room-setup {
+  align-content: start;
+  display: grid;
+  gap: 10px;
+  padding: 4px 12px 24px;
+}
+
+:root .soko-shop-room-setup h2 {
+  font-family: var(--grogoni-title-font);
+  margin: 4px 0 0;
+}
+
+:root .soko-shop-room-setup form {
+  display: grid;
+  gap: 14px;
+}
+
+:root .soko-room-field {
+  color: var(--grogoni-ink-soft);
+  display: grid;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+:root .soko-room-field input {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 12px;
+  color: var(--grogoni-ink);
+  font-size: 15px;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+
+:root .soko-room-members {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+  margin: 0;
+  padding: 4px 12px 8px;
+}
+
+:root .soko-room-members legend {
+  color: var(--grogoni-buy);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 0 4px;
+}
+
+:root .soko-room-member {
+  align-items: center;
+  border-bottom: 1px solid var(--grogoni-line);
+  display: flex;
+  font-size: 15px;
+  font-weight: 700;
+  gap: 12px;
+  min-height: 52px;
+}
+
+:root .soko-room-member:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-room-member input,
+:root .soko-room-helpers input {
+  accent-color: var(--grogoni-buy);
+  height: 22px;
+  width: 22px;
+}
+
+:root .soko-room-typed {
+  align-items: end;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root .soko-room-typed button {
+  min-height: 44px;
+}
+
+:root .soko-room-helpers {
+  align-items: center;
+  background: var(--grogoni-buy-soft);
+  border: 1px solid var(--grogoni-buy);
+  border-radius: 16px;
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+}
+
+:root .soko-room-helpers strong {
+  display: block;
+  font-size: 14px;
+}
+
+:root .soko-room-helpers small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-room-helper-glyphs {
+  display: inline-flex;
+}
+
+:root .soko-room-helper-glyphs .soko-agent-avatar {
+  border: 2px solid var(--grogoni-paper);
+  height: 30px;
+  margin-inline-start: -8px;
+  width: 30px;
+}
+
+:root .soko-room-helper-glyphs .soko-agent-avatar:first-child {
+  margin-inline-start: 0;
+}
+
+:root .soko-room-result {
+  background: var(--grogoni-paper-dim);
+  border: 1px dashed var(--grogoni-line-strong);
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+:root .soko-room-result p,
+:root .soko-room-result ul {
+  margin: 0;
+}
+
+/* PR 6c — inside the shop room: who is here, and helpers asking for a yes. */
+:root .discussion-members {
+  align-items: center;
+  display: inline-flex;
+  gap: 6px;
+}
+
+:root .discussion-members-helpers {
+  color: var(--grogoni-buy);
+  display: inline-flex;
+  gap: 2px;
+}
+
+:root .soko-room-approvals {
+  display: grid;
+  gap: 8px;
+  margin: 0 12px 8px;
+}
+
+:root .soko-room-approvals .merchant-job-card {
+  display: grid;
+  gap: 4px;
+}
+
+:root .soko-room-approvals code {
+  color: var(--grogoni-ink-soft);
+  font-family: var(--grogoni-mono-font);
+  font-size: 12px;
+}
+
+:root .soko-room-approvals p {
+  margin: 0;
+}
+
+:root .soko-room-approvals .merchant-note:empty {
+  display: none;
+}
+
+/* PR 7 — Add stock: five sources in the composer's + sheet. */
+:root .soko-add-stock-action .soko-add-stock-plus {
+  align-items: center;
+  background: var(--grogoni-buy);
+  border-radius: 12px;
+  color: var(--grogoni-paper);
+  display: inline-flex;
+  font-size: 22px;
+  font-weight: 800;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+:root .soko-add-stock {
+  display: grid;
+  gap: 10px;
+}
+
+:root .soko-add-stock h3 {
+  font-family: var(--grogoni-title-font);
+  margin: 4px 0 0;
+}
+
+:root .soko-add-stock-intro {
+  color: var(--grogoni-ink);
+  font-size: 15px;
+  margin: 0;
+}
+
+:root .soko-stock-sources {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root .soko-stock-source {
+  align-items: center;
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  color: var(--grogoni-ink);
+  display: flex;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+  text-align: start;
+  width: 100%;
+}
+
+:root .soko-stock-source.say {
+  background: var(--grogoni-buy-soft);
+  border-color: var(--grogoni-buy);
+}
+
+:root .soko-stock-source-icon {
+  align-items: center;
+  background: var(--grogoni-buy-soft);
+  border-radius: 12px;
+  color: var(--grogoni-buy);
+  display: inline-flex;
+  flex: 0 0 44px;
+  height: 44px;
+  justify-content: center;
+}
+
+:root .soko-stock-source.say .soko-stock-source-icon {
+  background: var(--grogoni-buy);
+  color: var(--grogoni-paper);
+}
+
+:root .soko-stock-source-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root .soko-stock-source-copy strong {
+  font-size: 15px;
+}
+
+:root .soko-stock-source-copy small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-stock-records {
+  display: grid;
+  gap: 6px;
+}
+
+:root .soko-stock-file {
+  align-items: center;
+  background: var(--grogoni-buy);
+  border-radius: 999px;
+  color: var(--grogoni-paper);
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 700;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  position: relative;
+  width: fit-content;
+}
+
+:root .soko-stock-file input {
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+:root .soko-stock-file:focus-within {
+  outline: 2px solid var(--grogoni-buy);
+  outline-offset: 3px;
+}
+
+:root .soko-stock-records small {
+  color: var(--grogoni-ink-soft);
+}
+
+:root .composer-action-grid .soko-action-icon {
+  color: var(--grogoni-buy);
+}
+
+/* PR 8 — shop pages: the shelf in the Shop tab, and the public page at /p/:token. */
+:root .soko-pages {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 16px;
+}
+
+:root .soko-pages-intro {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  margin: 0;
+}
+
+:root .soko-pages-make {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+:root .soko-page-make {
+  align-items: center;
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-buy);
+  border-radius: 16px;
+  color: var(--grogoni-ink);
+  display: flex;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  text-align: start;
+}
+
+:root .soko-page-make strong,
+:root .soko-page-copy strong {
+  display: block;
+  font-size: 14px;
+}
+
+:root .soko-page-make small,
+:root .soko-page-copy small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-page-fresh {
+  background: var(--grogoni-buy-soft);
+  border: 1px solid var(--grogoni-buy);
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+:root .soko-page-fresh p {
+  margin: 0;
+}
+
+:root .soko-page-fresh code {
+  font-family: var(--grogoni-mono-font);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+:root .soko-pages-list {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 2px 12px;
+}
+
+:root .soko-page-row {
+  align-items: center;
+  border-bottom: 1px solid var(--grogoni-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 0;
+}
+
+:root .soko-page-row:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-page-copy {
+  display: grid;
+  flex: 1 1 140px;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root .soko-page-copy .on {
+  color: var(--grogoni-buy);
+  font-weight: 700;
+}
+
+:root .soko-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:root .soko-page-open {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-weight: 700;
+  min-height: 40px;
+  padding: 0 14px;
+  text-decoration: none;
+}
+
+:root .soko-shop-page {
+  align-content: start;
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+  display: grid;
+  gap: 14px;
+  margin: 0 auto;
+  max-width: 560px;
+  min-height: 100vh;
+  padding: 24px 18px 40px;
+}
+
+:root .soko-shop-page h1 {
+  font-family: var(--grogoni-title-font);
+  font-size: 28px;
+  margin: 0;
+}
+
+:root .soko-shop-page h1 small {
+  color: var(--grogoni-ink-soft);
+  font-family: var(--grogoni-display-font);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+:root .soko-shop-page-shop {
+  color: var(--grogoni-buy);
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+
+:root .soko-shop-page-offline {
+  background: var(--grogoni-paper-dim);
+  border: 1px dashed var(--grogoni-line-strong);
+  border-radius: 999px;
+  font-size: 12px;
+  margin: 8px 0 0;
+  padding: 4px 12px;
+  width: fit-content;
+}
+
+:root .soko-shop-page-hero {
+  background: var(--grogoni-buy);
+  border-radius: 20px;
+  color: var(--grogoni-paper);
+  display: grid;
+  gap: 4px;
+  padding: 18px;
+}
+
+:root .soko-shop-page-hero strong {
+  font-family: var(--grogoni-title-font);
+  font-size: 34px;
+}
+
+:root .soko-shop-page-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+:root .soko-shop-page-facts div {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+:root .soko-shop-page-facts dt {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:root .soko-shop-page-facts dd {
+  display: grid;
+  font-size: 18px;
+  font-weight: 800;
+  margin: 2px 0 0;
+}
+
+:root .soko-shop-page-facts dd small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:root .soko-shop-page-stock {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 2px 14px;
+}
+
+:root .soko-shop-page-stock li {
+  align-items: center;
+  border-bottom: 1px solid var(--grogoni-line);
+  display: flex;
+  gap: 8px;
+  min-height: 48px;
+}
+
+:root .soko-shop-page-stock li:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-shop-page-stock span {
+  flex: 1;
+  min-width: 0;
+}
+
+:root .soko-shop-page-stock em {
+  background: var(--grogoni-sell-soft);
+  border-radius: 999px;
+  color: var(--grogoni-sell);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  padding: 2px 8px;
+}
+
+:root .soko-shop-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root .soko-shop-page-actions button {
+  min-height: 48px;
+  padding: 0 18px;
+}
+
+:root .soko-shop-page footer {
+  align-items: start;
+  border-top: 1px solid var(--grogoni-line);
+  color: var(--grogoni-ink-soft);
+  display: grid;
+  gap: 6px;
+  grid-template-columns: auto 1fr;
+  padding-top: 12px;
+}
+
+:root .soko-shop-page footer small:last-child {
+  grid-column: 1 / -1;
+}
+
+/* PR 8b — the weekly page's day bars and best sellers. */
+:root .soko-shop-page h2 {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  font-weight: 800;
+  margin: 0 0 8px;
+}
+
+:root .soko-shop-page-days ol {
+  align-items: end;
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(7, 1fr);
+  height: 140px;
+  list-style: none;
+  margin: 0;
+  padding: 12px 12px 8px;
+}
+
+:root .soko-shop-page-days li {
+  align-items: center;
+  display: grid;
+  gap: 4px;
+  grid-template-rows: 1fr auto;
+  height: 100%;
+}
+
+:root .soko-shop-page-bar {
+  align-self: end;
+  background: var(--grogoni-buy);
+  border-radius: 6px 6px 2px 2px;
+  display: block;
+  width: 100%;
+}
+
+:root .soko-shop-page-days small {
+  color: var(--grogoni-ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+:root .soko-shop-page-best ol {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  margin: 0;
+  padding: 4px 14px 4px 34px;
+}
+
+:root .soko-shop-page-best li {
+  border-bottom: 1px solid var(--grogoni-line);
+  padding: 10px 0;
+}
+
+:root .soko-shop-page-best li:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-shop-page-best li > * {
+  display: inline;
+}
+
+:root .soko-shop-page-best strong {
+  float: right;
+}
+
+/* PR 9 — live host: Soko green to buy, and a voice question mic in the ask box. */
+:root .live-host-buy {
+  background: var(--grogoni-buy);
+  border-radius: 999px;
+  color: var(--grogoni-paper);
+  font-weight: 800;
+}
+
+:root .live-host-mic {
+  background: var(--grogoni-buy);
+  color: var(--grogoni-paper);
+}
+
+:root .live-host-mic:disabled {
+  opacity: 0.5;
+}
+
+:root .live-host-mic.is-listening {
+  animation: soko-listening 1.2s ease-in-out infinite;
+}
+
+@keyframes soko-listening {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--grogoni-buy-soft);
+  }
+  50% {
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .live-host-mic.is-listening {
+    animation: none;
+    outline: 2px solid var(--grogoni-buy-soft);
+  }
+}
+
+:root .live-host-voice-note {
+  color: var(--grogoni-ink);
+  font-size: 12px;
+  margin: 4px 2px 0;
+}
+
+:root .live-host-say-it {
+  justify-self: start;
+  margin-top: 6px;
+  min-height: 40px;
+  width: fit-content;
+}
+
+/* PR 11 — "No" turns a tool off. */
+:root .soko-permission-switch label.no input:checked + span {
+  background: var(--grogoni-sell);
+  color: var(--grogoni-paper);
+}
+
+:root .soko-helper-tool.no .soko-helper-tool-name strong {
+  color: var(--grogoni-ink-soft);
+  text-decoration: line-through;
+}
+
+/* PR 12 — copy prices or not. */
+:root .soko-copy-prices span {
+  display: grid;
+  gap: 2px;
+}
+
+:root .soko-copy-prices small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+/* "Omba": ask a shop for its stock list (AskShopToShare). */
+:root .soko-ask-shop {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px dashed var(--grogoni-line-strong);
+  border-radius: 14px;
+  background: var(--grogoni-paper-dim);
+}
+
+:root .soko-ask-shop small,
+:root .soko-usual-price {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+/* The owner's own model key (OwnModelKeyCard). */
+:root .soko-model-key {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  background: var(--grogoni-paper);
+}
+
+:root .soko-model-key form {
+  display: grid;
+  gap: 10px;
+}
+
+:root .soko-model-key small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-model-key-status {
+  margin: 0;
+  font-weight: 600;
+  color: var(--grogoni-ink-soft);
+}
+
+:root .soko-model-key-status.is-on {
+  color: var(--grogoni-buy);
+}
+
+:root .soko-model-key-status.is-paused {
+  color: var(--grogoni-sell);
+}
+
+:root .soko-model-key-spend {
+  margin: 0;
+  font-size: 13px;
+  color: var(--grogoni-ink-soft);
+}
+
+/* The helper's contact card (mockup 6): voice line, actions, and Akili. */
+:root .soko-helper-voice-line {
+  font-size: 13px;
+  color: var(--grogoni-ink-soft);
+}
+
+:root .soko-helper-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+
+:root .soko-brain {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  background: var(--grogoni-paper);
+}
+
+:root .soko-brain > small,
+:root .soko-brain-option small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-brain-list {
+  display: grid;
+  gap: 8px;
+}
+
+:root .soko-brain-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+:root .soko-brain-option.is-picked {
+  border-color: var(--grogoni-buy);
+  background: var(--grogoni-buy-soft);
+}
+
+:root .soko-brain-option span {
+  display: grid;
+  gap: 2px;
+}
+
+:root .soko-brain-option em {
+  margin-left: 8px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--grogoni-buy);
+}
+
+/* Nichukue (mockup 3): a live storefront chat the owner can listen to and take over. */
+:root .soko-live-list {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+:root .soko-live {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--grogoni-line-strong);
+  background: var(--grogoni-paper);
+}
+
+:root .soko-live.is-taken {
+  border-color: var(--grogoni-buy);
+}
+
+:root .soko-live header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+:root .soko-live-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--grogoni-sell);
+}
+
+:root .soko-live > p {
+  margin: 0;
+}
+
+:root .soko-live-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+:root .soko-live-people li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+:root .soko-live-people span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--grogoni-buy-soft);
+  color: var(--grogoni-buy);
+  font-weight: 700;
+}
+
+:root .soko-live-people small {
+  color: var(--grogoni-buy);
+}
+
+:root .soko-live-lines {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root .soko-live-lines li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--grogoni-paper-dim);
+}
+
+:root .soko-live-lines li[data-author="agent"],
+:root .soko-live-lines li[data-author="shop"] {
+  background: var(--grogoni-buy-soft);
+}
+
+:root .soko-live-lines small {
+  color: var(--grogoni-ink-soft);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+:root .soko-live-reply {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+:root .soko-live-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+:root .soko-brain-option input {
+  accent-color: var(--grogoni-buy);
+}
+
+/* A storefront customer's hands-free call with the shop (StorefrontCallBar). */
+:root .storefront-call {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+:root .storefront-call-start {
+  justify-self: start;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--grogoni-buy);
+  background: var(--grogoni-buy-soft);
+  color: var(--grogoni-buy);
+  font-weight: 600;
+}
+
+:root .storefront-call.is-active {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--grogoni-buy-soft);
+}
+
+:root .storefront-call.is-active p {
+  margin: 0;
+  font-size: 14px;
+}
+
+:root .storefront-call-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--grogoni-buy);
+}
+
+:root .storefront-call-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+:root .storefront-call-end {
+  background: var(--grogoni-sell);
+  color: var(--grogoni-paper);
+  border-radius: 999px;
+}
+
+:root .soko-live-speak {
+  grid-column: 1 / -1;
+}
+
+:root .soko-live-reply label {
+  min-width: 0;
+}
+
+:root .soko-live-reply input {
+  width: 100%;
+  min-width: 0;
+}
+
+:root .soko-live {
+  min-width: 0;
+}
+
+:root .soko-live-speak.is-on {
+  background: var(--grogoni-sell);
+  color: var(--grogoni-paper);
+}
+
+:root .soko-live-voice {
+  grid-column: 1 / -1;
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}

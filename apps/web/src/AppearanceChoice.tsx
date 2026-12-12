@@ -2,8 +2,8 @@ import { useId, useState } from "react";
 import { readThemePreference, saveThemePreference, type ThemePreference } from "./theme";
 
 const choices: { value: ThemePreference; label: string }[] = [
-  { value: "dark", label: "Dark" },
   { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
   { value: "system", label: "Match phone" }
 ];
 

@@ -269,15 +269,21 @@ export class NotificationsDomain {
     body: string;
     sourceId: string;
     now: Date;
+    severity?: BusinessNotificationSummary["severity"];
   }): void {
     this.upsertNotification({
       businessId: input.businessId,
       ruleKey: `${input.businessId}:${input.type}:${input.sourceId}`,
       type: input.type,
-      severity: "critical",
+      severity: input.severity ?? "critical",
       title: input.title,
       body: input.body,
-      sourceType: input.type === "shop_deletion" ? "shop_deletion" : "security",
+      sourceType:
+        input.type === "shop_deletion" ||
+        input.type === "catalogue_share_request" ||
+        input.type === "own_model_key_paused"
+          ? input.type
+          : "security",
       sourceId: input.sourceId,
       now: input.now
     });

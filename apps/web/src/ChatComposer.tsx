@@ -332,6 +332,14 @@ export function ChatComposer({
           onSendVia={() => runMessageAction(() => setChannelPickerOpen(true))}
           onShareApps={() => runMessageAction(() => setExternalAppsOpen(true))}
           onTakePhoto={() => runMessageAction(() => sellerPhotoInputRef.current?.click())}
+          {...(mode === "seller" && business
+            ? {
+                addStock: {
+                  businessId: business.id,
+                  onSay: (draft: string) => runMessageAction(() => updateLiveDraft(draft))
+                }
+              }
+            : {})}
         />
         {externalAppsOpen ? (
           <ChatComposerLazyPanel label="Share to apps" moduleKey="external-messaging-apps">

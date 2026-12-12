@@ -3320,7 +3320,9 @@ export class AgentRuntimeDomain {
           executionError !== null
             ? runtimeExecutionFailureResponse(executionError)
             : executed
-              ? `Confirmed and executed ${action.toolName}.`
+              ? action.toolName === "pages.make"
+                ? "Ukurasa uko tayari · Your page is ready. Share the link now: it is shown once."
+                : `Confirmed and executed ${action.toolName}.`
               : "I could not execute the confirmed action.",
         toolResult,
         ...(receipt === null ? {} : { receipt }),

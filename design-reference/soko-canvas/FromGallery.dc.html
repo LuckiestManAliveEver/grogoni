@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stock from photos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B1D14}a:hover{color:#2B1D14}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFDF8; font-family: Inter, sans-serif; color: #2B1D14; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="padding: 10px 8px 4px 4px; display: flex; align-items: center; gap: 4px">
+<a href="AddStock.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div style="display: flex; flex-direction: column">
+<h1 style="margin: 0; font-family: Fraunces, serif; font-weight: 600; font-size: 22px">Kutoka picha</h1>
+<span style="font-size: 12px; color: #6B5B4D">From your gallery · 3 photos</span>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px 16px">
+<div style="aspect-ratio: 1; border-radius: 12px; background: #E9DCC8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #6B5B4D; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18M7 6v-2M12 12v-2M17 18v-2"/></svg>Shelf</div>
+<div style="aspect-ratio: 1; border-radius: 12px; background: #E9DCC8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #6B5B4D; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Receipt</div>
+<div style="aspect-ratio: 1; border-radius: 12px; background: #E9DCC8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #6B5B4D; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Price list</div>
+<button aria-label="Add more photos" style="aspect-ratio: 1; border-radius: 12px; border: 1.5px dashed #A8998A; background: transparent; color: #4A3426; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+</div>
+
+<div style="margin: 4px 16px; display: flex; align-items: center; gap: 10px; background: #DCEBE2; border-radius: 12px; padding: 10px 12px">
+<div style="width: 32px; height: 32px; border-radius: 10px; background: #FFFDF8; color: #2F6B4F; display: flex; align-items: center; justify-content: center; font-family: Fraunces, serif; font-weight: 600; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17.5L18 6.5" stroke-dasharray="0.1 3.6"/><circle cx="6" cy="17.5" r="2.3" fill="currentColor"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/><circle cx="18" cy="6.5" r="2.3" fill="currentColor"/></svg></div>
+<span style="font-size: 13px; line-height: 1.35; flex: 1">Dots: “Nimepata <b>bidhaa 7</b>. Mbili tu nahitaji msaada wako.”</span>
+<span style="font-size: 11px; font-weight: 600; color: #3D4A8A; border: 1px solid #3D4A8A; border-radius: 999px; padding: 2px 8px; background: #FFFDF8">Qwen</span>
+</div>
+
+<div style="flex: 1; display: flex; flex-direction: column; padding: 4px 16px; overflow: hidden">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; padding: 8px 0; font-size: 11px; font-weight: 700; color: #6B5B4D; letter-spacing: 0.04em; border-bottom: 1px solid #E6DCCB"><span>BIDHAA</span><span style="text-align: right">IDADI</span><span style="text-align: right">BEI (KSh)</span></div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; align-items: center; min-height: 52px; border-bottom: 1px solid #EFE6D8"><span style="font-size: 14px; font-weight: 600">Sukari 2 kg</span><span style="font-size: 14px; text-align: right">10</span><span style="font-size: 14px; text-align: right">[PRICE]</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; align-items: center; min-height: 52px; border-bottom: 1px solid #EFE6D8"><span style="font-size: 14px; font-weight: 600">Unga wa ngano 2 kg</span><span style="font-size: 14px; text-align: right">8</span><span style="font-size: 14px; text-align: right">[PRICE]</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; align-items: center; min-height: 52px; border-bottom: 1px solid #EFE6D8"><span style="font-size: 14px; font-weight: 600">Mafuta ya kupika 1 L</span><span style="font-size: 14px; text-align: right">6</span><span style="font-size: 14px; text-align: right">[PRICE]</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; align-items: center; min-height: 52px; border-bottom: 1px solid #EFE6D8"><span style="font-size: 14px; font-weight: 600">Chumvi 500 g</span><span style="font-size: 14px; text-align: right">12</span><span style="font-size: 14px; text-align: right">[PRICE]</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; align-items: center; min-height: 52px; border-bottom: 1px solid #EFE6D8"><span style="font-size: 14px; font-weight: 600">Majani chai 250 g</span><span style="font-size: 14px; text-align: right">5</span><span style="font-size: 14px; text-align: right">[PRICE]</span></div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; align-items: center; min-height: 56px; border-bottom: 1px solid #EFE6D8; background: #FBEFE3; margin: 0 -16px; padding: 0 16px"><span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Sabuni ya kipande</span><span style="font-size: 11px; color: #9A3F22; font-weight: 600">Picha haionekani — ngapi?</span></span><span style="font-size: 14px; text-align: right; color: #9A3F22; font-weight: 700">?</span><span style="font-size: 14px; text-align: right">[PRICE]</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 56px 92px; gap: 8px; align-items: center; min-height: 56px; background: #FBEFE3; margin: 0 -16px; padding: 0 16px"><span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">Maziwa 500 ml</span><span style="font-size: 11px; color: #9A3F22; font-weight: 600">Sikuona bei — niambie</span></span><span style="font-size: 14px; text-align: right">20</span><span style="font-size: 14px; text-align: right; color: #9A3F22; font-weight: 700">?</span></div>
+</div>
+
+<div style="padding: 12px 16px 20px; display: flex; gap: 10px; border-top: 1px solid #E6DCCB">
+<button aria-label="Fix by voice" style="width: 56px; height: 56px; border-radius: 16px; border: 1.5px solid #2F6B4F; background: #FFFDF8; color: #2F6B4F; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+<button style="flex: 1; min-height: 56px; border-radius: 16px; border: none; background: #2F6B4F; color: #FFFDF8; font-family: Inter, sans-serif; font-size: 16px; font-weight: 600">Ndiyo, ongeza 7 bidhaa</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

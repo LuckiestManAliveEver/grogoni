@@ -424,6 +424,8 @@ export async function executeRuntimeCapability(
         now: input.now
       });
 
+    case "pages.make":
+      return deps.createShopPage({ ...input, kind: input.action.input.kind });
     case "payment.record":
       return deps.recordPayment({
         sessionId: input.sessionId,

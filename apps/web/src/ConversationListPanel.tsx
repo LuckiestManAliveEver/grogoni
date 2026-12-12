@@ -15,7 +15,10 @@ import type { DevicePhonebookContact } from "./phonebook-device-cache";
 import { KangaAvatar } from "./KangaAvatar";
 import { counterpartShopId } from "./kanga-identity";
 import { conversationIntent, sortInboxByValue } from "./inbox-priority";
-import { merchantCopy } from "./merchant-copy";
+import { merchantCopy, merchantLanguage } from "./merchant-copy";
+import { buildContactBook, type ContactEntry } from "./contact-book";
+import { ContactBook } from "./ContactBook";
+import { ShopRoomSetup } from "./ShopRoomSetup";
 import { useState } from "react";
 
 export interface ConversationListPanelProps {
@@ -105,6 +108,8 @@ export function ConversationListPanel({
   const valueSortAvailable = ownBusinessId !== null && !isSessionListView;
   const [sortMode, setSortMode] = useState(readInboxSort);
   const inboxCopy = merchantCopy().inbox;
+  const [contactsOpen, setContactsOpen] = useState(false);
+  const [roomOpen, setRoomOpen] = useState(false);
   const chooseSort = (mode: "important" | "newest") => {
     setSortMode(mode);
     try {
@@ -124,6 +129,74 @@ export function ConversationListPanel({
     pinnedAgent === undefined || isAssistantConversation(pinnedAgent)
       ? permanentDaemonDisplayName
       : conversationDisplayTitle(pinnedAgent, devicePhonebook ?? []);
+  const openAssistant = () => {
+    if (!isAuthenticated) {
+      onRequireSignIn();
+      return;
+    }
+    if (pinnedAgent) onSelectConversation(pinnedAgent.id);
+    else onCreateAgentSession();
+    onInboxOpenChange(false);
+  };
+  if (contactsOpen && !isSessionListView) {
+    const language = merchantLanguage();
+    const openContact = (entry: ContactEntry) => {
+      const action = entry.action;
+      if (action.type === "helper") {
+        openAssistant();
+        return;
+      }
+      if (!isAuthenticated) {
+        onRequireSignIn();
+        return;
+      }
+      if (action.type === "conversation") onSelectConversation(action.conversationId);
+      else void onCreateConversation(action.recipient, action.name);
+      setContactsOpen(false);
+      onInboxOpenChange(false);
+    };
+    const entries = buildContactBook({
+      conversations: visibleConversations,
+      phonebook: devicePhonebook,
+      ownBusinessId,
+      titleOf: (conversation) => conversationDisplayTitle(conversation, devicePhonebook)
+    });
+    if (roomOpen && ownBusinessId !== null)
+      return (
+        <ShopRoomSetup
+          candidates={entries.flatMap((entry) =>
+            entry.action.type === "conversation"
+              ? [{ name: entry.name, recipient: `conversation:${entry.action.conversationId}` }]
+              : entry.action.type === "phonebook"
+                ? [{ name: entry.name, recipient: entry.action.recipient }]
+                : []
+          )}
+          copy={merchantCopy(language)}
+          language={language}
+          onBack={() => setRoomOpen(false)}
+          onOpenRoom={(conversationId) => {
+            setRoomOpen(false);
+            setContactsOpen(false);
+            onSelectConversation(conversationId);
+            onInboxOpenChange(false);
+          }}
+        />
+      );
+    return (
+      <ContactBook
+        entries={entries}
+        copy={merchantCopy(language)}
+        language={language}
+        onOpen={openContact}
+        onBack={() => setContactsOpen(false)}
+        onStartRoom={
+          ownBusinessId === null
+            ? undefined
+            : () => (isAuthenticated ? setRoomOpen(true) : onRequireSignIn())
+        }
+      />
+    );
+  }
   return (
     <>
       <div className="messenger-inbox-heading">
@@ -156,6 +229,15 @@ export function ConversationListPanel({
             placeholder={isSessionListView ? "Search chats" : "Search messages"}
           />
         </label>
+        {isSessionListView ? null : (
+          <button
+            type="button"
+            className="soko-contacts-open"
+            onClick={() => setContactsOpen(true)}
+          >
+            {merchantCopy().contacts.open}
+          </button>
+        )}
         {isSessionListView ? null : (
           <button
             type="button"
@@ -194,20 +276,12 @@ export function ConversationListPanel({
           data-conversation-id={pinnedAgent?.id}
           className={`conversation-item pinned-agent ${pinnedAgent?.id === activeConversationId ? "active" : ""}`}
         >
-          <button
-            type="button"
-            className="conversation-select"
-            onClick={() => {
-              if (!isAuthenticated) {
-                onRequireSignIn();
-                return;
-              }
-              if (pinnedAgent) onSelectConversation(pinnedAgent.id);
-              else onCreateAgentSession();
-              onInboxOpenChange(false);
-            }}
-          >
-            <span className="conversation-avatar chat" aria-hidden="true">
+          <button type="button" className="conversation-select" onClick={openAssistant}>
+            <span
+              className="conversation-avatar chat"
+              data-conversation-type="DAEMON"
+              aria-hidden="true"
+            >
               {pinnedTitle.slice(0, 1)}
             </span>
             <span className="conversation-copy">
@@ -458,7 +532,11 @@ function ConversationAvatar(props: {
         : "sell"
       : "chat";
   return (
-    <span className={`conversation-avatar ${tone}`} aria-hidden="true">
+    <span
+      className={`conversation-avatar ${tone}`}
+      data-conversation-type={props.conversation.conversationType}
+      aria-hidden="true"
+    >
       {props.title.trim().slice(0, 1).toUpperCase()}
     </span>
   );

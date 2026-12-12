@@ -1182,6 +1182,54 @@ by Leo), `tests/marketplace-onboarding-web.test.tsx` (one-question first run).
 Not done: an e2e certification for the bar itself (the Playwright suite needs the stack running),
 and per-tab deep links.
 
+## Soko redesign (Phase 10)
+
+Date: 2026-12-11. Design: the "Soko shared commerce workspace" canvas, 35 phone screens, sources
+in `design-reference/soko-canvas/`. The rules are in [soko-design-system.md](soko-design-system.md);
+the screen-by-screen comparison with this code is [soko-mockup-review.md](soko-mockup-review.md).
+
+The redesign makes the app feel like the phone's own contacts and chat apps, gives every person,
+shop, agent and model its own look, and puts voice on every input. It lands as a series of pull
+requests so each one can be reviewed and reverted on its own:
+
+| PR  | Scope                                                                                                                                                                                                                                              | State       |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| 1   | Review, design system, mockup sources; `soko-icons.ts` and `AgentGlyph` (no screen changes yet).                                                                                                                                                   | #144 merged |
+| 2   | Look: Soko palette as hand-set light tokens and the default, Fraunces (titles) and Inter self-hosted, local icons in the Shop Hub and bar.                                                                                                         | #145 merged |
+| 3a  | Shell and lists (`soko.css`): voice-first composer, bar's active pill, Shop Hub tile icons, pill switches in Mimi, agent avatar, chat list kinds (people, agents, businesses).                                                                     | #146 merged |
+| 3b  | Kazi (paper waiting card, risiti receipts), helper suggestion, customer page, first-run pictures, POS tiles; paper text on every green "yes" button.                                                                                               | #147 merged |
+| 3c  | Deliveries by corridor (green "Create manifest") and the chat thread: soft green own bubbles, agent messages with the green edge, Inter for authors, actions and times.                                                                            | #148 merged |
+| 4   | Named agents over the existing jobs and tools (`soko-agents.ts`, `AgentChip`): Kazi job cards, receipts and the hire sheet, the helper suggestion (Duets), Mimi's list of helpers.                                                                 | #149 merged |
+| 5   | Step trace for agent turns and per-agent tool permissions (yes / ask; locked always-ask rows). "No" waits for a planner-enforced block list.                                                                                                       | #150 merged |
+| 6   | One contact book (Daftari la anwani): helpers, people and businesses A–Z from the chat list and the phonebook.                                                                                                                                     | #151 merged |
+| 6b  | Shop room: from the contact book, one group chat with phone contacts, typed numbers and the helpers, on the existing create-chat and participants routes.                                                                                          | #152 merged |
+| 6c  | Finish the shop room: members (with the helpers) under the title, helper asks with Allow / Refuse in the room, people from existing chats (`conversation:<id>` recipient), reasons in Swahili.                                                     | #153 merged |
+| 7   | Add stock sheet in the composer's + (Sema tu, Picha, Daftari lako, Duka lingine, Orodha ya Soko) over the existing gallery, import and shared-catalogue panels; SVG tile icons. Categories and "Omba" wait for server data.                        | #154 merged |
+| 8   | Shop pages: weekly report (Dots) and stock count (Instinct) as public snapshot pages at `/p/<token>` (offline copy, read aloud), and the "Your pages" shelf in the Shop tab. New server domain and migration 153; see docs/commerce/shop-pages.md. | #155 merged |
+| 8b  | Finish shop pages: `pages.make` tool so a helper makes a page from chat after a confirmation, week bars and best sellers, open counts.                                                                                                             | #156 merged |
+| 9   | Live host: merged `ccr-41969220-hqajai`; Swahili for the feed (visitor's browser) and the owner's settings; voice questions in the feed; voice-filled setup fields; Soko green buttons.                                                            | #157 merged |
+| 11  | Tool permissions: Hapana (no) per tool, saved as `restrictedActions` and refused by the planner on proposal and confirmation.                                                                                                                      | #158 merged |
+| 12a | Stock by category: groups and pack sizes on shared and market items, copy a whole group, prices off unless asked (`copyPrices`).                                                                                                                   | #159 merged |
+| 12b | "Omba": ask a shop for its stock list by address (one notice per asking shop; nothing shared until the owner says yes). Usual price range on the market list once three shops price an item.                                                       | #160 merged |
+| 10  | Own model key, at the owner's discretion: off by default, owner only, sealed on the server, runs the same hosted model on the owner's OpenRouter key (`OwnModelKeyCard`, docs/agents/own-model-key.md).                                            | #161 merged |
+| 13  | Helper contact card (Ujumbe, Piga simu, Sikia sauti) and Akili in plain words; live storefront chats with Listen, Nichukue and Rudisha (docs/commerce/live-storefront.md).                                                                         | #162 merged |
+| 14  | Customers call the shop hands-free from the shop link (same call engine as the owner's); the owner's live panel shows the call, and replies after Nichukue are spoken to the customer.                                                             | #163 merged |
+| 15  | Owner replies by voice during a take-over (Ongea · Speak); the customer hears it on a call.                                                                                                                                                        | In review   |
+
+Named agents (PR 4) are words and looks over what exists: `soko-agents.ts` maps each hire job
+(`agentForJob`) and each tool module (`agentForTool`) to Dots, Duets or Instinct, and `AgentChip`
+draws the glyph, name and role. Permissions are untouched: the standing grants in `hireJobTools`
+and the approval paths decide what an agent may do, whatever it is called. Instinct takes the
+existing stock job; a restock-suggestion job of its own is not built yet.
+
+Screen-level Soko rules live in `apps/web/src/soko.css`, loaded after the other stylesheets. They
+use only the brand variables (`--grogoni-*`), so they follow both themes, and they are prefixed
+with `:root` so stylesheets that load later with their component never override them.
+
+Rules for every PR in the series: no route or `ShellView` changes unless the PR says so, existing
+permission and approval paths are reused (a personality never widens what an agent may do), every
+colour goes through `pnpm theme:tokens`, and `pnpm ci` stays green.
+
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)
 
 Found by driving the live app in a phone-sized browser. Every item has a gate test.

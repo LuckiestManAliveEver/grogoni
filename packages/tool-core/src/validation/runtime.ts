@@ -677,6 +677,11 @@ export function validateRuntimeToolInput(
       return errors.length === 0 ? valid() : invalid(...errors);
     }
 
+    case "pages.make":
+      return input.kind === "weekly-report" || input.kind === "stock-count"
+        ? valid()
+        : invalid("Choose a weekly report or a stock count.");
+
     case "payment.record": {
       const invoiceId = typeof input.invoiceId === "string" ? input.invoiceId.trim() : "";
       const methods = [

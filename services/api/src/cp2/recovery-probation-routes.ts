@@ -23,6 +23,16 @@
 export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "DELETE /api/agents/:agentId/model-binding",
   "DELETE /businesses/:businessId/contacts/:contactId/link",
+  // Stopping a shop page's link only takes a public link away (docs/commerce/shop-pages.md).
+  "DELETE /businesses/:businessId/pages/:pageId/link",
+  // Nichukue / Rudisha: who answers one storefront customer, the helper or a person at the shop.
+  // It changes no money, stock or access; replying itself goes through /v1/messages as before.
+  "PUT /businesses/:businessId/storefront/conversations/:conversationId/takeover",
+  "DELETE /businesses/:businessId/storefront/conversations/:conversationId/takeover",
+  // Removing the owner's own model key only returns the shop to the platform's model.
+  "DELETE /businesses/:businessId/own-model-key",
+  // A shop page's open count: public, no session, changes nothing but the count.
+  "POST /public/pages/:token/open",
   "DELETE /businesses/:businessId/products/:productId",
   "DELETE /businesses/:businessId/supplier-contacts/:relationshipId",
   "DELETE /businesses/:businessId/suppliers/:supplierId",
@@ -214,8 +224,14 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /network/sync/social/:provider",
   "POST /public/storefronts/:agentId/customer-care",
   "POST /public/storefronts/:agentId/messages",
+  "POST /public/storefronts/:agentId/call",
   "POST /public/storefronts/:agentId/orders",
   "POST /public/storefronts/:agentId/sessions",
+  // Live host (docs/commerce/live-host.md): a storefront guest's ticket and its video and showrunner
+  // calls, like the guest voice routes.
+  "POST /public/storefronts/:agentId/live-host",
+  "POST /public/live-host/beat",
+  "POST /public/live-host/fal",
   "POST /public/storefronts/:agentId/voice/speak",
   "POST /public/storefronts/:agentId/voice/transcribe",
   "POST /roles/check",
@@ -310,6 +326,11 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
 
 /** Write routes refused during probation, and why. Kept so each refusal is a decision. */
 export const probationRefusedWrites: Readonly<Record<string, string>> = {
+  "PUT /businesses/:businessId/own-model-key": "changes which model account reads the shop's chats",
+  "POST /businesses/:businessId/catalogue-marketplace/requests":
+    "sends a notice to another shop's owners in the shop's name",
+  "PUT /businesses/:businessId/live-host":
+    "changes the person shown as the shop's AI video host to every buyer",
   "PUT /businesses/:businessId/payment-settings":
     "changes where the shop's money goes (till, paybill, Daraja keys)",
   "POST /businesses/:businessId/offers":
@@ -358,6 +379,8 @@ export const probationRefusedWrites: Readonly<Record<string, string>> = {
   "PATCH /businesses/:businessId/compliance/device-trust": "public links and device trust",
   "PATCH /businesses/:businessId/mailboxes/:mailboxId": "linking outside accounts",
   "PATCH /businesses/:businessId/share-links": "public links and device trust",
+  "POST /businesses/:businessId/pages": "public links and device trust",
+  "POST /businesses/:businessId/pages/:pageId/link": "public links and device trust",
   "PATCH /businesses/:businessId/staff/members/:membershipId": "staff and roles",
   "POST /account-restoration/:requestId": "account ownership and restoration",
   "POST /api/auth/accounts/:provider/link/start": "sign-in, credentials and sessions",

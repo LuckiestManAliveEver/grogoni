@@ -734,6 +734,7 @@ function renderOwnerWorkspaceScreen(input: OwnerWorkspaceBindings) {
     case "notifications":
       return (
         <NotificationsSurface
+          businessId={businessId}
           careRequests={storefrontCareRequests}
           inbox={notificationInbox}
           messages={storefrontMessages}

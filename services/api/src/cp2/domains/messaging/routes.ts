@@ -1742,6 +1742,31 @@ export function registerMessagingRoutes(
     }
   );
 
+  // A guest's hands-free call (docs/commerce/live-storefront.md): start, ping while it lasts, end.
+  app.post(
+    "/public/storefronts/:agentId/call",
+    async (
+      request: FastifyRequest<{
+        Params: StorefrontParams;
+        Body: { capabilityToken?: unknown; state?: unknown };
+      }>,
+      reply
+    ) => {
+      try {
+        const state = request.body?.state;
+        if (state !== "start" && state !== "ping" && state !== "end")
+          throw new Cp2Error(400, "call_state_invalid", "Call state must be start, ping or end.");
+        return store.recordStorefrontCall({
+          agentId: parseString(request.params.agentId, "agentId"),
+          capabilityToken: parseString(request.body?.capabilityToken, "capabilityToken"),
+          state
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   // The guest's own conversation, so replies the shop writes from its inbox reach the shop-link
   // page. The capability token travels in a header, never in the URL, so it stays out of access
   // logs; `after` (a createdAt) limits the answer to newer messages.
@@ -1763,6 +1788,58 @@ export function registerMessagingRoutes(
             after: parseNullableString(request.query?.after)
           })
         };
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  // Nichukue (docs/commerce/live-storefront.md): live storefront chats, and taking one over.
+  app.get(
+    "/businesses/:businessId/storefront/live",
+    async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.listLiveStorefrontConversations({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.put(
+    "/businesses/:businessId/storefront/conversations/:conversationId/takeover",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams & { conversationId: string } }>,
+      reply
+    ) => {
+      try {
+        return store.setStorefrontTakeover({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          conversationId: parseString(request.params.conversationId, "conversationId"),
+          takeOver: true
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.delete(
+    "/businesses/:businessId/storefront/conversations/:conversationId/takeover",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams & { conversationId: string } }>,
+      reply
+    ) => {
+      try {
+        return store.setStorefrontTakeover({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          conversationId: parseString(request.params.conversationId, "conversationId"),
+          takeOver: false
+        });
       } catch (error) {
         return sendCp2Error(reply, error);
       }

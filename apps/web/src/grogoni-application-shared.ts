@@ -19,6 +19,7 @@ import type {
   PasskeySummary,
   ProductFieldInputType,
   PublicAgentMandate,
+  PublicLiveHostSummary,
   RuntimeModelTrace
 } from "@grogoni/shared-types";
 
@@ -473,6 +474,8 @@ export interface PublicStorefrontSummary {
   place?: string;
   /** What the shop let its agent do. Absent from servers older than this field. */
   agentMandate?: PublicAgentMandate;
+  /** The shop's AI live host, when it has one and this platform offers it (docs/commerce/live-host.md). */
+  liveHost?: PublicLiveHostSummary;
   products: PublicStorefrontProductSummary[];
 }
 

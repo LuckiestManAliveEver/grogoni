@@ -10,7 +10,6 @@ import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CountryCode } from "libphonenumber-js";
 import type { Scope } from "@grogoni/offline-runtime";
 import { permanentDaemonDisplayName } from "@grogoni/shared-types";
-import { capabilityTraceLabel } from "./capability-trace-labels";
 import { readStableDeviceId } from "./lib/api";
 import { detectCapabilitySettings } from "./capability-profile";
 import { useChatReadiness, useEscapeKey, useScrollThreadToEnd } from "./hooks/useChatThreadView";
@@ -61,6 +60,8 @@ import { SellerWaitingStrip, waitingChatCount } from "./SellerWaitingStrip";
 import { SellerToday } from "./SellerToday";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
+import { ChatToolTrace } from "./ChatToolTrace";
+import { RoomApprovals } from "./RoomApprovals";
 export type { ChatSurfaceProps } from "./chat-surface-contracts";
 const ShopHub = lazy(() =>
   loadLazyModuleWithRecovery(workspaceModuleKeys.shopHub, () => import("./ShopHub")).then(
@@ -773,11 +774,8 @@ export function ChatSurface({
                       label={isAssistantSelected ? permanentDaemonDisplayName : "Background task"}
                     />
                   ) : null}
-                  {message.author === "grogoniclaw" &&
-                  capabilityTraceLabel(message.content) !== null ? (
-                    <span className="capability-trace" aria-hidden="true">
-                      {capabilityTraceLabel(message.content)}
-                    </span>
+                  {message.author === "grogoniclaw" ? (
+                    <ChatToolTrace content={message.content} />
                   ) : null}
                   {message.content?.type === "owner-controls" &&
                   message.content.shopId === businessId ? (
@@ -1205,6 +1203,9 @@ export function ChatSurface({
             messages={visibleMessages}
             onUseReply={composer.updateLiveDraft}
           />
+          {isHumanConversation ? (
+            <RoomApprovals businessId={businessId} conversationId={activeConversationId} />
+          ) : null}
           <ChatComposer
             onAddParticipants={() =>
               isAuthenticated ? setParticipantsOpen(true) : onRequireSignIn()

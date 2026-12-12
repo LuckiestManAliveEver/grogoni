@@ -5,6 +5,7 @@ import { fetchFreshJson } from "./api-helpers";
 import { getErrorMessage } from "./chat-message-plumbing";
 import { InferencePolicyCard } from "./InferencePolicyCard";
 import { OnDeviceModelsCard } from "./OnDeviceModelsCard";
+import { OwnModelKeyCard } from "./OwnModelKeyCard";
 import { isDeviceLocalInferenceAvailable, providerCardState } from "./ai-providers-view";
 import { readClientInferenceFeatureFlags } from "./inference/feature-flags";
 import {
@@ -19,8 +20,9 @@ export interface AiProvidersPanelProps {
 
 /**
  * Settings → AI providers. Lists the providers the backend has configured (GET /v1/ai/providers).
- * Inference is local-only (docs/local-first-cloud-audit.md): server-side models run through Ollama
- * and on-device models on a member's own device, so there are no API keys to connect here.
+ * Models run on the platform's hosted model, through Ollama, or on a member's own device. The one
+ * key here is the owner's own model key (OwnModelKeyCard, docs/agents/own-model-key.md): off unless
+ * the owner adds it and turns it on, and shown to the owner only.
  */
 export function AiProvidersPanel({ accountId, businessId }: AiProvidersPanelProps) {
   const [providers, setProviders] = useState<InferenceProviderSummary[]>([]);
@@ -71,9 +73,9 @@ export function AiProvidersPanel({ accountId, businessId }: AiProvidersPanelProp
         <p className="eyebrow">AI providers</p>
         <h3>Where your agent's models run</h3>
         <p>
-          Your agent stays the same whichever runtime runs its model. Models run through Ollama on
-          the machine that runs Grogoni, or on a member's own device; nothing is sent to a cloud AI
-          provider.
+          Your agent stays the same whichever runtime runs its model: the shop's hosted model,
+          Ollama on the machine that runs Grogoni, or a member's own device. The owner may run the
+          hosted model on their own key instead.
         </p>
       </div>
       {message.length > 0 ? (
@@ -121,6 +123,7 @@ export function AiProvidersPanel({ accountId, businessId }: AiProvidersPanelProp
           </p>
         </section>
       ) : null}
+      <OwnModelKeyCard businessId={businessId} />
       <OnDeviceModelsCard />
       {loading ? null : <InferencePolicyCard businessId={businessId} providers={providers} />}
     </div>

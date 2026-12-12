@@ -11,6 +11,11 @@ import {
 import { getErrorMessage } from "./chat-message-plumbing";
 import type { ActiveBusiness, AgentSettings } from "./grogoni-application-shared";
 import { merchantCopy, merchantLanguage, type MerchantLanguage } from "./merchant-copy";
+import { AgentChip } from "./AgentChip";
+import { agentVoice } from "./soko-agents";
+import type { SokoAgent } from "./soko-icons";
+
+const sokoAgents: SokoAgent[] = ["dots", "duets", "instinct"];
 import "./merchant-shell.css";
 
 const productEditTools: RuntimeToolName[] = ["product.update"];
@@ -90,6 +95,16 @@ export function HelperQuickSettings({
 
   return (
     <div className="mimi-quick" lang={language}>
+      {/* The shop's helpers by name (docs/frontend/soko-design-system.md); the switches below
+          still set what all of them may do. */}
+      <ul className="mimi-agents">
+        {sokoAgents.map((agent) => (
+          <li key={agent}>
+            <AgentChip agent={agent} language={language} />
+            <small>{agentVoice[agent][language]}</small>
+          </li>
+        ))}
+      </ul>
       <div className="mimi-switches">
         {switches.map((item) => (
           <label className="mimi-switch" key={item.key}>

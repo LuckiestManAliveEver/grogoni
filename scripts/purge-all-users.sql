@@ -126,6 +126,8 @@ INSERT INTO purge_table_plan (table_name, classification, delete_order, reason) 
   ('cp2_payment_settings', 'DELETE', 11, 'Shop payment settings and encrypted Daraja keys'),
   ('cp2_mpesa_payments', 'DELETE', 11, 'Business-scoped M-Pesa STK requests'),
   ('cp2_pay_links', 'DELETE', 11, 'Business-scoped pay links (hashed tokens)'),
+  ('cp2_shop_pages', 'DELETE', 11, 'Business-scoped shop pages (snapshots, hashed tokens)'),
+  ('cp2_own_model_keys', 'DELETE', 11, 'Shop owners'' own model keys (sealed)'),
   ('cp2_logistics', 'DELETE', 11, 'Business logistics records'),
   ('cp2_data_exports', 'DELETE', 11, 'Account/business export records'),
   ('cp2_account_deletion_requests', 'DELETE', 11, 'Account deletion requests'),

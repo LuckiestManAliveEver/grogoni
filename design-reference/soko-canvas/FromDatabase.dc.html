@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stock from your records</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B1D14}a:hover{color:#2B1D14}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFDF8; font-family: Inter, sans-serif; color: #2B1D14; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="padding: 10px 8px 4px 4px; display: flex; align-items: center; gap: 4px">
+<a href="AddStock.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<div style="display: flex; flex-direction: column">
+<h1 style="margin: 0; font-family: Fraunces, serif; font-weight: 600; font-size: 22px">Daftari lako</h1>
+<span style="font-size: 12px; color: #6B5B4D">Bring stock from records you already keep</span>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 10px 16px">
+<button style="min-height: 72px; border-radius: 14px; border: 2px solid #3D4A8A; background: #EEF0FA; color: #3D4A8A; font-family: Inter, sans-serif; font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12l4 5M13 12l-4 5"/></svg>Excel/CSV</button>
+<button style="min-height: 72px; border-radius: 14px; border: 1px solid #E6DCCB; background: #FFFDF8; color: #4A3426; font-family: Inter, sans-serif; font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg>Sheets</button>
+<button style="min-height: 72px; border-radius: 14px; border: 1px solid #E6DCCB; background: #FFFDF8; color: #4A3426; font-family: Inter, sans-serif; font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>Other app</button>
+<button style="min-height: 72px; border-radius: 14px; border: 1px solid #E6DCCB; background: #FFFDF8; color: #4A3426; font-family: Inter, sans-serif; font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4h7a2 2 0 012 2v14a2 2 0 00-2-2H4zM20 4h-7a2 2 0 00-2 2"/></svg>Paper book</button>
+</div>
+
+<div style="margin: 0 16px; border: 1px solid #E6DCCB; border-radius: 14px; padding: 12px; display: flex; align-items: center; gap: 12px">
+<span style="width: 40px; height: 40px; border-radius: 10px; background: #E3E6F5; color: #3D4A8A; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">stock_december.xlsx</span><span style="font-size: 12px; color: #6B5B4D">From WhatsApp downloads · 142 rows</span></span>
+<span style="font-size: 13px; font-weight: 600; color: #8A4B2A">Change</span>
+</div>
+
+<span style="font-size: 11px; font-weight: 700; color: #6B5B4D; letter-spacing: 0.06em; padding: 16px 16px 6px">DOTS AMESOMA DAFTARI LAKO HIVI</span>
+<div style="margin: 0 16px; background: #F6F0E6; border-radius: 14px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #E6DCCB"><span style="flex: 1; font-size: 14px">Jina la bidhaa · Name</span><span style="font-size: 13px; font-weight: 600; background: #FFFDF8; border-radius: 8px; padding: 4px 8px">“Item”</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #E6DCCB"><span style="flex: 1; font-size: 14px">Bei · Price</span><span style="font-size: 13px; font-weight: 600; background: #FFFDF8; border-radius: 8px; padding: 4px 8px">“Selling”</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #E6DCCB"><span style="flex: 1; font-size: 14px">Idadi · Quantity</span><span style="font-size: 13px; font-weight: 600; background: #FFFDF8; border-radius: 8px; padding: 4px 8px">“Qty”</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2F6B4F" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px"><span style="flex: 1; font-size: 14px">Aina · Category</span><span style="font-size: 12px; font-weight: 600; color: #6B5B4D">Not found — Dots will guess</span></div>
+</div>
+
+<span style="font-size: 11px; font-weight: 700; color: #6B5B4D; letter-spacing: 0.06em; padding: 16px 16px 6px">FIRST ROWS</span>
+<div style="margin: 0 16px; display: flex; flex-direction: column; font-size: 13px">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 80px; gap: 8px; padding: 8px 0; border-bottom: 1px solid #EFE6D8"><span>Sukari 2kg</span><span style="text-align: right">10</span><span style="text-align: right">[PRICE]</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 80px; gap: 8px; padding: 8px 0; border-bottom: 1px solid #EFE6D8"><span>Unga ngano 2kg</span><span style="text-align: right">8</span><span style="text-align: right">[PRICE]</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 80px; gap: 8px; padding: 8px 0; border-bottom: 1px solid #EFE6D8"><span>Omo 500g</span><span style="text-align: right">14</span><span style="text-align: right">[PRICE]</span></div>
+</div>
+
+<div style="margin: 12px 16px 0; display: flex; align-items: center; gap: 10px; background: #FBEFE3; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #6E2E18; line-height: 1.35">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink: 0"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+<span>Mistari 3 haina bei na 4 inajirudia. Dots atakuuliza moja moja, bila haraka.</span>
+</div>
+
+<div style="margin-top: auto; padding: 12px 16px 20px; border-top: 1px solid #E6DCCB">
+<button style="width: 100%; min-height: 56px; border-radius: 16px; border: none; background: #2F6B4F; color: #FFFDF8; font-family: Inter, sans-serif; font-size: 16px; font-weight: 600">Ndiyo, ongeza 135 bidhaa</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

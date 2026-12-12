@@ -29,7 +29,7 @@
     "catalogue-marketplace": {
       "status": "tool",
       "tools": ["commerce.search"],
-      "note": "Duplicating another shop's products (POST .../duplicate) has no tool yet."
+      "note": "Duplicating another shop's products (POST .../duplicate) and asking a shop to share its list (POST .../requests) have no tool yet."
     },
     "channel-endpoints": {
       "status": "exempt",
@@ -76,6 +76,10 @@
     "datasets": {
       "status": "exempt",
       "reason": "Model template evaluation datasets; self-modification."
+    },
+    "live-host": {
+      "status": "exempt",
+      "reason": "The owner's AI video host profile and photo (docs/commerce/live-host.md): a consented face of a real person, set by the owner in storefront settings, not an action an agent should take."
     },
     "directory-listing": {
       "status": "gap",
@@ -157,6 +161,11 @@
       "status": "exempt",
       "reason": "Device sync plumbing."
     },
+    "own-model-key": {
+      "status": "exempt",
+      "reason": "The owner's own model key (docs/agents/own-model-key.md). Owner only, on the screen: a key must never pass through a helper's chat."
+    },
+    "pages": { "status": "tool", "tools": ["pages.make"] },
     "payment-settings": {
       "status": "gap",
       "reason": "Where the shop's money goes: its till or paybill and its Daraja keys (docs/commerce/payments.md). The owner sets them on the screen; a helper tool should at most read whether M-Pesa is set up, never change it."

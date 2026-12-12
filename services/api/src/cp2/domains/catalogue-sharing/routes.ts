@@ -7,6 +7,7 @@ import {
   sendCp2Error,
   type BusinessParams
 } from "../../route-helpers.js";
+import { Cp2Error } from "../../cp2-error.js";
 
 interface CatalogueMarketplaceParams extends BusinessParams {
   sourceBusinessId: string;
@@ -18,8 +19,13 @@ interface CatalogueMarketplaceSearchQuery {
   offset?: string;
 }
 
+interface CatalogueShareRequestBody {
+  recipient?: unknown;
+}
+
 interface CatalogueDuplicateBody {
   productIds?: unknown[];
+  copyPrices?: unknown;
 }
 
 export function registerCatalogueSharingRoutes(app: FastifyInstance, store: Cp2Store): void {
@@ -78,6 +84,29 @@ export function registerCatalogueSharingRoutes(app: FastifyInstance, store: Cp2S
     }
   );
 
+  // "Omba": the asked shop travels as `recipient` (its Grogoni ID or id), the field Edge
+  // already uses to load one other shop for a request.
+  app.post(
+    "/businesses/:businessId/catalogue-marketplace/requests",
+    async (
+      request: FastifyRequest<{ Params: BusinessParams; Body: CatalogueShareRequestBody }>,
+      reply
+    ) => {
+      try {
+        const shop = typeof request.body?.recipient === "string" ? request.body.recipient : "";
+        if (shop.trim().length === 0 || shop.length > 200)
+          throw new Cp2Error(400, "catalogue_shop_required", "Enter the shop's address.");
+        return store.requestCatalogueShare({
+          sessionId: readSessionCookie(request.headers.cookie),
+          viewerBusinessId: request.params.businessId,
+          shop
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.post(
     "/businesses/:businessId/catalogue-marketplace/shops/:sourceBusinessId/duplicate",
     async (
@@ -89,7 +118,10 @@ export function registerCatalogueSharingRoutes(app: FastifyInstance, store: Cp2S
           sessionId: readSessionCookie(request.headers.cookie),
           viewerBusinessId: request.params.businessId,
           sourceBusinessId: request.params.sourceBusinessId,
-          productIds: parseStringArray(request.body?.productIds, "productIds", 50)
+          productIds: parseStringArray(request.body?.productIds, "productIds", 50),
+          ...(typeof request.body?.copyPrices === "boolean"
+            ? { copyPrices: request.body.copyPrices }
+            : {})
         });
       } catch (error) {
         return sendCp2Error(reply, error);

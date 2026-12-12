@@ -1,9 +1,11 @@
 # Light mode
 
-Status: implemented and tested (web), 2026-12-04. Not deployed.
+Status: implemented and tested (web), 2026-12-04. Not deployed. Since 2026-12-11 (Soko redesign,
+PR 2) light is the default and carries the Soko palette.
 
-The app was designed dark. It now also has a light mode. People choose **Dark** (the default),
-**Light** or **Match phone** under Appearance in the menu, and the choice is saved on the device.
+The app was designed dark. It now also has a light mode, which is the Soko look
+([soko-design-system.md](soko-design-system.md)). People choose **Light** (the default), **Dark**
+or **Match phone** under Appearance in the menu, and the choice is saved on the device.
 
 ## How it works
 
@@ -17,7 +19,12 @@ The app was designed dark. It now also has a light mode. People choose **Dark** 
   - Hue is kept, and chroma is softened on the lightest surfaces.
   - Translucent white (highlights) becomes translucent dark. Translucent black (shadows, scrims)
     stays dark and lighter.
-  - `lightOverrides` in the script holds hand-picked light values. It is empty today.
+  - Greys are tinted warm (cream surfaces, umber text), greens are pulled to the Soko green and
+    blues to the Soko indigo (`sokoHue`); lightness is untouched, so contrast order is kept.
+  - `sokoLight` in the script holds hand-set light values: the brand variables (`--grogoni-paper`,
+    `--grogoni-ink`, `--grogoni-accent`, buy and sell) and the most used surfaces, text and
+    borders, set to the Soko palette. A translucent token of the same base takes the same colour at
+    its own alpha.
 - **Light by design.** A few surfaces were already light in the dark app: the install page, the
   Android device messenger, the Android update notice and the offline-runtime notice. They keep
   their own colours in light mode (`lightByDesign` in the script).
@@ -35,7 +42,7 @@ Write colours as usual, then run `pnpm theme:tokens`. It rewrites them to tokens
 `theme-tokens.css`. `pnpm check:theme-tokens` fails on any literal colour or a stale token file.
 It runs in `pnpm ci` and in the pre-commit hook for staged stylesheets.
 
-To change a light colour by hand, add it to `lightOverrides` and run `pnpm theme:tokens`.
+To change a light colour by hand, add it to `sokoLight` and run `pnpm theme:tokens`.
 
 ## Not covered
 

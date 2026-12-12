@@ -9,3 +9,7 @@ documentation/*.pdf
 documentation/*.docx
 documentation/*.png
 apps/web/src/theme-tokens.css
+
+# Exported design canvas sources, kept byte-for-byte as exported (design-reference/soko-canvas/README.md)
+design-reference/soko-canvas/*.dc.html
+design-reference/soko-canvas/canvas.json

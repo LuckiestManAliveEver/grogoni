@@ -100,6 +100,8 @@ export function createOpenRouterModelAdapter(input: {
   imageConfigurationError?: string;
   providerSort?: OpenRouterProviderSort;
   request?: typeof fetch;
+  /** Whose account the key belongs to, recorded on every result. Default: the platform. */
+  billedTo?: "platform" | "owner_key";
 }): ModelRuntimeAdapter {
   const availability = (modelId: string) =>
     modelId !== input.modelId
@@ -298,6 +300,7 @@ export function createOpenRouterModelAdapter(input: {
           : {}),
         ...(firstTokenMs === undefined ? {} : { firstTokenMs }),
         ...(typeof body.provider === "string" ? { providerHost: body.provider } : {}),
+        billedTo: input.billedTo ?? "platform",
         ...(body.choices?.[0]?.finish_reason ? { finishReason: body.choices[0].finish_reason } : {})
       };
     }

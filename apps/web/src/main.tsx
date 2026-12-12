@@ -15,6 +15,7 @@ import { applyTheme, followSystemTheme } from "./theme";
 import "./theme-tokens.css";
 import "./styles.css";
 import "./home-reference.css";
+import "./soko.css";
 // Install the native channel listener before Android's page-load handshake, even when the
 // carrier-message route itself is lazy loaded. This is the same bundle on every platform.
 import { reportNativeWebReady } from "./device-messaging";
