@@ -47,6 +47,7 @@ const chat = {
   visitorId: "v-1",
   lastMessageAt: new Date(now - 5_000).toISOString(),
   takeover: idle,
+  call: { active: false, startedAt: null },
   messages: [
     message("m1", "customer", "Mna unga wa ngano wa kilo mbili?", 100_000),
     message("m2", "agent", "Sawa sawa! Tuko na pakiti nane.", 5_000)
@@ -149,5 +150,30 @@ describe("LiveStorefrontChats", () => {
     expect(deleteJson).toHaveBeenCalledWith(
       "/businesses/shop-1/storefront/conversations/c-1/takeover"
     );
+  });
+
+  it("says when the customer is on a call, and that replies are spoken to them", async () => {
+    const taken = {
+      ...idle,
+      takenOverBy: "u",
+      takenOverAt: new Date(now).toISOString(),
+      active: true,
+      lapsesAt: new Date(now + 900_000).toISOString()
+    };
+    fetchFreshJson.mockResolvedValue([
+      {
+        ...chat,
+        call: { active: true, startedAt: new Date(now - 65_000).toISOString() },
+        takeover: taken
+      }
+    ]);
+    await act(async () => {
+      root.render(<LiveStorefrontChats businessId="shop-1" />);
+      await flush();
+    });
+    const card = host.querySelector(".soko-live")!;
+    expect(card.textContent).toContain("Live call · 01:05");
+    expect(card.textContent).toContain("You are on a call with the customer");
+    expect(card.textContent).toContain("Your replies are read aloud to the customer.");
   });
 });

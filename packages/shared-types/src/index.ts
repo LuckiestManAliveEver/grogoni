@@ -3593,12 +3593,25 @@ export interface StorefrontTakeoverSummary {
   lapsesAt: string | null;
 }
 
+/**
+ * A storefront customer on a hands-free call (docs/commerce/live-storefront.md). The customer's
+ * page says when the call starts and ends and pings while it lasts; a call with no ping for
+ * 45 seconds counts as over (a closed tab or lost signal).
+ */
+export interface StorefrontCallSummary {
+  active: boolean;
+  startedAt: string | null;
+}
+
+export type StorefrontCallState = "start" | "ping" | "end";
+
 /** A storefront conversation with a recent message, for the owner to listen to and take over. */
 export interface StorefrontLiveConversation {
   conversationId: string;
   visitorId: string;
   lastMessageAt: string;
   takeover: StorefrontTakeoverSummary;
+  call: StorefrontCallSummary;
   /** The latest messages, oldest first. */
   messages: PublicStorefrontMessageSummary[];
 }

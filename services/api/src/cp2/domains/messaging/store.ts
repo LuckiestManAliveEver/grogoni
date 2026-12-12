@@ -127,6 +127,8 @@ import type {
   ConversationAttachment,
   ConversationAttachmentTranscript,
   ConversationChannelSummary,
+  StorefrontCallState,
+  StorefrontCallSummary,
   StorefrontLiveConversation,
   StorefrontTakeoverSummary,
   ConversationExecutionSummary,
@@ -422,6 +424,8 @@ export interface MessagingDomainDeps {
 export const storefrontTakeoverIdleMs = 15 * 60_000;
 /** A storefront conversation counts as live while its last message is this recent. */
 export const storefrontLiveWindowMs = 10 * 60_000;
+/** A customer's call with no ping for this long is over (closed tab, lost signal). */
+export const storefrontCallSilenceMs = 45_000;
 
 export class MessagingDomain {
   private inventoryTaskController: InventoryTaskController | undefined;
@@ -7017,6 +7021,57 @@ export class MessagingDomain {
     return this.storefrontTakeover(input.conversationId, updated, now);
   }
 
+  private storefrontCall(
+    channel: ConversationChannelSummary | undefined,
+    now: Date
+  ): StorefrontCallSummary {
+    const startedAt =
+      typeof channel?.metadata.callStartedAt === "string" ? channel.metadata.callStartedAt : null;
+    const seenAt =
+      typeof channel?.metadata.callSeenAt === "string" ? channel.metadata.callSeenAt : null;
+    const active =
+      startedAt !== null &&
+      seenAt !== null &&
+      now.getTime() - Date.parse(seenAt) <= storefrontCallSilenceMs;
+    return { active, startedAt: active ? startedAt : null };
+  }
+
+  /**
+   * The customer's page says a hands-free call started, is still going, or ended. Stored on the
+   * conversation's storefront channel; the owner's live panel shows it.
+   */
+  recordStorefrontCall(input: {
+    agentId: string;
+    capabilityToken: string;
+    state: StorefrontCallState;
+    now?: Date;
+  }): StorefrontCallSummary {
+    const now = input.now ?? new Date();
+    const business = requirePublicStorefrontBusiness(
+      this.deps.businesses,
+      this.deps.quarantinedBusinessIds,
+      input.agentId
+    );
+    const principal = this.requireCustomerCapability(input.capabilityToken, business.id, now);
+    const channel = this.storefrontChannel(principal.conversationId, business.id);
+    if (channel === undefined)
+      throw new Cp2Error(401, "customer_capability_invalid", "Customer session is invalid.");
+    const metadata = { ...channel.metadata };
+    const at = now.toISOString();
+    if (input.state === "end") {
+      delete metadata.callStartedAt;
+      delete metadata.callSeenAt;
+    } else {
+      // A ping for a call the server no longer knows (it lapsed) starts it again.
+      if (input.state === "start" || typeof metadata.callStartedAt !== "string")
+        metadata.callStartedAt = at;
+      metadata.callSeenAt = at;
+    }
+    const updated = { ...channel, metadata, updatedAt: at };
+    this.conversationChannels.set(channel.id, updated);
+    return this.storefrontCall(updated, now);
+  }
+
   /** Storefront conversations with a message in the last few minutes, newest first. */
   listLiveStorefrontConversations(input: {
     sessionId: string | null;
@@ -7041,12 +7096,15 @@ export class MessagingDomain {
         )
         .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt));
       const last = messages.at(-1);
-      if (last === undefined || Date.parse(last.createdAt) < since) continue;
+      const call = this.storefrontCall(channel, now);
+      // A customer on a call is live even before they have said anything.
+      if (!call.active && (last === undefined || Date.parse(last.createdAt) < since)) continue;
       live.push({
         conversationId: channel.conversationId,
         visitorId: identity?.externalUserId ?? "external",
-        lastMessageAt: last.createdAt,
+        lastMessageAt: last?.createdAt ?? call.startedAt ?? now.toISOString(),
         takeover: this.storefrontTakeover(channel.conversationId, channel, now),
+        call,
         messages: messages.slice(-20).map((message) => {
           const view = this.publicMessageView(
             message,

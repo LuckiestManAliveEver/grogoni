@@ -1212,7 +1212,8 @@ requests so each one can be reviewed and reverted on its own:
 | 12a | Stock by category: groups and pack sizes on shared and market items, copy a whole group, prices off unless asked (`copyPrices`).                                                                                                                   | #159 merged |
 | 12b | "Omba": ask a shop for its stock list by address (one notice per asking shop; nothing shared until the owner says yes). Usual price range on the market list once three shops price an item.                                                       | #160 merged |
 | 10  | Own model key, at the owner's discretion: off by default, owner only, sealed on the server, runs the same hosted model on the owner's OpenRouter key (`OwnModelKeyCard`, docs/agents/own-model-key.md).                                            | #161 merged |
-| 13  | Helper contact card (Ujumbe, Piga simu, Sikia sauti) and Akili in plain words; live storefront chats with Listen, Nichukue and Rudisha (docs/commerce/live-storefront.md).                                                                         | In review   |
+| 13  | Helper contact card (Ujumbe, Piga simu, Sikia sauti) and Akili in plain words; live storefront chats with Listen, Nichukue and Rudisha (docs/commerce/live-storefront.md).                                                                         | #162 merged |
+| 14  | Customers call the shop hands-free from the shop link (same call engine as the owner's); the owner's live panel shows the call, and replies after Nichukue are spoken to the customer.                                                             | In review   |
 
 Named agents (PR 4) are words and looks over what exists: `soko-agents.ts` maps each hire job
 (`agentForJob`) and each tool module (`agentForTool`) to Dots, Duets or Instinct, and `AgentChip`

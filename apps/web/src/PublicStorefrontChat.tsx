@@ -42,6 +42,8 @@ import { findBestByName, hasUseVerb, tokenizeSearchText } from "./agent-command-
 import { getErrorMessage } from "./chat-message-plumbing";
 import { useVoiceInput } from "./hooks/useVoiceInput";
 import { useStorefrontVoice } from "./hooks/useStorefrontVoice";
+import { useStorefrontCall } from "./hooks/useStorefrontCall";
+import { StorefrontCallBar } from "./StorefrontCallBar";
 import { useStorefrontConversation } from "./hooks/useStorefrontConversation";
 import { useReadAloud } from "./hooks/useReadAloud";
 import { ReadAloudButton } from "./ReadAloudButton";
@@ -79,6 +81,16 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
     },
     { server: voice.server, post: voice.post }
   );
+  const call = useStorefrontCall({
+    agentId: props.agentId,
+    capabilityToken,
+    post: voice.post,
+    environment: voice.environment,
+    messages,
+    busy: isPending("storefront-message"),
+    send: (text) => void sendMessage(text),
+    names: [storefront?.businessName]
+  });
   const [receiptProductId, setReceiptProductId] = useState("");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [receiptOpen, setReceiptOpen] = useState(false);
@@ -1106,6 +1118,7 @@ export function PublicStorefrontChat(props: { agentId: string; productId?: strin
             ) : null}
           </div>
 
+          <StorefrontCallBar call={call} shopName={storefront.businessName} />
           <form className="storefront-composer" onSubmit={handleDraftSubmit}>
             <button
               className="icon-button composer-icon-button"

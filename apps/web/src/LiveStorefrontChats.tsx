@@ -137,7 +137,8 @@ function LiveChat({
   }
 
   const url = `/businesses/${businessId}/storefront/conversations/${encodeURIComponent(chat.conversationId)}/takeover`;
-  const first = chat.messages[0];
+  const onCall = chat.call?.active === true;
+  const since = onCall && chat.call.startedAt ? chat.call.startedAt : chat.messages[0]?.createdAt;
   const last = chat.messages.at(-1);
   const author = (message: PublicStorefrontMessageSummary) =>
     message.author === "customer"
@@ -151,10 +152,19 @@ function LiveChat({
       <header>
         <span className="soko-live-dot" aria-hidden="true" />
         <strong>
-          {copy.title} · {first ? clock(Date.now() - Date.parse(first.createdAt)) : "00:00"}
+          {onCall ? copy.callTitle : copy.title} ·{" "}
+          {since ? clock(Date.now() - Date.parse(since)) : "00:00"}
         </strong>
       </header>
-      <p>{takeover.active ? copy.withYou : copy.withHelper}</p>
+      <p>
+        {takeover.active
+          ? onCall
+            ? copy.onCallWithYou
+            : copy.withYou
+          : onCall
+            ? copy.onCallWithHelper
+            : copy.withHelper}
+      </p>
       <ul className="soko-live-people">
         <li>
           <span aria-hidden="true">{copy.customer.slice(0, 1)}</span>
@@ -184,6 +194,7 @@ function LiveChat({
           )}
         </p>
       ) : null}
+      {takeover.active && onCall ? <p className="shell-note">{copy.spokenToCustomer}</p> : null}
       {takeover.active ? (
         <form
           className="soko-live-reply"

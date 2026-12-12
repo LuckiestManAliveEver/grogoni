@@ -224,6 +224,7 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /network/sync/social/:provider",
   "POST /public/storefronts/:agentId/customer-care",
   "POST /public/storefronts/:agentId/messages",
+  "POST /public/storefronts/:agentId/call",
   "POST /public/storefronts/:agentId/orders",
   "POST /public/storefronts/:agentId/sessions",
   // Live host (docs/commerce/live-host.md): a storefront guest's ticket and its video and showrunner

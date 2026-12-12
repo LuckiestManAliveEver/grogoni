@@ -10200,6 +10200,11 @@ export class Cp2Store {
   ): ReturnType<MessagingDomain["setStorefrontTakeover"]> {
     return this.messagingDomain.setStorefrontTakeover(...args);
   }
+  recordStorefrontCall(
+    ...args: Parameters<MessagingDomain["recordStorefrontCall"]>
+  ): ReturnType<MessagingDomain["recordStorefrontCall"]> {
+    return this.messagingDomain.recordStorefrontCall(...args);
+  }
   listPublicOrders(
     ...args: Parameters<SalesDomain["listPublicOrders"]>
   ): ReturnType<SalesDomain["listPublicOrders"]> {

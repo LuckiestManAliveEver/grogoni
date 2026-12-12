@@ -45,7 +45,7 @@ import {
 } from "./voice-feedback";
 import { StreamedSpeech } from "./streamed-speech";
 import type { VoiceNoteRecording } from "./voice-note";
-import type { SpeakOptions, SpeechPlayback } from "./voice-speech";
+import type { SpeakOptions, SpeechPlayback, VoicePost } from "./voice-speech";
 
 /**
  * One call's states. "opening" is connecting the microphone; "listening" waits for speech and
@@ -1030,14 +1030,16 @@ const historyAllowanceMs = 2 * 60 * 1000;
 export async function transcribeForCall(
   file: File,
   signal: AbortSignal,
-  turnId?: string
+  turnId?: string,
+  /** The speech route: the signed-in API, or a storefront guest's (guestVoicePost). */
+  post: VoicePost = postVoice
 ): Promise<string> {
   // Nothing worth sending (a recorder that stopped before its first packet): no upload, no bill.
   if (file.size < minimumRecordingBytes)
     throw new DictationError("empty", "No speech was heard.", "empty_recording");
   const language = transcriptionLanguageHint();
   try {
-    return await transcribeRecording(postVoice, file, {
+    return await transcribeRecording(post, file, {
       signal,
       ...(language ? { language } : {}),
       ...(turnId ? { requestId: turnId } : {}),
@@ -1115,6 +1117,8 @@ export const newCallId = () =>
 /** A call wired to this browser's microphone, voice-activity detection and transcription. */
 export function createCallVoice(
   deps: Pick<ConversationVoiceDependencies, "send" | "speech" | "changed" | "endedByRequest"> & {
+    /** How turns are transcribed; default the signed-in speech route (transcribeForCall). */
+    transcribe?: ConversationVoiceDependencies["transcribe"];
     /** The agent's name and aliases, so "Amani, hang up" is recognized as a closing. */
     agentNames?: () => ReadonlyArray<string | null | undefined>;
     /** Where this person can go by voice right now, and how to get there. */
@@ -1131,7 +1135,7 @@ export function createCallVoice(
         return module.preloadSilero();
       })
       .catch(() => {});
-  const { agentNames, navigation, ...rest } = deps;
+  const { agentNames, navigation, transcribe, ...rest } = deps;
   const voice: ConversationVoice = new ConversationVoice({
     ...rest,
     endsCall: (text) => {
@@ -1162,7 +1166,7 @@ export function createCallVoice(
         ? silero.watchSpeech(stream, onActivity, onFailure, options)
         : watchVoiceActivity(stream, onActivity, onFailure, options);
     },
-    transcribe: transcribeForCall
+    transcribe: transcribe ?? transcribeForCall
   });
   return voice;
 }
