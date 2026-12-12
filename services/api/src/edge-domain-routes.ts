@@ -59,7 +59,8 @@ import { registerCp2Routes, type Cp2RouteOptions } from "./cp2/routes.js";
 import { createPostgresBusinessTaskStore } from "./cp2/domains/agent-runtime/business-task-store.js";
 import { createPostgresRuntimeApprovalStore } from "./cp2/domains/agent-runtime/runtime-approval-store.js";
 import { createCp2Store, readSessionCookie, type Cp2Snapshot, type Cp2Store } from "./cp2/store.js";
-import type { BusinessSummary, ProductSummary } from "@grogoni/shared-types";
+import type { BusinessSummary, MarketPriceRange, ProductSummary } from "@grogoni/shared-types";
+import { marketPriceMinimumShops } from "@grogoni/shared-types";
 import {
   logSystemShopProvision,
   systemShopProvisioningEnabled
@@ -223,6 +224,42 @@ async function loadTakenGrogoniIds(client: PoolClient, only?: string): Promise<S
     [only ?? null]
   );
   return new Set(result.rows.map((row) => normalizeStorefrontLookupId(row.id)));
+}
+
+/** The market-list page is the only request that shows usual prices (catalogue-sharing). */
+function marketListProductsPath(method: string, path: string): boolean {
+  return (
+    method === "GET" &&
+    /^\/businesses\/[^/]+\/catalogue-marketplace\/shops\/dataset(?::|%3A)[^/]+\/products$/iu.test(
+      path
+    )
+  );
+}
+
+/**
+ * Usual market-list prices across every shop, read in SQL: Edge loads only the asking shop's
+ * products. Same rule as shared-types `marketPriceRanges` (middle half, three shops or more).
+ */
+async function loadMarketPriceRanges(client: PoolClient): Promise<Map<string, MarketPriceRange>> {
+  const result = await client.query<{ id: string; low: number; high: number; shops: number }>(
+    `select item.record->'catalogueSource'->>'sourceProductId' as id,
+        round(percentile_cont(0.25) within group (order by product.selling_price::float8))::float8 as low,
+        round(percentile_cont(0.75) within group (order by product.selling_price::float8))::float8 as high,
+        count(distinct product.business_id)::int as shops
+      from cp2_products item
+      join products product on product.id::text = item.entity_id
+      where item.record->'catalogueSource' is not null
+        and item.record->'catalogueSource'->>'datasetId' = $1
+        and product.selling_price > 0
+        and product.business_id::text <> $3
+      group by 1
+      having count(distinct product.business_id) >= $2`,
+    // Jane's Shop's demo prices never count as what shops charge.
+    [seedCatalogue.id, marketPriceMinimumShops, systemShop.businessId]
+  );
+  return new Map(
+    result.rows.map((row) => [row.id, { low: row.low, high: row.high, shops: row.shops }])
+  );
 }
 
 /** The one storefront ID an availability check asks about, or null when the address is invalid. */
@@ -758,6 +795,9 @@ export async function createEdgeDomainRoutes(
           : request.method === "GET" && path === "/public/commerce-identities/availability"
             ? await loadTakenGrogoniIds(client, availabilityGrogoniId(url) ?? "")
             : null;
+      const marketPrices = marketListProductsPath(request.method, path)
+        ? await loadMarketPriceRanges(client)
+        : null;
       const nativeRecords =
         database.approvalTransaction === undefined
           ? pool
@@ -768,6 +808,7 @@ export async function createEdgeDomainRoutes(
       const store: Cp2Store = createCp2Store({
         ...attemptDependencies(ledger),
         ...(systemShopReady ? { systemShopProvisioned: true } : {}),
+        ...(marketPrices === null ? {} : { marketPriceRanges: () => marketPrices }),
         ...(takenGrogoniIds === null
           ? {}
           : { externalGrogoniIdTaken: (id: string) => takenGrogoniIds.has(id) }),

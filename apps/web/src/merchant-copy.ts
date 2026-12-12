@@ -189,7 +189,18 @@ const en = {
     copying: (done: number, total: number) => `Copying ${done} of ${total}…`,
     copyPrices: "Copy their prices too",
     copyPricesNote: "Your prices are yours: leave this off to set your own.",
-    copiedCount: (count: number) => `${count} items added. Say your real counts and prices next.`
+    copiedCount: (count: number) => `${count} items added. Say your real counts and prices next.`,
+    usualPrice: (low: number, high: number) =>
+      low === high ? `Usually KSh ${low}` : `Usually KSh ${low}–${high}`,
+    ask: {
+      title: "Ask a shop for its list",
+      hint: "A shop you buy from or know can share its stock list with you. They decide.",
+      label: "Shop address",
+      placeholder: "name@grogoni.com",
+      button: "Omba · Ask",
+      sent: (name: string) => `Sent. ${name} will see your request.`,
+      already: (name: string) => `${name} already shares its list. Find it above.`
+    }
   },
   contacts: {
     open: "Contact book",
@@ -593,7 +604,18 @@ const sw: typeof en = {
     copying: (done: number, total: number) => `Inanakili ${done} kati ya ${total}…`,
     copyPrices: "Nakili bei zao pia",
     copyPricesNote: "Bei zako ni zako: acha hii ili uweke zako mwenyewe.",
-    copiedCount: (count: number) => `Bidhaa ${count} zimeongezwa. Sema idadi na bei zako sasa.`
+    copiedCount: (count: number) => `Bidhaa ${count} zimeongezwa. Sema idadi na bei zako sasa.`,
+    usualPrice: (low: number, high: number) =>
+      low === high ? `Kawaida KSh ${low}` : `Kawaida KSh ${low}–${high}`,
+    ask: {
+      title: "Omba duka orodha yake",
+      hint: "Duka unalonunua kwalo au unalolijua linaweza kukushirikisha orodha yake. Wao huamua.",
+      label: "Anwani ya duka",
+      placeholder: "jina@grogoni.com",
+      button: "Omba",
+      sent: (name: string) => `Imetumwa. ${name} wataona ombi lako.`,
+      already: (name: string) => `${name} tayari wanashiriki orodha yao. Itafute hapo juu.`
+    }
   },
   contacts: {
     open: "Daftari la anwani",

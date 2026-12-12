@@ -12,6 +12,7 @@ import { getJson, postJson } from "./api-helpers";
 import { getUserFacingErrorMessage } from "./user-facing-error";
 import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
 import { merchantCopy } from "./merchant-copy";
+import AskShopToShare from "./AskShopToShare";
 
 export interface CatalogueBrowsePanelProps {
   businessId: string;
@@ -225,6 +226,7 @@ export default function CatalogueBrowsePanel({
               ))}
             </div>
           )}
+          {source === "market" ? null : <AskShopToShare businessId={businessId} />}
         </>
       ) : (
         <>
@@ -354,6 +356,12 @@ export default function CatalogueBrowsePanel({
                       {product.pack ? `${product.pack} · ` : ""}
                       {product.unit}
                       {product.sellingPrice === null ? "" : ` · ${product.sellingPrice}`}
+                      {product.usualPrice ? (
+                        <small className="soko-usual-price">
+                          {" · "}
+                          {stockCopy.usualPrice(product.usualPrice.low, product.usualPrice.high)}
+                        </small>
+                      ) : null}
                     </span>
                   </label>
                 ))}

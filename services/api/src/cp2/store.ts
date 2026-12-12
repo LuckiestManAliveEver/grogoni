@@ -106,7 +106,11 @@ import {
   CommerceSourcesDomain,
   type CommerceSourceRequest
 } from "./domains/commerce-sources/store.js";
-import type { UnifiedCommerceRecord, CommerceSource } from "@grogoni/shared-types";
+import type {
+  UnifiedCommerceRecord,
+  CommerceSource,
+  MarketPriceRange
+} from "@grogoni/shared-types";
 import type {
   LiveHostSettingsInput,
   LiveHostSettingsResponse,
@@ -1089,6 +1093,8 @@ export interface Cp2StoreOptions {
    * deterministic seed plan instead. Node loads it and does not need this.
    */
   systemShopProvisioned?: boolean;
+  /** Usual market-list prices read from the database (Edge only; see catalogue-sharing). */
+  marketPriceRanges?: () => Map<string, MarketPriceRange>;
   /** M-Pesa STK push (payments/mpesa-daraja.ts); tests pass a fake. Defaults to Daraja itself. */
   mpesaGateway?: MpesaGateway;
   /** Public https base for Daraja callbacks; defaults to API_PUBLIC_URL. */
@@ -1653,7 +1659,13 @@ export class Cp2Store {
       publicProductImage: (product) => this.salesDomain.publicProductImage(product),
       createProduct: (input) => this.salesDomain.createProduct(input),
       systemShopListed: () =>
-        this.businesses.has(systemShop.businessId) || this.options.systemShopProvisioned === true
+        this.businesses.has(systemShop.businessId) || this.options.systemShopProvisioned === true,
+      allProducts: () => this.salesDomain.productsMap.values(),
+      ...(this.options.marketPriceRanges === undefined
+        ? {}
+        : { marketPriceRanges: this.options.marketPriceRanges }),
+      notifyBusiness: (input) =>
+        this.notificationsDomain.recordSecurityNotification({ ...input, severity: "info" })
     });
     this.mcpTokensDomain = new McpTokensDomain({
       requirePinVerifiedSession: (sessionId, now) => this.requirePinVerifiedSession(sessionId, now),
@@ -9702,6 +9714,12 @@ export class Cp2Store {
     ...args: Parameters<CatalogueSharingDomain["duplicateProducts"]>
   ): ReturnType<CatalogueSharingDomain["duplicateProducts"]> {
     return this.catalogueSharing.duplicateProducts(...args);
+  }
+
+  requestCatalogueShare(
+    ...args: Parameters<CatalogueSharingDomain["requestCatalogueShare"]>
+  ): ReturnType<CatalogueSharingDomain["requestCatalogueShare"]> {
+    return this.catalogueSharing.requestCatalogueShare(...args);
   }
 
   createNetworkInvites(input: {

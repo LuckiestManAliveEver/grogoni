@@ -29,7 +29,7 @@
     "catalogue-marketplace": {
       "status": "tool",
       "tools": ["commerce.search"],
-      "note": "Duplicating another shop's products (POST .../duplicate) has no tool yet."
+      "note": "Duplicating another shop's products (POST .../duplicate) and asking a shop to share its list (POST .../requests) have no tool yet."
     },
     "channel-endpoints": {
       "status": "exempt",

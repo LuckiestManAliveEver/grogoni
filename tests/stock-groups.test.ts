@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { packSizeFromName, stockGroupFor } from "../packages/shared-types/src";
+import { marketPriceRanges, packSizeFromName, stockGroupFor } from "../packages/shared-types/src";
 
 // Stock groups and pack sizes for picking stock by category (docs/commerce/stock-sources.md).
 describe("stock groups", () => {
@@ -24,5 +24,25 @@ describe("stock groups", () => {
     expect(packSizeFromName("Cooking oil 5L")).toBe("5 L");
     expect(packSizeFromName("Chumvi 1,5 kilo")).toBe("1.5 kg");
     expect(packSizeFromName("Max guard toothpaste")).toBeNull();
+  });
+});
+
+describe("marketPriceRanges", () => {
+  it("gives the middle half of prices once three different shops price an item", () => {
+    const ranges = marketPriceRanges([
+      { itemId: "unga", businessId: "a", price: 100 },
+      { itemId: "unga", businessId: "b", price: 120 },
+      { itemId: "unga", businessId: "c", price: 200 },
+      { itemId: "sukari", businessId: "a", price: 150 },
+      { itemId: "sukari", businessId: "a", price: 160 },
+      { itemId: "sukari", businessId: "b", price: 170 },
+      { itemId: "chai", businessId: "a", price: 0 },
+      { itemId: "chai", businessId: "b", price: 50 },
+      { itemId: "chai", businessId: "c", price: 60 }
+    ]);
+    expect(ranges.get("unga")).toEqual({ low: 110, high: 160, shops: 3 });
+    // Two shops only (one priced it twice), and a zero price does not count.
+    expect(ranges.has("sukari")).toBe(false);
+    expect(ranges.has("chai")).toBe(false);
   });
 });

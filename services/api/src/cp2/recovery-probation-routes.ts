@@ -319,6 +319,8 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
 
 /** Write routes refused during probation, and why. Kept so each refusal is a decision. */
 export const probationRefusedWrites: Readonly<Record<string, string>> = {
+  "POST /businesses/:businessId/catalogue-marketplace/requests":
+    "sends a notice to another shop's owners in the shop's name",
   "PUT /businesses/:businessId/live-host":
     "changes the person shown as the shop's AI video host to every buyer",
   "PUT /businesses/:businessId/payment-settings":
