@@ -74,8 +74,9 @@ describe("registered-user purge script", () => {
     // Payments (infra/db/migrations/150_payments.sql) added cp2_payment_settings and
     // cp2_mpesa_payments, both DELETE - shop credentials and business-scoped payment requests.
     // Pay links (infra/db/migrations/151_pay_links.sql) added cp2_pay_links, DELETE.
-    expect(plan.size).toBe(216);
-    expect([...plan.values()].filter((value) => value === "DELETE")).toHaveLength(209);
+    // Shop pages (infra/db/migrations/153_shop_pages.sql) added cp2_shop_pages, DELETE.
+    expect(plan.size).toBe(217);
+    expect([...plan.values()].filter((value) => value === "DELETE")).toHaveLength(210);
     expect(
       [...plan.entries()]
         .filter(([, classification]) => classification === "PRESERVE")

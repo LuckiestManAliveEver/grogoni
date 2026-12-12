@@ -1048,3 +1048,264 @@
 :root .composer-action-grid .soko-action-icon {
   color: var(--grogoni-buy);
 }
+
+/* PR 8 — shop pages: the shelf in the Shop tab, and the public page at /p/:token. */
+:root .soko-pages {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 16px;
+}
+
+:root .soko-pages-intro {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  margin: 0;
+}
+
+:root .soko-pages-make {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+:root .soko-page-make {
+  align-items: center;
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-buy);
+  border-radius: 16px;
+  color: var(--grogoni-ink);
+  display: flex;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  text-align: start;
+}
+
+:root .soko-page-make strong,
+:root .soko-page-copy strong {
+  display: block;
+  font-size: 14px;
+}
+
+:root .soko-page-make small,
+:root .soko-page-copy small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-page-fresh {
+  background: var(--grogoni-buy-soft);
+  border: 1px solid var(--grogoni-buy);
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+:root .soko-page-fresh p {
+  margin: 0;
+}
+
+:root .soko-page-fresh code {
+  font-family: var(--grogoni-mono-font);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+:root .soko-pages-list {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 2px 12px;
+}
+
+:root .soko-page-row {
+  align-items: center;
+  border-bottom: 1px solid var(--grogoni-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 0;
+}
+
+:root .soko-page-row:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-page-copy {
+  display: grid;
+  flex: 1 1 140px;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root .soko-page-copy .on {
+  color: var(--grogoni-buy);
+  font-weight: 700;
+}
+
+:root .soko-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+:root .soko-page-open {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  font-weight: 700;
+  min-height: 40px;
+  padding: 0 14px;
+  text-decoration: none;
+}
+
+:root .soko-shop-page {
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+  display: grid;
+  gap: 14px;
+  margin: 0 auto;
+  max-width: 560px;
+  min-height: 100vh;
+  padding: 24px 18px 40px;
+}
+
+:root .soko-shop-page h1 {
+  font-family: var(--grogoni-title-font);
+  font-size: 28px;
+  margin: 0;
+}
+
+:root .soko-shop-page h1 small {
+  color: var(--grogoni-ink-soft);
+  font-family: var(--grogoni-display-font);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+:root .soko-shop-page-shop {
+  color: var(--grogoni-buy);
+  font-weight: 800;
+  margin: 0 0 4px;
+}
+
+:root .soko-shop-page-offline {
+  background: var(--grogoni-paper-dim);
+  border: 1px dashed var(--grogoni-line-strong);
+  border-radius: 999px;
+  font-size: 12px;
+  margin: 8px 0 0;
+  padding: 4px 12px;
+  width: fit-content;
+}
+
+:root .soko-shop-page-hero {
+  background: var(--grogoni-buy);
+  border-radius: 20px;
+  color: var(--grogoni-paper);
+  display: grid;
+  gap: 4px;
+  padding: 18px;
+}
+
+:root .soko-shop-page-hero strong {
+  font-family: var(--grogoni-title-font);
+  font-size: 34px;
+}
+
+:root .soko-shop-page-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+:root .soko-shop-page-facts div {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+:root .soko-shop-page-facts dt {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+:root .soko-shop-page-facts dd {
+  display: grid;
+  font-size: 18px;
+  font-weight: 800;
+  margin: 2px 0 0;
+}
+
+:root .soko-shop-page-facts dd small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+:root .soko-shop-page-stock {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 2px 14px;
+}
+
+:root .soko-shop-page-stock li {
+  align-items: center;
+  border-bottom: 1px solid var(--grogoni-line);
+  display: flex;
+  gap: 8px;
+  min-height: 48px;
+}
+
+:root .soko-shop-page-stock li:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-shop-page-stock span {
+  flex: 1;
+  min-width: 0;
+}
+
+:root .soko-shop-page-stock em {
+  background: var(--grogoni-sell-soft);
+  border-radius: 999px;
+  color: var(--grogoni-sell);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  padding: 2px 8px;
+}
+
+:root .soko-shop-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:root .soko-shop-page-actions button {
+  min-height: 48px;
+  padding: 0 18px;
+}
+
+:root .soko-shop-page footer {
+  align-items: start;
+  border-top: 1px solid var(--grogoni-line);
+  color: var(--grogoni-ink-soft);
+  display: grid;
+  gap: 6px;
+  grid-template-columns: auto 1fr;
+  padding-top: 12px;
+}
+
+:root .soko-shop-page footer small:last-child {
+  grid-column: 1 / -1;
+}

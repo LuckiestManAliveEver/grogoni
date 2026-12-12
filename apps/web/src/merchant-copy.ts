@@ -138,6 +138,26 @@ const en = {
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     back: "Back to customers"
   },
+  pages: {
+    title: "Your pages",
+    intro: "Pages your helpers made for you. Each one is a link that opens without the app.",
+    make: "Make a page",
+    priceList: "Price list",
+    priceListNote: "Your shop's link, for customers to order",
+    open: "Open",
+    share: "Share",
+    copy: "Copy link",
+    copied: "Link copied.",
+    newLink: "New link",
+    stop: "Stop sharing",
+    shared: "Shared",
+    notShared: "Not shared",
+    linkOnce: "Here is the link. Share it now: for safety it is only shown once.",
+    making: "Making…",
+    empty: "No pages yet. Ask Dots for a weekly report, or Instinct for a stock count.",
+    noNames: "Pages show totals and counts only, never a customer's name.",
+    failed: "That did not work. Try again."
+  },
   stock: {
     open: "Add stock",
     title: "Add stock",
@@ -503,6 +523,27 @@ const sw: typeof en = {
     status: { pending: "Inakusubiri", approved: "Imeruhusiwa", declined: "Imekataliwa" },
     weekdays: ["Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi"],
     back: "Rudi kwa wateja"
+  },
+  pages: {
+    title: "Kurasa zako",
+    intro:
+      "Kurasa ambazo wasaidizi wako wamekutengenezea. Kila moja ni kiungo kinachofunguka bila app.",
+    make: "Tengeneza ukurasa",
+    priceList: "Orodha ya bei",
+    priceListNote: "Kiungo cha duka lako, wateja waagize",
+    open: "Fungua",
+    share: "Tuma",
+    copy: "Nakili kiungo",
+    copied: "Kiungo kimenakiliwa.",
+    newLink: "Kiungo kipya",
+    stop: "Acha kushiriki",
+    shared: "Kinashirikiwa",
+    notShared: "Hakishirikiwi",
+    linkOnce: "Kiungo hiki hapa. Kitume sasa: kwa usalama kinaonyeshwa mara moja tu.",
+    making: "Inatengeneza…",
+    empty: "Hakuna kurasa bado. Mwombe Dots ripoti ya wiki, au Instinct hesabu ya stock.",
+    noNames: "Kurasa zinaonyesha jumla na idadi tu, kamwe si jina la mteja.",
+    failed: "Haikufanikiwa. Jaribu tena."
   },
   stock: {
     open: "Ongeza bidhaa",

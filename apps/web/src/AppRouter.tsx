@@ -66,6 +66,14 @@ const PublicPay = lazy(() =>
   )
 );
 
+// A shop page's link (docs/commerce/shop-pages.md): loaded on its own, for anyone without the app.
+const PublicShopPage = lazy(() =>
+  loadLazyModuleWithRecovery(
+    appRouteModuleKeys.publicShopPage,
+    () => import("./PublicShopPage")
+  ).then((module) => ({ default: module.PublicShopPage }))
+);
+
 function loadGrogoniApplication() {
   return (
     initialGrogoniApplicationModule ??
@@ -97,6 +105,17 @@ export function AppRouter() {
         moduleKey={appRouteModuleKeys.publicPay}
         label="This payment"
         page={<PublicPay token={payToken} />}
+      />
+    );
+  }
+
+  const pageToken = /^\/p\/([A-Za-z0-9_-]{16,64})\/?$/u.exec(window.location.pathname)?.[1];
+  if (pageToken !== undefined) {
+    return (
+      <LazyRoute
+        moduleKey={appRouteModuleKeys.publicShopPage}
+        label="This page"
+        page={<PublicShopPage token={pageToken} />}
       />
     );
   }

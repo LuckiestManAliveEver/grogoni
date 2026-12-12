@@ -23,6 +23,8 @@
 export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "DELETE /api/agents/:agentId/model-binding",
   "DELETE /businesses/:businessId/contacts/:contactId/link",
+  // Stopping a shop page's link only takes a public link away (docs/commerce/shop-pages.md).
+  "DELETE /businesses/:businessId/pages/:pageId/link",
   "DELETE /businesses/:businessId/products/:productId",
   "DELETE /businesses/:businessId/supplier-contacts/:relationshipId",
   "DELETE /businesses/:businessId/suppliers/:supplierId",
@@ -358,6 +360,8 @@ export const probationRefusedWrites: Readonly<Record<string, string>> = {
   "PATCH /businesses/:businessId/compliance/device-trust": "public links and device trust",
   "PATCH /businesses/:businessId/mailboxes/:mailboxId": "linking outside accounts",
   "PATCH /businesses/:businessId/share-links": "public links and device trust",
+  "POST /businesses/:businessId/pages": "public links and device trust",
+  "POST /businesses/:businessId/pages/:pageId/link": "public links and device trust",
   "PATCH /businesses/:businessId/staff/members/:membershipId": "staff and roles",
   "POST /account-restoration/:requestId": "account ownership and restoration",
   "POST /api/auth/accounts/:provider/link/start": "sign-in, credentials and sessions",

@@ -4,6 +4,7 @@ import type { ShopCapabilitiesSummary, ShopCapabilityModule } from "@grogoni/sha
 import { getJson } from "./api-helpers";
 import { useApiMutationRevision } from "./hooks/useApiMutationRevision";
 import { shopHubCopy, shopHubLanguage, type ShopHubLanguage } from "./shop-hub-copy";
+import { ShopPagesShelf } from "./ShopPagesShelf";
 import { surfacesForModule, type ShopHubSurface } from "./shop-hub-surfaces";
 import { ShopHubSkeleton } from "./ShopHubEntryCard";
 import { ShopHubIcon } from "./ShopHubIcon";
@@ -307,6 +308,11 @@ export function ShopHub({
             <>
               <OfferComposer businessId={businessId} language={language} />
               <PaymentSettingsCard businessId={businessId} language={language} />
+              <ShopPagesShelf
+                businessId={businessId}
+                language={language}
+                storefrontUrl={storefrontUrl}
+              />
             </>
           ) : null}
 
