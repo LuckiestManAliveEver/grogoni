@@ -36,6 +36,7 @@ export type RuleIntent =
   | "show_invoices"
   | "show_reports"
   | "show_notifications"
+  | "make_page"
   | "unknown";
 
 export type ParserNextAction =
@@ -62,6 +63,8 @@ export interface ParserSlots {
   unit?: string;
   supplierName?: string;
   phone?: string;
+  /** Which shop page to make (make_page): a weekly report unless stock is named. */
+  pageKind?: "weekly-report" | "stock-count";
 }
 
 export interface ParseResult {
@@ -142,6 +145,7 @@ export type RuntimeToolName =
   | "invoice.draft"
   | "payments.debtors"
   | "payment.record"
+  | "pages.make"
   | "logistics.update_status"
   | "receipt.scan"
   | "receipt.review"

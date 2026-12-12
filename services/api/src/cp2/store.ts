@@ -1535,6 +1535,10 @@ export class Cp2Store {
         [...this.salesDomain.productsMap.values()].filter(
           (product) => product.businessId === businessId
         ),
+      invoicesForBusiness: (businessId) =>
+        [...this.salesDomain.invoicesMap.values()].filter(
+          (invoice) => invoice.businessId === businessId
+        ),
       businesses: this.businesses,
       isQuarantined: (businessId) => this.quarantinedBusinessIds.has(businessId),
       recordAuditEvent: (event) => this.recordAuditEvent(event)
@@ -2232,6 +2236,7 @@ export class Cp2Store {
       updateSupplier: (input) => this.supplierDomain.updateSupplier(input),
       createInvoice: (input) => this.salesDomain.createInvoice(input),
       recordPayment: (input) => this.salesDomain.recordPayment(input),
+      createShopPage: (input) => this.shopPagesDomain.createPage(input),
       listPurchaseReceipts: (input) => this.listPurchaseReceipts(input),
       listContacts: (input) => this.commercialRecordsDomain.listContacts(input),
       attachSupplierContact: (input) => this.commercialRecordsDomain.attachSupplierContact(input),
@@ -13652,6 +13657,9 @@ export class Cp2Store {
   }
   getPublicShopPage(...args: Parameters<ShopPagesDomain["getPublicPage"]>) {
     return this.shopPagesDomain.getPublicPage(...args);
+  }
+  recordShopPageOpen(...args: Parameters<ShopPagesDomain["recordOpen"]>) {
+    return this.shopPagesDomain.recordOpen(...args);
   }
   getNetworkPrivacy(...args: Parameters<NetworkDomain["getNetworkPrivacy"]>) {
     return this.networkDomain.getNetworkPrivacy(...args);

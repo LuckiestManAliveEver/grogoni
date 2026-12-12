@@ -138,7 +138,8 @@ const groups: Record<Exclude<AssistantAction, "store">, readonly RuntimeToolName
     "procurement.prepare",
     "sale.record",
     "route.record",
-    "invoice.draft"
+    "invoice.draft",
+    "pages.make"
   ],
   delete: [
     "product.delete",

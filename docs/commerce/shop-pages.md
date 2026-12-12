@@ -41,9 +41,25 @@ It loads on its own, without the owner app, and reads in Swahili first with Engl
 copy is kept in the browser, so it still opens with no signal (marked "Offline copy"); once the
 page stops being shared, opening it clears that copy.
 
-## Not yet
+## Asking a helper in chat
 
-- Helpers making pages from chat ("Dots, nipe ripoti ya wiki"): pages are made from the shelf
-  for now; a runtime tool would let the agent make one after a confirmation.
-- Daily bars and best sellers on the weekly report: the shop report has totals only.
-- How many times a page was opened: counting would mean writing on a public read.
+"Dots, nipe ripoti ya wiki" or "tengeneza hesabu ya stock" plans the `pages.make` tool
+(packages/tool-core/src/domains/pages.ts; intent `make_page` in the merchant-command parser,
+whose phrases outweigh Reports' bare "ripoti"). The tool needs `business:write`, is not
+delegable, so it always waits for the owner ("always_confirmed"), and runs the same
+`createPage` as the shelf. The confirmed reply says the page is ready and the chat adds its link
+(`withShopPageLink`), the only time it is shown. Confirming from Kazi instead makes the page
+without showing the link; the shelf's "New link" gives one.
+
+## The week
+
+A weekly report also holds the last seven days by Nairobi date (`nairobiDate`), each with its
+sales and order count from confirmed orders, and the week's three best sellers by quantity
+(product names only). The page shows the week's sales as the headline, the days as bars and the
+best sellers; pages made before this show the all-time totals as before.
+
+## Opens
+
+The page reports an open once per browser with `POST /public/pages/:token/open` (public, no
+session, allowed on probation, on the save queue); the read itself never writes. The shelf shows
+"opened N times". It is a rough signal: anyone holding the link could add to it.

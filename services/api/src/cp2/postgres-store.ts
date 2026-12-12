@@ -303,6 +303,7 @@ const mutatingMethodNames = new Set([
   "createShopPage",
   "renewShopPageLink",
   "stopSharingShopPage",
+  "recordShopPageOpen",
   "startPayLinkMpesa",
   "pullLinkedWhatsAppDeviceOutbox",
   "acknowledgeLinkedWhatsAppDeviceOutbox",

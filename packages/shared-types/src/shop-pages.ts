@@ -23,6 +23,13 @@ export interface WeeklyReportPageContent {
   productCount: number;
   lowStockCount: number;
   outOfStockCount: number;
+  /**
+   * The last seven days (Nairobi dates, oldest first), from confirmed orders: what each day sold.
+   * Absent on pages made before it existed.
+   */
+  days?: { date: string; total: number; orders: number }[];
+  /** The week's best sellers by quantity: product names only, never who bought them. */
+  topProducts?: { name: string; quantity: number }[];
 }
 
 export interface StockCountPageContent {
@@ -41,6 +48,9 @@ export interface ShopPageSummary {
   createdAt: string;
   /** Null once the owner stopped sharing it: the old link no longer opens. */
   sharedSince: string | null;
+  /** How many browsers opened it (each counts once), and when it was last opened. */
+  opens: number;
+  lastOpenedAt: string | null;
   path?: string;
 }
 

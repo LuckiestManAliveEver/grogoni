@@ -4519,6 +4519,7 @@ export type RuntimeToolName =
   | "invoice.draft"
   | "payments.debtors"
   | "payment.record"
+  | "pages.make"
   | "logistics.update_status"
   | "receipt.scan"
   | "receipt.review"
@@ -4568,6 +4569,7 @@ export type RuntimeParserIntent =
   | "show_invoices"
   | "show_reports"
   | "show_notifications"
+  | "make_page"
   | "confirm_document_import"
   | "unknown";
 

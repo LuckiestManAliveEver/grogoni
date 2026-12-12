@@ -130,6 +130,7 @@ import type { SendOptions } from "../chat-surface-contracts";
 import { localAgentReply } from "../messaging/local-agent-reply";
 import { unsentSendStatus } from "../messaging/unsent-send-status";
 import { loadSendTarget } from "../messaging/send-target";
+import { withShopPageLink } from "../shop-page-copy";
 import {
   clearAgentReplyPlaceholders,
   placeReplyAfter,
@@ -2212,13 +2213,11 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         {
           id: `grogoniclaw-${Date.now()}`,
           author: "grogoniclaw",
-          body: result.turn.response
+          body: withShopPageLink(result.turn)
         }
       ]);
 
-      if (result.turn.plan.toolName === "product.create") {
-        void loadProducts(business.id);
-      }
+      if (result.turn.plan.toolName === "product.create") void loadProducts(business.id);
 
       if (result.turn.plan.toolName === "customer.create") {
         void loadCustomers(business.id);

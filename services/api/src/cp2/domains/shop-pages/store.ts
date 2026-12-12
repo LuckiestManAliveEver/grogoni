@@ -14,6 +14,7 @@ import {
   type AuthenticatedActorView,
   type BusinessReportSummary,
   type BusinessSummary,
+  type InvoiceSummary,
   type ProductSummary,
   type PublicShopPage,
   type ShopPageContent,
@@ -34,6 +35,9 @@ export interface ShopPageRecord {
   sharedSince: string | null;
   createdAt: string;
   createdByUserId: string;
+  /** Opens reported by the page itself, once per browser (POST /public/pages/:token/open). */
+  openCount?: number;
+  lastOpenedAt?: string | null;
 }
 
 const shopPageKinds: readonly ShopPageKind[] = ["weekly-report", "stock-count"];
@@ -59,9 +63,52 @@ export function parseShopPageKind(value: unknown): ShopPageKind {
   throw new Cp2Error(400, "shop_page_kind_invalid", "Choose a weekly report or a stock count.");
 }
 
-/** The weekly report's numbers, from the shop report: totals only, no names. */
-export function weeklyReportContent(report: BusinessReportSummary): ShopPageContent {
+/** A Nairobi calendar date (YYYY-MM-DD): shops on this platform keep Kenyan days. */
+export function nairobiDate(at: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(at);
+}
+
+const dayMs = 86_400_000;
+
+/** The week's days and best sellers from confirmed orders: totals and product names only. */
+export function weeklySales(invoices: readonly InvoiceSummary[], now: Date) {
+  const days = Array.from({ length: 7 }, (_, index) => ({
+    date: nairobiDate(new Date(now.getTime() - (6 - index) * dayMs)),
+    total: 0,
+    orders: 0
+  }));
+  const byDate = new Map(days.map((day) => [day.date, day]));
+  const sold = new Map<string, { name: string; quantity: number }>();
+  for (const invoice of invoices) {
+    if (invoice.status !== "confirmed") continue;
+    const day = byDate.get(nairobiDate(new Date(invoice.confirmedAt ?? invoice.createdAt)));
+    if (day === undefined) continue;
+    day.total = Math.round((day.total + invoice.total) * 100) / 100;
+    day.orders += 1;
+    for (const item of invoice.items) {
+      const entry = sold.get(item.productId) ?? { name: item.productName, quantity: 0 };
+      entry.quantity += item.quantity;
+      sold.set(item.productId, entry);
+    }
+  }
+  const topProducts = [...sold.values()]
+    .sort((left, right) => right.quantity - left.quantity || left.name.localeCompare(right.name))
+    .slice(0, 3);
+  return { days, topProducts };
+}
+
+/** The weekly report's numbers, from the shop report and the week's orders: no names. */
+export function weeklyReportContent(
+  report: BusinessReportSummary,
+  week?: ReturnType<typeof weeklySales>
+): ShopPageContent {
   return {
+    ...(week === undefined ? {} : { days: week.days, topProducts: week.topProducts }),
     kind: "weekly-report",
     invoiceCount: report.sales.invoiceCount,
     grossSales: report.sales.grossSales,
@@ -99,6 +146,7 @@ export interface ShopPagesDomainDeps {
   ) => AuthenticatedActorView;
   buildBusinessReport: (businessId: string, now: Date) => BusinessReportSummary;
   productsForBusiness: (businessId: string) => ProductSummary[];
+  invoicesForBusiness: (businessId: string) => InvoiceSummary[];
   businesses: Map<string, BusinessSummary>;
   isQuarantined: (businessId: string) => boolean;
   recordAuditEvent: (event: {
@@ -144,6 +192,8 @@ export class ShopPagesDomain {
       madeBy: shopPageMaker[record.kind],
       createdAt: record.createdAt,
       sharedSince: record.sharedSince,
+      opens: record.openCount ?? 0,
+      lastOpenedAt: record.lastOpenedAt ?? null,
       ...(token === undefined ? {} : { path: `/p/${token}` })
     };
   }
@@ -165,7 +215,10 @@ export class ShopPagesDomain {
     const kind = parseShopPageKind(input.kind);
     const content =
       kind === "weekly-report"
-        ? weeklyReportContent(this.deps.buildBusinessReport(input.businessId, now))
+        ? weeklyReportContent(
+            this.deps.buildBusinessReport(input.businessId, now),
+            weeklySales(this.deps.invoicesForBusiness(input.businessId), now)
+          )
         : stockCountContent(this.deps.productsForBusiness(input.businessId));
     const token = newCallbackToken();
     const record: ShopPageRecord = {
@@ -232,13 +285,33 @@ export class ShopPagesDomain {
     return this.summary(next);
   }
 
-  /** What anyone holding a page link sees. */
-  getPublicPage(input: { token: string }): PublicShopPage {
-    const hash = hashCallbackToken(input.token);
+  private requireSharedPage(token: string) {
+    const hash = hashCallbackToken(token);
     const page = [...this.pages.values()].find((candidate) => candidate.tokenHash === hash);
     const business = page ? this.deps.businesses.get(page.businessId) : undefined;
     if (page === undefined || business === undefined || this.deps.isQuarantined(business.id))
       throw new Cp2Error(404, "shop_page_not_found", "This page is not shared any more.");
+    return { page, business };
+  }
+
+  /**
+   * Counts an open. The page reports it once per browser, so the public read stays a read. The
+   * count is a rough "seen" signal for the owner: anyone with the link could add to it.
+   */
+  recordOpen(input: { token: string; now?: Date }): { opens: number } {
+    const { page } = this.requireSharedPage(input.token);
+    const next = {
+      ...page,
+      openCount: (page.openCount ?? 0) + 1,
+      lastOpenedAt: (input.now ?? new Date()).toISOString()
+    };
+    this.set(next);
+    return { opens: next.openCount };
+  }
+
+  /** What anyone holding a page link sees. */
+  getPublicPage(input: { token: string }): PublicShopPage {
+    const { page, business } = this.requireSharedPage(input.token);
     return {
       kind: page.kind,
       shopName: business.name,

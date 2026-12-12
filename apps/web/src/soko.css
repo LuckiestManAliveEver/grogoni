@@ -1164,6 +1164,7 @@
 }
 
 :root .soko-shop-page {
+  align-content: start;
   background: var(--grogoni-paper);
   color: var(--grogoni-ink);
   display: grid;
@@ -1308,4 +1309,74 @@
 
 :root .soko-shop-page footer small:last-child {
   grid-column: 1 / -1;
+}
+
+/* PR 8b — the weekly page's day bars and best sellers. */
+:root .soko-shop-page h2 {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  font-weight: 800;
+  margin: 0 0 8px;
+}
+
+:root .soko-shop-page-days ol {
+  align-items: end;
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(7, 1fr);
+  height: 140px;
+  list-style: none;
+  margin: 0;
+  padding: 12px 12px 8px;
+}
+
+:root .soko-shop-page-days li {
+  align-items: center;
+  display: grid;
+  gap: 4px;
+  grid-template-rows: 1fr auto;
+  height: 100%;
+}
+
+:root .soko-shop-page-bar {
+  align-self: end;
+  background: var(--grogoni-buy);
+  border-radius: 6px 6px 2px 2px;
+  display: block;
+  width: 100%;
+}
+
+:root .soko-shop-page-days small {
+  color: var(--grogoni-ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+:root .soko-shop-page-best ol {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  margin: 0;
+  padding: 4px 14px 4px 34px;
+}
+
+:root .soko-shop-page-best li {
+  border-bottom: 1px solid var(--grogoni-line);
+  padding: 10px 0;
+}
+
+:root .soko-shop-page-best li:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-shop-page-best li > * {
+  display: inline;
+}
+
+:root .soko-shop-page-best strong {
+  float: right;
 }

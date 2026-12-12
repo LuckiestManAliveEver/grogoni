@@ -120,7 +120,8 @@ export const alwaysAskTools: readonly {
     tool: "procurement.submit",
     label: { en: "Send a supplier order", sw: "Tuma oda kwa msambazaji" }
   },
-  { tool: "product.delete", label: { en: "Delete a product", sw: "Futa bidhaa" } }
+  { tool: "product.delete", label: { en: "Delete a product", sw: "Futa bidhaa" } },
+  { tool: "pages.make", label: { en: "Make a shop page", sw: "Tengeneza ukurasa" } }
 ] as { tool: RuntimeToolName; label: Record<MerchantLanguage, string> }[];
 
 /** The tools a helper uses that a permission applies to, with "yes" where a grant is in force. */

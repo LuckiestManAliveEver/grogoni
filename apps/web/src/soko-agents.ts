@@ -36,6 +36,7 @@ const toolModuleAgent: Record<string, SokoAgent> = {
   payment: "dots",
   payments: "dots",
   reports: "dots",
+  pages: "dots",
   logistics: "dots",
   workspace: "dots",
   notifications: "dots"

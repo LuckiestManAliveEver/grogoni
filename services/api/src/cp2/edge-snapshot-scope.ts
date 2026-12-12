@@ -249,7 +249,8 @@ export async function createEdgeSnapshotScope(
   const payLinkToken =
     /^\/public\/pay\/([A-Za-z0-9_-]{16,64})(?:\/mpesa)?$/u.exec(path)?.[1] ?? null;
   // A shop page link (docs/commerce/shop-pages.md) names its shop by the hash of its token.
-  const shopPageToken = /^\/public\/pages\/([A-Za-z0-9_-]{16,64})$/u.exec(path)?.[1] ?? null;
+  const shopPageToken =
+    /^\/public\/pages\/([A-Za-z0-9_-]{16,64})(?:\/open)?$/u.exec(path)?.[1] ?? null;
   const mpesaPaymentId = /^\/buy\/payments\/mpesa\/([^/]+)$/u.exec(path)?.[1] ?? null;
   const mpesaCallbackToken =
     /^\/public\/payments\/mpesa\/callback\/([A-Za-z0-9_-]{16,64})$/u.exec(path)?.[1] ?? null;

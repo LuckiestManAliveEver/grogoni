@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { buildApi } from "../../../app.js";
 import { createCp2Store } from "../../store.js";
+import { nairobiDate, weeklySales } from "./store.js";
 
 describe("shop pages", () => {
   it("makes a snapshot page anyone with the link can open, with no names, until sharing stops", async () => {
@@ -74,6 +75,7 @@ describe("shop pages", () => {
       expect(Object.keys(reportPage.content).sort()).toEqual(
         [
           "collectedTotal",
+          "days",
           "debtorCount",
           "grossSales",
           "invoiceCount",
@@ -81,9 +83,18 @@ describe("shop pages", () => {
           "lowStockCount",
           "outOfStockCount",
           "outstandingTotal",
-          "productCount"
+          "productCount",
+          "topProducts"
         ].sort()
       );
+
+      // Each browser reports an open once; the shelf shows the count.
+      const opened1 = await call("POST", `/public/pages/${report.path.slice(3)}/open`, null);
+      expect(opened1.json()).toEqual({ opens: 1 });
+      await call("POST", `/public/pages/${report.path.slice(3)}/open`, null);
+      expect(
+        (await call("POST", "/public/pages/not-a-real-token-at-all/open", null)).statusCode
+      ).toBe(404);
 
       // The shelf lists both, newest first, with no link in the list.
       const shelf = (await call("GET", `${base}/pages`, owner)).json().pages;
@@ -92,6 +103,8 @@ describe("shop pages", () => {
         "stock-count"
       ]);
       expect(shelf.some((item: { path?: string }) => item.path !== undefined)).toBe(false);
+      expect(shelf[0]).toMatchObject({ opens: 2 });
+      expect(shelf[0].lastOpenedAt).not.toBeNull();
       expect((await call("GET", `${base}/pages`, stranger)).statusCode).toBeGreaterThanOrEqual(400);
 
       // A new link retires the old one; stopping sharing retires every link.
@@ -117,5 +130,106 @@ describe("shop pages", () => {
     } finally {
       await app.close();
     }
+  });
+
+  it("lets a helper make a page from chat, only after the owner confirms", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    try {
+      const signup = await app.inject({
+        method: "POST",
+        url: "/auth/pin/signup",
+        payload: { method: "phone", contact: "254700009941", pin: "1771" }
+      });
+      const header = signup.headers["set-cookie"];
+      const owner = (Array.isArray(header) ? header[0]! : header!).split(";")[0]!;
+      const post = (url: string, payload: object) =>
+        app.inject({ method: "POST", url, headers: { cookie: owner }, payload });
+      const businessId = (await post("/businesses", { name: "Njeri Duka", language: "sw" })).json()
+        .business.id as string;
+      const turns = `/businesses/${businessId}/runtime/turns`;
+
+      const asked = (await post(turns, { message: "Dots, nipe ripoti ya wiki" })).json();
+      expect(asked.turn.status).toBe("needs_confirmation");
+      expect(asked.turn.plan).toMatchObject({
+        toolName: "pages.make",
+        input: { kind: "weekly-report" },
+        approvalReason: { kind: "always_confirmed" }
+      });
+      // Nothing is made before the owner says yes.
+      expect(store.snapshot().shopPages ?? []).toHaveLength(0);
+
+      const confirmed = (
+        await post(turns, {
+          runtimeSessionId: asked.session.id,
+          message: "confirm",
+          confirmationToken: asked.turn.plan.confirmationToken
+        })
+      ).json();
+      expect(confirmed.turn.status).toBe("completed");
+      expect(confirmed.turn.response).toContain("Your page is ready");
+      expect(confirmed.turn.toolResult).toMatchObject({ kind: "weekly-report", madeBy: "dots" });
+      const path = confirmed.turn.toolResult.path as string;
+      expect(
+        (await app.inject({ method: "GET", url: `/public/pages/${path.slice(3)}` })).statusCode
+      ).toBe(200);
+
+      // "hesabu ya stock" asks for a stock count.
+      const stock = (await post(turns, { message: "tengeneza hesabu ya stock" })).json();
+      expect(stock.turn.plan).toMatchObject({
+        toolName: "pages.make",
+        input: { kind: "stock-count" }
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("sums the week's confirmed orders by Nairobi day and names the best sellers", () => {
+    const now = new Date("2026-12-11T20:30:00Z"); // 23:30 in Nairobi on the 11th
+    const invoice = (
+      confirmedAt: string,
+      total: number,
+      items: [string, string, number][],
+      status: "confirmed" | "draft" = "confirmed"
+    ) =>
+      ({
+        status,
+        total,
+        confirmedAt,
+        createdAt: confirmedAt,
+        items: items.map(([productId, productName, quantity]) => ({
+          productId,
+          productName,
+          quantity
+        }))
+      }) as never;
+    const week = weeklySales(
+      [
+        invoice("2026-12-11T19:00:00Z", 500, [["sugar", "Sukari 2kg", 2]]),
+        // 22:30 UTC on the 10th is already the 11th in Nairobi.
+        invoice("2026-12-10T22:30:00Z", 300, [["unga", "Unga 2kg", 5]]),
+        invoice("2026-12-06T09:00:00Z", 200, [["sugar", "Sukari 2kg", 1]]),
+        invoice("2026-12-01T09:00:00Z", 900, [["oil", "Mafuta 1L", 9]]), // before the week
+        invoice("2026-12-11T09:00:00Z", 999, [["oil", "Mafuta 1L", 9]], "draft")
+      ],
+      now
+    );
+    expect(week.days.map((day) => day.date)).toEqual([
+      "2026-12-05",
+      "2026-12-06",
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11"
+    ]);
+    expect(week.days.at(-1)).toEqual({ date: "2026-12-11", total: 800, orders: 2 });
+    expect(week.days[1]).toEqual({ date: "2026-12-06", total: 200, orders: 1 });
+    expect(week.topProducts).toEqual([
+      { name: "Unga 2kg", quantity: 5 },
+      { name: "Sukari 2kg", quantity: 3 }
+    ]);
+    expect(nairobiDate(new Date("2026-12-10T21:00:00Z"))).toBe("2026-12-11");
   });
 });

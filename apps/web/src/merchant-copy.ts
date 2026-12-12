@@ -156,6 +156,7 @@ const en = {
     making: "Making…",
     empty: "No pages yet. Ask Dots for a weekly report, or Instinct for a stock count.",
     noNames: "Pages show totals and counts only, never a customer's name.",
+    opens: (count: number) => (count === 1 ? "opened once" : `opened ${count} times`),
     failed: "That did not work. Try again."
   },
   stock: {
@@ -543,6 +544,7 @@ const sw: typeof en = {
     making: "Inatengeneza…",
     empty: "Hakuna kurasa bado. Mwombe Dots ripoti ya wiki, au Instinct hesabu ya stock.",
     noNames: "Kurasa zinaonyesha jumla na idadi tu, kamwe si jina la mteja.",
+    opens: (count: number) => (count === 1 ? "imefunguliwa mara 1" : `imefunguliwa mara ${count}`),
     failed: "Haikufanikiwa. Jaribu tena."
   },
   stock: {

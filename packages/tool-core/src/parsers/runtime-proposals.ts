@@ -216,6 +216,14 @@ export function createRuntimeToolProposal(result: ParseResult): RuntimeToolPropo
         validation: invalid("Logistics runtime draft needs which delivery and the new status.")
       };
 
+    case "make_page":
+      return {
+        toolName: "pages.make",
+        input: { kind: result.slots.pageKind ?? "weekly-report" },
+        reason: "Make a shareable shop page; its link is public, so the owner confirms first.",
+        validation: valid()
+      };
+
     case "check_debt":
       return {
         toolName: "payments.debtors",
