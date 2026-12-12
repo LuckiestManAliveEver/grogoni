@@ -74,7 +74,8 @@ export const lightByDesign = [
   ".install-page-shell",
   ".device-messenger",
   ".android-update-notice",
-  ".offline-runtime-notice"
+  ".offline-runtime-notice",
+  ".live-host-overlay"
 ];
 
 // --- colour maths (sRGB <-> OKLab, https://bottosson.github.io/posts/oklab/) -------------------

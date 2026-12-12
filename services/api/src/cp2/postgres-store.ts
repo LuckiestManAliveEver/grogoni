@@ -560,6 +560,10 @@ const mutatingMethodNames = new Set([
   // Shop directory and status broadcasts: a write each, saved like presence. Missing until
   // 2026-11-24 (tests/postgres-write-route-persistence.test.ts now catches a new omission).
   "setShopDirectoryListing",
+  // Live host: the owner's host profile and photo. The visitor ticket only reads, but its route is
+  // a POST and is listed like the other reads behind one above (getDeviceTrust, getTaxConfig).
+  "setLiveHostSettings",
+  "issueLiveHostTicket",
   "setBroadcastPreference",
   "createStatusBroadcast",
   "recordStatusBroadcastView",

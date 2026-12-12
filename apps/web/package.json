@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@fal-ai/client": "1.11.0",
     "@grogoni/offline-runtime": "workspace:*",
     "@grogoni/shared-types": "workspace:*",
     "@grogoni/sync-core": "workspace:*",
