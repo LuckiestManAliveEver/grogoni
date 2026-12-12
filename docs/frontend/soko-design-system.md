@@ -60,7 +60,8 @@ shop looks the same everywhere. The mockups use three motifs: diagonal stripes (
 
 ## Agents and their personalities
 
-Each agent is a set of jobs with a name, a glyph and a way of talking. Permissions stay those of
+Each agent is a set of jobs with a name, a glyph and a way of talking. In the app:
+`soko-agents.ts` (`agentForJob`, `agentForTool`, `agentVoice`) and `AgentChip.tsx`. Permissions stay those of
 the jobs underneath; the personality changes words, never what an agent may do.
 
 | Agent        | Swahili role                   | Jobs                                       | Glyph                              | Voice                                                     |

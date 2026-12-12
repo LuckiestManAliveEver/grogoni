@@ -551,7 +551,7 @@ describe("merchant shell", () => {
         />
       )
     );
-    await act(async () => button("Keep stock records").click());
+    await act(async () => button(/^Keep stock records/u).click());
     await act(async () => button("Start the job").click());
     expect(putJson).toHaveBeenCalledTimes(1);
     const [path, body] = putJson.mock.calls[0] as [
