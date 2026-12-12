@@ -1192,18 +1192,20 @@ The redesign makes the app feel like the phone's own contacts and chat apps, giv
 shop, agent and model its own look, and puts voice on every input. It lands as a series of pull
 requests so each one can be reviewed and reverted on its own:
 
-| PR  | Scope                                                                                                                                                                    | State          |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| 1   | Review, design system, mockup sources; `soko-icons.ts` and `AgentGlyph` (no screen changes yet).                                                                         | This PR        |
-| 2   | Look: Soko palette as hand-set light tokens and the default, Fraunces/Inter self-hosted, kanga and agent avatars, local icons in the Shop Hub and bar.                   | Next           |
-| 3   | Screens already built (19 in the review): chat list, Leo, Kazi, Duka, Mimi, customer chat and profile, offer, POS, buyer home, deliveries, first run, agent connections. | Planned        |
-| 4   | Named agents (Dots, Duets, Instinct) over the existing jobs, with their words and glyphs.                                                                                | Planned        |
-| 5   | Step trace for agent turns and per-agent tool permissions (yes / ask / no).                                                                                              | Planned        |
-| 6   | One contact book and the shop room.                                                                                                                                      | Planned        |
-| 7   | Stock from four sources: sheet, copy from a shop, market list pick screen.                                                                                               | Planned        |
-| 8   | Agent-made mini pages and the pages shelf.                                                                                                                               | Planned        |
-| 9   | Live host: merge `ccr-41969220-hqajai`, voice questions, Swahili copy.                                                                                                   | Planned        |
-| 10  | Bring your own model key. Needs a decision first: today inference is local-only.                                                                                         | Needs decision |
+| PR  | Scope                                                                                                                                                                          | State          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| 1   | Review, design system, mockup sources; `soko-icons.ts` and `AgentGlyph` (no screen changes yet).                                                                               | #144           |
+| 2   | Look: Soko palette as hand-set light tokens and the default, Fraunces (titles) and Inter self-hosted, local icons in the Shop Hub and bar.                                     | #145           |
+| 3a  | Shell and lists (`soko.css`): voice-first composer, bar's active pill, Shop Hub tile icons, pill switches in Mimi, agent avatar, chat list kinds (people, agents, businesses). | #146           |
+| 3b  | Kazi (paper waiting card, risiti receipts), helper suggestion, customer page, first-run pictures, POS tiles; paper text on every green "yes" button.                           | This PR        |
+| 3c  | Deliveries by corridor and the customer chat thread.                                                                                                                           | Planned        |
+| 4   | Named agents (Dots, Duets, Instinct) over the existing jobs, with their words, glyphs and avatars.                                                                             | Planned        |
+| 5   | Step trace for agent turns and per-agent tool permissions (yes / ask / no).                                                                                                    | Planned        |
+| 6   | One contact book and the shop room.                                                                                                                                            | Planned        |
+| 7   | Stock from four sources: sheet, copy from a shop, market list pick screen.                                                                                                     | Planned        |
+| 8   | Agent-made mini pages and the pages shelf.                                                                                                                                     | Planned        |
+| 9   | Live host: merge `ccr-41969220-hqajai`, voice questions, Swahili copy.                                                                                                         | Planned        |
+| 10  | Bring your own model key. Needs a decision first: today inference is local-only.                                                                                               | Needs decision |
 
 Screen-level Soko rules live in `apps/web/src/soko.css`, loaded after the other stylesheets. They
 use only the brand variables (`--grogoni-*`), so they follow both themes, and they are prefixed

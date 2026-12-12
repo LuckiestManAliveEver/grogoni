@@ -156,3 +156,86 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+/* Text on the green "yes" buttons is paper, never ink (it was umber on green in light). */
+:root .merchant-allow,
+:root .merchant-primary {
+  color: var(--grogoni-accent-ink);
+}
+
+/* Kazi: a job waiting for the owner is a paper card with a green edge (mockup 5); finished work
+   reads as a paper risiti, with dashed rules and square corners. */
+:root .merchant-job-card.waiting {
+  background: var(--grogoni-paper-dim);
+  border: 1.5px solid var(--grogoni-buy);
+}
+
+:root .merchant-jobs-group:not(.waiting) .merchant-job-list {
+  border: 1.5px dashed var(--grogoni-line-strong);
+  border-radius: 4px;
+}
+
+:root .merchant-jobs-group:not(.waiting) .merchant-job-list > li + li {
+  border-top-style: dashed;
+}
+
+/* Customer page: people are clay circles; money fits its tile on one line. */
+:root .customer-profile-avatar {
+  background: var(--grogoni-sell-soft);
+  color: var(--grogoni-sell);
+  font-family: var(--grogoni-title-font);
+}
+
+:root .customer-profile-stats dd {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The helper's suggestion sits on a green top edge, its title in the agent green, and the
+   drafted reply in its own bubble (mockup 18). */
+:root .helper-suggestion {
+  border-top: 2px solid var(--grogoni-buy);
+}
+
+:root .helper-suggestion > header strong {
+  color: var(--grogoni-buy);
+}
+
+:root .helper-suggestion-reply {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+/* First run: each answer's picture sits in a tinted square (mockup 16). */
+:root .marketplace-onboarding-answer > svg {
+  background: var(--grogoni-buy-soft);
+  border-radius: 16px;
+  box-sizing: content-box;
+  color: var(--grogoni-buy);
+  flex-shrink: 0;
+  padding: 14px;
+}
+
+:root .marketplace-onboarding-answer:nth-child(3n + 1) > svg {
+  background: var(--grogoni-sell-tint);
+  color: var(--grogoni-sell);
+}
+
+/* POS: product tiles are paper, prices and stock read in Inter at sizes that matter. */
+:root .pos-product-button {
+  background: var(--grogoni-paper-dim);
+  border-color: var(--grogoni-line);
+}
+
+:root .pos-product-button small {
+  font-size: 12px;
+}
+
+:root .pos-product-button > span:last-child strong {
+  color: var(--grogoni-ink);
+  font-family: inherit;
+  font-size: 14px;
+}
