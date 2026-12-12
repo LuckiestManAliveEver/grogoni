@@ -127,6 +127,8 @@ import type {
   ConversationAttachment,
   ConversationAttachmentTranscript,
   ConversationChannelSummary,
+  StorefrontLiveConversation,
+  StorefrontTakeoverSummary,
   ConversationExecutionSummary,
   ConversationInboxItem,
   ConversationKind,
@@ -415,6 +417,11 @@ export interface MessagingDomainDeps {
   conversationAttachmentBlobStore: ConversationAttachmentBlobStore;
   voiceTranscriber?: VoiceTranscriber;
 }
+
+/** A take-over lapses after this long with no reply from the shop (Nichukue). */
+export const storefrontTakeoverIdleMs = 15 * 60_000;
+/** A storefront conversation counts as live while its last message is this recent. */
+export const storefrontLiveWindowMs = 10 * 60_000;
 
 export class MessagingDomain {
   private inventoryTaskController: InventoryTaskController | undefined;
@@ -6918,6 +6925,140 @@ export class MessagingDomain {
         if (message.author === "agent") return view;
         return { ...view, author: message.authorId === identity.id ? "customer" : "shop" };
       });
+  }
+
+  /** The storefront channel of one of this shop's conversations, or undefined. */
+  private storefrontChannel(
+    conversationId: string,
+    businessId?: string
+  ): ConversationChannelSummary | undefined {
+    return [...this.conversationChannels.values()].find(
+      (channel) =>
+        channel.conversationId === conversationId &&
+        channel.provider === "grogoni" &&
+        (businessId === undefined || channel.businessId === businessId)
+    );
+  }
+
+  private storefrontTakeover(
+    conversationId: string,
+    channel: ConversationChannelSummary | undefined,
+    now: Date
+  ): StorefrontTakeoverSummary {
+    const takenOverBy =
+      typeof channel?.metadata.takenOverBy === "string" ? channel.metadata.takenOverBy : null;
+    const takenOverAt =
+      typeof channel?.metadata.takenOverAt === "string" ? channel.metadata.takenOverAt : null;
+    if (takenOverBy === null || takenOverAt === null)
+      return {
+        conversationId,
+        takenOverBy: null,
+        takenOverAt: null,
+        active: false,
+        lapsesAt: null
+      };
+    // The quiet spell counts from the take-over or the shop's latest reply, whichever is later.
+    let last = Date.parse(takenOverAt);
+    for (const message of this.conversationMessages.values())
+      if (
+        message.conversationId === conversationId &&
+        message.author !== "agent" &&
+        !this.platformIdentities.has(message.authorId)
+      )
+        last = Math.max(last, Date.parse(message.createdAt));
+    const lapses = last + storefrontTakeoverIdleMs;
+    const active = lapses > now.getTime();
+    return {
+      conversationId,
+      takenOverBy,
+      takenOverAt,
+      active,
+      lapsesAt: active ? new Date(lapses).toISOString() : null
+    };
+  }
+
+  /** Nichukue: the helper does not answer this storefront customer while true. */
+  storefrontTakenOver(conversationId: string, now: Date): boolean {
+    return this.storefrontTakeover(conversationId, this.storefrontChannel(conversationId), now)
+      .active;
+  }
+
+  /**
+   * Nichukue (take over) or Rudisha (hand back) one storefront conversation. Anyone at the shop
+   * who may write to customers can do it; the takeover is stored on the conversation's channel.
+   */
+  setStorefrontTakeover(input: {
+    sessionId: string | null;
+    businessId: string;
+    conversationId: string;
+    takeOver: boolean;
+    now?: Date;
+  }): StorefrontTakeoverSummary {
+    const now = input.now ?? new Date();
+    const actor = this.deps.requireAuthorizedSession(
+      input.sessionId,
+      input.businessId,
+      "customer:write",
+      now
+    );
+    const channel = this.storefrontChannel(input.conversationId, input.businessId);
+    if (channel === undefined)
+      throw new Cp2Error(404, "conversation_not_found", "Conversation was not found.");
+    const metadata = { ...channel.metadata };
+    if (input.takeOver) {
+      metadata.takenOverBy = actor.user.id;
+      metadata.takenOverAt = now.toISOString();
+    } else {
+      delete metadata.takenOverBy;
+      delete metadata.takenOverAt;
+    }
+    const updated = { ...channel, metadata, updatedAt: now.toISOString() };
+    this.conversationChannels.set(channel.id, updated);
+    return this.storefrontTakeover(input.conversationId, updated, now);
+  }
+
+  /** Storefront conversations with a message in the last few minutes, newest first. */
+  listLiveStorefrontConversations(input: {
+    sessionId: string | null;
+    businessId: string;
+    now?: Date;
+  }): StorefrontLiveConversation[] {
+    const now = input.now ?? new Date();
+    this.deps.requireAuthorizedSession(input.sessionId, input.businessId, "customer:read", now);
+    const since = now.getTime() - storefrontLiveWindowMs;
+    const channels = [...this.conversationChannels.values()].filter(
+      (channel) => channel.businessId === input.businessId && channel.provider === "grogoni"
+    );
+    const live: StorefrontLiveConversation[] = [];
+    for (const channel of channels) {
+      const identity = this.platformIdentities.get(channel.platformIdentityId);
+      const messages = [...this.conversationMessages.values()]
+        .filter(
+          (message) =>
+            message.conversationId === channel.conversationId &&
+            message.content.type === "text" &&
+            message.content.text.trim().length > 0
+        )
+        .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt));
+      const last = messages.at(-1);
+      if (last === undefined || Date.parse(last.createdAt) < since) continue;
+      live.push({
+        conversationId: channel.conversationId,
+        visitorId: identity?.externalUserId ?? "external",
+        lastMessageAt: last.createdAt,
+        takeover: this.storefrontTakeover(channel.conversationId, channel, now),
+        messages: messages.slice(-20).map((message) => {
+          const view = this.publicMessageView(
+            message,
+            input.businessId,
+            identity?.externalUserId ?? "external"
+          );
+          if (message.author === "agent") return view;
+          return { ...view, author: message.authorId === identity?.id ? "customer" : "shop" };
+        })
+      });
+    }
+    return live.sort((left, right) => right.lastMessageAt.localeCompare(left.lastMessageAt));
   }
 
   listPublicStorefrontMessages(input: {

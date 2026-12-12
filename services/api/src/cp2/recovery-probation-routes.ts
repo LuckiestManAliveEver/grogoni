@@ -25,6 +25,10 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "DELETE /businesses/:businessId/contacts/:contactId/link",
   // Stopping a shop page's link only takes a public link away (docs/commerce/shop-pages.md).
   "DELETE /businesses/:businessId/pages/:pageId/link",
+  // Nichukue / Rudisha: who answers one storefront customer, the helper or a person at the shop.
+  // It changes no money, stock or access; replying itself goes through /v1/messages as before.
+  "PUT /businesses/:businessId/storefront/conversations/:conversationId/takeover",
+  "DELETE /businesses/:businessId/storefront/conversations/:conversationId/takeover",
   // Removing the owner's own model key only returns the shop to the platform's model.
   "DELETE /businesses/:businessId/own-model-key",
   // A shop page's open count: public, no session, changes nothing but the count.

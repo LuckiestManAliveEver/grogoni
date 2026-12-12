@@ -10006,6 +10006,8 @@ export class Cp2Store {
     now: Date;
   }): Promise<PublicStorefrontMessageSummary | null> {
     const { businessId, visitorId, body, now } = input;
+    // Nichukue: a person at the shop has this customer; the helper stays quiet.
+    if (this.messagingDomain.storefrontTakenOver(input.capability.conversationId, now)) return null;
     if (this.publicAgentReplyRateLimited(businessId, visitorId, now)) return null;
 
     const catalogueRuntime = this.agentRuntimeDomain.createCustomerCatalogueRuntimeTurn({
@@ -10187,6 +10189,16 @@ export class Cp2Store {
     ...args: Parameters<MessagingDomain["listPublicStorefrontMessages"]>
   ): ReturnType<MessagingDomain["listPublicStorefrontMessages"]> {
     return this.messagingDomain.listPublicStorefrontMessages(...args);
+  }
+  listLiveStorefrontConversations(
+    ...args: Parameters<MessagingDomain["listLiveStorefrontConversations"]>
+  ): ReturnType<MessagingDomain["listLiveStorefrontConversations"]> {
+    return this.messagingDomain.listLiveStorefrontConversations(...args);
+  }
+  setStorefrontTakeover(
+    ...args: Parameters<MessagingDomain["setStorefrontTakeover"]>
+  ): ReturnType<MessagingDomain["setStorefrontTakeover"]> {
+    return this.messagingDomain.setStorefrontTakeover(...args);
   }
   listPublicOrders(
     ...args: Parameters<SalesDomain["listPublicOrders"]>

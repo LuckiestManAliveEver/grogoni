@@ -62,6 +62,8 @@ import {
 import { postJson, putJson, getJson } from "./api-helpers";
 import { createStorefrontUrl, normalizeGrogoniId } from "./grogoniid-and-storefront";
 import { HelperQuickSettings } from "./HelperQuickSettings";
+import { HelperBrainCard } from "./HelperBrainCard";
+import { HelperContactActions } from "./HelperContactActions";
 import { merchantCopy } from "./merchant-copy";
 import { agentSettingsFromBusinessProfile } from "./owner-app-bootstrap";
 import { getErrorMessage } from "./chat-message-plumbing";
@@ -103,6 +105,8 @@ export interface AgentProfileSurfaceProps {
    *  bottom bar replaced it in seller mode. Each shows only when given. */
   onMessageHistory?: (() => void) | null;
   onBrowseMarketplace?: (() => void) | null;
+  /** The contact card's "Piga simu": back to the helper's chat, which then starts a call. */
+  onCallHelper?: (() => void) | null;
 }
 
 export function AgentProfileSurface({
@@ -132,7 +136,8 @@ export function AgentProfileSurface({
   isLoggingOut,
   initialOpenSection = null,
   onMessageHistory = null,
-  onBrowseMarketplace = null
+  onBrowseMarketplace = null,
+  onCallHelper = null
 }: AgentProfileSurfaceProps) {
   const runtimeHandoff = useRuntimeHandoff(
     accountId,
@@ -367,6 +372,7 @@ export function AgentProfileSurface({
 
   const hasUnsavedRuntimeChanges = JSON.stringify(draftAgent) !== JSON.stringify(agent);
   const mimiCopy = merchantCopy().mimi;
+  const helperCopy = merchantCopy().helperCard;
 
   return (
     <main className="agent-profile-surface">
@@ -380,7 +386,10 @@ export function AgentProfileSurface({
         <div>
           <p className="eyebrow">{business.name}</p>
           <h2>{draftAgent.name}</h2>
-          <p>Your shop helper</p>
+          <p>{helperCopy.role}</p>
+          <p className="soko-helper-voice-line">
+            “{agent.publicIntroduction.trim() || helperCopy.sample}” · {helperCopy.languages}
+          </p>
         </div>
         <div className="agent-profile-actions">
           {isEditing ? (
@@ -415,6 +424,13 @@ export function AgentProfileSurface({
           )}
         </div>
       </section>
+
+      <HelperContactActions
+        sample={agent.publicIntroduction.trim() || helperCopy.sample}
+        onMessage={onBack}
+        onCall={onCallHelper}
+      />
+      <HelperBrainCard businessId={business.id} agentId={business.id} helperName={agent.name} />
 
       {onMessageHistory !== null || onBrowseMarketplace !== null ? (
         <nav className="mimi-shortcuts" aria-label={mimiCopy.shortcuts}>

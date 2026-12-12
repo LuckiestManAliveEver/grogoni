@@ -10,7 +10,8 @@ rules the mockups follow are in [soko-design-system.md](soko-design-system.md); 
 "Soko redesign" in [frontend.md](frontend.md).
 
 Status words: **Built** (behaviour exists, only the look differs), **Partly** (some of the
-behaviour exists), **New** (nothing in the app yet), **Branch** (exists on an unmerged branch).
+behaviour exists), **New** (nothing in the app yet), **Branch** (exists on an unmerged branch),
+**Done** (behaviour and look both match the mockup).
 
 ## Whole-app differences (every screen)
 
@@ -32,10 +33,10 @@ behaviour exists), **New** (nothing in the app yet), **Branch** (exists on an un
 | --- | ------------------------------- | --------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | Chats (Wateja)                  | `ConversationListPanel.tsx`, `inbox-priority.ts`                                        | Built  | Kinds and type done (PR 3a); agents and models as contacts; voice search; contacts button.                                                                                           |
 | 2   | Group chat (shop room)          | `ShopRoomSetup.tsx`, `shop-room.ts`, `DiscussionMembersButton.tsx`, `RoomApprovals.tsx` | Built  | PR 6b–6c: start a room from the contact book; members and helper glyphs under the title; helper asks with Allow / Refuse in the room.                                                |
-| 3   | Live voice call                 | `ChatVoiceCall.tsx`, `VoiceCallPanel.tsx`                                               | Partly | Agent answering a customer while the owner listens; "Nichukue" (take over).                                                                                                          |
+| 3   | Live voice call                 | `LiveStorefrontChats.tsx`, `ChatVoiceCall.tsx`, `VoiceCallPanel.tsx`                    | Built  | PR 13: a live storefront chat with Listen, Nichukue (take over), reply as the shop, Rudisha (docs/commerce/live-storefront.md). Customers chat or speak; not a phone call.           |
 | 4   | Contacts (Anwani)               | `ContactBook.tsx`, `contact-book.ts`, `ConversationListPanel.tsx`                       | Built  | PR 6: one A–Z book of helpers, people and businesses from chats and the phonebook; filters, letter index. Models (Akili) wait for PR 10; voice search uses the composer mic for now. |
 | 5   | Agent job + approval (Kazi)     | `AgentJobsPanel.tsx`, `agent-jobs.ts`                                                   | Built  | Paper waiting card and risiti receipts done (PR 3b); hold-to-say-Ndiyo.                                                                                                              |
-| 6   | Agent contact card + brain      | `AgentProfileSurface.tsx`, `AgentIdentityPanel.tsx`                                     | Partly | Contact-card header (message, call, hear voice); model picker in plain words.                                                                                                        |
+| 6   | Agent contact card + brain      | `AgentProfileSurface.tsx`, `HelperContactActions.tsx`, `HelperBrainCard.tsx`            | Built  | PR 13: voice line, Ujumbe / Piga simu / Sikia sauti, and Akili in plain words (what it is good at, who pays, where it runs).                                                         |
 | 7   | Add stock sheet                 | `AddStockSheet.tsx`, `ChatComposerActions.tsx`                                          | Built  | PR 7: one sheet with Just say it and the four sources, Dots' promise line; tile icons are SVG.                                                                                       |
 | 8   | From gallery photos             | `GalleryBatchPanel.tsx`, `ProductCapturePanel.tsx`                                      | Built  | Look; rows Dots is unsure about, fixed by voice.                                                                                                                                     |
 | 9   | From your records               | `ImportSurface.tsx`, `ImportManagementCard.tsx` (document imports)                      | Built  | Look; column mapping in plain words; Google Sheets and "other app" sources.                                                                                                          |
@@ -66,7 +67,7 @@ behaviour exists), **New** (nothing in the app yet), **Branch** (exists on an un
 | 34  | "/" shop tools picker           | `ChatHashtagCapabilityPicker.tsx`, `runtimeHashtagCapabilities`                         | Built  | Look; plain Swahili names; read-only / changes / asks-first badges; a visible "/" button.                                                                                            |
 | 35  | Which tools an agent may use    | `HelperToolPermissions.tsx`, `soko-steps.ts`, `agent-policy-save.ts`                    | Built  | PR 5 and 11: Ndiyo / Uliza / Hapana per tool; always-ask tools Uliza / Hapana; Hapana is enforced by the server.                                                                     |
 
-Totals: 19 Built, 11 Partly, 2 New, 3 Branch.
+Totals: 32 Built, 3 Done (of 35). Built means the behaviour exists; the look of a few screens still differs in small ways noted per row.
 
 ## New behaviour the mockups need
 

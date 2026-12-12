@@ -3578,6 +3578,31 @@ export interface PublicStorefrontMessageSummary {
   createdAt: string;
 }
 
+/**
+ * Nichukue (mockup 3, docs/commerce/live-storefront.md): a person at the shop has taken over one
+ * storefront conversation, so the helper stops answering that customer. It lapses by itself after
+ * a quiet spell, so a customer is never left with nobody answering.
+ */
+export interface StorefrontTakeoverSummary {
+  conversationId: string;
+  takenOverBy: string | null;
+  takenOverAt: string | null;
+  /** The helper is paused for this customer right now. */
+  active: boolean;
+  /** When the take-over lapses unless the shop writes again; null when not active. */
+  lapsesAt: string | null;
+}
+
+/** A storefront conversation with a recent message, for the owner to listen to and take over. */
+export interface StorefrontLiveConversation {
+  conversationId: string;
+  visitorId: string;
+  lastMessageAt: string;
+  takeover: StorefrontTakeoverSummary;
+  /** The latest messages, oldest first. */
+  messages: PublicStorefrontMessageSummary[];
+}
+
 export interface PublicOrderItemSummary {
   productId: string;
   productName: string;
