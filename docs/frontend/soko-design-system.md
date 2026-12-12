@@ -73,6 +73,23 @@ the jobs underneath; the personality changes words, never what an agent may do.
 Agents speak in the first person and in quotes when they suggest something. A suggestion always
 says what will happen, in steps, and what waits for the owner.
 
+## Tools in use
+
+Every helper step is visible, in shop words first and the command second
+(`AgentStepTrace.tsx`, `soko-steps.ts`):
+
+- **Every step** (Kila hatua) on Kazi lists today's steps: waiting for you first, then working,
+  done and stopped. Each row has the plain name, the `/tool.name` that runs the same tool, the
+  state in words (never colour alone) and the helper's glyph. Waiting rows keep Ruhusu / Kataa and
+  say "Nothing in the shop has changed yet."
+- **Tools and permissions** (Zana na ruhusa, `HelperToolPermissions.tsx`) groups tools under Dots,
+  Duets and Instinct. Ndiyo saves a 30-day standing grant; Uliza removes it. Payments, messages,
+  SMS, supplier orders and deletions are shown locked as "Huuliza kila mara", because the server
+  never lets a grant cover them. Only the owner or a manager can change a switch.
+- There is no Hapana (no) yet: switching a tool off must be enforced by the planner, not hidden in
+  the screen, so it waits for a server-side block list.
+- The chat's trace toggle shows the helper glyph and `/command` under a generated card.
+
 ## Icons
 
 Stroke icons, 2 px, round caps, `currentColor`, 24 × 24 viewBox. Local ones replace generic ones:

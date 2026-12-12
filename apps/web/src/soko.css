@@ -346,3 +346,244 @@
   font-size: 13px;
   padding-left: 32px;
 }
+
+/* PR 5 — step trace and tool permissions (soko-design-system.md, "Tools in use"). */
+:root .soko-kazi-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+:root .soko-kazi-views button[aria-pressed="true"] {
+  background: var(--grogoni-buy-soft);
+  border-color: var(--grogoni-buy);
+  color: var(--grogoni-buy);
+}
+
+:root .soko-step-trace h4 {
+  margin: 0 0 8px;
+}
+
+:root .soko-steps {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 4px 14px;
+}
+
+:root .soko-step {
+  align-items: start;
+  border-bottom: 1px solid var(--grogoni-line);
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  padding: 12px 0;
+}
+
+:root .soko-step:last-child {
+  border-bottom: 0;
+}
+
+:root .soko-step-state {
+  align-items: center;
+  background: var(--grogoni-buy-soft);
+  border-radius: 50%;
+  color: var(--grogoni-buy);
+  display: inline-flex;
+  height: 28px;
+  justify-content: center;
+  width: 28px;
+}
+
+:root .soko-step-state svg {
+  height: 16px;
+  width: 16px;
+}
+
+:root .soko-step.waiting .soko-step-state {
+  background: var(--grogoni-sell-soft);
+  color: var(--grogoni-sell);
+}
+
+:root .soko-step.working .soko-step-state {
+  background: var(--grogoni-paper);
+  border: 2px dashed var(--grogoni-buy);
+  color: var(--grogoni-buy);
+}
+
+:root .soko-step.blocked .soko-step-state {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line-strong);
+  color: var(--grogoni-ink-soft);
+}
+
+:root .soko-step-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root .soko-step-body strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+:root .soko-step code,
+:root .soko-helper-tool code,
+:root .capability-trace {
+  color: var(--grogoni-ink-soft);
+  font-family: var(--grogoni-mono-font);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+:root .soko-step-body small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-step.waiting .soko-step-state-label {
+  color: var(--grogoni-sell);
+  font-weight: 700;
+}
+
+:root .soko-step-side {
+  align-items: end;
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+}
+
+:root .soko-step-side .soko-agent-chip > span:last-child {
+  display: none;
+}
+
+:root .soko-step-note {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  margin: 10px 2px;
+}
+
+:root .capability-trace-visible .capability-trace {
+  align-items: center;
+  background: var(--grogoni-paper-dim);
+  border-color: var(--grogoni-line);
+  display: inline-flex;
+  gap: 4px;
+}
+
+:root .soko-helper-tools h3 {
+  margin: 8px 0 4px;
+}
+
+:root .soko-helper-tools-card {
+  background: var(--grogoni-paper-dim);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 16px;
+  margin: 0 0 12px;
+  padding: 12px 14px 4px;
+}
+
+:root .soko-helper-tools-card header {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+:root .soko-helper-tools-card header small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .soko-helper-tools-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root .soko-helper-tool {
+  align-items: center;
+  border-top: 1px solid var(--grogoni-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 10px 0;
+}
+
+:root .soko-helper-tool-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root .soko-helper-tool-name small {
+  color: var(--grogoni-buy);
+  font-size: 12px;
+}
+
+:root .soko-permission-switch {
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 999px;
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+}
+
+:root .soko-permission-switch label {
+  cursor: pointer;
+  position: relative;
+}
+
+:root .soko-permission-switch input {
+  height: 100%;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+}
+
+:root .soko-permission-switch span {
+  border-radius: 999px;
+  color: var(--grogoni-ink-soft);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 40px;
+  align-items: center;
+  min-width: 56px;
+  justify-content: center;
+  padding: 0 14px;
+}
+
+:root .soko-permission-switch input:checked + span {
+  background: var(--grogoni-buy);
+  color: var(--grogoni-paper);
+}
+
+:root .soko-permission-switch input:focus-visible + span {
+  outline: 2px solid var(--grogoni-buy);
+  outline-offset: 2px;
+}
+
+:root .soko-permission-switch:disabled {
+  opacity: 0.6;
+}
+
+:root .soko-helper-tool-locked {
+  align-items: center;
+  color: var(--grogoni-ink-soft);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 6px;
+}
+
+:root .soko-helper-tool-locked svg {
+  height: 14px;
+  width: 14px;
+}

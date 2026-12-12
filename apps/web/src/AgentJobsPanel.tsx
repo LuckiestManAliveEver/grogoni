@@ -34,9 +34,13 @@ import type { ActiveBusiness, AgentSettings } from "./grogoni-application-shared
 import { merchantCopy, merchantLanguage, type MerchantLanguage } from "./merchant-copy";
 import { AgentChip } from "./AgentChip";
 import { agentForJob, agentForTool } from "./soko-agents";
+import { stepsForToday } from "./soko-steps";
+import { AgentStepTrace } from "./AgentStepTrace";
+import { HelperToolPermissions } from "./HelperToolPermissions";
 import "./merchant-shell.css";
 
-type View = { kind: "list" } | { kind: "receipt"; turnId: string } | { kind: "hire" };
+type View =
+  { kind: "list" } | { kind: "receipt"; turnId: string } | { kind: "hire" } | { kind: "tools" };
 
 export interface AgentJobsPanelProps {
   business: ActiveBusiness;
@@ -75,6 +79,7 @@ export function AgentJobsPanel({
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [everyStep, setEveryStep] = useState(false);
   const refreshSequence = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -127,6 +132,19 @@ export function AgentJobsPanel({
     } finally {
       setBusy(null);
     }
+  }
+
+  if (view.kind === "tools") {
+    return (
+      <HelperToolPermissions
+        business={business}
+        agent={agent}
+        onAgentChange={onAgentChange}
+        copy={copy}
+        language={language}
+        onBack={() => setView({ kind: "list" })}
+      />
+    );
   }
 
   if (view.kind === "hire") {
@@ -205,6 +223,19 @@ export function AgentJobsPanel({
       {business.role === "owner" || business.role === "manager" ? (
         <TeamWorkSummary businessId={business.id} language={language} />
       ) : null}
+      <div className="soko-kazi-views">
+        <button
+          type="button"
+          className="secondary"
+          aria-pressed={everyStep}
+          onClick={() => setEveryStep((value) => !value)}
+        >
+          {copy.kazi.everyStep}
+        </button>
+        <button type="button" className="secondary" onClick={() => setView({ kind: "tools" })}>
+          {copy.kazi.tools}
+        </button>
+      </div>
       {workingUnavailable ? (
         <div className="merchant-note" role="status">
           <p>{copy.kazi.workingUnavailable}</p>
@@ -214,124 +245,156 @@ export function AgentJobsPanel({
         </div>
       ) : null}
 
-      {grouped.waiting.length > 0 ? (
-        <section className="merchant-jobs-group waiting" aria-label={copy.kazi.waiting}>
-          <h4>
-            {copy.kazi.waiting} ({grouped.waiting.length})
-          </h4>
-          {grouped.waiting.map((job) => (
-            <article className="merchant-job-card waiting" key={job.turnId}>
-              <AgentChip agent={agentForTool(job.toolName)} language={language} />
-              <strong>{agentJobTitle(job, copy, language)}</strong>
-              {/* What was asked, as typed: the reply here is the runtime's own confirmation prompt. */}
-              <p>
-                {copy.receipt.youAsked}: “{job.message}”
-              </p>
-              <p>{job.response}</p>
-              <small>{timeOfDay(job.createdAt)}</small>
-              <div className="merchant-job-actions">
-                <button
-                  type="button"
-                  className="merchant-allow"
-                  disabled={busy !== null}
-                  aria-busy={busy === `allow:${job.turnId}`}
-                  onClick={() =>
-                    void act(
-                      `allow:${job.turnId}`,
-                      () => allowAgentJob(business.id, job),
-                      copy.kazi.allowed
-                    )
-                  }
-                >
-                  {copy.kazi.allow}
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy !== null}
-                  aria-busy={busy === `refuse:${job.turnId}`}
-                  onClick={() =>
-                    void act(
-                      `refuse:${job.turnId}`,
-                      () => refuseAgentJob(business.id, job),
-                      copy.kazi.refused
-                    )
-                  }
-                >
-                  {copy.kazi.refuse}
-                </button>
-              </div>
-            </article>
-          ))}
-        </section>
-      ) : null}
-
-      {working.length > 0 ? (
-        <section className="merchant-jobs-group" aria-label={copy.kazi.working}>
-          <h4>
-            {copy.kazi.working} ({working.length})
-          </h4>
-          <ul className="merchant-job-list">
-            {working.map((task) => {
-              const title = workingTaskTitle(task, copy);
-              return (
-                <li key={task.id} className="merchant-job-row working">
-                  <span className="merchant-job-pulse" aria-hidden="true" />
-                  <span className="merchant-job-row-text">{title}</span>
-                  {task.payload.kind === "agent" && task.payload.conversation ? (
+      {everyStep ? (
+        <AgentStepTrace
+          steps={stepsForToday(jobs ?? [], working, copy, language)}
+          copy={copy}
+          language={language}
+          busy={busy}
+          onAllow={(step) => {
+            if (step.job !== null)
+              void act(
+                `allow:${step.id}`,
+                () => allowAgentJob(business.id, step.job!),
+                copy.kazi.allowed
+              );
+          }}
+          onRefuse={(step) => {
+            if (step.job !== null)
+              void act(
+                `refuse:${step.id}`,
+                () => refuseAgentJob(business.id, step.job!),
+                copy.kazi.refused
+              );
+          }}
+          onOpen={(step) => setView({ kind: "receipt", turnId: step.id })}
+        />
+      ) : (
+        <>
+          {grouped.waiting.length > 0 ? (
+            <section className="merchant-jobs-group waiting" aria-label={copy.kazi.waiting}>
+              <h4>
+                {copy.kazi.waiting} ({grouped.waiting.length})
+              </h4>
+              {grouped.waiting.map((job) => (
+                <article className="merchant-job-card waiting" key={job.turnId}>
+                  <AgentChip agent={agentForTool(job.toolName)} language={language} />
+                  <strong>{agentJobTitle(job, copy, language)}</strong>
+                  {/* What was asked, as typed: the reply here is the runtime's own confirmation prompt. */}
+                  <p>
+                    {copy.receipt.youAsked}: “{job.message}”
+                  </p>
+                  <p>{job.response}</p>
+                  <small>{timeOfDay(job.createdAt)}</small>
+                  <div className="merchant-job-actions">
+                    <button
+                      type="button"
+                      className="merchant-allow"
+                      disabled={busy !== null}
+                      aria-busy={busy === `allow:${job.turnId}`}
+                      onClick={() =>
+                        void act(
+                          `allow:${job.turnId}`,
+                          () => allowAgentJob(business.id, job),
+                          copy.kazi.allowed
+                        )
+                      }
+                    >
+                      {copy.kazi.allow}
+                    </button>
                     <button
                       type="button"
                       className="secondary"
-                      onClick={() => {
-                        if (task.payload.kind === "agent" && task.payload.conversation)
-                          onOpenConversation(task.payload.conversation.id);
-                      }}
+                      disabled={busy !== null}
+                      aria-busy={busy === `refuse:${job.turnId}`}
+                      onClick={() =>
+                        void act(
+                          `refuse:${job.turnId}`,
+                          () => refuseAgentJob(business.id, job),
+                          copy.kazi.refused
+                        )
+                      }
                     >
-                      {copy.receipt.openChat}
+                      {copy.kazi.refuse}
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="merchant-stop"
-                    aria-label={copy.kazi.stopLabel(title)}
-                    disabled={busy !== null}
-                    onClick={() =>
-                      void act(`stop:${task.id}`, () => stopWorkingTask(task.id), copy.kazi.stopped)
-                    }
-                  >
-                    {copy.kazi.stop}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
+                  </div>
+                </article>
+              ))}
+            </section>
+          ) : null}
 
-      {grouped.doneToday.length > 0 ? (
-        <JobRows
-          label={`${copy.kazi.done} (${grouped.doneToday.length})`}
-          jobs={grouped.doneToday}
-          language={language}
-          onOpen={(turnId) => setView({ kind: "receipt", turnId })}
-        />
-      ) : null}
-      {grouped.blockedToday.length > 0 ? (
-        <JobRows
-          label={`${copy.kazi.blocked} (${grouped.blockedToday.length})`}
-          jobs={grouped.blockedToday}
-          language={language}
-          onOpen={(turnId) => setView({ kind: "receipt", turnId })}
-        />
-      ) : null}
-      {grouped.earlier.length > 0 ? (
-        <JobRows
-          label={`${copy.kazi.earlier} (${grouped.earlier.length})`}
-          jobs={grouped.earlier}
-          language={language}
-          onOpen={(turnId) => setView({ kind: "receipt", turnId })}
-        />
-      ) : null}
+          {working.length > 0 ? (
+            <section className="merchant-jobs-group" aria-label={copy.kazi.working}>
+              <h4>
+                {copy.kazi.working} ({working.length})
+              </h4>
+              <ul className="merchant-job-list">
+                {working.map((task) => {
+                  const title = workingTaskTitle(task, copy);
+                  return (
+                    <li key={task.id} className="merchant-job-row working">
+                      <span className="merchant-job-pulse" aria-hidden="true" />
+                      <span className="merchant-job-row-text">{title}</span>
+                      {task.payload.kind === "agent" && task.payload.conversation ? (
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            if (task.payload.kind === "agent" && task.payload.conversation)
+                              onOpenConversation(task.payload.conversation.id);
+                          }}
+                        >
+                          {copy.receipt.openChat}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="merchant-stop"
+                        aria-label={copy.kazi.stopLabel(title)}
+                        disabled={busy !== null}
+                        onClick={() =>
+                          void act(
+                            `stop:${task.id}`,
+                            () => stopWorkingTask(task.id),
+                            copy.kazi.stopped
+                          )
+                        }
+                      >
+                        {copy.kazi.stop}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+
+          {grouped.doneToday.length > 0 ? (
+            <JobRows
+              label={`${copy.kazi.done} (${grouped.doneToday.length})`}
+              jobs={grouped.doneToday}
+              language={language}
+              onOpen={(turnId) => setView({ kind: "receipt", turnId })}
+            />
+          ) : null}
+          {grouped.blockedToday.length > 0 ? (
+            <JobRows
+              label={`${copy.kazi.blocked} (${grouped.blockedToday.length})`}
+              jobs={grouped.blockedToday}
+              language={language}
+              onOpen={(turnId) => setView({ kind: "receipt", turnId })}
+            />
+          ) : null}
+          {grouped.earlier.length > 0 ? (
+            <JobRows
+              label={`${copy.kazi.earlier} (${grouped.earlier.length})`}
+              jobs={grouped.earlier}
+              language={language}
+              onOpen={(turnId) => setView({ kind: "receipt", turnId })}
+            />
+          ) : null}
+        </>
+      )}
 
       <p className="merchant-note" role="status" aria-live="polite">
         {notice}

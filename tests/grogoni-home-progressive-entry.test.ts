@@ -296,7 +296,10 @@ describe("Grogoni Home: suggested requests and capability trace", () => {
     const traceLabels = readFileSync("apps/web/src/capability-trace-labels.ts", "utf8");
     expect(traceLabels).toContain("function capabilityTraceLabel(");
     expect(traceLabels).toContain('"product-management": "product.update"');
-    expect(chatSurface).toContain("capabilityTraceLabel(message.content)");
+    // The chip moved into ChatToolTrace (Soko PR 5), which still reads the same label.
+    expect(chatSurface).toContain("<ChatToolTrace content={message.content} />");
+    const toolTrace = readFileSync("apps/web/src/ChatToolTrace.tsx", "utf8");
+    expect(toolTrace).toContain("capabilityTraceLabel(content)");
   });
 
   it("welcomes with the Grogoni Home framing instead of gating on sign-up", () => {
