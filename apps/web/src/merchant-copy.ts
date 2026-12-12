@@ -217,7 +217,20 @@ const en = {
     remove: "Remove key",
     locked: "The key is locked on our server and never shown again, not even to you.",
     savedNote: "Saved.",
-    removedNote: "Key removed. Your shop uses Soko's model."
+    removedNote: "Key removed. Your shop uses Soko's model.",
+    paused: {
+      rejected:
+        "Paused · OpenRouter refused the key. Chats run on Soko's model until you save it again.",
+      out_of_credit:
+        "Paused · the key ran out of credit or hit its limit. Chats run on Soko's model until you save it again."
+    },
+    checking: "Checking the key with OpenRouter…",
+    spend: (used: string, limit: string | null, reset: string | null) =>
+      limit === null
+        ? `Spent this month: ${used}. No spending limit on this key.`
+        : `Spent this month: ${used} · limit ${limit}${reset ? ` (${reset})` : ""}.`,
+    setLimit: "Set a spending limit on OpenRouter",
+    spendUnknown: "OpenRouter did not say what this key has spent."
   },
   contacts: {
     open: "Contact book",
@@ -649,7 +662,20 @@ const sw: typeof en = {
     remove: "Ondoa ufunguo",
     locked: "Ufunguo unafungiwa kwenye seva yetu na hauonyeshwi tena, hata kwako.",
     savedNote: "Imehifadhiwa.",
-    removedNote: "Ufunguo umeondolewa. Duka lako linatumia akili ya Soko."
+    removedNote: "Ufunguo umeondolewa. Duka lako linatumia akili ya Soko.",
+    paused: {
+      rejected:
+        "Imesimamishwa · OpenRouter imekataa ufunguo. Mazungumzo yanatumia akili ya Soko hadi uuhifadhi tena.",
+      out_of_credit:
+        "Imesimamishwa · ufunguo umeishiwa au umefika kikomo. Mazungumzo yanatumia akili ya Soko hadi uuhifadhi tena."
+    },
+    checking: "Tunakagua ufunguo na OpenRouter…",
+    spend: (used: string, limit: string | null, reset: string | null) =>
+      limit === null
+        ? `Matumizi mwezi huu: ${used}. Ufunguo huu hauna kikomo cha matumizi.`
+        : `Matumizi mwezi huu: ${used} · kikomo ${limit}${reset ? ` (${reset})` : ""}.`,
+    setLimit: "Weka kikomo cha matumizi kwenye OpenRouter",
+    spendUnknown: "OpenRouter haikusema matumizi ya ufunguo huu."
   },
   contacts: {
     open: "Daftari la anwani",

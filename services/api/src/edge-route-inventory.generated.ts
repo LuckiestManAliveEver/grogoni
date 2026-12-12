@@ -1332,6 +1332,8 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "GET", path: "/businesses/:businessId/own-model-key", websocket: false },
   { method: "HEAD", path: "/businesses/:businessId/own-model-key", websocket: false },
   { method: "PUT", path: "/businesses/:businessId/own-model-key", websocket: false },
+  { method: "GET", path: "/businesses/:businessId/own-model-key/spend", websocket: false },
+  { method: "HEAD", path: "/businesses/:businessId/own-model-key/spend", websocket: false },
   { method: "DELETE", path: "/businesses/:businessId/own-model-key", websocket: false },
   { method: "GET", path: "/businesses/:businessId/pages", websocket: false },
   { method: "HEAD", path: "/businesses/:businessId/pages", websocket: false },

@@ -21,27 +21,64 @@ their account instead. It is the owner's choice alone, and it is off by default.
 - **No helper tool.** A key must never pass through a chat, so the route group is exempt from
   tool coverage.
 
+## Checked before it is used
+
+Saving a new key, or turning a saved key on, first asks OpenRouter about it
+(`GET https://openrouter.ai/api/v1/key`, `inference/openrouter-key-check.ts`). A refused key is
+not saved (`own_model_key_rejected`, 400). If OpenRouter cannot be reached, nothing changes and the
+owner is asked to try again (`own_model_key_unchecked`, 503). Turning the key off needs no check.
+
+## Spending cap
+
+The cap is the key's own limit, set by the owner on OpenRouter and enforced there, so it holds
+even if Soko is wrong about spend. `GET /businesses/:id/own-model-key/spend` asks OpenRouter live
+and returns the limit, how often it resets, and spend today and this month (US dollars). The card
+shows "Spent this month: $7.50 · limit $20.00 (monthly)", or says the key has no limit, with a
+link to set one.
+
+## When the key stops working
+
+During a chat, if OpenRouter refuses the key (HTTP 401/403) or it is out of credit or over its
+limit (HTTP 402), the key **pauses itself** (`withOwnKeyFallback`, `own-model-key/fallback.ts`):
+
+- that same reply is made on the platform's model, so a customer is never left without an answer;
+- later chats use the platform's model while the key is paused;
+- the owner gets one `own_model_key_paused` notice (refreshed, never repeated), and the card says
+  why;
+- saving the key again (checked with OpenRouter) clears the pause.
+
+A provider outage or timeout is not the key's fault: it passes through unchanged, with no pause.
+
 ## How a turn uses it
 
 `Cp2Store` wraps the model resolver. For each resolution it asks `OwnModelKeyDomain.activeKeyFor`
-for the shop's key (null when none is saved, it is off, or it no longer decrypts) and passes it as
-`ownApiKey`. `createOpenRouterRuntime().resolve` then returns the same configured model on that
-key (`resolveWithKey`, cached per model and key hash). Local and device models ignore it.
+for the shop's key (null when none is saved, it is off or paused, or it no longer decrypts). It
+resolves the platform adapter as usual and, when there is a key, the same configured model on it
+(`ownApiKey` → `createOpenRouterRuntime().resolve` → `resolveWithKey`, cached per model and key
+hash), wrapped in the fallback above. Local and device models ignore the key.
 
 On Edge the resolver runs inside the model-call ledger (`edge-model-deferral.ts`), so deferral
-and replay work as before; the ledger fingerprint holds the key's sha256, never the key. Edge
-loads the key wherever the shop is in scope (the default business predicate).
+and replay work as before: a recorded refusal replays as the same `ModelRuntimeError`, so the pause
+and the fallback call happen the same way in the attempt that commits. The ledger fingerprint holds
+the key's sha256, never the key. Edge loads the key wherever the shop is in scope.
 
 With the owner's key, the hosted model is runnable for that shop even where the deployment has
 no platform key.
 
-## Not covered
+## Which chats use it
 
-- The key is not checked with OpenRouter when saved. A wrong key shows up as the provider's
-  error on the next reply; the owner can replace or remove it.
-- Background daemons and the live host keep using the platform key.
-- Usage records do not yet mark which calls ran on the owner's key, and any platform usage
-  limits apply to them as before.
+Every model call that runs for the shop: its helpers (Dots, Duets and Instinct are names on the
+shop's one agent, not separate engines), its storefront replies, shop skills and shop
+instructions run by the background lane, and My Assistant while a shop is active (model choice
+there is My Assistant's own picker). Every hosted result carries `billedTo` (`owner_key` or
+`platform`), and the run trace of a shop's own chat turns keeps it.
+
+Two things stay on the platform's key, on purpose:
+
+- **My Assistant's personal chat** with no shop: it is not the shop's.
+- **The live host's script writer**: live host routes never read the database (a viewer's
+  question must not hold a connection), so they cannot see the shop's key. The video itself is
+  billed to the platform's fal account in any case.
 
 ## Data
 

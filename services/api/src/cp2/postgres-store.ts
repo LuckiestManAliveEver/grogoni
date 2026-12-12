@@ -303,7 +303,7 @@ const mutatingMethodNames = new Set([
   // Shop pages (domains/shop-pages): making, re-linking and stopping a page all write.
   "createShopPage",
   "requestCatalogueShare",
-  "setOwnModelKey",
+  "saveOwnModelKey",
   "removeOwnModelKey",
   "renewShopPageLink",
   "stopSharingShopPage",

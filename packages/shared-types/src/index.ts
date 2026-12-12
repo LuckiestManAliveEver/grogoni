@@ -4420,7 +4420,8 @@ export type BusinessNotificationType =
   | "launch_readiness"
   | "security_event"
   | "shop_deletion"
-  | "catalogue_share_request";
+  | "catalogue_share_request"
+  | "own_model_key_paused";
 
 export type BusinessNotificationSeverity = "info" | "warning" | "critical";
 
@@ -4445,7 +4446,8 @@ export interface BusinessNotificationSummary {
     | "launch_readiness"
     | "security"
     | "shop_deletion"
-    | "catalogue_share_request";
+    | "catalogue_share_request"
+    | "own_model_key_paused";
   sourceId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -4906,6 +4908,8 @@ export interface RuntimeModelTrace {
   firstTokenMs?: number;
   /** Hosted calls: the host that served the call (OpenRouter provider name), so fallbacks show. */
   providerHost?: string;
+  /** Hosted calls: whose account paid, the platform's or the owner's own key (own-model-key.md). */
+  billedTo?: "platform" | "owner_key";
   completionTokens?: number;
   executionTarget?: ModelExecutionTarget;
   executionHostId?: string | null;

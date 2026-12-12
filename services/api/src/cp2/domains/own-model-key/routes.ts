@@ -25,11 +25,28 @@ export function registerOwnModelKeyRoutes(app: FastifyInstance, store: Cp2Store)
     "/businesses/:businessId/own-model-key",
     async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {
       try {
-        return store.setOwnModelKey({
+        return await store.saveOwnModelKey({
           sessionId: readSessionCookie(request.headers.cookie),
           businessId: request.params.businessId,
           key: parseOwnModelKeyInput(request.body)
         });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  // What OpenRouter says the saved key has spent, and its limit (the spending cap).
+  app.get(
+    "/businesses/:businessId/own-model-key/spend",
+    async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
+      try {
+        const response = await store.getOwnModelKeySpend({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
+        reply.header("cache-control", "no-store");
+        return response;
       } catch (error) {
         return sendCp2Error(reply, error);
       }

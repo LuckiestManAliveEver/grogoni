@@ -34,6 +34,7 @@ function deterministicNotificationRuleKeySuffix(type: BusinessNotificationType):
     case "security_event":
     case "shop_deletion":
     case "catalogue_share_request":
+    case "own_model_key_paused":
       return type;
   }
 }

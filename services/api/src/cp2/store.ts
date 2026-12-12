@@ -274,6 +274,18 @@ import { BusinessShareLinksDomain } from "./domains/business-share-links/store.j
 import { ShopPagesDomain, type ShopPageRecord } from "./domains/shop-pages/store.js";
 import { OwnModelKeyDomain, type OwnModelKeyRecord } from "./domains/own-model-key/store.js";
 import {
+  checkOpenRouterKey,
+  openRouterKeysUrl,
+  type OwnModelKeyCheck,
+  type OwnModelKeyChecker
+} from "../inference/openrouter-key-check.js";
+import type {
+  OwnModelKeyInput,
+  OwnModelKeySpendResponse,
+  OwnModelKeySummary
+} from "@grogoni/shared-types";
+import { withOwnKeyFallback } from "./domains/own-model-key/fallback.js";
+import {
   normalizeContactEmail,
   protectStoredContactHash,
   normalizeContactPhone,
@@ -1133,6 +1145,8 @@ export interface Cp2StoreOptions {
      */
     ownApiKey?: string;
   }) => ModelRuntimeAdapter | undefined;
+  /** Checks an owner's own model key with OpenRouter; tests pass a fake. */
+  ownModelKeyChecker?: OwnModelKeyChecker;
   agentRuntimeAdapterResolver?: (adapterId: string) => AgentRuntimeAdapter | undefined;
   /**
    * Models installed in local Ollama (inference/ollama-model-catalog.ts), listed alongside the
@@ -1352,13 +1366,21 @@ export class Cp2Store {
         : (input) => {
             // The owner's own key, when they turned it on (docs/agents/own-model-key.md).
             const ownApiKey = this.ownModelKeyDomain.activeKeyFor(input.shopId);
-            return (
-              explicitAdapterResolver?.(ownApiKey === null ? input : { ...input, ownApiKey }) ??
+            const platform =
+              explicitAdapterResolver?.(input) ??
               routedPlatform?.adapterFor({
                 modelId: input.modelId,
                 executionTarget: input.executionTarget
-              })
-            );
+              });
+            if (ownApiKey === null) return platform;
+            const own = explicitAdapterResolver?.({ ...input, ownApiKey });
+            if (own === undefined) return platform;
+            // A refused or exhausted key pauses itself; that chat goes on with the platform.
+            return withOwnKeyFallback({
+              own,
+              platform,
+              pause: (reason) => this.ownModelKeyDomain.pause(input.shopId, reason, new Date())
+            });
           };
     this.agentSkills = new AgentSkillsDomain({
       authorize: (input) => {
@@ -1566,7 +1588,14 @@ export class Cp2Store {
       requireOwnerMembership: (businessId, userId) => {
         this.requireOwnerMembership(businessId, userId);
       },
-      recordAuditEvent: (input) => this.recordAuditEvent(input)
+      recordAuditEvent: (input) => this.recordAuditEvent(input),
+      notifyOwner: (input) =>
+        this.notificationsDomain.recordSecurityNotification({
+          ...input,
+          type: "own_model_key_paused",
+          sourceId: "own-model-key",
+          severity: "warning"
+        })
     });
     this.shopPagesDomain = new ShopPagesDomain({
       requireAuthorizedSession: (sessionId, businessId, permission, now) =>
@@ -13903,8 +13932,33 @@ export class Cp2Store {
   getOwnModelKey(...args: Parameters<OwnModelKeyDomain["get"]>) {
     return this.ownModelKeyDomain.get(...args);
   }
-  setOwnModelKey(...args: Parameters<OwnModelKeyDomain["set"]>) {
-    return this.ownModelKeyDomain.set(...args);
+  /**
+   * Saves the owner's choice. A new key, or the saved one being turned on, is checked with
+   * OpenRouter first (inference/openrouter-key-check.ts); turning it off needs no check.
+   */
+  async saveOwnModelKey(input: {
+    sessionId: string | null;
+    businessId: string;
+    key: OwnModelKeyInput;
+  }): Promise<OwnModelKeySummary> {
+    const toCheck = this.ownModelKeyDomain.keyToCheck(input);
+    const checked = toCheck === null ? undefined : await this.checkOwnModelKey(toCheck);
+    return this.ownModelKeyDomain.set({ ...input, ...(checked === undefined ? {} : { checked }) });
+  }
+  /** What OpenRouter says the saved key has spent, and its limit. Reads only. */
+  async getOwnModelKeySpend(input: {
+    sessionId: string | null;
+    businessId: string;
+  }): Promise<OwnModelKeySpendResponse> {
+    const checked = await this.checkOwnModelKey(this.ownModelKeyDomain.keyForSpend(input));
+    return {
+      status: checked.status,
+      spend: checked.status === "accepted" ? checked.spend : null,
+      manageUrl: openRouterKeysUrl
+    };
+  }
+  private checkOwnModelKey(apiKey: string): Promise<OwnModelKeyCheck> {
+    return (this.options.ownModelKeyChecker ?? checkOpenRouterKey)(apiKey);
   }
   removeOwnModelKey(...args: Parameters<OwnModelKeyDomain["remove"]>) {
     return this.ownModelKeyDomain.remove(...args);

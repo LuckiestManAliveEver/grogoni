@@ -12,6 +12,14 @@ vi.mock("../services/api/src/edge-store-dependencies", async (original) => ({
   createEdgeStoreDependencies: () => ({})
 }));
 
+// OpenRouter is not called from tests: every key is accepted.
+vi.mock("../services/api/src/inference/openrouter-key-check", () => ({
+  checkOpenRouterKey: async () => ({
+    status: "accepted",
+    spend: { limit: 5, limitRemaining: 5, limitReset: null, usageDaily: 0, usageMonthly: 0 }
+  })
+}));
+
 const databaseUrl = process.env.CP2_POSTGRES_TEST_DATABASE_URL;
 const requireApi = createRequire(new URL("../services/api/package.json", import.meta.url));
 const { Pool } = requireApi("pg") as { Pool: typeof PgPool };

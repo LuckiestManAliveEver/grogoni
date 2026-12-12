@@ -87,7 +87,8 @@ export function createOpenRouterRuntime(environment: NodeJS.ProcessEnv = process
         reasoningEffort,
         imageReasoningEffort,
         ...(imageConfigurationError === undefined ? {} : { imageConfigurationError }),
-        providerSort
+        providerSort,
+        billedTo: "owner_key"
       });
       ownKeyAdapters.set(cacheKey, adapter);
     }

@@ -24,7 +24,8 @@ const off = {
   configured: false,
   enabled: false,
   hint: null,
-  updatedAt: null
+  updatedAt: null,
+  paused: null
 };
 
 async function flush() {
@@ -63,8 +64,28 @@ describe("OwnModelKeyCard", () => {
   });
 
   it("starts off, then saves and turns on the owner's key", async () => {
-    fetchFreshJson.mockResolvedValue(off);
-    putJson.mockResolvedValue({ ...off, configured: true, enabled: true, hint: "WXYZ" });
+    fetchFreshJson.mockImplementation(async (path: string) =>
+      path.endsWith("/spend")
+        ? {
+            status: "accepted",
+            manageUrl: "https://example.invalid/keys",
+            spend: {
+              limit: 20,
+              limitRemaining: 12.5,
+              limitReset: "monthly",
+              usageDaily: 0.4,
+              usageMonthly: 7.5
+            }
+          }
+        : off
+    );
+    putJson.mockResolvedValue({
+      ...off,
+      configured: true,
+      enabled: true,
+      hint: "WXYZ",
+      updatedAt: "2026-12-12T00:00:00.000Z"
+    });
     await act(async () => {
       root.render(<OwnModelKeyCard businessId="shop-1" />);
       await flush();
@@ -86,5 +107,28 @@ describe("OwnModelKeyCard", () => {
     });
     expect(card.textContent).toContain("On · chats run on your OpenRouter key (…WXYZ)");
     expect(keyInput!.value).toBe("");
+    // The key's own OpenRouter limit is the spending cap.
+    await act(async () => {
+      await flush();
+    });
+    expect(card.querySelector(".soko-model-key-spend")?.textContent).toContain(
+      "Spent this month: $7.50 · limit $20.00 (monthly)."
+    );
+  });
+
+  it("says when the key paused itself and lets the owner save it again", async () => {
+    fetchFreshJson.mockImplementation(async (path: string) =>
+      path.endsWith("/spend")
+        ? { status: "accepted", spend: null, manageUrl: "https://example.invalid/keys" }
+        : { ...off, configured: true, enabled: true, hint: "WXYZ", paused: "out_of_credit" }
+    );
+    await act(async () => {
+      root.render(<OwnModelKeyCard businessId="shop-1" />);
+      await flush();
+      await flush();
+    });
+    const card = host.querySelector(".soko-model-key")!;
+    expect(card.querySelector(".is-paused")?.textContent).toContain("ran out of credit");
+    expect(card.querySelector<HTMLButtonElement>("button[type=submit]")!.disabled).toBe(false);
   });
 });

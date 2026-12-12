@@ -87,8 +87,10 @@ Each of these is a feature, not a restyle, and gets its own pull request:
    its state, and let the owner set each tool to yes, ask or no per agent. Payments, messages to
    people, deletions and supplier orders stay "always asks".
 7. **Own model key** (32). Decided: at the owner's discretion. Built in PR 10: off by default,
-   owner only, sealed server-side, same hosted model on the owner's key
-   (docs/agents/own-model-key.md). Not yet: a spend cap, and picking models per agent on 6.
+   owner only, sealed server-side, checked with OpenRouter, pauses itself and falls back to the
+   platform when refused or out of credit, spend shown against the key's own OpenRouter limit
+   (docs/agents/own-model-key.md). Model choice stays per shop and per My Assistant: the named
+   helpers are one agent.
 8. **Live host** (26–28). Merge `ccr-41969220-hqajai`, then add voice questions and Swahili copy.
 
 ## Accessibility and low-end phones

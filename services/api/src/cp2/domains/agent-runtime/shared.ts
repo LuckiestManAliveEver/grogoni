@@ -281,6 +281,9 @@ export function modelTraceFromCompletion(
     ...(typeof completion.metadata.providerHost === "string"
       ? { providerHost: completion.metadata.providerHost }
       : {}),
+    ...(completion.metadata.billedTo === "platform" || completion.metadata.billedTo === "owner_key"
+      ? { billedTo: completion.metadata.billedTo }
+      : {}),
     ...(typeof completion.metadata.completionTokens === "number"
       ? { completionTokens: completion.metadata.completionTokens }
       : {})

@@ -1501,3 +1501,13 @@
 :root .soko-model-key-status.is-on {
   color: var(--grogoni-buy);
 }
+
+:root .soko-model-key-status.is-paused {
+  color: var(--grogoni-sell);
+}
+
+:root .soko-model-key-spend {
+  margin: 0;
+  font-size: 13px;
+  color: var(--grogoni-ink-soft);
+}

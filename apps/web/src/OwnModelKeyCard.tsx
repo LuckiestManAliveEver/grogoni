@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { OwnModelKeySummary } from "@grogoni/shared-types";
+import type { OwnModelKeySpendResponse, OwnModelKeySummary } from "@grogoni/shared-types";
 
 import { deleteJson, fetchFreshJson, putJson } from "./api-helpers";
 import { getUserFacingErrorMessage } from "./user-facing-error";
@@ -16,6 +16,8 @@ export function OwnModelKeyCard({ businessId }: { businessId: string }) {
   const [use, setUse] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [spend, setSpend] = useState<OwnModelKeySpendResponse | null>(null);
+  const configured = state?.configured === true;
 
   useEffect(() => {
     let active = true;
@@ -34,12 +36,31 @@ export function OwnModelKeyCard({ businessId }: { businessId: string }) {
     };
   }, [businessId]);
 
+  // What the saved key has spent against its own OpenRouter limit (the spending cap).
+  useEffect(() => {
+    if (!configured) {
+      setSpend(null);
+      return;
+    }
+    let active = true;
+    fetchFreshJson<OwnModelKeySpendResponse>(`/businesses/${businessId}/own-model-key/spend`)
+      .then((answer) => {
+        if (active) setSpend(answer);
+      })
+      .catch(() => {
+        if (active) setSpend(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [businessId, configured, state?.updatedAt]);
+
   if (state === null) return null;
   const url = `/businesses/${businessId}/own-model-key`;
 
-  async function run(work: () => Promise<OwnModelKeySummary>, done: string) {
+  async function run(work: () => Promise<OwnModelKeySummary>, done: string, checking = false) {
     setBusy(true);
-    setNote("");
+    setNote(checking ? copy.checking : "");
     try {
       const summary = await work();
       setState(summary);
@@ -55,17 +76,42 @@ export function OwnModelKeyCard({ businessId }: { businessId: string }) {
 
   const status = !state.configured
     ? copy.off
-    : state.enabled
-      ? copy.on(state.hint ?? "")
-      : copy.saved(state.hint ?? "");
+    : state.paused !== null
+      ? copy.paused[state.paused]
+      : state.enabled
+        ? copy.on(state.hint ?? "")
+        : copy.saved(state.hint ?? "");
+  const dollars = (value: number) => `$${value.toFixed(2)}`;
 
   return (
     <section className="soko-model-key" aria-label={copy.title}>
       <strong>{copy.title}</strong>
       <p className="shell-note">{copy.intro}</p>
-      <p className={state.enabled ? "soko-model-key-status is-on" : "soko-model-key-status"}>
+      <p
+        className={
+          state.paused !== null
+            ? "soko-model-key-status is-paused"
+            : state.enabled
+              ? "soko-model-key-status is-on"
+              : "soko-model-key-status"
+        }
+      >
         {status}
       </p>
+      {spend === null || !state.configured ? null : (
+        <p className="soko-model-key-spend">
+          {!spend.spend || spend.spend.usageMonthly === null
+            ? copy.spendUnknown
+            : copy.spend(
+                dollars(spend.spend.usageMonthly),
+                spend.spend.limit === null ? null : dollars(spend.spend.limit),
+                spend.spend.limitReset
+              )}{" "}
+          <a href={spend.manageUrl} target="_blank" rel="noreferrer">
+            {copy.setLimit}
+          </a>
+        </p>
+      )}
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -76,7 +122,8 @@ export function OwnModelKeyCard({ businessId }: { businessId: string }) {
                 enabled: use,
                 ...(apiKey.length > 0 ? { apiKey } : {})
               }),
-            copy.savedNote
+            copy.savedNote,
+            apiKey.length > 0 || use
           );
         }}
       >
@@ -107,7 +154,7 @@ export function OwnModelKeyCard({ businessId }: { businessId: string }) {
             disabled={
               busy ||
               (!state.configured && draft.trim().length === 0) ||
-              (draft.trim().length === 0 && use === state.enabled)
+              (draft.trim().length === 0 && use === state.enabled && state.paused === null)
             }
           >
             {copy.save}
