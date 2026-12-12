@@ -305,6 +305,7 @@ const mutatingMethodNames = new Set([
   "requestCatalogueShare",
   "saveOwnModelKey",
   "setStorefrontTakeover",
+  "recordStorefrontCall",
   "removeOwnModelKey",
   "renewShopPageLink",
   "stopSharingShopPage",

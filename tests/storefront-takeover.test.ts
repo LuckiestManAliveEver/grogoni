@@ -6,7 +6,10 @@
 import { describe, expect, it } from "vitest";
 import { buildApi } from "../services/api/src/app";
 import { createCp2Store } from "../services/api/src/cp2/store";
-import { storefrontTakeoverIdleMs } from "../services/api/src/cp2/domains/messaging/store";
+import {
+  storefrontCallSilenceMs,
+  storefrontTakeoverIdleMs
+} from "../services/api/src/cp2/domains/messaging/store";
 import type { RuntimeModelProvider } from "../packages/shared-types/src";
 
 type App = ReturnType<typeof buildApi>;
@@ -118,6 +121,75 @@ describe("Nichukue: taking over a storefront chat", () => {
       headers: { cookie: stranger.cookie }
     });
     expect(refused.statusCode).toBe(403);
+    await app.close();
+  });
+});
+
+describe("a storefront customer's hands-free call", () => {
+  it("shows the owner a customer on a call, until it ends or goes silent", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    const owner = await createOwnerBusiness(app, "254700000721", "Duka la Simu", "7201");
+    const shop = owner.business.grogoniId;
+    const guest = await post<{ conversationId: string; capabilityToken: string }>(
+      app,
+      `/public/storefronts/${shop}/sessions`,
+      { visitorId: "visitor-721", displayName: null }
+    );
+    const call = (state: string, token = guest.capabilityToken) =>
+      app.inject({
+        method: "POST",
+        url: `/public/storefronts/${shop}/call`,
+        headers: { "content-type": "application/json" },
+        payload: JSON.stringify({ capabilityToken: token, state })
+      });
+    const live = () =>
+      get<{ conversationId: string; call: { active: boolean; startedAt: string | null } }[]>(
+        app,
+        `/businesses/${owner.business.id}/storefront/live`,
+        owner.cookie
+      );
+
+    // Nothing said yet: not live.
+    expect(await live()).toEqual([]);
+    const started = await call("start");
+    expect(started.statusCode, started.body).toBe(200);
+    expect(started.json()).toMatchObject({ active: true });
+    // On a call before saying anything: live, and marked as a call.
+    expect(await live()).toEqual([
+      expect.objectContaining({
+        conversationId: guest.conversationId,
+        call: { active: true, startedAt: expect.any(String) }
+      })
+    ]);
+    expect((await call("ping")).json()).toMatchObject({ active: true });
+
+    // No ping for 45 seconds: over (a closed tab or lost signal).
+    const domain = (
+      store as unknown as {
+        messagingDomain: {
+          listLiveStorefrontConversations: (input: {
+            sessionId: string | null;
+            businessId: string;
+            now: Date;
+          }) => { call: { active: boolean } }[];
+        };
+      }
+    ).messagingDomain;
+    const sessionId = decodeURIComponent(owner.cookie.split("=")[1] ?? "");
+    expect(
+      domain.listLiveStorefrontConversations({
+        sessionId,
+        businessId: owner.business.id,
+        now: new Date(Date.now() + storefrontCallSilenceMs + 5_000)
+      })
+    ).toEqual([]);
+
+    expect((await call("end")).json()).toEqual({ active: false, startedAt: null });
+    expect(await live()).toEqual([]);
+
+    expect((await call("dial")).statusCode).toBe(400);
+    expect((await call("start", "not-a-real-token")).statusCode).toBe(401);
     await app.close();
   });
 });

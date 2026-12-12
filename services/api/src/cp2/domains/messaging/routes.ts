@@ -1742,6 +1742,31 @@ export function registerMessagingRoutes(
     }
   );
 
+  // A guest's hands-free call (docs/commerce/live-storefront.md): start, ping while it lasts, end.
+  app.post(
+    "/public/storefronts/:agentId/call",
+    async (
+      request: FastifyRequest<{
+        Params: StorefrontParams;
+        Body: { capabilityToken?: unknown; state?: unknown };
+      }>,
+      reply
+    ) => {
+      try {
+        const state = request.body?.state;
+        if (state !== "start" && state !== "ping" && state !== "end")
+          throw new Cp2Error(400, "call_state_invalid", "Call state must be start, ping or end.");
+        return store.recordStorefrontCall({
+          agentId: parseString(request.params.agentId, "agentId"),
+          capabilityToken: parseString(request.body?.capabilityToken, "capabilityToken"),
+          state
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   // The guest's own conversation, so replies the shop writes from its inbox reach the shop-link
   // page. The capability token travels in a header, never in the URL, so it stays out of access
   // logs; `after` (a createdAt) limits the answer to newer messages.

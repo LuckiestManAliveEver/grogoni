@@ -33,7 +33,31 @@ Each live chat shows the time since its first recent line, who is speaking, the 
 - Allowed during recovery probation: it decides who answers one customer and changes no money,
   stock or access.
 
-## Not a phone call
+## The customer's call
 
-The customer side is the storefront chat, typed or spoken; there is no phone-style call for
-customers yet. Owners' own hands-free calls with their helper are `ChatVoiceCall.tsx`.
+On the shop-link page, **Piga simu · Talk to <shop>** (above the message box) starts a hands-free
+call: the customer just talks, and the shop answers aloud. It is the same call engine as the
+owner's own calls (`conversation-voice.ts`), driven by `useStorefrontCall.ts`:
+
+- Each turn is recorded, its end found by the same speech detector, and transcribed on the guest's
+  storefront voice route (`guestVoicePost`), not the signed-in one.
+- The words are sent as an ordinary storefront message, so the helper answers exactly as it would
+  a typed one (and the page's own quick answers, such as prices, work the same).
+- Every new reply on the page is read aloud once: the helper's, and after **Nichukue** the
+  shop's own replies (they reach the page within about 5 seconds). What was on the page before
+  the call is not read out.
+- "Kwaheri" (or "bye") ends it, as on the owner's calls; so does **Kata simu · End call** or
+  leaving the page. **Nataka kuongea · Let me speak** cuts a long answer short.
+- The button shows once the guest's session exists and the server, browser and connection can
+  record and transcribe.
+
+The page tells the server when a call starts, pings every 20 seconds while it lasts, and says
+when it ends (`POST /public/storefronts/:agentId/call` with `start`, `ping` or `end`, checked
+against the guest's capability). The state sits on the conversation's storefront channel
+(`callStartedAt`, `callSeenAt`). A call with no ping for 45 seconds counts as over, so a closed
+tab or lost signal clears it. The owner's live panel then says **Live call**, times it from the
+start, lists the customer even before they have said anything, and after Nichukue notes that the
+owner's replies are read aloud to the customer.
+
+Owners reply by typing during a take-over; the customer hears it spoken. There is no audio link
+between the two phones: each side's words travel as messages.

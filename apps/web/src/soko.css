@@ -1686,3 +1686,55 @@
 :root .soko-brain-option input {
   accent-color: var(--grogoni-buy);
 }
+
+/* A storefront customer's hands-free call with the shop (StorefrontCallBar). */
+:root .storefront-call {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+:root .storefront-call-start {
+  justify-self: start;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--grogoni-buy);
+  background: var(--grogoni-buy-soft);
+  color: var(--grogoni-buy);
+  font-weight: 600;
+}
+
+:root .storefront-call.is-active {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--grogoni-buy-soft);
+}
+
+:root .storefront-call.is-active p {
+  margin: 0;
+  font-size: 14px;
+}
+
+:root .storefront-call-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--grogoni-buy);
+}
+
+:root .storefront-call-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+:root .storefront-call-end {
+  background: var(--grogoni-sell);
+  color: var(--grogoni-paper);
+  border-radius: 999px;
+}

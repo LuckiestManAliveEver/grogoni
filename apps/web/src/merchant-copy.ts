@@ -204,7 +204,11 @@ const en = {
   },
   live: {
     title: "Live",
+    callTitle: "Live call",
     withHelper: "A customer is talking with your helper",
+    onCallWithHelper: "A customer is on a call with your helper",
+    onCallWithYou: "You are on a call with the customer",
+    spokenToCustomer: "Your replies are read aloud to the customer.",
     withYou: "You are talking with the customer",
     customer: "Customer",
     helper: "Helper",
@@ -697,7 +701,11 @@ const sw: typeof en = {
   },
   live: {
     title: "Moja kwa moja",
+    callTitle: "Simu moja kwa moja",
     withHelper: "Mteja anaongea na msaidizi wako",
+    onCallWithHelper: "Mteja yuko kwenye simu na msaidizi wako",
+    onCallWithYou: "Uko kwenye simu na mteja",
+    spokenToCustomer: "Majibu yako yanasomwa kwa sauti kwa mteja.",
     withYou: "Unaongea na mteja",
     customer: "Mteja",
     helper: "Msaidizi",
