@@ -152,7 +152,28 @@ const en = {
     hasChat: "Open the chat",
     helperOpens: "Opens your assistant chat",
     lettersLabel: "Jump to a letter",
-    none: "No one matches that name."
+    none: "No one matches that name.",
+    room: {
+      start: "Start a shop room",
+      title: "Shop room",
+      intro: "One chat for your staff, suppliers and helpers.",
+      name: "Room name",
+      defaultName: "Shop room",
+      pick: "From your phone contacts",
+      pickNone: "No saved phone contacts yet. Add a number below.",
+      number: "Or add a phone number or email",
+      addNumber: "Add",
+      helpers: "Add Dots, Duets and Instinct",
+      helpersNote: "They read the room and ask you before acting.",
+      create: "Create the room",
+      creating: "Creating…",
+      needsMember: "Choose at least one person or add the helpers.",
+      added: (names: string) => `In the room: ${names}.`,
+      helpersIn: "Dots, Duets and Instinct are in the room.",
+      notAdded: (name: string) => `${name} could not be added`,
+      open: "Open the room",
+      failed: "The room could not be created."
+    }
   },
   inbox: {
     importantFirst: "Important first",
@@ -473,7 +494,28 @@ const sw: typeof en = {
     hasChat: "Fungua mazungumzo",
     helperOpens: "Hufungua mazungumzo na msaidizi wako",
     lettersLabel: "Ruka kwa herufi",
-    none: "Hakuna jina linalolingana."
+    none: "Hakuna jina linalolingana.",
+    room: {
+      start: "Anzisha chumba cha duka",
+      title: "Chumba cha duka",
+      intro: "Mazungumzo moja kwa wafanyakazi, wasambazaji na wasaidizi wako.",
+      name: "Jina la chumba",
+      defaultName: "Chumba cha duka",
+      pick: "Kutoka anwani za simu yako",
+      pickNone: "Hakuna anwani za simu bado. Ongeza namba hapa chini.",
+      number: "Au ongeza namba ya simu au barua pepe",
+      addNumber: "Ongeza",
+      helpers: "Ongeza Dots, Duets na Instinct",
+      helpersNote: "Wanasoma chumba na hukuuliza kabla ya kufanya kitu.",
+      create: "Unda chumba",
+      creating: "Inaunda…",
+      needsMember: "Chagua angalau mtu mmoja au ongeza wasaidizi.",
+      added: (names: string) => `Chumbani: ${names}.`,
+      helpersIn: "Dots, Duets na Instinct wako chumbani.",
+      notAdded: (name: string) => `${name} hakuweza kuongezwa`,
+      open: "Fungua chumba",
+      failed: "Chumba hakikuweza kuundwa."
+    }
   },
   inbox: {
     importantFirst: "Muhimu kwanza",
