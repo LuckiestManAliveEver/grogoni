@@ -274,9 +274,11 @@ const en = {
     toolsIntro: "Choose what each helper may do without asking you first.",
     toolYes: "Yes",
     toolAsk: "Ask",
+    toolNo: "No",
     toolLocked: "Always asks",
     toolYesNote: (days: number) => `Without asking, for ${days} days`,
-    toolLockedWhy: "Money, messages to people and supplier orders always wait for you.",
+    toolLockedWhy:
+      "Money, messages to people and supplier orders always wait for you. No turns a tool off: the helper will not use it at all.",
     toolsOwnerOnly: "Only the owner or a manager can change these.",
     toolsSaved: "Saved.",
     toolsNone: "Nothing to change here: every tool this helper uses asks you first."
@@ -662,9 +664,11 @@ const sw: typeof en = {
     toolsIntro: "Chagua kile kila msaidizi anaweza kufanya bila kukuuliza kwanza.",
     toolYes: "Ndiyo",
     toolAsk: "Uliza",
+    toolNo: "Hapana",
     toolLocked: "Huuliza kila mara",
     toolYesNote: (days: number) => `Bila kuuliza, kwa siku ${days}`,
-    toolLockedWhy: "Pesa, ujumbe kwa watu na oda za wasambazaji husubiri wewe kila mara.",
+    toolLockedWhy:
+      "Pesa, ujumbe kwa watu na oda za wasambazaji husubiri wewe kila mara. Hapana huzima zana: msaidizi hataitumia kabisa.",
     toolsOwnerOnly: "Mwenye duka au meneja pekee anaweza kubadilisha haya.",
     toolsSaved: "Imehifadhiwa.",
     toolsNone: "Hakuna cha kubadilisha hapa: kila zana ya msaidizi huyu hukuuliza kwanza."

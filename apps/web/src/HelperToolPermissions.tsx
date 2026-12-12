@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { RuntimeToolName } from "@grogoni/shared-types";
 
-import { grantStandingTools, revokeStandingTools, saveAgentSettings } from "./agent-policy-save";
+import { saveAgentSettings, setToolPermission } from "./agent-policy-save";
 import { AgentChip } from "./AgentChip";
 import { getErrorMessage } from "./chat-message-plumbing";
 import type { ActiveBusiness, AgentSettings } from "./grogoni-application-shared";
 import type { MerchantCopy, MerchantLanguage } from "./merchant-copy";
 import { agentVoice } from "./soko-agents";
 import type { SokoAgent } from "./soko-icons";
-import { helperTools } from "./soko-steps";
+import { helperTools, type ToolPermission } from "./soko-steps";
 
 const helpers: readonly SokoAgent[] = ["dots", "duets", "instinct"];
 
@@ -42,14 +42,11 @@ export function HelperToolPermissions({
   const backRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => backRef.current?.focus(), []);
 
-  async function choose(tool: RuntimeToolName, permission: "yes" | "ask") {
+  async function choose(tool: RuntimeToolName, permission: ToolPermission) {
     setSaving(tool);
     setMessage("");
     try {
-      const next =
-        permission === "yes"
-          ? grantStandingTools(agent, [tool], helperToolGrantDays)
-          : revokeStandingTools(agent, [tool]);
+      const next = setToolPermission(agent, tool, permission, helperToolGrantDays);
       onAgentChange(await saveAgentSettings(business, next));
       setMessage(copy.kazi.toolsSaved);
     } catch (error) {
@@ -75,7 +72,7 @@ export function HelperToolPermissions({
               <AgentChip agent={helper} language={language} />
               <small>{agentVoice[helper][language]}</small>
             </header>
-            {tools.every((tool) => tool.permission === "locked") ? (
+            {tools.every((tool) => tool.alwaysAsks) ? (
               <p className="merchant-note">{copy.kazi.toolsNone}</p>
             ) : null}
             <ul>
@@ -88,7 +85,7 @@ export function HelperToolPermissions({
                       <small>{copy.kazi.toolYesNote(helperToolGrantDays)}</small>
                     ) : null}
                   </span>
-                  {tool.permission === "locked" ? (
+                  {tool.alwaysAsks && tool.permission === "ask" ? (
                     <span className="soko-helper-tool-locked">
                       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                         <rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor" />
@@ -101,26 +98,31 @@ export function HelperToolPermissions({
                       </svg>
                       {copy.kazi.toolLocked}
                     </span>
-                  ) : (
-                    <fieldset
-                      className="soko-permission-switch"
-                      disabled={!canChange || saving !== null}
-                      aria-busy={saving === tool.tool}
-                    >
-                      <legend className="visually-hidden">{tool.label[language]}</legend>
-                      {(["yes", "ask"] as const).map((option) => (
-                        <label key={option}>
-                          <input
-                            type="radio"
-                            name={`tool-${helper}-${tool.tool}`}
-                            checked={tool.permission === option}
-                            onChange={() => void choose(tool.tool, option)}
-                          />
-                          <span>{option === "yes" ? copy.kazi.toolYes : copy.kazi.toolAsk}</span>
-                        </label>
-                      ))}
-                    </fieldset>
-                  )}
+                  ) : null}
+                  <fieldset
+                    className="soko-permission-switch"
+                    disabled={!canChange || saving !== null}
+                    aria-busy={saving === tool.tool}
+                  >
+                    <legend className="visually-hidden">{tool.label[language]}</legend>
+                    {tool.choices.map((option) => (
+                      <label key={option} className={option}>
+                        <input
+                          type="radio"
+                          name={`tool-${helper}-${tool.tool}`}
+                          checked={tool.permission === option}
+                          onChange={() => void choose(tool.tool, option)}
+                        />
+                        <span>
+                          {option === "yes"
+                            ? copy.kazi.toolYes
+                            : option === "ask"
+                              ? copy.kazi.toolAsk
+                              : copy.kazi.toolNo}
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
                 </li>
               ))}
             </ul>

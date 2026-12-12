@@ -1208,6 +1208,7 @@ requests so each one can be reviewed and reverted on its own:
 | 8   | Shop pages: weekly report (Dots) and stock count (Instinct) as public snapshot pages at `/p/<token>` (offline copy, read aloud), and the "Your pages" shelf in the Shop tab. New server domain and migration 153; see docs/commerce/shop-pages.md. | In review      |
 | 8b  | Finish shop pages: `pages.make` tool so a helper makes a page from chat after a confirmation, week bars and best sellers, open counts.                                                                                                             | In review      |
 | 9   | Live host: merged `ccr-41969220-hqajai`; Swahili for the feed (visitor's browser) and the owner's settings; voice questions in the feed; voice-filled setup fields; Soko green buttons.                                                            | In review      |
+| 11  | Tool permissions: Hapana (no) per tool, saved as `restrictedActions` and refused by the planner on proposal and confirmation.                                                                                                                      | In review      |
 | 10  | Bring your own model key. Needs a decision first: today inference is local-only.                                                                                                                                                                   | Needs decision |
 
 Named agents (PR 4) are words and looks over what exists: `soko-agents.ts` maps each hire job

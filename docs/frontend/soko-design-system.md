@@ -133,8 +133,11 @@ Every helper step is visible, in shop words first and the command second
   Duets and Instinct. Ndiyo saves a 30-day standing grant; Uliza removes it. Payments, messages,
   SMS, supplier orders and deletions are shown locked as "Huuliza kila mara", because the server
   never lets a grant cover them. Only the owner or a manager can change a switch.
-- There is no Hapana (no) yet: switching a tool off must be enforced by the planner, not hidden in
-  the screen, so it waits for a server-side block list.
+- **Hapana (no)** turns a tool off. It is saved in the agent policy's `restrictedActions`, which
+  the planner refuses on proposal and again on confirmation (`enforceAgentPolicy`), so a job
+  already waiting does not run either; the helper says the owner turned the tool off. Tools that
+  always ask offer Uliza / Hapana; the others Ndiyo / Uliza / Hapana. Choosing Hapana drops any
+  grant for that tool.
 - The chat's trace toggle shows the helper glyph and `/command` under a generated card.
 
 ## Icons
