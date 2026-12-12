@@ -59,5 +59,10 @@ tab or lost signal clears it. The owner's live panel then says **Live call**, ti
 start, lists the customer even before they have said anything, and after Nichukue notes that the
 owner's replies are read aloud to the customer.
 
-Owners reply by typing during a take-over; the customer hears it spoken. There is no audio link
-between the two phones: each side's words travel as messages.
+During a take-over the owner replies by typing or by voice: **Ongea · Speak**, talk, then
+**Tuma sauti · Send what I said**. The words are transcribed on the owner's signed-in voice route
+and sent as the shop's reply through `/v1/messages`, exactly like a typed one; on a call the
+customer hears it read aloud in the shop's voice. Starting to speak stops any Listen playback on
+the owner's phone, so it never records its own read-aloud.
+
+There is no audio link between the two phones: each side's words travel as messages.

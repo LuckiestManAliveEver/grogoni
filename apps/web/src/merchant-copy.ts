@@ -221,6 +221,11 @@ const en = {
     takeOver: "Nichukue · Take over",
     handBack: "Rudisha · Hand back",
     replyLabel: "Your reply",
+    speak: "Ongea · Speak",
+    speakDone: "Tuma sauti · Send what I said",
+    speakOpening: "Opening the microphone…",
+    speakNow: "Speak now, then tap again to send.",
+    speakSending: "Sending what you said…",
     replyPlaceholder: "Andika jibu…",
     send: "Tuma · Send",
     paused: (time: string) =>
@@ -718,6 +723,11 @@ const sw: typeof en = {
     takeOver: "Nichukue",
     handBack: "Rudisha",
     replyLabel: "Jibu lako",
+    speak: "Ongea",
+    speakDone: "Tuma sauti",
+    speakOpening: "Tunafungua maikrofoni…",
+    speakNow: "Ongea sasa, kisha gusa tena kutuma.",
+    speakSending: "Tunatuma ulichosema…",
     replyPlaceholder: "Andika jibu…",
     send: "Tuma",
     paused: (time: string) =>
