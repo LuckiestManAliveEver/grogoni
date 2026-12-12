@@ -134,7 +134,9 @@ describe("catalogue sharing", () => {
         name: "Tilapia pack",
         unit: "box",
         sellingPrice: 500,
-        image: null
+        image: null,
+        group: "food",
+        pack: null
       }
     ]);
     expect(products[0]).not.toHaveProperty("sku");
@@ -190,26 +192,52 @@ describe("catalogue sharing", () => {
     });
     expect(duplicated[0]!.id).not.toBe(sourceProduct.id);
 
+    // "Copy their prices too" off: the copy starts with no price (the owner sets their own).
+    const second = await postJson<ProductResponse>(
+      app,
+      `/businesses/${sharer.business.id}/products`,
+      { name: "Sabuni ya kufulia 800g", unit: "bar", quantity: 4, sellingPrice: 150 },
+      sharer.sessionCookie
+    );
+    const listed = await getJson<ShareableCatalogueProductResponse[]>(
+      app,
+      `/businesses/${buyer.business.id}/catalogue-marketplace/shops/${sharer.business.id}/products`,
+      buyer.sessionCookie
+    );
+    expect(listed.find((item) => item.id === second.id)).toMatchObject({
+      group: "cleaning",
+      pack: "800 g"
+    });
+    const withoutPrices = await postJson<ProductResponse[]>(
+      app,
+      `/businesses/${buyer.business.id}/catalogue-marketplace/shops/${sharer.business.id}/duplicate`,
+      { productIds: [second.id], copyPrices: false },
+      buyer.sessionCookie
+    );
+    expect(withoutPrices[0]).toMatchObject({ name: "Sabuni ya kufulia 800g", sellingPrice: null });
+
     const buyerProducts = await getJson<ProductResponse[]>(
       app,
       `/businesses/${buyer.business.id}/products`,
       buyer.sessionCookie
     );
-    expect(buyerProducts).toHaveLength(1);
+    expect(buyerProducts).toHaveLength(2);
 
     const sourceStillIntact = await getJson<ProductResponse[]>(
       app,
       `/businesses/${sharer.business.id}/products`,
       sharer.sessionCookie
     );
-    expect(sourceStillIntact).toEqual([
-      expect.objectContaining({
-        id: sourceProduct.id,
-        buyingPrice: 900,
-        sellingPrice: 1200,
-        quantity: 20
-      })
-    ]);
+    expect(sourceStillIntact).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: sourceProduct.id,
+          buyingPrice: 900,
+          sellingPrice: 1200,
+          quantity: 20
+        })
+      ])
+    );
 
     await app.close();
   });

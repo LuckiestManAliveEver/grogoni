@@ -1209,6 +1209,7 @@ requests so each one can be reviewed and reverted on its own:
 | 8b  | Finish shop pages: `pages.make` tool so a helper makes a page from chat after a confirmation, week bars and best sellers, open counts.                                                                                                             | In review      |
 | 9   | Live host: merged `ccr-41969220-hqajai`; Swahili for the feed (visitor's browser) and the owner's settings; voice questions in the feed; voice-filled setup fields; Soko green buttons.                                                            | In review      |
 | 11  | Tool permissions: Hapana (no) per tool, saved as `restrictedActions` and refused by the planner on proposal and confirmation.                                                                                                                      | In review      |
+| 12a | Stock by category: groups and pack sizes on shared and market items, copy a whole group, prices off unless asked (`copyPrices`).                                                                                                                   | In review      |
 | 10  | Bring your own model key. Needs a decision first: today inference is local-only.                                                                                                                                                                   | Needs decision |
 
 Named agents (PR 4) are words and looks over what exists: `soko-agents.ts` maps each hire job

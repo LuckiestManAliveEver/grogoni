@@ -175,7 +175,21 @@ const en = {
     recordsHint: "CSV, Excel or a list exported from another app.",
     recordsReading: "Reading your file…",
     copyNote: "Copies start with no price and a count of 0. Your prices are yours to set.",
-    noMarket: "The market list is not available right now."
+    noMarket: "The market list is not available right now.",
+    groups: {
+      all: "All",
+      food: "Food",
+      cleaning: "Cleaning",
+      personal: "Personal care",
+      electrical: "Electrical",
+      general: "Other"
+    },
+    groupsLabel: "Show a category",
+    copyGroup: (count: number, group: string) => `Copy all ${count} in ${group}`,
+    copying: (done: number, total: number) => `Copying ${done} of ${total}…`,
+    copyPrices: "Copy their prices too",
+    copyPricesNote: "Your prices are yours: leave this off to set your own.",
+    copiedCount: (count: number) => `${count} items added. Say your real counts and prices next.`
   },
   contacts: {
     open: "Contact book",
@@ -565,7 +579,21 @@ const sw: typeof en = {
     recordsHint: "CSV, Excel au orodha kutoka app nyingine.",
     recordsReading: "Inasoma faili lako…",
     copyNote: "Nakala huanza bila bei na idadi 0. Bei zako ni zako — weka mwenyewe.",
-    noMarket: "Orodha ya Soko haipatikani sasa hivi."
+    noMarket: "Orodha ya Soko haipatikani sasa hivi.",
+    groups: {
+      all: "Wote",
+      food: "Vyakula",
+      cleaning: "Usafi",
+      personal: "Huduma binafsi",
+      electrical: "Umeme",
+      general: "Vingine"
+    },
+    groupsLabel: "Onyesha aina",
+    copyGroup: (count: number, group: string) => `Nakili zote ${count} za ${group}`,
+    copying: (done: number, total: number) => `Inanakili ${done} kati ya ${total}…`,
+    copyPrices: "Nakili bei zao pia",
+    copyPricesNote: "Bei zako ni zako: acha hii ili uweke zako mwenyewe.",
+    copiedCount: (count: number) => `Bidhaa ${count} zimeongezwa. Sema idadi na bei zako sasa.`
   },
   contacts: {
     open: "Daftari la anwani",

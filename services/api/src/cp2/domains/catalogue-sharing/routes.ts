@@ -20,6 +20,7 @@ interface CatalogueMarketplaceSearchQuery {
 
 interface CatalogueDuplicateBody {
   productIds?: unknown[];
+  copyPrices?: unknown;
 }
 
 export function registerCatalogueSharingRoutes(app: FastifyInstance, store: Cp2Store): void {
@@ -89,7 +90,10 @@ export function registerCatalogueSharingRoutes(app: FastifyInstance, store: Cp2S
           sessionId: readSessionCookie(request.headers.cookie),
           viewerBusinessId: request.params.businessId,
           sourceBusinessId: request.params.sourceBusinessId,
-          productIds: parseStringArray(request.body?.productIds, "productIds", 50)
+          productIds: parseStringArray(request.body?.productIds, "productIds", 50),
+          ...(typeof request.body?.copyPrices === "boolean"
+            ? { copyPrices: request.body.copyPrices }
+            : {})
         });
       } catch (error) {
         return sendCp2Error(reply, error);

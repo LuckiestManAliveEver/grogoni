@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import {
   commerceAddressFromGrogoniId,
+  stockGroups,
   type ProductSummary,
+  type StockGroup,
   type ShareableCatalogueProductSummary,
   type ShareableCatalogueSummary
 } from "@grogoni/shared-types";
@@ -9,6 +11,7 @@ import { useAsyncActions } from "./hooks/useAsyncActions";
 import { getJson, postJson } from "./api-helpers";
 import { getUserFacingErrorMessage } from "./user-facing-error";
 import { useScreenWakeLock } from "./wake-lock/screen-wake-lock";
+import { merchantCopy } from "./merchant-copy";
 
 export interface CatalogueBrowsePanelProps {
   businessId: string;
@@ -52,6 +55,11 @@ export default function CatalogueBrowsePanel({
   const [selectedProductIds, setSelectedProductIds] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState("");
   const [copyProgress, setCopyProgress] = useState<{ done: number; total: number } | null>(null);
+  // Picking by category (docs/commerce/stock-sources.md) and whether a shop's prices come too:
+  // off by default, since a copied price is someone else's decision.
+  const [group, setGroup] = useState<StockGroup | "all">("all");
+  const [copyPrices, setCopyPrices] = useState(false);
+  const stockCopy = merchantCopy().stock;
 
   useEffect(() => {
     let cancelled = false;
@@ -105,7 +113,7 @@ export default function CatalogueBrowsePanel({
     if (activeShop === null || selectedProductIds.size === 0) return;
     const created = await postJson<ProductSummary[]>(
       `/businesses/${businessId}/catalogue-marketplace/shops/${encodeURIComponent(activeShop.businessId)}/duplicate`,
-      { productIds: [...selectedProductIds] }
+      { productIds: [...selectedProductIds], copyPrices }
     );
     onDuplicated?.(created);
     setMessage(
@@ -121,16 +129,16 @@ export default function CatalogueBrowsePanel({
    * limit. The server matches copies to the marketplace catalogue, so a retry after a failed batch
    * reuses what already landed instead of duplicating it.
    */
-  async function copyWholeCatalogue() {
+  async function copyWholeCatalogue(only?: readonly ShareableCatalogueProductSummary[]) {
     if (activeShop === null || shopProducts === null || shopProducts.length === 0) return;
-    const ids = shopProducts.map((product) => product.id);
+    const ids = (only ?? shopProducts).map((product) => product.id);
     const created: ProductSummary[] = [];
     setCopyProgress({ done: 0, total: ids.length });
     try {
       for (let index = 0; index < ids.length; index += 50) {
         const batch = await postJson<ProductSummary[]>(
           `/businesses/${businessId}/catalogue-marketplace/shops/${encodeURIComponent(activeShop.businessId)}/duplicate`,
-          { productIds: ids.slice(index, index + 50) }
+          { productIds: ids.slice(index, index + 50), copyPrices }
         );
         created.push(...batch);
         setCopyProgress({ done: Math.min(index + 50, ids.length), total: ids.length });
@@ -140,7 +148,9 @@ export default function CatalogueBrowsePanel({
     }
     onDuplicated?.(created);
     setMessage(
-      `All ${created.length} products from ${activeShop.businessName} are in your catalogue. They start with zero stock and no prices; products you already had were kept.`
+      only === undefined
+        ? `All ${created.length} products from ${activeShop.businessName} are in your catalogue. They start with zero stock${copyPrices ? "" : " and no prices"}; products you already had were kept.`
+        : stockCopy.copiedCount(created.length)
     );
     setSelectedProductIds(new Set());
   }
@@ -266,26 +276,87 @@ export default function CatalogueBrowsePanel({
                   </button>
                 </div>
               ) : null}
-              {shopProducts.map((product) => (
-                <label className="product-management-item catalogue-browse-item" key={product.id}>
+              <div className="soko-contact-filters" role="group" aria-label={stockCopy.groupsLabel}>
+                {(["all", ...stockGroups] as const)
+                  .filter(
+                    (option) =>
+                      option === "all" ||
+                      shopProducts.some((product) => (product.group ?? "general") === option)
+                  )
+                  .map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      aria-pressed={group === option}
+                      onClick={() => setGroup(option)}
+                    >
+                      {stockCopy.groups[option]}
+                    </button>
+                  ))}
+              </div>
+              {activeShop.sourceKind === "seed" || activeShop.pinned ? null : (
+                <label className="checkbox-row soko-copy-prices">
                   <input
                     type="checkbox"
-                    checked={selectedProductIds.has(product.id)}
-                    aria-describedby="catalogue-selection-help"
-                    disabled={
-                      isPending("catalogue-browse-duplicate") ||
-                      (selectedProductIds.size >= 50 && !selectedProductIds.has(product.id))
-                    }
-                    onChange={() => toggleProduct(product.id)}
+                    checked={copyPrices}
+                    onChange={(event) => setCopyPrices(event.target.checked)}
                   />
                   <span>
-                    <strong>{product.name}</strong>
-                    <br />
-                    {product.unit}
-                    {product.sellingPrice === null ? "" : ` · ${product.sellingPrice}`}
+                    {stockCopy.copyPrices}
+                    <small>{stockCopy.copyPricesNote}</small>
                   </span>
                 </label>
-              ))}
+              )}
+              {group === "all" ? null : (
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    disabled={copyProgress !== null || isPending("catalogue-browse-copy-group")}
+                    onClick={() =>
+                      void runAction("catalogue-browse-copy-group", async () => {
+                        try {
+                          await copyWholeCatalogue(
+                            shopProducts.filter((product) => (product.group ?? "general") === group)
+                          );
+                        } catch (error) {
+                          setMessage(getUserFacingErrorMessage(error));
+                        }
+                      })
+                    }
+                  >
+                    {copyProgress === null
+                      ? stockCopy.copyGroup(
+                          shopProducts.filter((product) => (product.group ?? "general") === group)
+                            .length,
+                          stockCopy.groups[group]
+                        )
+                      : stockCopy.copying(copyProgress.done, copyProgress.total)}
+                  </button>
+                </div>
+              )}
+              {shopProducts
+                .filter((product) => group === "all" || (product.group ?? "general") === group)
+                .map((product) => (
+                  <label className="product-management-item catalogue-browse-item" key={product.id}>
+                    <input
+                      type="checkbox"
+                      checked={selectedProductIds.has(product.id)}
+                      aria-describedby="catalogue-selection-help"
+                      disabled={
+                        isPending("catalogue-browse-duplicate") ||
+                        (selectedProductIds.size >= 50 && !selectedProductIds.has(product.id))
+                      }
+                      onChange={() => toggleProduct(product.id)}
+                    />
+                    <span>
+                      <strong>{product.name}</strong>
+                      <br />
+                      {product.pack ? `${product.pack} · ` : ""}
+                      {product.unit}
+                      {product.sellingPrice === null ? "" : ` · ${product.sellingPrice}`}
+                    </span>
+                  </label>
+                ))}
               <div className="row-actions">
                 <button
                   type="button"
