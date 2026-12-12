@@ -73,6 +73,20 @@ the jobs underneath; the personality changes words, never what an agent may do.
 Agents speak in the first person and in quotes when they suggest something. A suggestion always
 says what will happen, in steps, and what waits for the owner.
 
+## Contacts
+
+The contact book (Daftari la anwani, `ContactBook.tsx`, `contact-book.ts`) is one A–Z list of
+everyone the shop talks to, opened from the chat list:
+
+- **Helpers** (Dots, Duets, Instinct) file under their names with their role in green; tapping
+  one opens the assistant chat, since the helpers are voices of that one agent.
+- **People** are chats with a person, including customers writing to the shop, and saved phone
+  contacts not yet in a chat (tapping starts the chat, as the phonebook list already did).
+- **Businesses** are chats whose other side is another shop; they keep their kanga avatar.
+- Agent sessions and help topics are not contacts. Filters: Wote / Watu / Biashara / Wasaidizi.
+  The letter index lists only letters that have someone, so each target stays at least 28 px.
+- Nothing new is reachable from the book: every row uses a handler the chat list already had.
+
 ## Tools in use
 
 Every helper step is visible, in shop words first and the command second
