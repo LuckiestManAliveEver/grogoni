@@ -14,6 +14,20 @@ export interface CatalogueBrowsePanelProps {
   businessId: string;
   onDuplicated?: (products: ProductSummary[]) => void;
   onClose?: () => void;
+  /**
+   * Which sources to list: other shops only, or only the shared market list (starter datasets),
+   * which then opens straight away when there is just one. Default: everything.
+   */
+  source?: "all" | "shops" | "market";
+}
+
+/** The catalogues a source shows: starter datasets are the market list, the rest are shops. */
+export function catalogueSourcesFor(
+  shops: readonly ShareableCatalogueSummary[],
+  source: "all" | "shops" | "market"
+): ShareableCatalogueSummary[] {
+  if (source === "all") return [...shops];
+  return shops.filter((shop) => (shop.sourceKind === "seed") === (source === "market"));
 }
 
 // Self-contained generated-surface card (Phase 4a pattern, see ProductManagementCard): browse
@@ -24,7 +38,8 @@ export interface CatalogueBrowsePanelProps {
 export default function CatalogueBrowsePanel({
   businessId,
   onDuplicated,
-  onClose
+  onClose,
+  source = "all"
 }: CatalogueBrowsePanelProps) {
   // Screen stays awake while open: browsing a catalogue (docs/frontend/screen-wake-lock.md).
   useScreenWakeLock("marketplace");
@@ -48,7 +63,14 @@ export default function CatalogueBrowsePanel({
       `/businesses/${businessId}/catalogue-marketplace/shops${query}`
     )
       .then((loaded) => {
-        if (!cancelled) setShops(loaded);
+        if (cancelled) return;
+        const listed = catalogueSourcesFor(loaded, source);
+        setShops(listed);
+        if (source === "market" && listed.length === 1) {
+          void openShop(listed[0]!).catch((error) => {
+            if (!cancelled) setMessage(getUserFacingErrorMessage(error));
+          });
+        }
       })
       .catch((error) => {
         if (!cancelled) setMessage(getUserFacingErrorMessage(error));
@@ -56,7 +78,7 @@ export default function CatalogueBrowsePanel({
     return () => {
       cancelled = true;
     };
-  }, [businessId, appliedSearch]);
+  }, [businessId, appliedSearch, source]);
 
   async function openShop(shop: ShareableCatalogueSummary) {
     const products = await getJson<ShareableCatalogueProductSummary[]>(

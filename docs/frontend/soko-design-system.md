@@ -107,6 +107,19 @@ owner, staff, suppliers and the helpers, started from the contact book (shops on
   the composer with Allow / Refuse and their `/command` (`RoomApprovals.tsx`), the same calls as
   Kazi.
 
+## Add stock
+
+"Add stock" (Ongeza bidhaa, `AddStockSheet.tsx`) sits first in the composer's + sheet for a shop
+and replaces the action grid in place (a second sheet on top would not take focus):
+
+- **Sema tu / Just say it** puts "Nina …" in the composer; the helper turns what the owner says
+  into products only after a confirmation.
+- **Picha** is the gallery batch panel; **Daftari lako** reads a CSV or spreadsheet into the same
+  product-catalogue import the Imports screen starts, then shows its review card.
+- **Duka lingine** and **Orodha ya Soko** are the shared-catalogue browser limited to shops, or
+  to the starter dataset (opened straight away). Copies start with no price and a count of 0.
+- Dots' line closes the sheet: nothing is added until the owner says Ndiyo.
+
 ## Tools in use
 
 Every helper step is visible, in shop words first and the command second
