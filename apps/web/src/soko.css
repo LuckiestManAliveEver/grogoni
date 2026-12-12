@@ -1766,3 +1766,223 @@
   color: var(--grogoni-ink-soft);
   font-size: 12px;
 }
+
+/* Today: contact book and messages on one home (TodayInbox.tsx). Saved phone contacts with no
+   chat yet, then the assistant's message (Leo or the buyer welcome), then the other chats. */
+:root .today-inbox {
+  display: grid;
+  gap: 10px;
+  margin: 0 auto;
+  max-width: 560px;
+  min-width: 0;
+  padding: 4px 0 12px;
+  width: 100%;
+}
+
+:root .today-people {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 4px 8px;
+  scrollbar-width: none;
+}
+
+:root .today-person {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--grogoni-ink-soft);
+  cursor: pointer;
+  display: flex;
+  flex: 0 0 64px;
+  flex-direction: column;
+  font-size: 12px;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+}
+
+:root .today-person > span:last-child {
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .today-person .conversation-avatar {
+  font-size: 17px;
+  height: 52px;
+  width: 52px;
+}
+
+:root .today-messages-heading {
+  align-items: center;
+  border-top: 1px solid var(--grogoni-line);
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 4px 0;
+}
+
+:root .today-contact-book {
+  background: none;
+  border: 0;
+  color: var(--grogoni-buy);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 4px;
+}
+
+:root .today-messages-heading h2 {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+:root .today-assistant-message {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 22px;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+:root .today-assistant-header {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+:root .today-assistant-header .conversation-avatar {
+  font-size: 15px;
+  height: 36px;
+  width: 36px;
+}
+
+:root .today-assistant-header > span:last-child {
+  display: grid;
+}
+
+:root .today-assistant-header strong {
+  color: var(--grogoni-ink);
+  font-size: 15px;
+}
+
+:root .today-assistant-header small {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+/* Leo and the welcome sit inside the message, so they lose their own page margins. */
+:root .today-assistant-message .seller-today,
+:root .today-assistant-message .home-welcome {
+  margin: 0;
+  max-width: none;
+  padding: 0;
+}
+
+:root .today-new-message {
+  align-items: center;
+  background: transparent;
+  border: 1px solid var(--grogoni-line-strong);
+  border-radius: 999px;
+  color: var(--grogoni-ink);
+  cursor: pointer;
+  display: flex;
+  font-size: 15px;
+  font-weight: 600;
+  gap: 8px;
+  justify-content: center;
+  min-height: 46px;
+}
+
+:root .today-rows {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root .today-row {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--grogoni-line);
+  color: var(--grogoni-ink);
+  cursor: pointer;
+  display: flex;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 4px;
+  text-align: left;
+  width: 100%;
+}
+
+:root .today-row .conversation-avatar {
+  height: 46px;
+  width: 46px;
+}
+
+:root .today-row-copy {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+:root .today-row-title,
+:root .today-row-preview {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+:root .today-row-title strong {
+  font-size: 15px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .today-row-title time {
+  color: var(--grogoni-ink-soft);
+  flex: 0 0 auto;
+  font-size: 12px;
+}
+
+:root .today-preview {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .today-row-preview b {
+  background: var(--grogoni-buy);
+  border-radius: 999px;
+  color: var(--grogoni-paper);
+  flex: 0 0 auto;
+  font-size: 12px;
+  min-width: 20px;
+  padding: 1px 6px;
+  text-align: center;
+}
+
+:root .today-all-messages {
+  background: none;
+  border: 0;
+  color: var(--grogoni-buy);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  justify-self: center;
+  min-height: 44px;
+}
