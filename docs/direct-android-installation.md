@@ -13,6 +13,9 @@ React application in `apps/web` on every platform. Android packages that build f
 and supplies a narrowly scoped message-channel adapter for operating-system capabilities. There
 is no second native messenger interface.
 
+From version code 6, installed apps also fetch signed web builds, so most changes need no new APK:
+[live web updates](android/live-web-updates.md).
+
 ## Build and prepare
 
 The installed app never offers an APK, so one build can serve Play and the website. Users update by

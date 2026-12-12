@@ -66,6 +66,8 @@ writeFileSync(
       schemaVersion: 1,
       source: "apps/web",
       apiOrigin: "https://grogoni.com/api",
+      // Live updates (scripts/android-web-update.mjs) signed before this build are not used.
+      sequence: Math.floor(Date.now() / 1000),
       files
     },
     null,

@@ -1,3 +1,4 @@
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -12,6 +13,10 @@ val grogoniApiOrigin = providers.gradleProperty("GROGONI_API_ORIGIN")
 // this). Play uses the App Bundle, which splits by ABI on its own.
 val abiSplits = providers.gradleProperty("GROGONI_ABI_SPLITS").orElse("false").get() == "true"
 val releaseAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+
+// Signed live web updates (docs/android/live-web-updates.md).
+@Suppress("UNCHECKED_CAST")
+val webUpdate = JsonSlurper().parse(rootProject.file("../../config/android-web-update.json")) as Map<String, Any>
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = if (keystorePropertiesFile.exists()) {
@@ -42,11 +47,14 @@ android {
         applicationId = "market.grogoni.app"
         minSdk = 23
         targetSdk = 36
-        versionCode = 5
+        versionCode = 6
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GROGONI_API_ORIGIN", "\"${grogoniApiOrigin.get()}\"")
         buildConfigField("boolean", "ALLOW_SCREEN_CAPTURE", "false")
+        // Off except in release: a debug build must run the web code it was built with.
+        buildConfigField("String", "WEB_UPDATE_URL", "\"\"")
+        buildConfigField("String", "WEB_UPDATE_PUBLIC_KEY", "\"${webUpdate["publicKey"]}\"")
     }
 
     signingConfigs {
@@ -67,6 +75,7 @@ android {
         }
         release {
             isMinifyEnabled = false
+            buildConfigField("String", "WEB_UPDATE_URL", "\"https://grogoni.com/android/web-update\"")
             if (releaseStoreFile.isNotBlank()) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -110,6 +119,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     androidTestImplementation("androidx.test:core-ktx:1.6.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit-ktx:1.2.1")
