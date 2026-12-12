@@ -343,6 +343,22 @@ const en = {
       chat: ""
     }
   },
+  // Today: the contact book and the messages on one home (TodayInbox.tsx).
+  today: {
+    people: "Your people and shops",
+    contactBook: "Contacts",
+    messages: "Messages",
+    showPreviews: "Show message previews",
+    hidePreviews: "Hide message previews",
+    previewsHidden: "Previews hidden",
+    previewsShown: "Previews shown",
+    assistantRole: "Your assistant",
+    buyerAssistantRole: "Your shopping assistant",
+    newMessage: "Start a new message",
+    noMessages: "No messages yet",
+    allMessages: (count: number) => `See all ${count} messages`,
+    unread: (count: number) => (count === 1 ? "1 unread message" : `${count} unread messages`)
+  },
   kazi: {
     title: "Helpers at work",
     waiting: "Waiting for you",
@@ -844,6 +860,21 @@ const sw: typeof en = {
       question: "Anauliza",
       chat: ""
     }
+  },
+  today: {
+    people: "Watu na maduka yako",
+    contactBook: "Anwani",
+    messages: "Ujumbe",
+    showPreviews: "Onyesha ujumbe",
+    hidePreviews: "Ficha ujumbe",
+    previewsHidden: "Ujumbe umefichwa",
+    previewsShown: "Ujumbe unaonekana",
+    assistantRole: "Msaidizi wako",
+    buyerAssistantRole: "Msaidizi wako wa ununuzi",
+    newMessage: "Anza ujumbe mpya",
+    noMessages: "Hakuna ujumbe bado",
+    allMessages: (count: number) => `Ona ujumbe wote ${count}`,
+    unread: (count: number) => (count === 1 ? "Ujumbe 1 haujasomwa" : `Ujumbe ${count} haujasomwa`)
   },
   kazi: {
     title: "Wasaidizi kazini",

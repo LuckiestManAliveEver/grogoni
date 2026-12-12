@@ -58,6 +58,7 @@ import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
 import { SellerWaitingStrip, waitingChatCount } from "./SellerWaitingStrip";
 import { SellerToday } from "./SellerToday";
+import { HomeWelcome, TodayInbox } from "./TodayInbox";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
 import { ChatToolTrace } from "./ChatToolTrace";
@@ -465,6 +466,17 @@ export function ChatSurface({
     // Only on opening Leo; the callback's identity changes every render.
   }, [showSellerToday]);
 
+  const todayInboxProps = {
+    conversations,
+    homeConversationId: activeConversationId,
+    devicePhonebook: networkDevicePhonebook,
+    ownBusinessId: businessId,
+    onSelectConversation,
+    onNewMessage: startNewMessage,
+    onOpenContactBook: () => onNavigate("network"),
+    onOpenAllMessages: () => onInboxOpenChange(true)
+  };
+
   const homeMessages = windowedMessages.filter(
     (message) => (!isHomeConversation && !isHumanConversation) || message.id !== "welcome"
   );
@@ -672,29 +684,28 @@ export function ChatSurface({
             />
           ) : null}
           {showSellerToday ? (
-            <SellerToday
-              businessName={businessName}
-              businessId={businessId}
-              invoices={invoices}
-              products={products}
-              waitingJobs={waitingJobs}
-              waitingChats={waitingChatCount(conversations)}
-              onOpenChats={() => onInboxOpenChange(true)}
-              onOpenJobs={() => onOpenAgentJobs?.("list")}
-              onOpenInvoices={() => onNavigate("invoices")}
-              onOpenCatalogue={() => {
-                setWorkspaceCardView("catalogue");
-                onOpenWorkspace();
-              }}
-              onOpenReports={() => onNavigate("reports")}
-              onSell={() => onNavigate("pos")}
-              onProductPhoto={onSellerPhotoCapture}
-            />
+            <TodayInbox {...todayInboxProps} role="seller">
+              <SellerToday
+                businessName={businessName}
+                businessId={businessId}
+                invoices={invoices}
+                products={products}
+                waitingJobs={waitingJobs}
+                waitingChats={waitingChatCount(conversations)}
+                onOpenChats={() => onInboxOpenChange(true)}
+                onOpenJobs={() => onOpenAgentJobs?.("list")}
+                onOpenInvoices={() => onNavigate("invoices")}
+                onOpenCatalogue={() => {
+                  setWorkspaceCardView("catalogue");
+                  onOpenWorkspace();
+                }}
+                onOpenReports={() => onNavigate("reports")}
+                onSell={() => onNavigate("pos")}
+                onProductPhoto={onSellerPhotoCapture}
+              />
+            </TodayInbox>
           ) : isHomeEmpty ? (
-            <div className="home-welcome" data-testid="home-welcome">
-              <h1>Karibu. What do you need?</h1>
-              <p>Find products, shops, services, deliveries — or just ask.</p>
-            </div>
+            <HomeWelcome inbox={isAuthenticated ? todayInboxProps : null} />
           ) : null}
           {mode === "marketplace" &&
           activeModuleView === null &&

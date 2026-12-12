@@ -1215,6 +1215,7 @@ requests so each one can be reviewed and reverted on its own:
 | 13  | Helper contact card (Ujumbe, Piga simu, Sikia sauti) and Akili in plain words; live storefront chats with Listen, Nichukue and Rudisha (docs/commerce/live-storefront.md).                                                                         | #162 merged |
 | 14  | Customers call the shop hands-free from the shop link (same call engine as the owner's); the owner's live panel shows the call, and replies after Nichukue are spoken to the customer.                                                             | #163 merged |
 | 15  | Owner replies by voice during a take-over (Ongea · Speak); the customer hears it on a call.                                                                                                                                                        | In review   |
+| 16  | Today as contact book + messages: people strip, the assistant's message first (Leo or the buyer welcome) with "Start a new message", other chats after it, previews blurred (`TodayInbox.tsx`).                                                    | In review   |
 
 Named agents (PR 4) are words and looks over what exists: `soko-agents.ts` maps each hire job
 (`agentForJob`) and each tool module (`agentForTool`) to Dots, Duets or Instinct, and `AgentChip`
@@ -1229,6 +1230,29 @@ with `:root` so stylesheets that load later with their component never override 
 Rules for every PR in the series: no route or `ShellView` changes unless the PR says so, existing
 permission and approval paths are reused (a personality never widens what an agent may do), every
 colour goes through `pnpm theme:tokens`, and `pnpm ci` stays green.
+
+### Today: contact book and messages (PR 16)
+
+The home reads like the phone's contacts and messages in one (`TodayInbox.tsx`, styles at the end
+of `soko.css`):
+
+- **People strip** on top: the people and shops the viewer chats with (up to eight, newest first),
+  then **Contacts**, which opens the contact book (`network`, same as the left swipe).
+- **The assistant's message comes first**, always: My Assistant's card holds Leo
+  (`SellerToday.tsx`, unchanged) for a shop owner, or the "Karibu" welcome for a signed-in buyer
+  (`HomeWelcome`), and ends with **Start a new message** (the existing `NewMessageWindow`).
+  Signed-out visitors keep the plain welcome: they have no chats yet.
+- **The other chats follow**: up to twelve rows with face, name, time, preview and unread count,
+  then "See all N messages" (the inbox). The list is `todayConversations()`: chats with another
+  person or shop; the home chat, the owner's own agent sessions and help topics are left out.
+- **Previews stay blurred**, with Leo's numbers and "While you were away" counts, until the eye
+  button shows them, so a customer at the counter cannot read the screen. The choice is kept on the
+  device (`grogoni:today-previews`). It is a screen-privacy aid only: the text is still in the page
+  for screen readers.
+
+No route, `ShellView` or data change: every row opens through the existing `onSelectConversation`.
+Not done: the buyer's "Your orders" numbers in the assistant's message (on the way, spent today),
+which wait for a buyer-side orders summary. Regression tests: `tests/today-inbox.test.tsx`.
 
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)
 

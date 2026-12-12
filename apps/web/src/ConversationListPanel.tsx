@@ -500,7 +500,7 @@ export function ConversationListPanel({
  * owner saved for that person ("Mama Njeri") ahead of the one the counterpart advertises; every
  * other conversation keeps its own title, or the agent default.
  */
-function conversationDisplayTitle(
+export function conversationDisplayTitle(
   conversation: ConversationInboxItem,
   devicePhonebook: readonly DevicePhonebookContact[]
 ): string {
@@ -516,7 +516,7 @@ function conversationDisplayTitle(
 
 // Design D5: a shop on the other side of the chat gets its kanga avatar; people and the viewer's
 // own sessions keep the initial-letter avatar.
-function ConversationAvatar(props: {
+export function ConversationAvatar(props: {
   conversation: ConversationInboxItem;
   ownBusinessId: string | null;
   title: string;
