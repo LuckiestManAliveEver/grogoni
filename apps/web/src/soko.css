@@ -1672,7 +1672,7 @@
 
 :root .soko-live-reply {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: end;
 }
@@ -1737,4 +1737,32 @@
   background: var(--grogoni-sell);
   color: var(--grogoni-paper);
   border-radius: 999px;
+}
+
+:root .soko-live-speak {
+  grid-column: 1 / -1;
+}
+
+:root .soko-live-reply label {
+  min-width: 0;
+}
+
+:root .soko-live-reply input {
+  width: 100%;
+  min-width: 0;
+}
+
+:root .soko-live {
+  min-width: 0;
+}
+
+:root .soko-live-speak.is-on {
+  background: var(--grogoni-sell);
+  color: var(--grogoni-paper);
+}
+
+:root .soko-live-voice {
+  grid-column: 1 / -1;
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
 }

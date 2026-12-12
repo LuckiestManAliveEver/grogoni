@@ -22,6 +22,16 @@ vi.mock("../apps/web/src/messaging/voice-speech", async (importOriginal) => ({
   speakReply: (...args: unknown[]) => speakReply(...(args as []))
 }));
 
+let spoken: ((text: string) => void) | null = null;
+const voiceToggle = vi.fn();
+const voiceState = { listening: false, starting: false, transcribing: false, error: null };
+vi.mock("../apps/web/src/hooks/useVoiceInput", () => ({
+  useVoiceInput: (onTranscript: (text: string) => void) => {
+    spoken = onTranscript;
+    return { ...voiceState, canRetry: false, toggle: voiceToggle, retry: vi.fn() };
+  }
+}));
+
 const { LiveStorefrontChats } = await import("../apps/web/src/LiveStorefrontChats");
 
 const now = Date.now();
@@ -68,6 +78,7 @@ describe("LiveStorefrontChats", () => {
     root = createRoot(host);
     for (const mock of [fetchFreshJson, putJson, deleteJson, postJson]) mock.mockReset();
     speakReply.mockClear();
+    voiceToggle.mockClear();
   });
   afterEach(() => {
     act(() => root.unmount());
@@ -131,7 +142,7 @@ describe("LiveStorefrontChats", () => {
     });
     postJson.mockResolvedValue({});
     await act(async () => {
-      card.querySelector<HTMLButtonElement>(".soko-live-reply button")!.click();
+      card.querySelector<HTMLButtonElement>(".soko-live-reply button[type=submit]")!.click();
       await flush();
     });
     expect(postJson).toHaveBeenCalledWith(
@@ -175,5 +186,42 @@ describe("LiveStorefrontChats", () => {
     expect(card.textContent).toContain("Live call · 01:05");
     expect(card.textContent).toContain("You are on a call with the customer");
     expect(card.textContent).toContain("Your replies are read aloud to the customer.");
+  });
+
+  it("lets the owner speak a reply instead of typing it", async () => {
+    const stop = vi.fn();
+    speakReply.mockImplementation(() => ({ done: new Promise(() => {}), stop }));
+    const taken = {
+      ...idle,
+      takenOverBy: "u",
+      takenOverAt: new Date(now).toISOString(),
+      active: true,
+      lapsesAt: new Date(now + 900_000).toISOString()
+    };
+    fetchFreshJson.mockResolvedValue([
+      { ...chat, call: { active: true, startedAt: new Date(now).toISOString() }, takeover: taken }
+    ]);
+    postJson.mockResolvedValue({});
+    await act(async () => {
+      root.render(<LiveStorefrontChats businessId="shop-1" />);
+      await flush();
+    });
+    const card = host.querySelector(".soko-live")!;
+    // Listening reads the chat aloud; starting to speak stops that first.
+    act(() => card.querySelector<HTMLButtonElement>(".soko-live-actions button")!.click());
+    act(() => card.querySelector<HTMLButtonElement>(".soko-live-speak")!.click());
+    expect(stop).toHaveBeenCalled();
+    expect(voiceToggle).toHaveBeenCalledOnce();
+    await act(async () => {
+      spoken!("Ndiyo, nitakuletea saa kumi.");
+      await flush();
+    });
+    expect(postJson).toHaveBeenCalledWith(
+      "/v1/messages",
+      expect.objectContaining({
+        conversationId: "c-1",
+        content: { type: "text", text: "Ndiyo, nitakuletea saa kumi." }
+      })
+    );
   });
 });

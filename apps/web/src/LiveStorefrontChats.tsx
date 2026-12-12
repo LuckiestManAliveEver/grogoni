@@ -7,6 +7,7 @@ import type {
 
 import { deleteJson, fetchFreshJson, postJson, putJson } from "./api-helpers";
 import { merchantCopy } from "./merchant-copy";
+import { useVoiceInput } from "./hooks/useVoiceInput";
 import {
   browserSpeechEnvironment,
   postVoice,
@@ -123,6 +124,32 @@ function LiveChat({
     setListening(true);
   }
 
+  /** Sends the owner's reply as the shop; on a call the customer hears it read aloud. */
+  function sendReply(text: string, typed: boolean) {
+    void run(async () => {
+      await postJson("/v1/messages", {
+        conversationId: chat.conversationId,
+        clientMessageId: `live-${crypto.randomUUID()}`,
+        content: { type: "text", text }
+      });
+      if (typed) setDraft("");
+    });
+  }
+
+  // Speak a reply: tap, talk, tap again. What was said is sent as the shop's reply.
+  const voice = useVoiceInput((text) => {
+    if (text.trim()) sendReply(text.trim(), false);
+  });
+
+  function speak() {
+    // The phone must not read the chat aloud into its own microphone.
+    if (!voice.listening) {
+      playback.current?.stop();
+      playback.current = null;
+    }
+    voice.toggle();
+  }
+
   async function run(work: () => Promise<unknown>) {
     setBusy(true);
     setNote("");
@@ -201,17 +228,18 @@ function LiveChat({
           onSubmit={(event) => {
             event.preventDefault();
             const text = draft.trim();
-            if (text.length === 0) return;
-            void run(async () => {
-              await postJson("/v1/messages", {
-                conversationId: chat.conversationId,
-                clientMessageId: `live-${crypto.randomUUID()}`,
-                content: { type: "text", text }
-              });
-              setDraft("");
-            });
+            if (text.length > 0) sendReply(text, true);
           }}
         >
+          <button
+            type="button"
+            className={voice.listening ? "soko-live-speak is-on" : "soko-live-speak"}
+            aria-pressed={voice.listening}
+            disabled={busy || voice.starting || voice.transcribing}
+            onClick={speak}
+          >
+            {voice.listening ? copy.speakDone : copy.speak}
+          </button>
           <label>
             {copy.replyLabel}
             <input
@@ -223,6 +251,16 @@ function LiveChat({
           <button type="submit" disabled={busy || draft.trim().length === 0}>
             {copy.send}
           </button>
+          {voice.listening || voice.starting || voice.transcribing || voice.error ? (
+            <small className="soko-live-voice" role="status">
+              {voice.error ??
+                (voice.transcribing
+                  ? copy.speakSending
+                  : voice.starting
+                    ? copy.speakOpening
+                    : copy.speakNow)}
+            </small>
+          ) : null}
         </form>
       ) : null}
       <div className="soko-live-actions">
