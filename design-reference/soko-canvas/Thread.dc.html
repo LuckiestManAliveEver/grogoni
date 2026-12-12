@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Group chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B1D14}a:hover{color:#2B1D14}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #EFE7DA; font-family: Inter, sans-serif; color: #2B1D14; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="background: #FFFDF8; border-bottom: 1px solid #E6DCCB; padding: 10px 8px 10px 4px; display: flex; align-items: center; gap: 8px">
+<a href="Main.dc.html" aria-label="Back to chats" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<a href="Members.dc.html" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-decoration: none">
+<div style="width: 42px; height: 42px; border-radius: 50%; background-color: #3A1F18; background-image: repeating-linear-gradient(45deg, #C2543F 0 3px, transparent 3px 7px); color: #4A3426; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><span style="width: 27px; height: 27px; border-radius: 30%; background: #FFFDF8; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l2-6h14l2 6M3 10c0 1.4 1.3 2.4 3 2.4S9 11.4 9 10c0 1.4 1.3 2.4 3 2.4s3-1 3-2.4c0 1.4 1.3 2.4 3 2.4s3-1 3-2.4M5 12.4V20h14v-7.6M10 20v-4h4v4"/></svg></span></div>
+<div style="min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 16px; font-weight: 600">Mama Njeri's Duka</span>
+<span style="font-size: 12px; color: #6B5B4D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">You, Otieno, Kariuki W., Dots, Duets, Instinct</span>
+</div>
+</a>
+<a href="Talk.dc.html" aria-label="Voice call the group" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #2F6B4F"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg></a>
+</div>
+
+<div style="flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 12px; overflow: hidden">
+<span style="align-self: center; font-size: 12px; font-weight: 600; color: #4A3426; background: #FFFDF8; border-radius: 8px; padding: 4px 10px">LEO</span>
+
+<div style="align-self: flex-start; background: #FFFDF8; border-radius: 4px 14px 14px 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; width: 272px; box-sizing: border-box">
+<span style="font-size: 12px; font-weight: 600; color: #8A4B2A">Otieno</span>
+<div style="display: flex; align-items: center; gap: 10px">
+<button aria-label="Play voice note" style="width: 36px; height: 36px; border-radius: 50%; border: none; background: #8A4B2A; color: #FFFDF8; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button>
+<svg width="150" height="24" viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"><g fill="#8A4B2A"><rect x="0" y="9" width="3" height="6" rx="1.5"/><rect x="6" y="6" width="3" height="12" rx="1.5"/><rect x="12" y="3" width="3" height="18" rx="1.5"/><rect x="18" y="7" width="3" height="10" rx="1.5"/><rect x="24" y="1" width="3" height="22" rx="1.5"/><rect x="30" y="5" width="3" height="14" rx="1.5"/><rect x="36" y="8" width="3" height="8" rx="1.5"/><rect x="42" y="4" width="3" height="16" rx="1.5"/><rect x="48" y="2" width="3" height="20" rx="1.5"/><rect x="54" y="6" width="3" height="12" rx="1.5"/><rect x="60" y="9" width="3" height="6" rx="1.5"/><rect x="66" y="5" width="3" height="14" rx="1.5"/><rect x="72" y="3" width="3" height="18" rx="1.5"/><rect x="78" y="7" width="3" height="10" rx="1.5"/><rect x="84" y="8" width="3" height="8" rx="1.5"/><rect x="90" y="6" width="3" height="12" rx="1.5"/><rect x="96" y="4" width="3" height="16" rx="1.5"/><rect x="102" y="9" width="3" height="6" rx="1.5"/><rect x="108" y="7" width="3" height="10" rx="1.5"/><rect x="114" y="5" width="3" height="14" rx="1.5"/></g></svg>
+</div>
+<span style="font-size: 13px; line-height: 1.35">“Sukari imeisha, tuagize bags tano?”</span>
+<span style="font-size: 11px; color: #6B5B4D; align-self: flex-end">0:14 · 10:20</span>
+</div>
+
+<div style="align-self: flex-start; background: #FFFDF8; border: 1.5px solid #2F6B4F; border-radius: 4px 14px 14px 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; width: 300px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 6px">
+<span style="font-size: 12px; font-weight: 600; color: #2F6B4F; flex: 1">Instinct · mlinzi wa stoo</span>
+<span style="font-size: 11px; font-weight: 600; color: #3D4A8A; border: 1px solid #3D4A8A; border-radius: 999px; padding: 2px 8px">brain: Qwen</span>
+</div>
+<span style="font-size: 14px; line-height: 1.4">Nimeona sukari itaisha Ijumaa. Tuagize <b>bags 5 (kg 50)</b> kutoka Kariuki Wholesale kwa <b>KSh [PRICE]</b>?</span>
+<a href="ToolTrace.dc.html" style="display: flex; align-items: center; gap: 6px; min-height: 32px; border-radius: 8px; background: #EEF0FA; color: #3D4A8A; font-size: 11px; font-weight: 600; text-decoration: none; padding: 0 8px; white-space: nowrap; overflow: hidden"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span style="overflow: hidden; text-overflow: ellipsis">Zana 3: Angalia bidhaa · Muhtasari · Andaa oda</span></a>
+<div style="display: flex; gap: 6px">
+<a href="Approve.dc.html" style="flex: 1; min-height: 44px; border-radius: 10px; background: #2F6B4F; color: #FFFDF8; font-weight: 600; font-size: 14px; text-decoration: none; display: flex; align-items: center; justify-content: center">Ndiyo, agiza</a>
+<button style="flex: 1; min-height: 44px; border-radius: 10px; background: transparent; border: 1px solid #E6DCCB; color: #2B1D14; font-weight: 600; font-size: 14px; font-family: Inter, sans-serif">Baadaye</button>
+</div>
+<span style="font-size: 11px; color: #6B5B4D; align-self: flex-end">10:21</span>
+</div>
+
+<div style="align-self: flex-end; background: #DCEBE2; border-radius: 14px 4px 14px 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; width: 250px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 10px">
+<button aria-label="Play your voice note" style="width: 36px; height: 36px; border-radius: 50%; border: none; background: #2F6B4F; color: #FFFDF8; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></button>
+<svg width="130" height="24" viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"><g fill="#2F6B4F"><rect x="0" y="7" width="3" height="10" rx="1.5"/><rect x="6" y="3" width="3" height="18" rx="1.5"/><rect x="12" y="8" width="3" height="8" rx="1.5"/><rect x="18" y="5" width="3" height="14" rx="1.5"/><rect x="24" y="2" width="3" height="20" rx="1.5"/><rect x="30" y="9" width="3" height="6" rx="1.5"/><rect x="36" y="4" width="3" height="16" rx="1.5"/><rect x="42" y="6" width="3" height="12" rx="1.5"/><rect x="48" y="1" width="3" height="22" rx="1.5"/><rect x="54" y="7" width="3" height="10" rx="1.5"/><rect x="60" y="5" width="3" height="14" rx="1.5"/><rect x="66" y="9" width="3" height="6" rx="1.5"/><rect x="72" y="3" width="3" height="18" rx="1.5"/><rect x="78" y="6" width="3" height="12" rx="1.5"/><rect x="84" y="8" width="3" height="8" rx="1.5"/><rect x="90" y="4" width="3" height="16" rx="1.5"/><rect x="96" y="7" width="3" height="10" rx="1.5"/><rect x="102" y="9" width="3" height="6" rx="1.5"/><rect x="108" y="5" width="3" height="14" rx="1.5"/><rect x="114" y="8" width="3" height="8" rx="1.5"/></g></svg>
+</div>
+<span style="font-size: 13px; line-height: 1.35">“Sawa, agiza. Lakini uliza bei kwanza.”</span>
+<span style="font-size: 11px; color: #4A5A4F; align-self: flex-end">0:05 · 10:24 ✓✓</span>
+</div>
+
+<div style="align-self: flex-start; background: #FFFDF8; border-radius: 4px 14px 14px 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; width: 250px; box-sizing: border-box">
+<span style="font-size: 12px; font-weight: 600; color: #7A5C14">Kariuki Wholesale</span>
+<span style="font-size: 13px; line-height: 1.35">“Tutaleta kesho asubuhi.”</span>
+<span style="font-size: 11px; color: #6B5B4D">Tutaleta kesho asubuhi — asante kwa oda!</span>
+<span style="font-size: 11px; color: #6B5B4D; align-self: flex-end">10:31</span>
+</div>
+
+<div style="align-self: center; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #4A3426; background: #F6F0E6; border: 1px solid #E6DCCB; border-radius: 8px; padding: 4px 10px">
+<span>Dots ameiandika kwenye daftari la leo</span>
+<a href="Approve.dc.html" style="font-weight: 700; color: #8A4B2A">Undo</a>
+</div>
+</div>
+
+<div style="padding: 8px 8px 16px; display: flex; align-items: flex-end; gap: 8px">
+<div style="flex: 1; min-height: 52px; border-radius: 26px; background: #FFFDF8; display: flex; align-items: center; gap: 4px; padding: 0 6px">
+<a href="AddStock.dc.html" aria-label="Add stock, photo or file" style="width: 40px; height: 40px; color: #6B5B4D; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+<span style="flex: 1; font-size: 15px; color: #6B5B4D">Andika au shika mic…</span>
+<button aria-label="Camera" style="width: 40px; height: 40px; border: none; background: transparent; color: #6B5B4D; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+</div>
+<button aria-label="Hold to record a voice note" style="width: 52px; height: 52px; border-radius: 50%; border: none; background: #2F6B4F; color: #FFFDF8; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

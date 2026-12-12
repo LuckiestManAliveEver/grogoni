@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent tool permissions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B1D14}a:hover{color:#2B1D14}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F0E6; font-family: Inter, sans-serif; color: #2B1D14; display: flex; flex-direction: column; padding: 10px 16px 16px; gap: 10px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 4px; margin-left: -8px">
+<a href="Members.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+<span style="font-size: 12px; font-weight: 700; color: #6B5B4D; letter-spacing: 0.06em">ZANA ANAZOTUMIA</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 60px; height: 60px; border-radius: 18px; background: #DCEBE2; color: #2F6B4F; display: flex; align-items: center; justify-content: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/><path d="M12 2v1.5M5 4.5l1 1M19 4.5l-1 1"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><h1 style="margin: 0; font-family: Fraunces, serif; font-weight: 600; font-size: 26px">Instinct</h1><span style="font-size: 13px; color: #2F6B4F; font-weight: 600">Mlinzi wa stoo · huona mapema</span></span>
+</div>
+<a href="ToolTrace.dc.html" style="background: #FFFDF8; border: 1px solid #E6DCCB; border-radius: 14px; min-height: 52px; padding: 0 12px; display: flex; align-items: center; gap: 10px; text-decoration: none"><span style="flex: 1; font-size: 13px">Leo ametumia zana mara 14 · <b>Ona kila hatua</b></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+<div style="background: #FFFDF8; border: 1px solid #E6DCCB; border-radius: 16px; padding: 4px 12px; display: flex; flex-direction: column">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+<div style="display: flex; flex-direction: column; gap: 5px; padding: 6px 0; border-bottom: 1px solid #EFE6D8">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="flex: 1; font-size: 14px; font-weight: 600">{{r.name}}</span><code style="font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #3D4A8A">{{r.cmd}}</code></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; background: #EFE7DA; border-radius: 11px; padding: 3px">
+<sc-for list="{{r.options}}" as="o" hint-placeholder-count="3"><button onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+</div>
+<sc-if value="{{r.locked}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; color: #7A5C14; font-weight: 600">{{r.note}}</span></sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { products: 'yes', reports: 'yes', stock: 'ask', prepare: 'yes', submit: 'ask', message: 'no', payment: 'no' };
+  }
+  renderVals() {
+    const rows = [
+      ['products', 'Angalia bidhaa', '/products.list', false],
+      ['reports', 'Muhtasari wa biashara', '/reports.summary', false],
+      ['stock', 'Badilisha idadi ya stoo', '/product.stock_adjust', false],
+      ['prepare', 'Andaa oda ya msambazaji', '/procurement.prepare', false],
+      ['submit', 'Tuma oda kwa msambazaji', '/procurement.submit', true],
+      ['message', 'Tuma ujumbe kwa watu', '/messaging.send', true],
+      ['payment', 'Andika malipo', '/payment.record', true]
+    ];
+    const opts = [['yes', 'Ndiyo'], ['ask', 'Aniulize'], ['no', 'Hapana']];
+    return {
+      rows: rows.map(([key, name, cmd, locked]) => ({
+        name, cmd,
+        locked,
+        note: locked ? 'Haiwezi kuwa Ndiyo: daima inakusubiri' : '',
+        options: opts.map(([value, label]) => {
+          const on = this.state[key] === value;
+          const disabled = locked && value === 'yes';
+          return {
+            label,
+            pressed: on ? 'true' : 'false',
+            style: 'min-height: 32px; border-radius: 9px; border: none; font-family: Inter, sans-serif; font-size: 12px; cursor: pointer; ' +
+              (on ? 'background: #FFFDF8; color: #2B1D14; font-weight: 700; box-shadow: 0 1px 2px rgba(43,29,20,0.15);' : 'background: transparent; color: ' + (disabled ? '#A8998A' : '#4A3426') + '; font-weight: 600;'),
+            pick: () => { if (!disabled) this.setState({ [key]: value }); }
+          };
+        })
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live host feed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B1D14}a:hover{color:#2B1D14}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #1E1510; font-family: Inter, sans-serif; color: #FFFDF8; position: relative; overflow: hidden">
+<div data-picture-slot style="position: absolute; inset: 0; background: #4A3A2E; color: #CDBFAE; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">Host video — from the owner's photo</div>
+
+<div style="position: absolute; top: 0; left: 0; right: 0; padding: 14px 12px; display: flex; align-items: center; gap: 8px">
+<span style="font-size: 12px; font-weight: 700; background: #C2361F; color: #FFFDF8; border-radius: 999px; padding: 5px 10px; display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #FFFDF8"></span>LIVE</span>
+<span style="flex: 1; font-size: 13px; font-weight: 600; background: rgba(30,21,16,0.6); border-radius: 999px; padding: 6px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Amina · Mama Njeri's Duka</span>
+<a href="Catalogue.dc.html" aria-label="Close live" style="width: 44px; height: 44px; border-radius: 50%; background: rgba(30,21,16,0.6); color: #FFFDF8; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+</div>
+
+<div style="position: absolute; right: 10px; top: 300px; display: flex; flex-direction: column; align-items: center; gap: 6px" aria-hidden="true">
+<span style="width: 6px; height: 22px; border-radius: 3px; background: #FFFDF8"></span>
+<span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(255,253,248,0.5)"></span>
+<span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(255,253,248,0.5)"></span>
+<span style="width: 6px; height: 6px; border-radius: 3px; background: rgba(255,253,248,0.5)"></span>
+<span style="font-size: 10px; font-weight: 700; margin-top: 4px">1/6</span>
+</div>
+
+<div style="position: absolute; left: 12px; right: 56px; top: 380px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start" aria-live="polite">
+<span style="font-size: 14px; line-height: 1.4; background: rgba(30,21,16,0.72); border-radius: 14px; padding: 8px 12px">Our sugar comes in two-kilo packs, and we have plenty today.</span>
+<span style="font-size: 14px; line-height: 1.4; background: rgba(30,21,16,0.72); border-radius: 14px; padding: 8px 12px">Order before four and it reaches Kasarani this evening.</span>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 12px 16px; background: rgba(30,21,16,0.86); border-radius: 22px 22px 0 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 6px; overflow: hidden">
+<a href="LiveAsk.dc.html" style="font-size: 13px; font-weight: 600; color: #FFFDF8; text-decoration: none; background: rgba(255,253,248,0.14); border: 1px solid rgba(255,253,248,0.3); border-radius: 999px; padding: 8px 12px; flex-shrink: 0; display: flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/></svg>Is it fresh stock?</a>
+<button style="font-size: 13px; font-weight: 600; color: #FFFDF8; background: rgba(255,253,248,0.14); border: 1px solid rgba(255,253,248,0.3); border-radius: 999px; padding: 8px 12px; flex-shrink: 0; font-family: Inter, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 13V5a1.5 1.5 0 013 0v6M11 11V4a1.5 1.5 0 013 0v7M14 11V6a1.5 1.5 0 013 0v8a6 6 0 01-6 6h-1a5 5 0 01-4-2l-3-4a1.5 1.5 0 012.3-2L8 14"/></svg>Ask for price</button>
+</div>
+
+<div style="display: flex; gap: 8px; align-items: center">
+<label style="flex: 1; min-height: 46px; border-radius: 23px; background: rgba(255,253,248,0.12); display: flex; align-items: center; padding: 0 16px"><input aria-label="Ask Amina a question" placeholder="Ask anything..." style="flex: 1; min-width: 0; border: none; background: transparent; color: #FFFDF8; font-family: Inter, sans-serif; font-size: 15px; outline: none"></label>
+<button aria-label="Ask by voice" style="width: 46px; height: 46px; border-radius: 50%; border: none; background: #FFFDF8; color: #1E1510; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; background: #FFFDF8; color: #2B1D14; border-radius: 16px; padding: 8px">
+<span style="width: 52px; height: 52px; border-radius: 12px; background: #F1E6C8; color: #7A5C14; display: flex; align-items: center; justify-content: center; font-family: Fraunces, serif; font-weight: 600; font-size: 20px; flex-shrink: 0">S</span>
+<span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px">Sukari 2 kg</b><span style="font-size: 12px; color: #6B5B4D">KSh [PRICE] / pakiti</span></span>
+<a href="LiveAsk.dc.html" style="min-height: 46px; border-radius: 12px; background: #2F6B4F; color: #FFFDF8; font-size: 14px; font-weight: 600; text-decoration: none; padding: 0 14px; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10c0-3.3 1.8-6 4-6s4 2.7 4 6M4 10h16l-1.8 10.4a1.6 1.6 0 0 1-1.6 1.3H7.4a1.6 1.6 0 0 1-1.6-1.3zM5 14h14M5.8 18h12.4"/></svg>Add to cart</a>
+</div>
+
+<span style="font-size: 11px; color: #CDBFAE; text-align: center">AI-generated host. Answers come from the shop's product list. Swipe up for the next product.</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
