@@ -755,9 +755,8 @@ export function normalizeBusinessAgentProfile(
     ),
     knowledge: normalizeRequiredBoundedText(profile.knowledge, "agent knowledge", 4000),
     tools: normalizeBoundedTextList(profile.tools, "agent tools", 24, 100),
-    skillBindings: normalizeAgentSkillBindings(
-      profile.skillBindings ??
-        defaultAgentSkillBindings(Object.keys(runtimeToolRegistry) as RuntimeToolName[])
+    skillBindings: withMissingDefaultSkillBindings(
+      normalizeAgentSkillBindings(profile.skillBindings ?? [])
     ),
     integrations: normalizeBoundedTextList(profile.integrations, "agent integrations", 24, 100),
     contextScripts: normalizeBoundedTextList(
@@ -785,6 +784,22 @@ export function normalizeBusinessAgentProfile(
     ),
     status: profile.status
   };
+}
+
+/**
+ * Appends a default (enabled) binding for every registry tool the stored list does not mention.
+ * Profiles saved before a tool shipped would otherwise never gain it, so the model is told about a
+ * workflow (e.g. catalogue.marketplace.*) it has no tool to run. Bindings already present, including
+ * ones the owner switched off, are kept unchanged and in their original order.
+ */
+export function withMissingDefaultSkillBindings(
+  bindings: readonly AgentSkillBinding[]
+): AgentSkillBinding[] {
+  const present = new Set(bindings.map((binding) => binding.skillId));
+  const missing = (Object.keys(runtimeToolRegistry) as RuntimeToolName[]).filter(
+    (toolName) => !present.has(toolName)
+  );
+  return [...bindings, ...defaultAgentSkillBindings(missing)];
 }
 
 export function hydrateBusinessAgentProfile(
@@ -820,9 +835,7 @@ export function hydrateBusinessAgentProfile(
     personalityConfig:
       legacy.personalityConfig ?? defaultAgentPersonality(profile.language, profile.personality),
     instructionPolicy: legacy.instructionPolicy ?? defaultAgentInstructions(profile.instructions),
-    skillBindings:
-      legacy.skillBindings ??
-      defaultAgentSkillBindings(Object.keys(runtimeToolRegistry) as RuntimeToolName[]),
+    skillBindings: withMissingDefaultSkillBindings(legacy.skillBindings ?? []),
     memoryPolicy: legacy.memoryPolicy ?? defaultAgentMemoryPolicy(),
     evaluationPolicy: legacy.evaluationPolicy ?? defaultAgentEvaluationPolicy(),
     supportedLanguages: legacy.supportedLanguages ?? [profile.language],
