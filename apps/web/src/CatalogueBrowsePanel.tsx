@@ -264,10 +264,7 @@ export default function CatalogueBrowsePanel({
                 <div className="row-actions">
                   <button
                     type="button"
-                    disabled={
-                      copyProgress !== null ||
-                      isPending("catalogue-browse-duplicate")
-                    }
+                    disabled={copyProgress !== null || isPending("catalogue-browse-duplicate")}
                     onClick={() =>
                       void runAction("catalogue-browse-copy-all", async () => {
                         try {

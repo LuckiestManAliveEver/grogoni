@@ -1,6 +1,7 @@
 .repo.git/
 MORE/
 node_modules/
+.deploy-work/
 playwright-report/
 test-results/
 dist/
