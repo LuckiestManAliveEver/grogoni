@@ -275,7 +275,10 @@ describe("Grogoni Home: hamburger menu drawer", () => {
 
 describe("Grogoni Home: suggested requests and capability trace", () => {
   it("shows persistent suggestion chips on an empty marketplace thread", () => {
-    expect(chatSurface).toContain("<HomeSuggestionChips onSelect={commitDraft}");
+    expect(chatSurface).toContain("onPrompt={commitDraft}");
+    expect(readFileSync("apps/web/src/MultiShopUnifiedChat.tsx", "utf8")).toContain(
+      "<HomeSuggestionChips onSelect={props.onPrompt}"
+    );
     const html = renderToStaticMarkup(createElement(HomeSuggestionChips, { onSelect: () => {} }));
     expect(html).toContain('class="home-suggestion-chips"');
     for (const prompt of ["Find me 50kg maize nearby", "Track my delivery", "Talk to a shop"])
@@ -286,7 +289,9 @@ describe("Grogoni Home: suggested requests and capability trace", () => {
     // Leo (SellerToday) replaces typed suggestions for a shop owner: today's numbers, what waits
     // for them, and two big actions (docs/frontend/frontend.md, "Merchant bottom bar").
     expect(chatSurface).toContain("<SellerToday");
-    expect(chatSurface).toContain('{mode === "seller" && hasBusiness ? null : (');
+    expect(readFileSync("apps/web/src/MultiShopUnifiedChat.tsx", "utf8")).toContain(
+      '{props.mode === "seller" && props.hasBusiness ? null : ('
+    );
     const html = renderToStaticMarkup(
       createElement(HomeSuggestionChips, { onSelect: () => {}, seller: true })
     );

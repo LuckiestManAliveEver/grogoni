@@ -1,8 +1,10 @@
 import { useState } from "react";
-import type { BuyFeedSummary, BuyResultSummary } from "@grogoni/shared-types";
+import type { BuyFeedSummary, BuyResultSummary, GrogoniMode } from "@grogoni/shared-types";
 import type { BuyCartItem } from "./grogoni-application-shared";
 import { StatusResultCard } from "./StatusResultCard";
 import UnifiedCartSummary from "./UnifiedCartSummary";
+import { HomeMarketplace } from "./HomeMarketplaceSlot";
+import { HomeSuggestionChips } from "./HomeSuggestionChips";
 
 export interface MultiShopUnifiedChatProps {
   feed: BuyFeedSummary | null;
@@ -13,6 +15,30 @@ export interface MultiShopUnifiedChatProps {
   onAddToCart: (result: BuyResultSummary) => void;
   onRemoveFromCart: (id: string) => void;
   onCheckout: () => void;
+}
+
+export function MarketplaceHome(
+  props: MultiShopUnifiedChatProps & {
+    signedIn: boolean;
+    hasBusiness: boolean;
+    mode: GrogoniMode;
+    onCreateShop: () => void;
+    onPrompt: (prompt: string) => void;
+  }
+) {
+  return (
+    <>
+      <HomeMarketplace
+        signedIn={props.signedIn}
+        hasBusiness={props.hasBusiness}
+        onCreateShop={props.onCreateShop}
+      />
+      {props.mode === "marketplace" && props.signedIn ? <MultiShopUnifiedChat {...props} /> : null}
+      {props.mode === "seller" && props.hasBusiness ? null : (
+        <HomeSuggestionChips onSelect={props.onPrompt} seller={false} />
+      )}
+    </>
+  );
 }
 
 export function MultiShopUnifiedChat(props: MultiShopUnifiedChatProps) {

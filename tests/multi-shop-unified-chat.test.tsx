@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BuyFeedSummary, BuyResultSummary } from "@grogoni/shared-types";
 import type { BuyCartItem } from "../apps/web/src/grogoni-application-shared";
-import { MultiShopUnifiedChat } from "../apps/web/src/MultiShopUnifiedChat";
+import { MarketplaceHome, MultiShopUnifiedChat } from "../apps/web/src/MultiShopUnifiedChat";
 import { useBuyCartState } from "../apps/web/src/hooks/useBuyCartState";
 
 const { getJson, postJson } = vi.hoisted(() => ({ getJson: vi.fn(), postJson: vi.fn() }));
@@ -32,6 +33,30 @@ const products = [
 ];
 
 describe("shopping across sellers", () => {
+  it("offers the shopping view to signed-in buyers while preserving seller and guest entry", () => {
+    const props = {
+      feed: null,
+      cart: [],
+      isSearching: false,
+      isCheckingOut: false,
+      hasBusiness: true,
+      onCreateShop: vi.fn(),
+      onPrompt: vi.fn(),
+      onSearch: vi.fn(),
+      onAddToCart: vi.fn(),
+      onRemoveFromCart: vi.fn(),
+      onCheckout: vi.fn()
+    };
+    expect(
+      renderToStaticMarkup(<MarketplaceHome {...props} signedIn mode="marketplace" />)
+    ).toContain("Shop across sellers");
+    expect(
+      renderToStaticMarkup(<MarketplaceHome {...props} signedIn mode="seller" />)
+    ).not.toContain("Shop across sellers");
+    expect(
+      renderToStaticMarkup(<MarketplaceHome {...props} signedIn={false} mode="marketplace" />)
+    ).not.toContain("Shop across sellers");
+  });
   let host: HTMLDivElement;
   let root: Root;
   beforeEach(() => {

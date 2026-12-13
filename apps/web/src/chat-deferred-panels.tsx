@@ -6,7 +6,7 @@ import type { MarketplaceModeCard as Marketplace } from "./MarketplaceModeCard";
 import type { NetworkSyncNestedCard as Network } from "./NetworkSyncNestedCard";
 import type { StorefrontPreviewCard as Storefront } from "./StorefrontPreviewCard";
 import type { VoiceCallPanel as VoiceCall } from "./VoiceCallPanel";
-import type { MultiShopUnifiedChat as MultiShop } from "./MultiShopUnifiedChat";
+import type { MarketplaceHome as MultiShop } from "./MultiShopUnifiedChat";
 import { LazyModuleErrorBoundary } from "./LazyModuleErrorBoundary";
 import { loadLazyModuleWithRecovery } from "./lazy-module-recovery";
 
@@ -24,12 +24,12 @@ function deferred<P extends object>(key: string, label: string, Panel: Component
   };
 }
 
-export const MultiShopUnifiedChat = deferred<ComponentProps<typeof MultiShop>>(
+export const MarketplaceHome = deferred<ComponentProps<typeof MultiShop>>(
   "multi-shop-marketplace",
   "shopping across sellers",
   lazy(() =>
     loadLazyModuleWithRecovery("multi-shop-marketplace", () =>
-      import("./MultiShopUnifiedChat").then((module) => ({ default: module.MultiShopUnifiedChat }))
+      import("./MultiShopUnifiedChat").then((module) => ({ default: module.MarketplaceHome }))
     )
   )
 );
