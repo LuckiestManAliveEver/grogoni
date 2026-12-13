@@ -117,7 +117,8 @@ import {
   defaultAgentInstructions,
   defaultAgentMemoryPolicy,
   defaultAgentPersonality,
-  defaultAgentSkillBindings
+  defaultAgentSkillBindings,
+  withMissingDefaultSkillBindings
 } from "../../agent-business-runtime.js";
 
 export interface PendingRuntimeAction {
@@ -784,22 +785,6 @@ export function normalizeBusinessAgentProfile(
     ),
     status: profile.status
   };
-}
-
-/**
- * Appends a default (enabled) binding for every registry tool the stored list does not mention.
- * Profiles saved before a tool shipped would otherwise never gain it, so the model is told about a
- * workflow (e.g. catalogue.marketplace.*) it has no tool to run. Bindings already present, including
- * ones the owner switched off, are kept unchanged and in their original order.
- */
-export function withMissingDefaultSkillBindings(
-  bindings: readonly AgentSkillBinding[]
-): AgentSkillBinding[] {
-  const present = new Set(bindings.map((binding) => binding.skillId));
-  const missing = (Object.keys(runtimeToolRegistry) as RuntimeToolName[]).filter(
-    (toolName) => !present.has(toolName)
-  );
-  return [...bindings, ...defaultAgentSkillBindings(missing)];
 }
 
 export function hydrateBusinessAgentProfile(

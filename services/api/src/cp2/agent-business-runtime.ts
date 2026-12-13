@@ -125,6 +125,22 @@ export function defaultAgentSkillBindings(toolNames: RuntimeToolName[]): AgentSk
   }));
 }
 
+/**
+ * Appends a default (enabled) binding for every registry tool the stored list does not mention.
+ * Profiles saved before a tool shipped would otherwise never gain it, so the model is told about a
+ * workflow (e.g. catalogue.marketplace.*) it has no tool to run. Bindings already present, including
+ * ones the owner switched off, are kept unchanged and in their original order.
+ */
+export function withMissingDefaultSkillBindings(
+  bindings: readonly AgentSkillBinding[]
+): AgentSkillBinding[] {
+  const present = new Set(bindings.map((binding) => binding.skillId));
+  const missing = (Object.keys(runtimeToolRegistry) as RuntimeToolName[]).filter(
+    (toolName) => !present.has(toolName)
+  );
+  return [...bindings, ...defaultAgentSkillBindings(missing)];
+}
+
 export function compileAgentInstructions(input: {
   runtime: ShopAgentRuntime;
   intent: RuntimeParserIntent;
