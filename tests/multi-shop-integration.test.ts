@@ -90,7 +90,10 @@ describe("multi-shop unified chat integration", () => {
     const response = await api.inject({
       method: "POST",
       url: "/buy/multi-shop/discover",
-      headers: { cookie: `grogoni_session=${shopperSessionId}`, "content-type": "application/json" },
+      headers: {
+        cookie: `grogoni_session=${shopperSessionId}`,
+        "content-type": "application/json"
+      },
       payload: { query: "tomatoes", maxResults: 5, sortBy: "price_asc" }
     });
 
@@ -106,11 +109,16 @@ describe("multi-shop unified chat integration", () => {
     const response = await api.inject({
       method: "POST",
       url: "/buy/multi-shop/discover",
-      headers: { cookie: `grogoni_session=${shopperSessionId}`, "content-type": "application/json" },
+      headers: {
+        cookie: `grogoni_session=${shopperSessionId}`,
+        "content-type": "application/json"
+      },
       payload: { query: "tomatoes", maxResults: 10 }
     });
 
-    const body = JSON.parse(response.body) as { discovery: { results: Array<{ shopId: string; name: string }> } };
+    const body = JSON.parse(response.body) as {
+      discovery: { results: Array<{ shopId: string; name: string }> };
+    };
     const results = body.discovery.results;
 
     expect(results.length).toBeGreaterThan(0);
@@ -144,12 +152,18 @@ describe("multi-shop unified chat integration", () => {
     const response = await api.inject({
       method: "POST",
       url: "/buy/multi-shop/cart",
-      headers: { cookie: `grogoni_session=${shopperSessionId}`, "content-type": "application/json" },
+      headers: {
+        cookie: `grogoni_session=${shopperSessionId}`,
+        "content-type": "application/json"
+      },
       payload: { items }
     });
 
     expect(response.statusCode).toBe(200);
-    const body = JSON.parse(response.body) as { itemsByShop: Record<string, unknown[]>; grandTotal: number };
+    const body = JSON.parse(response.body) as {
+      itemsByShop: Record<string, unknown[]>;
+      grandTotal: number;
+    };
     expect(body.itemsByShop[shop1Id]).toHaveLength(1);
     expect(body.itemsByShop[shop2Id]).toHaveLength(1);
     expect(body.grandTotal).toBe(2 * 50 + 1 * 35);
@@ -173,11 +187,16 @@ describe("multi-shop unified chat integration", () => {
     const response = await api.inject({
       method: "POST",
       url: "/buy/multi-shop/discover",
-      headers: { cookie: `grogoni_session=${shopperSessionId}`, "content-type": "application/json" },
+      headers: {
+        cookie: `grogoni_session=${shopperSessionId}`,
+        "content-type": "application/json"
+      },
       payload: { query: "tomatoes", priceMin: 48, priceMax: 52 }
     });
 
-    const body = JSON.parse(response.body) as { discovery: { results: Array<{ sellingPrice: number }> } };
+    const body = JSON.parse(response.body) as {
+      discovery: { results: Array<{ sellingPrice: number }> };
+    };
     const results = body.discovery.results;
     const allInRange = results.every((r) => r.sellingPrice >= 48 && r.sellingPrice <= 52);
     expect(allInRange).toBe(true);
@@ -187,11 +206,16 @@ describe("multi-shop unified chat integration", () => {
     const response = await api.inject({
       method: "POST",
       url: "/buy/multi-shop/discover",
-      headers: { cookie: `grogoni_session=${shopperSessionId}`, "content-type": "application/json" },
+      headers: {
+        cookie: `grogoni_session=${shopperSessionId}`,
+        "content-type": "application/json"
+      },
       payload: { query: "tomatoes", sortBy: "price_asc" }
     });
 
-    const body = JSON.parse(response.body) as { discovery: { results: Array<{ sellingPrice: number }> } };
+    const body = JSON.parse(response.body) as {
+      discovery: { results: Array<{ sellingPrice: number }> };
+    };
     const results = body.discovery.results;
     for (let i = 1; i < results.length; i++) {
       expect(results[i].sellingPrice).toBeGreaterThanOrEqual(results[i - 1].sellingPrice);
@@ -202,7 +226,10 @@ describe("multi-shop unified chat integration", () => {
     const response = await api.inject({
       method: "POST",
       url: "/buy/multi-shop/discover",
-      headers: { cookie: `grogoni_session=${shopperSessionId}`, "content-type": "application/json" },
+      headers: {
+        cookie: `grogoni_session=${shopperSessionId}`,
+        "content-type": "application/json"
+      },
       payload: { query: "tomatoes", maxResults: 1 }
     });
 
@@ -225,7 +252,10 @@ describe("multi-shop unified chat integration", () => {
     const response = await api.inject({
       method: "POST",
       url: "/buy/multi-shop/discover",
-      headers: { cookie: `grogoni_session=${shopperSessionId}`, "content-type": "application/json" },
+      headers: {
+        cookie: `grogoni_session=${shopperSessionId}`,
+        "content-type": "application/json"
+      },
       payload: { query: "nonexistent-product-xyz" }
     });
 
@@ -259,7 +289,10 @@ describe("multi-shop unified chat integration", () => {
     const response = await api.inject({
       method: "POST",
       url: "/buy/multi-shop/cart",
-      headers: { cookie: `grogoni_session=${shopperSessionId}`, "content-type": "application/json" },
+      headers: {
+        cookie: `grogoni_session=${shopperSessionId}`,
+        "content-type": "application/json"
+      },
       payload: { items }
     });
 

@@ -63,12 +63,14 @@ Customer (chat)
 - `createMultiShopCart(items)` → aggregate cart with per-shop subtotals/delivery
 
 **Filters**:
+
 - Price range (min/max)
 - In-stock only
 - Max results
 - Sort by: price ↑/↓, rating, delivery time
 
 **Data sources**:
+
 1. **Grogoni shops** (native): Query via `store.searchBuyFeed()` → results map to `MultiShopProductResult`
 2. **External shops** (future): Webhook ingestion or polling adapters (see "External integration" below)
 
@@ -102,12 +104,14 @@ const discovery = domain.discoverProducts({
 **Current**: Conversations, messages, channels, provider adapters (Telegram, WhatsApp, SMS).
 
 **Extended for multi-shop**:
+
 - `shop_id` in conversation metadata (nullable; NULL = cross-shop session, UUID = vendor chat)
 - `message_type` enum: `'product'`, `'agent'`, `'quote'`, `'checkout'`, `'system'`
 - Product card rendering includes shop source badge
 - Vendor messages route through `shop-contact-routing` service → unified chat thread
 
 **Database changes**:
+
 ```sql
 ALTER TABLE conversations ADD COLUMN shop_id UUID;
   -- Nullable. If set, conversation is 1:1 with that shop.
@@ -125,17 +129,20 @@ ALTER TABLE messages ADD COLUMN message_type TEXT;
 **Extended for multi-shop**:
 
 #### Multi-shop cart
+
 - Cart items tagged with `shopId`
 - Subtotal computed per shop
 - Delivery cost aggregated across shops
 
 #### Unified checkout
+
 - Accepts items from N shops
 - Creates N invoices (one per shop)
 - Single payment event (split across invoices or one transaction)
 - Routes fulfillment per shop
 
 #### Invoice model change
+
 ```typescript
 // Existing
 invoice {
@@ -183,6 +190,7 @@ Customer sees shop agent's message in same thread
 ```
 
 **Key design**:
+
 - Each shop maintains its own agent/staff connection (Telegram bot, WhatsApp business, etc.)
 - Grogoni routes inbound/outbound as a bridge, not a replacement
 - Shop control over response time / availability
@@ -239,6 +247,7 @@ Polling fetches products, diffs against last sync, upserts changes.
 ### Discovery includes external shops
 
 When searching, `discoverProducts()` merges:
+
 1. Grogoni shop results
 2. External webhook products
 3. Cached polling results (freshness tracked)
@@ -260,6 +269,7 @@ All returned as `MultiShopProductResult` with `sourceType` field:
 ### New tables / columns
 
 #### `multi_shop_carts`
+
 ```sql
 CREATE TABLE multi_shop_carts (
   id UUID PRIMARY KEY,
@@ -276,6 +286,7 @@ CREATE TABLE multi_shop_carts (
 ```
 
 #### `external_shop_products`
+
 ```sql
 CREATE TABLE external_shop_products (
   id UUID PRIMARY KEY,
@@ -293,6 +304,7 @@ CREATE TABLE external_shop_products (
 ```
 
 #### Existing table extensions
+
 ```sql
 ALTER TABLE conversations ADD COLUMN shop_id UUID;
 ALTER TABLE conversations ADD COLUMN multi_shop_mode BOOLEAN DEFAULT FALSE;
@@ -314,6 +326,7 @@ ALTER TABLE invoices ADD COLUMN invoice_group_id UUID;
 **POST `/buy/multi-shop/discover`**
 
 Request:
+
 ```json
 {
   "query": "rice",
@@ -325,6 +338,7 @@ Request:
 ```
 
 Response:
+
 ```json
 {
   "discovery": {
@@ -367,6 +381,7 @@ Response:
 **POST `/buy/multi-shop/cart`**
 
 Request:
+
 ```json
 {
   "items": [
@@ -391,6 +406,7 @@ Request:
 ```
 
 Response:
+
 ```json
 {
   "cartId": "uuid",
@@ -421,6 +437,7 @@ Response:
 **GET `/buy/multi-shop/shops/:shopId`**
 
 Response:
+
 ```json
 {
   "shopId": "uuid",
@@ -438,6 +455,7 @@ Response:
 ## Web layer
 
 **Files**:
+
 - `apps/web/src/multi-shop-discovery-chat.ts` — Core chat logic
   - `submitMultiShopDiscoveryChat()` — Send search, get results
   - `addItemToMultiShopCart()` — Add product to unified cart
@@ -445,12 +463,14 @@ Response:
   - `isMultiShopDiscoveryRequest()` — Detect user intent
 
 **UI components** (future):
+
 - `<MultiShopProductCard />` — Product display with shop badge
 - `<UnifiedCheckoutModal />` — Multi-shop checkout view
 - `<ShopContactPanel />` — Direct messaging with shop staff
 - `<MultiShopCart />` — Cart sidebar with per-shop subtotals
 
 **Message content types** (in `ChatMessage`):
+
 ```typescript
 {
   type: "multi-shop-product",
@@ -482,6 +502,7 @@ Response:
 **Location**: `/services/api/src/cp2/domains/multi-shop-discovery/`
 
 **What's ready**:
+
 - ✅ Domain logic (search, filtering, sorting, cart aggregation)
 - ✅ API routes (POST /buy/multi-shop/discover, POST /buy/multi-shop/cart, GET /buy/multi-shop/shops/:shopId)
 - ✅ Shared types (MultiShopProductResult, MultiShopQuery, UnifiedCheckoutSummary)
@@ -489,6 +510,7 @@ Response:
 - ✅ Test suite (tests/multi-shop-discovery.test.ts)
 
 **What's NOT ready** (future work):
+
 - ❌ Database migrations (conversations, messages, external_shop_products tables)
 - ❌ Shop contact routing service
 - ❌ External shop webhook ingestion
@@ -503,6 +525,7 @@ Response:
 ## Testing strategy
 
 **Unit tests** (`tests/multi-shop-discovery.test.ts`):
+
 - Product discovery across shops
 - Price filtering and sorting
 - Cart aggregation with per-shop subtotals
@@ -510,12 +533,14 @@ Response:
 - Shop context retrieval
 
 **Integration tests** (future):
+
 - E2E chat flow: search → product card → add to cart → checkout
 - Multi-shop invoice creation and payment split
 - Shop agent message routing
 - External shop webhook sync
 
 **Evals** (future):
+
 - Agent's ability to recommend multi-shop purchases
 - Natural language intent detection (shopping requests)
 - Cart accuracy with complex multi-shop scenarios
@@ -525,16 +550,19 @@ Response:
 ## Security & isolation
 
 **Tenancy**:
+
 - Product discovery returns only results accessible to the customer
 - Cart/checkout enforces business membership for item sourcing
 - External shop integrations never expose internal business data
 
 **Payment**:
+
 - Grogoni handles all payment logic (shops never see payment details)
 - Per-shop invoices remain independent (one shop can't see another's customer)
 - Payment split is deterministic and auditable
 
 **Shop isolation**:
+
 - Shop contact routing uses separate channels (Telegram, WhatsApp)
 - Shop can't intercept payment or see customer account
 - Shop agent responses are still subject to content moderation

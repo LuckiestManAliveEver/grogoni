@@ -63,25 +63,49 @@ describe("multi-shop discovery", () => {
     store.createProduct({
       sessionId: seller1.session.id,
       businessId: shop1Id,
-      product: { name: "Basmati Rice", unit: "kg", quantity: 100, buyingPrice: 80, sellingPrice: 120 }
+      product: {
+        name: "Basmati Rice",
+        unit: "kg",
+        quantity: 100,
+        buyingPrice: 80,
+        sellingPrice: 120
+      }
     });
 
     store.createProduct({
       sessionId: seller1.session.id,
       businessId: shop1Id,
-      product: { name: "Jasmine Rice", unit: "kg", quantity: 50, buyingPrice: 70, sellingPrice: 110 }
+      product: {
+        name: "Jasmine Rice",
+        unit: "kg",
+        quantity: 50,
+        buyingPrice: 70,
+        sellingPrice: 110
+      }
     });
 
     store.createProduct({
       sessionId: seller2.session.id,
       businessId: shop2Id,
-      product: { name: "Basmati Rice", unit: "kg", quantity: 80, buyingPrice: 75, sellingPrice: 115 }
+      product: {
+        name: "Basmati Rice",
+        unit: "kg",
+        quantity: 80,
+        buyingPrice: 75,
+        sellingPrice: 115
+      }
     });
 
     store.createProduct({
       sessionId: seller2.session.id,
       businessId: shop2Id,
-      product: { name: "Long Grain Rice", unit: "kg", quantity: 120, buyingPrice: 60, sellingPrice: 100 }
+      product: {
+        name: "Long Grain Rice",
+        unit: "kg",
+        quantity: 120,
+        buyingPrice: 60,
+        sellingPrice: 100
+      }
     });
   });
 
@@ -127,7 +151,9 @@ describe("multi-shop discovery", () => {
     });
 
     for (let i = 1; i < result.results.length; i++) {
-      expect(result.results[i]!.sellingPrice).toBeGreaterThanOrEqual(result.results[i - 1]!.sellingPrice);
+      expect(result.results[i]!.sellingPrice).toBeGreaterThanOrEqual(
+        result.results[i - 1]!.sellingPrice
+      );
     }
   });
 

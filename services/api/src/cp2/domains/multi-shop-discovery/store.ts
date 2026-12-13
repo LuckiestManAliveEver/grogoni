@@ -12,10 +12,7 @@ import { randomUUID } from "node:crypto";
 export class MultiShopDiscoveryDomain {
   constructor(private store: Cp2Store) {}
 
-  discoverProducts(input: {
-    sessionId: string;
-    query: MultiShopQuery;
-  }): MultiShopDiscoveryResult {
+  discoverProducts(input: { sessionId: string; query: MultiShopQuery }): MultiShopDiscoveryResult {
     const { sessionId, query } = input;
 
     const session = this.store.getGrogoniSessionContext({ sessionId });

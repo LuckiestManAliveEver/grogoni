@@ -14,7 +14,7 @@ export interface MultiShopProductResult {
   deliveryDays: number;
   deliveryPrice: number;
   inStock: boolean;
-  sourceType: 'grogoni' | 'external_webhook' | 'external_api';
+  sourceType: "grogoni" | "external_webhook" | "external_api";
 }
 
 export interface MultiShopQuery {
@@ -22,7 +22,7 @@ export interface MultiShopQuery {
   priceMin?: number;
   priceMax?: number;
   maxResults?: number;
-  sortBy?: 'price_asc' | 'price_desc' | 'rating' | 'delivery_time';
+  sortBy?: "price_asc" | "price_desc" | "rating" | "delivery_time";
 }
 
 export interface MultiShopDiscoveryResult {
@@ -76,7 +76,7 @@ export interface ShopAgentMessage {
   agentAvatarUrl?: string;
   message: string;
   timestamp: string;
-  messageType: 'text' | 'quote' | 'product_suggestion' | 'delivery_update';
+  messageType: "text" | "quote" | "product_suggestion" | "delivery_update";
 }
 
 export interface BuyerMultiShopTurnResult {

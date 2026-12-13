@@ -28,7 +28,9 @@ export function MultiShopUnifiedChat({
 }: MultiShopUnifiedChatProps) {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState("");
-  const [statusMessage, setStatusMessage] = useState("Welcome to Grogoni marketplace. Search for anything.");
+  const [statusMessage, setStatusMessage] = useState(
+    "Welcome to Grogoni marketplace. Search for anything."
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [activeShops, setActiveShops] = useState<ShopContext[]>([]);
   const [cart, setCart] = useState<MultiShopCartItem[]>([]);
@@ -209,58 +211,61 @@ export function MultiShopUnifiedChat({
 
           {chatMessages.map((msg) => (
             <div key={msg.id} className={`multi-shop-message ${msg.author}`}>
-              {msg.author === "grogoniclaw" && msg.content?.type === "multi-shop-product" ? (() => {
-                const content = msg.content as Extract<typeof msg.content, { type: "multi-shop-product" }>;
-                return (
-                  <div className="product-card">
-                    <div className="product-header">
-                      <div className="product-info">
-                        <h3>{content.name}</h3>
-                        <div className="product-shop">
-                          <span className="shop-name">{content.shopName}</span>
-                          <span className="shop-rating">
-                            ★{content.rating?.toFixed(1) || "4.5"}
-                          </span>
+              {msg.author === "grogoniclaw" && msg.content?.type === "multi-shop-product" ? (
+                (() => {
+                  const content = msg.content as Extract<
+                    typeof msg.content,
+                    { type: "multi-shop-product" }
+                  >;
+                  return (
+                    <div className="product-card">
+                      <div className="product-header">
+                        <div className="product-info">
+                          <h3>{content.name}</h3>
+                          <div className="product-shop">
+                            <span className="shop-name">{content.shopName}</span>
+                            <span className="shop-rating">
+                              ★{content.rating?.toFixed(1) || "4.5"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="product-price">
+                          KES {content.price?.toLocaleString() || "0"}
                         </div>
                       </div>
-                      <div className="product-price">
-                        KES {content.price?.toLocaleString() || "0"}
+                      <div className="product-details">
+                        <span>Stock: {content.quantity} available</span>
+                        <span>Delivery: {content.deliveryDays} day(s)</span>
                       </div>
+                      <button
+                        className="add-btn"
+                        onClick={() => {
+                          const product: MultiShopProductResult = {
+                            productId: content.productId as string,
+                            name: content.name as string,
+                            unit: "unit",
+                            sellingPrice: content.price as number,
+                            currency: "KES",
+                            quantity: content.quantity as number,
+                            shopId: content.shopId as string,
+                            shopName: content.shopName as string,
+                            shopRating: content.rating as number,
+                            shopReviewCount: 100,
+                            deliveryDays: content.deliveryDays as number,
+                            deliveryPrice: 300,
+                            inStock: true,
+                            sourceType: "grogoni"
+                          };
+                          handleAddToCart(product);
+                        }}
+                      >
+                        Add to cart
+                      </button>
                     </div>
-                    <div className="product-details">
-                      <span>Stock: {content.quantity} available</span>
-                      <span>Delivery: {content.deliveryDays} day(s)</span>
-                    </div>
-                    <button
-                      className="add-btn"
-                      onClick={() => {
-                        const product: MultiShopProductResult = {
-                          productId: content.productId as string,
-                          name: content.name as string,
-                          unit: "unit",
-                          sellingPrice: content.price as number,
-                          currency: "KES",
-                          quantity: content.quantity as number,
-                          shopId: content.shopId as string,
-                          shopName: content.shopName as string,
-                          shopRating: content.rating as number,
-                          shopReviewCount: 100,
-                          deliveryDays: content.deliveryDays as number,
-                          deliveryPrice: 300,
-                          inStock: true,
-                          sourceType: "grogoni"
-                        };
-                        handleAddToCart(product);
-                      }}
-                    >
-                      Add to cart
-                    </button>
-                  </div>
-                );
-              })() : msg.author === "grogoniclaw" && msg.content?.type === "multi-shop-cart-item" ? (
-                <div className="cart-confirmation">
-                  ✓ {msg.body}
-                </div>
+                  );
+                })()
+              ) : msg.author === "grogoniclaw" && msg.content?.type === "multi-shop-cart-item" ? (
+                <div className="cart-confirmation">✓ {msg.body}</div>
               ) : (
                 <div className="message-bubble">{msg.body}</div>
               )}
@@ -308,13 +313,11 @@ export function MultiShopUnifiedChat({
                 </div>
                 <div className="cart-total">
                   Total: KES{" "}
-                  {cart.reduce((sum, item) => sum + item.sellingPrice * item.quantity, 0).toLocaleString()}
+                  {cart
+                    .reduce((sum, item) => sum + item.sellingPrice * item.quantity, 0)
+                    .toLocaleString()}
                 </div>
-                <button
-                  className="checkout-btn"
-                  onClick={handleCheckout}
-                  disabled={isLoading}
-                >
+                <button className="checkout-btn" onClick={handleCheckout} disabled={isLoading}>
                   {isLoading ? "Processing..." : "Proceed to checkout"}
                 </button>
               </>

@@ -19,14 +19,8 @@ export async function submitMultiShopDiscoveryChat(input: {
   setStatusMessage: (message: string) => void;
   onDiscoveryResults?: (results: MultiShopDiscoveryResult, shops: ShopContext[]) => void;
 }): Promise<void> {
-  const {
-    message,
-    conversationId,
-    reply,
-    setChatMessages,
-    setStatusMessage,
-    onDiscoveryResults
-  } = input;
+  const { message, conversationId, reply, setChatMessages, setStatusMessage, onDiscoveryResults } =
+    input;
 
   setStatusMessage("Searching across shops...");
 
@@ -109,8 +103,16 @@ export async function addItemToMultiShopCart(input: {
   conversationId: string | null;
   setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>;
 }): Promise<void> {
-  const { productId, productName, shopId, shopName, quantity, price, conversationId, setChatMessages } =
-    input;
+  const {
+    productId,
+    productName,
+    shopId,
+    shopName,
+    quantity,
+    price,
+    conversationId,
+    setChatMessages
+  } = input;
 
   const cartItem: MultiShopCartItem = {
     productId,

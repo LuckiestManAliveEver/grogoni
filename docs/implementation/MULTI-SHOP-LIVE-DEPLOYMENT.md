@@ -11,15 +11,18 @@
 ### 1. **Backend API** (`services/api/src/cp2/domains/multi-shop-discovery/`)
 
 **Files**:
+
 - `store.ts` — Core discovery logic (search, filter, sort, cart aggregation)
 - `routes.ts` — HTTP endpoints (POST /buy/multi-shop/discover, POST /buy/multi-shop/cart, GET /buy/multi-shop/shops/:shopId)
 
 **Endpoints**:
+
 - `POST /buy/multi-shop/discover` — Search across shops with filters
 - `POST /buy/multi-shop/cart` — Aggregate cart from multiple shops
 - `GET /buy/multi-shop/shops/:shopId` — Get shop metadata
 
 **Integration**:
+
 - Registered in `services/api/src/cp2/routes.ts` (line 101-102, 2541)
 - Uses existing `store.searchBuyFeed()` to query grogoni shops
 - Returns typed `MultiShopProductResult` / `UnifiedCheckoutSummary`
@@ -29,12 +32,14 @@
 ### 2. **Frontend Components** (`apps/web/src/`)
 
 **Files**:
+
 - `MultiShopUnifiedChat.tsx` — Main chat interface (650+ lines)
 - `multi-shop-unified-chat.css` — Complete styling with dark mode support (600+ lines)
 - `multi-shop-discovery-chat.ts` — Chat integration helpers
 - Updated `ChatSurface.tsx` to show MultiShopUnifiedChat in marketplace mode
 
 **Features**:
+
 - Real-time search with product discovery
 - Shop badges and ratings on each product
 - Add-to-cart with per-shop tracking
@@ -49,6 +54,7 @@
 ### 3. **Shared Types** (`packages/shared-types/src/multi-shop-discovery.ts`)
 
 **Exports**:
+
 - `MultiShopProductResult` — Product card data
 - `MultiShopQuery` — Search filters (price, sortBy, maxResults)
 - `MultiShopDiscoveryResult` — API response with results & metadata
@@ -61,10 +67,12 @@
 ### 4. **Testing** (`tests/`)
 
 **Files**:
+
 - `tests/multi-shop-discovery.test.ts` — 11 unit tests (domain logic)
 - `tests/multi-shop-integration.test.ts` — 11 integration tests (API endpoints)
 
 **Coverage**:
+
 - ✅ Cross-shop discovery
 - ✅ Price filtering & sorting
 - ✅ Cart aggregation
@@ -146,6 +154,7 @@
 ## Files changed / created
 
 ### New Files
+
 ```
 packages/shared-types/src/multi-shop-discovery.ts
 services/api/src/cp2/domains/multi-shop-discovery/store.ts
@@ -159,6 +168,7 @@ docs/implementation/MULTI-SHOP-LIVE-DEPLOYMENT.md
 ```
 
 ### Modified Files
+
 ```
 packages/shared-types/src/index.ts (+1 export)
 services/api/src/cp2/routes.ts (+1 import, +1 registration call)
@@ -170,16 +180,19 @@ apps/web/src/ChatSurface.tsx (+1 import, conditional render of MultiShopUnifiedC
 ## Running tests
 
 **Unit tests** (domain logic):
+
 ```bash
 pnpm exec vitest run tests/multi-shop-discovery.test.ts
 ```
 
 **Integration tests** (API + store):
+
 ```bash
 pnpm exec vitest run tests/multi-shop-integration.test.ts
 ```
 
 **All multi-shop tests**:
+
 ```bash
 pnpm exec vitest run tests/multi-shop*.test.ts
 ```
@@ -199,6 +212,7 @@ pnpm exec vitest run tests/multi-shop*.test.ts
 - [x] 22 test cases passing
 
 **Before shipping**:
+
 - [ ] Run full test suite: `pnpm test`
 - [ ] Typecheck: `pnpm typecheck`
 - [ ] Lint: `pnpm lint`
@@ -212,21 +226,25 @@ pnpm exec vitest run tests/multi-shop*.test.ts
 ## Future enhancements
 
 ### Phase 2: Shop Agent Routing
+
 - Customers contact shop staff directly in chat
 - Shop messages routed back to customer
 - Quote generation from shop agents
 
 ### Phase 3: External Shop Integration
+
 - Webhook ingestion for 3rd-party shops
 - Polling adapter for shops without webhooks
 - Product sync from external marketplaces
 
 ### Phase 4: Payment & Fulfillment
+
 - Multi-shop payment processing (split per shop)
 - Shop-specific fulfillment tracking
 - Delivery aggregation (earliest/latest dates)
 
 ### Phase 5: Personalization
+
 - Search history
 - Saved shops
 - Price alerts
@@ -256,16 +274,19 @@ pnpm exec vitest run tests/multi-shop*.test.ts
 ## Troubleshooting
 
 ### "No products found"
+
 - Check that shops have products with selling prices set
 - Verify search term matches product names
 - Try broader search term (e.g., "rice" instead of "basmati rice premium")
 
 ### Cart not updating
+
 - Check browser localStorage is enabled
 - Verify network request succeeded (console > Network tab)
 - Reload page if stuck
 
 ### Modal won't close after checkout
+
 - Click "Continue shopping" button
 - Or navigate away and back to marketplace
 
@@ -274,6 +295,7 @@ pnpm exec vitest run tests/multi-shop*.test.ts
 ## Contact & support
 
 For questions on the multi-shop unified chat:
+
 - Code review: Check `/docs/architecture/multi-shop-unified-chat.md`
 - Live demo: Navigate to `/` on any authenticated session
 - Tests: `pnpm exec vitest run tests/multi-shop*.test.ts`
