@@ -12,14 +12,18 @@ import type { DevicePhonebookContact } from "./phonebook-device-cache";
 const peopleLimit = 8;
 const rowLimit = 12;
 
-/** The chats Today lists: people and shops, not the owner's own agent sessions or help topics. */
+/**
+ * The chats Today lists: people and shops, not the owner's own agent sessions or help topics.
+ * A customer writing through the shop link has no account behind the chat, so it is a "storefront"
+ * chat without a human recipient; it is still a person waiting for the shop and is listed.
+ */
 export function todayConversations(
   conversations: readonly ConversationInboxItem[],
   homeConversationId: string | null
 ): ConversationInboxItem[] {
   return conversations.filter(
     (conversation) =>
-      conversation.hasHumanRecipient &&
+      (conversation.hasHumanRecipient || conversation.kind === "storefront") &&
       !conversation.helpTopic &&
       !conversation.isPermanentDaemon &&
       conversation.id !== homeConversationId
@@ -177,11 +181,10 @@ export function TodayInbox({
           ))}
         </ul>
       ) : null}
-      {listed.length > rowLimit ? (
-        <button type="button" className="today-all-messages" onClick={onOpenAllMessages}>
-          {copy.allMessages(listed.length)}
-        </button>
-      ) : null}
+      {/* Always there: search, archived chats and the recycle bin live in the full list. */}
+      <button type="button" className="today-all-messages" onClick={onOpenAllMessages}>
+        {listed.length > rowLimit ? copy.allMessages(listed.length) : copy.openAllMessages}
+      </button>
     </section>
   );
 }

@@ -1176,8 +1176,11 @@ test("messaging inbox and thread adapt across phone and desktop screens", async 
       await page.getByTestId("merchant-tab-mimi").click();
       await page.getByRole("button", { name: "Message history" }).click();
     }
+    // The inbox's own heading; Today's "Messages" section heading sits under it.
     await expect(
-      page.getByRole("heading", { name: viewport.width < 760 ? "Contacts" : "Messages" })
+      page
+        .locator(".messenger-inbox, .messenger-inbox-module")
+        .getByRole("heading", { name: "Messages" })
     ).toBeVisible();
     await page.getByRole("button", { name: /Delivery coordination/ }).click();
     await expect(
