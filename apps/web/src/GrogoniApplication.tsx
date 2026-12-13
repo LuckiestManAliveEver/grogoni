@@ -1667,20 +1667,6 @@ export function OwnerApp() {
     else openShopHub();
   }
 
-  // The header logo goes home, like every app's logo: the seller's Today dashboard, or plain chat
-  // for a buyer. Settings stay on the Me tab and the account button, so the logo no longer opens
-  // them (it used to, and their loading splash read as the startup screen).
-  function goHome() {
-    if (showsMerchantTabs) {
-      selectMerchantTab("leo");
-      return;
-    }
-    setIsMenuDrawerOpen(false);
-    if (agentJobsView !== null) closeAgentJobs();
-    if (isWorkspacePanelOpen) closeShopHub();
-    if (view !== "chat" && view !== "home") returnToChat();
-  }
-
   return (
     <OwnerCoreProvider value={ownerCoreValue}>
       <Surface title="Grogoni">
@@ -1723,7 +1709,7 @@ export function OwnerApp() {
                 className="brand-lockup"
                 type="button"
                 aria-label={`Grogoni home, ${business.name}`}
-                onClick={goHome}
+                onClick={() => selectMerchantTab("leo")}
               >
                 <span className="home-brand-mark" aria-hidden="true">
                   S

@@ -260,9 +260,9 @@ describe("Grogoni Home: hamburger menu drawer", () => {
 
   it("sends the header logo home instead of into settings", () => {
     // The logo used to open agent settings, whose loading splash looked like the startup screen.
-    expect(grogoniApplication).toMatch(/className="brand-lockup"[\s\S]{0,200}onClick=\{goHome\}/u);
+    // Same path as the Today tab: closes open panels, returns to chat, shows Today for a seller.
     expect(grogoniApplication).toMatch(
-      /function goHome\(\) \{\s*if \(showsMerchantTabs\) \{\s*selectMerchantTab\("leo"\);/u
+      /className="brand-lockup"[\s\S]{0,200}onClick=\{\(\) => selectMerchantTab\("leo"\)\}/u
     );
   });
 
