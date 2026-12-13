@@ -2,6 +2,7 @@ import type { RuntimeActionReceipt } from "./agent-jobs.js";
 export * from "./commerce-sources.js";
 import type { PublishedCommerceOffer, CommerceOfferOrderSnapshot } from "./commerce-sources.js";
 export * from "./multi-shop-discovery.js";
+import type { MultiShopCartItem } from "./multi-shop-discovery.js";
 import type { SmsDeliveryState } from "./sms-gateway.js";
 export type RuntimeName = "api" | "sync" | "ai-runtime" | "web";
 
@@ -632,7 +633,26 @@ export type ConversationMessageContent =
   | { type: "invoice-management"; businessId: string; customerName?: string }
   | { type: "payment-management"; businessId: string; customerName?: string }
   | { type: "import-management"; businessId: string; importJobId?: string }
-  | { type: "logistics-management"; businessId: string; customerName?: string };
+  | { type: "logistics-management"; businessId: string; customerName?: string }
+  | {
+      type: "multi-shop-product";
+      productId: string;
+      shopId: string;
+      name: string;
+      shopName: string;
+      price: number;
+      currency: string;
+      rating: number;
+      quantity: number;
+      deliveryDays: number;
+    }
+  | { type: "multi-shop-cart-item"; item: MultiShopCartItem }
+  | {
+      type: "unified-multi-shop-checkout";
+      items: MultiShopCartItem[];
+      itemCount: number;
+      shopCount: number;
+    };
 
 export interface SupplierOfferReview {
   id: string;
