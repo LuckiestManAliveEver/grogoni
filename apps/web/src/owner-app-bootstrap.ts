@@ -346,8 +346,7 @@ export function defaultWebAgentInstructions(generalRule: string): AgentInstructi
     restrictedActions: [],
     substituteOutOfStockAllowed: false,
     ownerApprovalRequiredFor: executableAgentSkillIds.filter(
-      (skill) =>
-        !["products.list", "invoices.list", "receipt.lookup", "receipt.list"].includes(skill)
+      (skill) => !readOnlyAgentSkillIds.includes(skill)
     ),
     customerDataRecommendationsAllowed: false,
     catalogueModificationAllowed: true,
@@ -362,14 +361,7 @@ export function defaultWebAgentSkills(): AgentSkillBinding[] {
     enabled: true,
     permissions: [],
     allowedIntents: [],
-    requiredConfirmationLevel: [
-      "products.list",
-      "invoices.list",
-      "receipt.lookup",
-      "receipt.list"
-    ].includes(skillId)
-      ? "none"
-      : "explicit",
+    requiredConfirmationLevel: readOnlyAgentSkillIds.includes(skillId) ? "none" : "explicit",
     executionEnvironment: "server",
     quotaPerHour: null,
     lastSuccessfulExecution: null,
@@ -503,7 +495,20 @@ export const executableAgentSkillIds: AgentSkillBinding["skillId"][] = [
   "receipt.lookup",
   "receipt.list",
   "document_import.confirm",
+  "catalogue.marketplace.search",
+  "catalogue.marketplace.products",
+  "catalogue.marketplace.import",
   "unknown.clarify"
+];
+
+/** Skills that only read records: no confirmation or owner approval by default. */
+const readOnlyAgentSkillIds: readonly AgentSkillBinding["skillId"][] = [
+  "products.list",
+  "invoices.list",
+  "receipt.lookup",
+  "receipt.list",
+  "catalogue.marketplace.search",
+  "catalogue.marketplace.products"
 ];
 
 export function createProductFieldDraft(
