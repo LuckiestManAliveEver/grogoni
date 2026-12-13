@@ -1,6 +1,7 @@
 import type { RuntimeActionReceipt } from "./agent-jobs.js";
 export * from "./commerce-sources.js";
 import type { PublishedCommerceOffer, CommerceOfferOrderSnapshot } from "./commerce-sources.js";
+export * from "./multi-shop-discovery.js";
 import type { SmsDeliveryState } from "./sms-gateway.js";
 export type RuntimeName = "api" | "sync" | "ai-runtime" | "web";
 
