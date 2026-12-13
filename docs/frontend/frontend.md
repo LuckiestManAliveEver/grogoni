@@ -1244,14 +1244,20 @@ of `soko.css`):
   (`HomeWelcome`), and ends with **Start a new message** (the existing `NewMessageWindow`).
   Signed-out visitors keep the plain welcome: they have no chats yet.
 - **The other chats follow**: up to twelve rows with face, name, time, preview and unread count,
-  then "See all N messages" (the inbox). The list is `todayConversations()`: chats with another
-  person or shop; the home chat, the owner's own agent sessions and help topics are left out.
+  then a link to the full inbox: "See all N messages" past twelve, else "All messages". The link
+  is always there (2026-12-13): with the menu gone it is a shop owner's only tap into search,
+  archived chats and the recycle bin. The list is `todayConversations()`: chats with another
+  person or shop, including shop-link (`storefront`) chats, whose customer has no account and so
+  no `hasHumanRecipient` (left out until 2026-12-13, which hid them from Today altogether); the
+  home chat, the owner's own agent sessions and help topics are left out. On a phone the full
+  inbox is titled "Messages" (it was "Contacts", the contact book's own name).
 - Nothing is shown twice: Leo inside Today leaves out its "customers waiting for a reply" line,
   since those chats are the unread rows right below it.
 
 No route, `ShellView` or data change: every row opens through the existing `onSelectConversation`.
 Not done: the buyer's "Your orders" numbers in the assistant's message (on the way, spent today),
-which wait for a buyer-side orders summary. Regression tests: `tests/today-inbox.test.tsx`.
+which wait for a buyer-side orders summary. Regression tests: `tests/today-inbox.test.tsx`,
+`e2e/mobile-chat-navigation.spec.ts`.
 
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)
 

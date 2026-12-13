@@ -140,6 +140,34 @@ describe("Today inbox", () => {
     expect(host.querySelector(".today-preview")?.textContent).toBe("Last words in mama");
   });
 
+  it("lists a shop-link customer's chat, which has no account behind it", () => {
+    const shopLink = chat("shop-link", {
+      kind: "storefront",
+      hasHumanRecipient: false,
+      title: "Customer from your shop link",
+      unreadCount: 1
+    });
+    expect(todayConversations([home, session, shopLink], "home").map((c) => c.id)).toEqual([
+      "shop-link"
+    ]);
+    render([home, session, shopLink]);
+    expect(
+      [...host.querySelectorAll(".today-row")].map((row) =>
+        row.getAttribute("data-conversation-id")
+      )
+    ).toEqual(["shop-link"]);
+  });
+
+  it("always offers the full message list, even with no chats yet", () => {
+    render([home]);
+    const all = host.querySelector<HTMLButtonElement>(".today-all-messages")!;
+    expect(all.textContent).toBe("All messages");
+    act(() => all.click());
+    expect(handlers.onOpenAllMessages).toHaveBeenCalledOnce();
+    render([home, mama], "sw");
+    expect(host.querySelector(".today-all-messages")!.textContent).toBe("Ujumbe wote");
+  });
+
   it("caps the list and links to all messages", () => {
     const many = Array.from({ length: 15 }, (_, index) => chat(`c${index}`));
     render([home, ...many]);

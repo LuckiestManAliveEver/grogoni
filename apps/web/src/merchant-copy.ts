@@ -353,6 +353,7 @@ const en = {
     newMessage: "Start a new message",
     noMessages: "No messages yet",
     allMessages: (count: number) => `See all ${count} messages`,
+    openAllMessages: "All messages",
     unread: (count: number) => (count === 1 ? "1 unread message" : `${count} unread messages`)
   },
   kazi: {
@@ -866,6 +867,7 @@ const sw: typeof en = {
     newMessage: "Anza ujumbe mpya",
     noMessages: "Hakuna ujumbe bado",
     allMessages: (count: number) => `Ona ujumbe wote ${count}`,
+    openAllMessages: "Ujumbe wote",
     unread: (count: number) => (count === 1 ? "Ujumbe 1 haujasomwa" : `Ujumbe ${count} haujasomwa`)
   },
   kazi: {

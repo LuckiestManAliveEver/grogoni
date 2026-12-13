@@ -530,7 +530,7 @@ export function ChatSurface({
             moduleId="messenger-inbox"
             className={`messenger-inbox-module ${isSessionListView ? "sessions-view" : ""}`}
             open={isInboxOpen}
-            title="Contacts"
+            title="Messages"
             onClose={() => onInboxOpenChange(false)}
           >
             <ConversationListPanel showHeading={false} {...conversationListPanelProps} />
