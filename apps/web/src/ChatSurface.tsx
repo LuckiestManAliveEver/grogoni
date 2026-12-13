@@ -1023,6 +1023,8 @@ export function ChatSurface({
             storefrontPreview(onCloseMarketplace)
           ) : (
             <DeferredPanels.MarketplaceModeCard
+              businessId={businessId}
+              onProductsDuplicated={onProductsDuplicated}
               businessName={businessName}
               hasBusiness={hasBusiness}
               isAuthenticated={isAuthenticated}

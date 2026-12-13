@@ -144,6 +144,9 @@ export default function CatalogueBrowsePanel({
         created.push(...batch);
         setCopyProgress({ done: Math.min(index + 50, ids.length), total: ids.length });
       }
+    } catch (error) {
+      if (created.length > 0) onDuplicated?.(created);
+      throw error;
     } finally {
       setCopyProgress(null);
     }
@@ -261,7 +264,10 @@ export default function CatalogueBrowsePanel({
                 <div className="row-actions">
                   <button
                     type="button"
-                    disabled={isPending("catalogue-browse-copy-all")}
+                    disabled={
+                      copyProgress !== null ||
+                      isPending("catalogue-browse-duplicate")
+                    }
                     onClick={() =>
                       void runAction("catalogue-browse-copy-all", async () => {
                         try {
@@ -313,7 +319,7 @@ export default function CatalogueBrowsePanel({
                 <div className="row-actions">
                   <button
                     type="button"
-                    disabled={copyProgress !== null || isPending("catalogue-browse-copy-group")}
+                    disabled={copyProgress !== null || isPending("catalogue-browse-duplicate")}
                     onClick={() =>
                       void runAction("catalogue-browse-copy-group", async () => {
                         try {
@@ -346,6 +352,7 @@ export default function CatalogueBrowsePanel({
                       aria-describedby="catalogue-selection-help"
                       disabled={
                         isPending("catalogue-browse-duplicate") ||
+                        copyProgress !== null ||
                         (selectedProductIds.size >= 50 && !selectedProductIds.has(product.id))
                       }
                       onChange={() => toggleProduct(product.id)}
@@ -369,7 +376,9 @@ export default function CatalogueBrowsePanel({
                 <button
                   type="button"
                   disabled={
-                    selectedProductIds.size === 0 || isPending("catalogue-browse-duplicate")
+                    selectedProductIds.size === 0 ||
+                    isPending("catalogue-browse-duplicate") ||
+                    copyProgress !== null
                   }
                   onClick={() =>
                     void runAction("catalogue-browse-duplicate", async () => {

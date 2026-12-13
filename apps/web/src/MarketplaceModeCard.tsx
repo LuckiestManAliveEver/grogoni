@@ -15,6 +15,8 @@ import { StatusResultCard } from "./StatusResultCard";
 import { agentMandateSummary, staffGateSentence } from "./agent-mandate";
 import { ShopSign } from "./ShopSign";
 import { BuyerHome, useBuyerHome } from "./BuyerHome";
+import CatalogueBrowsePanel from "./CatalogueBrowsePanel";
+import type { ProductSummary } from "@grogoni/shared-types";
 
 import {
   type BuyCartItem,
@@ -23,6 +25,8 @@ import {
 } from "./grogoni-application-shared";
 
 export interface MarketplaceModeCardProps {
+  businessId?: string | null;
+  onProductsDuplicated?: (products: ProductSummary[]) => void;
   businessName: string;
   hasBusiness: boolean;
   isAuthenticated: boolean;
@@ -48,6 +52,8 @@ export interface MarketplaceModeCardProps {
 }
 
 export function MarketplaceModeCard({
+  businessId,
+  onProductsDuplicated,
   businessName,
   hasBusiness,
   isAuthenticated,
@@ -72,6 +78,7 @@ export function MarketplaceModeCard({
   onSignUp
 }: MarketplaceModeCardProps) {
   const [buyQueryDraft, setBuyQueryDraft] = useState("");
+  const [copyingCatalogue, setCopyingCatalogue] = useState(false);
   // Shops whose updates the buyer turned off here: their statuses leave this feed at once.
   const [mutedShops, setMutedShops] = useState<ReadonlySet<string>>(new Set());
   const [muteNotice, setMuteNotice] = useState("");
@@ -207,6 +214,20 @@ export function MarketplaceModeCard({
         </button>
       </div>
       <ShopDirectoryFilters onSearch={onRefreshStorefronts} />
+      {businessId ? (
+        <div className="row-actions">
+          <button type="button" onClick={() => setCopyingCatalogue((open) => !open)}>
+            {copyingCatalogue ? "Close catalogue copying" : "Copy products to my inventory"}
+          </button>
+        </div>
+      ) : null}
+      {businessId && copyingCatalogue ? (
+        <CatalogueBrowsePanel
+          businessId={businessId}
+          {...(onProductsDuplicated ? { onDuplicated: onProductsDuplicated } : {})}
+          onClose={() => setCopyingCatalogue(false)}
+        />
+      ) : null}
       {isLoadingStorefronts ? (
         <p className="marketplace-directory-status" role="status">
           Loading public shops…

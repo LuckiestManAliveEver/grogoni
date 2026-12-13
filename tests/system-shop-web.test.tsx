@@ -120,6 +120,27 @@ describe("Jane's Shop in the web app", () => {
     expect(host.textContent).not.toContain("Pinned");
   });
 
+  it("refreshes inventory when a later copy batch fails", async () => {
+    getJson.mockImplementation((path: string) =>
+      Promise.resolve(path.endsWith("/products") ? janeProducts : [jane])
+    );
+    postJson
+      .mockResolvedValueOnce([{ id: "copied" }])
+      .mockRejectedValueOnce(new Error("Copy failed"));
+    const onDuplicated = vi.fn();
+    act(() => {
+      root = createRoot(host);
+      root.render(<CatalogueBrowsePanel businessId="mine" onDuplicated={onDuplicated} />);
+    });
+    await flush();
+    act(() => buttonByText(host, "Grogoni Shop").click());
+    await flush();
+    act(() => buttonByText(host, "Copy whole catalogue").click());
+    await flush();
+    expect(onDuplicated).toHaveBeenCalledWith([{ id: "copied" }]);
+    expect(host.textContent).toContain("Copy failed");
+  });
+
   it("labels Jane's Shop as a pinned demo shop in the marketplace directory", () => {
     const storefront: PublicStorefrontSummary = {
       agentId: "grogoni.grogoni",
