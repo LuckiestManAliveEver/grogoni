@@ -85,6 +85,25 @@ test("workspace and agent settings do not replace the authenticated shell", asyn
   expect(await page.locator(".app-frame").getAttribute("data-shell-instance")).toBe(shellId);
 });
 
+test("the header logo goes home instead of opening settings", async ({ page }) => {
+  await page.goto("/sell");
+  const logo = page.getByRole("button", { name: "Grogoni home, Performance Shop" });
+  await expect(logo).toBeVisible({ timeout: 30_000 });
+  const shellId = await page.locator(".app-frame").getAttribute("data-shell-instance");
+  const settings = page.getByRole("dialog", { name: "Account and agent settings" });
+  const today = page.locator(".seller-today-numbers");
+
+  // From home, the logo stays home: it must not open the settings dialog and its loading splash.
+  await logo.click();
+  await expect(settings).toHaveCount(0);
+  await expect(page.locator(".app-frame")).toHaveAttribute("data-shell-view", /^(chat|home)$/);
+  await expect(today).toBeVisible();
+
+  await expect(page.getByTestId("merchant-tab-leo")).toHaveAttribute("aria-current", "page");
+  await expect(page).toHaveURL(/\/sell$/);
+  expect(await page.locator(".app-frame").getAttribute("data-shell-instance")).toBe(shellId);
+});
+
 async function clickToSecondPaint(page: Page, label: string): Promise<number> {
   return page.getByRole("button", { name: label, exact: true }).evaluate(async (button) => {
     const startedAt = performance.now();

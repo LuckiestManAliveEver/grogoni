@@ -251,10 +251,18 @@ describe("Grogoni Home: hamburger menu drawer", () => {
 
   it("resets the requested section on every other path into agent settings, so a stale menu pick can't stick", () => {
     expect(grogoniApplication).toMatch(
-      /if \(!setupComplete\) return;\s*setAgentProfileInitialSection\(null\);\s*openAgentProfile\(\);/u
+      /if \(tab === "mimi"\) \{\s*setAgentProfileInitialSection\(null\);\s*openAgentProfile\(\);/u
     );
     expect(grogoniApplication).toMatch(
       /onReview=\{\(\) => \{\s*setAgentProfileInitialSection\(null\);\s*openAgentProfile\(\);\s*\}\}/u
+    );
+  });
+
+  it("sends the header logo home instead of into settings", () => {
+    // The logo used to open agent settings, whose loading splash looked like the startup screen.
+    expect(grogoniApplication).toMatch(/className="brand-lockup"[\s\S]{0,200}onClick=\{goHome\}/u);
+    expect(grogoniApplication).toMatch(
+      /function goHome\(\) \{\s*if \(showsMerchantTabs\) \{\s*selectMerchantTab\("leo"\);/u
     );
   });
 
