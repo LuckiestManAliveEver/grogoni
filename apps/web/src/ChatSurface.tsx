@@ -1176,6 +1176,18 @@ export function ChatSurface({
               hasBusiness={hasBusiness}
               onCreateShop={() => onModeChange("seller")}
             />
+            {mode === "marketplace" && isAuthenticated ? (
+              <DeferredPanels.MultiShopUnifiedChat
+                feed={buyFeed}
+                isSearching={isSearchingBuyFeed}
+                cart={buyCart}
+                isCheckingOut={isCheckingOut}
+                onSearch={onSearchBuyFeed}
+                onAddToCart={onAddToCart}
+                onRemoveFromCart={onRemoveFromCart}
+                onCheckout={onCheckout}
+              />
+            ) : null}
             {/* A seller's home has Leo's own actions; typed suggestion chips are for buyers. */}
             {mode === "seller" && hasBusiness ? null : (
               <HomeSuggestionChips onSelect={commitDraft} seller={false} />

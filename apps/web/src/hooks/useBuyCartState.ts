@@ -49,7 +49,7 @@ export function useBuyCartState(deps: UseBuyCartStateDeps) {
     setBuyCart((items) => [
       ...items,
       {
-        cartItemId: `${result.id}-${Date.now()}`,
+        cartItemId: `${result.id}-${crypto.randomUUID()}`,
         sourceKind: result.sourceKind,
         sourceId: result.sourceId,
         sourceLabel: result.sourceLabel,
