@@ -83,9 +83,7 @@ describe("agent skill bindings saved before a tool shipped", () => {
     // Simulate a profile persisted before the catalogue.marketplace.* tools existed, with one
     // tool the owner had switched off.
     const snapshot = seedStore.snapshot();
-    expect(snapshot.agentProfiles?.some((profile) => profile.businessId === businessId)).toBe(
-      true
-    );
+    expect(snapshot.agentProfiles?.some((profile) => profile.businessId === businessId)).toBe(true);
     snapshot.agentProfiles = (snapshot.agentProfiles ?? []).map((profile) =>
       profile.businessId === businessId
         ? {
