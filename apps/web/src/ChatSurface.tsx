@@ -6,6 +6,7 @@ import { useSwipeNavigation } from "./hooks/useSwipeNavigation";
 import { chatSwipeEnabled } from "./swipe-navigation";
 import { HomeSuggestionChips } from "./HomeSuggestionChips";
 import { HomeMarketplace } from "./HomeMarketplaceSlot";
+import { MultiShopUnifiedChat } from "./MultiShopUnifiedChat";
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CountryCode } from "libphonenumber-js";
 import type { Scope } from "@grogoni/offline-runtime";
@@ -189,7 +190,7 @@ export function ChatSurface({
   // children) - read directly from OwnerCoreContext instead of threading through OwnerApp's JSX
   // call site as props, since ChatSurface is the parent of those surfaces, not a peer of them.
   // Kept under the same local names the rest of this component already uses throughout.
-  const { session, business, agentSettings, setAgentSettings, view, mode } = useOwnerCore();
+  const { session, business, agentSettings, setAgentSettings, view, mode, grogoniSessionContext } = useOwnerCore();
   const activeView = view;
   const agent = agentSettings;
   const businessId = business?.id ?? null;
@@ -1167,14 +1168,26 @@ export function ChatSurface({
         !isHumanConversation &&
         visibleMessages.filter((message) => message.id !== "welcome").length === 0 ? (
           <>
-            <HomeMarketplace
-              signedIn={isAuthenticated}
-              hasBusiness={hasBusiness}
-              onCreateShop={() => onModeChange("seller")}
-            />
-            {/* A seller's home has Leo's own actions; typed suggestion chips are for buyers. */}
-            {mode === "seller" && hasBusiness ? null : (
-              <HomeSuggestionChips onSelect={commitDraft} seller={false} />
+            {mode === "marketplace" && isAuthenticated ? (
+              <MultiShopUnifiedChat
+                conversationId={activeConversationId}
+                accountId={grogoniSessionContext?.accountId || ""}
+                scope={businessId || "buyer"}
+                shoppingSessionId={grogoniSessionContext?.sessionId || ""}
+                rememberedSessionIds={new Map()}
+              />
+            ) : (
+              <>
+                <HomeMarketplace
+                  signedIn={isAuthenticated}
+                  hasBusiness={hasBusiness}
+                  onCreateShop={() => onModeChange("seller")}
+                />
+                {/* A seller's home has Leo's own actions; typed suggestion chips are for buyers. */}
+                {mode === "seller" && hasBusiness ? null : (
+                  <HomeSuggestionChips onSelect={commitDraft} seller={false} />
+                )}
+              </>
             )}
           </>
         ) : null}

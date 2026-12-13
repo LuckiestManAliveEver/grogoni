@@ -55,7 +55,7 @@ export interface MultiShopCartItem {
   addedAt: string;
 }
 
-export interface UnifiedCheckoutSummary {
+export interface MultiShopCheckoutSummary {
   cartId: string;
   items: MultiShopCartItem[];
   itemsByShop: Record<string, MultiShopCartItem[]>;
@@ -83,7 +83,7 @@ export interface BuyerMultiShopTurnResult {
   reply: string;
   multiShopResults?: MultiShopDiscoveryResult;
   activeShops?: ShopContext[];
-  cartSummary?: UnifiedCheckoutSummary;
+  cartSummary?: MultiShopCheckoutSummary;
   checkoutId?: string;
   pendingCheckout?: boolean;
   shopAgentMessages?: ShopAgentMessage[];

@@ -98,6 +98,7 @@ import {
 import { registerRuntimeHandoffRoutes } from "./domains/runtime-handoff/routes.js";
 import { registerComputerRuntimeRoutes } from "./domains/computer-runtime/routes.js";
 import { registerMessagingRoutes } from "./domains/messaging/routes.js";
+import { registerMultiShopDiscoveryRoutes } from "./domains/multi-shop-discovery/routes.js";
 import { registerSmsGatewayRoutes } from "../messaging/sms-gateway/routes.js";
 import {
   createSmsGatewayServiceFromEnvironment,
@@ -2536,6 +2537,8 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
   registerDocumentImportsRoutes(app, store, binaryUploadPipeline);
 
   registerCommerceRoutes(app, store, binaryUploadPipeline);
+
+  registerMultiShopDiscoveryRoutes(app, store);
 
   app.get(
     "/businesses/:businessId/offline-cache",
