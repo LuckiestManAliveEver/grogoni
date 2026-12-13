@@ -1708,13 +1708,8 @@ export function OwnerApp() {
               <button
                 className="brand-lockup"
                 type="button"
-                onClick={() => {
-                  if (!setupComplete) return;
-                  setAgentProfileInitialSection(null);
-                  openAgentProfile();
-                }}
-                onPointerEnter={() => prefetchOwnerView("agent", business.id)}
-                onFocus={() => prefetchOwnerView("agent", business.id)}
+                aria-label={`Grogoni home, ${business.name}`}
+                onClick={() => selectMerchantTab("leo")}
               >
                 <span className="home-brand-mark" aria-hidden="true">
                   S
