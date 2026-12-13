@@ -1,6 +1,6 @@
 # Grogoni conversation-first frontend: architecture and migration roadmap
 
-Status: roadmap adopted and fully implemented — Phases 1-3, 4a-4m (all ShellViews audited), 5 (architectural enforcement), and 6 (permanent tab bar removed) all shipped; Phase 8 (merchant bottom bar, 2026-12-06) brings back a four-item bar for shop owners only, built from modules rather than pages
+Status: roadmap adopted and fully implemented — Phases 1-3, 4a-4m (all ShellViews audited), 5 (architectural enforcement), and 6 (permanent tab bar removed) all shipped; Phase 8 (merchant bottom bar, 2026-12-06) brings back a four-item bar for shop owners only, built from modules rather than pages; a fifth item, Chats, followed on 2026-12-13
 Date: 2026-08-21
 Design contract: three mockups reviewed as one product system —
 `grogoni-shell-mockup.html`, `grogoni-sell-status-mockup.html`,
@@ -1095,9 +1095,9 @@ Phase 6 removed a six-item tab bar that exposed domain pages (Stock, Sales, Docs
 Settings). Merchants testing the conversation-only shell still lost their way: the shop's helpers
 did work they could not see in one place, and Shop Hub, agent settings and runtime details used
 words they did not use. This phase brings back a **four-item bar for shop owners only**, built
-differently from the one Phase 6 removed:
+differently from the one Phase 6 removed (a fifth item, Chats, was added on 2026-12-13; see below):
 
-- **Leo · Kazi · Duka · Mimi** (Today, Jobs, Shop, Me). None is a domain page. Each opens a
+- **Leo · Ujumbe · Kazi · Duka · Mimi** (Today, Chats, Jobs, Shop, Me). None is a domain page. Each opens a
   surface that already existed or a new module, with no route and no history entry, so the
   "secondary modules preserve the conversation URL" certification still holds. Duka is the Shop
   Hub (its existing `/sell/shop` panel URL is unchanged).
@@ -1137,6 +1137,15 @@ What each tab is:
   composer ("Tumia jibu hili"), or makes a draft order to confirm later ("Tengeneza oda"). A
   voice note is turned into text first, only on the owner's tap (`/v1/voice/transcribe`).
   Nothing is sent or ordered on its own; it disappears once the shop has answered.
+- **Ujumbe / Chats** (added 2026-12-13): the message list, the same panel as the menu's "Message
+  history". Before it, an owner on `/sell` had no visible way to their messages or contact book:
+  the four tabs did not lead there, Leo's "customers waiting" row shows only with unread chats,
+  and the contact book opened only on a swipe left. The tab's badge counts customer chats with
+  unread messages (`waitingChatCount`). On a phone the list covers the chat and is titled
+  "Messages" (it was "Contacts", which read as the contact book); the tab is lit while it does
+  (`merchantTabFor`), and choosing any other tab closes it. The list's "Contact book" button
+  opens My Network, the same surface as a swipe left. Covered by
+  `e2e/mobile-chat-navigation.spec.ts` and `tests/merchant-shell.test.tsx`.
 - **Kazi** (`AgentJobsPanel.tsx`): the helpers' jobs, receipts with Undo, and "Add a helper". See
   `docs/agents/agent-jobs.md`. The bar shows a badge with the number waiting.
 - **Duka**: the Shop Hub opens on six quick jobs (Sell, Products, Money, Customers, Deliveries,

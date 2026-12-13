@@ -23,7 +23,8 @@ vi.mock("../apps/web/src/lib/api", async (importOriginal) => ({
   apiCloudFetch: (...args: unknown[]) => apiCloudFetch(...args)
 }));
 
-const { MerchantTabBar } = await import("../apps/web/src/MerchantTabBar");
+const { MerchantTabBar, merchantTabFor } = await import("../apps/web/src/MerchantTabBar");
+const { ConversationListPanel } = await import("../apps/web/src/ConversationListPanel");
 const { SellerToday } = await import("../apps/web/src/SellerToday");
 const { AgentJobsPanel, hireJobTools } = await import("../apps/web/src/AgentJobsPanel");
 const { HelperQuickSettings } = await import("../apps/web/src/HelperQuickSettings");
@@ -118,11 +119,17 @@ describe("merchant shell", () => {
         : label.test(item.textContent ?? "")
     )!;
 
-  it("renders Leo · Kazi · Duka · Mimi with the waiting badge, outside the app root", async () => {
+  it("renders Leo · Ujumbe · Kazi · Duka · Mimi with both badges, outside the app root", async () => {
     const onSelect = vi.fn();
     await act(async () =>
       root.render(
-        <MerchantTabBar active="kazi" waitingCount={2} onSelect={onSelect} language="sw" />
+        <MerchantTabBar
+          active="kazi"
+          waitingCount={2}
+          waitingChats={12}
+          onSelect={onSelect}
+          language="sw"
+        />
       )
     );
     const nav = document.body.querySelector("nav.merchant-tab-bar")!;
@@ -130,6 +137,7 @@ describe("merchant shell", () => {
     expect(document.body.dataset.merchantTabs).toBe("on");
     expect([...nav.querySelectorAll("button")].map((item) => item.textContent)).toEqual([
       "Leo",
+      "9+Ujumbe, Wateja 12 wanasubiri jibu",
       "2Kazi, Mambo 2 yanakusubiri",
       "Duka",
       "Mimi"
@@ -137,6 +145,84 @@ describe("merchant shell", () => {
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toContain("Kazi");
     await act(async () => button("Duka").click());
     expect(onSelect).toHaveBeenCalledWith("duka");
+    await act(async () => button(/^9\+Ujumbe/).click());
+    expect(onSelect).toHaveBeenCalledWith("chats");
+  });
+
+  it("shows Chats without a badge when no customer waits", async () => {
+    await act(async () =>
+      root.render(
+        <MerchantTabBar active="chats" waitingCount={0} onSelect={vi.fn()} language="en" />
+      )
+    );
+    const nav = document.body.querySelector("nav.merchant-tab-bar")!;
+    expect([...nav.querySelectorAll("button")].map((item) => item.textContent)).toEqual([
+      "Today",
+      "Chats",
+      "Jobs",
+      "Shop",
+      "Me"
+    ]);
+    expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe("Chats");
+  });
+
+  it("lights Chats only while the message list covers the chat, under any open module", () => {
+    const base = { jobsOpen: false, shopHubOpen: false, view: "chat", inboxCoversChat: false };
+    expect(merchantTabFor(base)).toBe("leo");
+    expect(merchantTabFor({ ...base, inboxCoversChat: true })).toBe("chats");
+    expect(merchantTabFor({ ...base, view: "home", inboxCoversChat: true })).toBe("chats");
+    // A desktop inbox sits beside the chat: Today stays lit.
+    expect(merchantTabFor({ ...base, inboxCoversChat: false, view: "home" })).toBe("leo");
+    // Modules and the settings page sit over the list, so they win.
+    expect(merchantTabFor({ ...base, inboxCoversChat: true, jobsOpen: true })).toBe("kazi");
+    expect(merchantTabFor({ ...base, inboxCoversChat: true, shopHubOpen: true })).toBe("duka");
+    expect(merchantTabFor({ ...base, inboxCoversChat: true, view: "agent" })).toBe("mimi");
+    expect(merchantTabFor({ ...base, inboxCoversChat: true, view: "network" })).toBe("chats");
+    expect(merchantTabFor({ ...base, view: "network" })).toBe("leo");
+    expect(merchantTabFor({ ...base, inboxCoversChat: true, view: "invoices" })).toBe("leo");
+  });
+
+  it("opens the contact book from the message list, but not from the agent session list", async () => {
+    const onOpenContactBook = vi.fn();
+    const props = {
+      showHeading: true,
+      isSessionListView: false,
+      isAuthenticated: true,
+      inboxSearch: "",
+      setInboxSearch: vi.fn(),
+      isNewConversationOpen: false,
+      setIsNewConversationOpen: vi.fn(),
+      newRecipient: "",
+      setNewRecipient: vi.fn(),
+      newConversationTitle: "",
+      setNewConversationTitle: vi.fn(),
+      isNewSessionOpen: false,
+      setIsNewSessionOpen: vi.fn(),
+      newSessionTitle: "",
+      setNewSessionTitle: vi.fn(),
+      liveDraft: "",
+      visibleConversations: [],
+      activeConversationId: null,
+      onCreateConversation: vi.fn(),
+      onCreateAgentSession: vi.fn(),
+      onRequireSignIn: vi.fn(),
+      onEnableNotifications: vi.fn(),
+      onSelectConversation: vi.fn(),
+      onInboxOpenChange: vi.fn(),
+      onOpenContactBook,
+      onConversationPreference: vi.fn(),
+      openSmsHandoff: vi.fn(),
+      openPlatformHandoff: vi.fn(),
+      onOpenRecycleBin: vi.fn(),
+      deletingConversationId: null,
+      setDeletingConversationId: vi.fn(),
+      onDeleteConversation: vi.fn()
+    };
+    await act(async () => root.render(<ConversationListPanel {...props} />));
+    await act(async () => button("Contact book").click());
+    expect(onOpenContactBook).toHaveBeenCalledTimes(1);
+    await act(async () => root.render(<ConversationListPanel {...props} isSessionListView />));
+    expect(button("Contact book")).toBeUndefined();
   });
 
   it("opens Leo on today's numbers and what waits for the owner", async () => {

@@ -151,7 +151,9 @@ import {
 import ShellNotices from "./ShellNotices";
 import { permissionsForOpenShop } from "./active-shop-permissions";
 import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen-wake-lock";
-import { MerchantTabBar, type MerchantTab } from "./MerchantTabBar";
+import { MerchantTabBar, merchantTabFor, type MerchantTab } from "./MerchantTabBar";
+import { waitingChatCount } from "./SellerWaitingStrip";
+import { useCompactViewport } from "./hooks/useCompactViewport";
 import { useWaitingJobs } from "./hooks/useWaitingJobs";
 
 const AgentProfileSurface = lazy(() =>
@@ -1608,14 +1610,13 @@ export function OwnerApp() {
     chatThreadState: { setChatMessages, setRuntimeSessionId }
   };
 
-  const activeMerchantTab: MerchantTab =
-    agentJobsView !== null
-      ? "kazi"
-      : isWorkspacePanelOpen
-        ? "duka"
-        : view === "agent"
-          ? "mimi"
-          : "leo";
+  const isCompactViewport = useCompactViewport();
+  const activeMerchantTab = merchantTabFor({
+    jobsOpen: agentJobsView !== null,
+    shopHubOpen: isWorkspacePanelOpen,
+    view,
+    inboxCoversChat: isCompactViewport && isMessagingInboxOpen
+  });
 
   function closeAgentJobs() {
     setAgentJobsView(null);
@@ -1626,6 +1627,8 @@ export function OwnerApp() {
     setIsMenuDrawerOpen(false);
     if (tab !== "kazi" && agentJobsView !== null) closeAgentJobs();
     if (tab !== "duka" && isWorkspacePanelOpen) closeShopHub();
+    // A phone shows one place at a time: leaving Chats closes the list that covers the chat.
+    if (tab !== "chats" && isCompactViewport) setIsMessagingInboxOpen(false);
     if (tab === "mimi") {
       setAgentProfileInitialSection(null);
       openAgentProfile();
@@ -1633,6 +1636,7 @@ export function OwnerApp() {
     }
     if (view !== "chat" && view !== "home") returnToChat();
     if (tab === "leo") setLeoDashboard(true);
+    else if (tab === "chats") setIsMessagingInboxOpen(true);
     else if (tab === "kazi") setAgentJobsView("list");
     else openShopHub();
   }
@@ -2190,6 +2194,7 @@ export function OwnerApp() {
             <MerchantTabBar
               active={activeMerchantTab}
               waitingCount={waitingJobs}
+              waitingChats={waitingChatCount(conversationInbox)}
               onSelect={selectMerchantTab}
             />
           ) : null}

@@ -421,7 +421,6 @@ export function ChatSurface({
       ),
     isSessionListView,
     isAuthenticated,
-    // Lets the inbox name a chat started from Phone Contacts by the owner's saved contact name.
     devicePhonebook: networkDevicePhonebook,
     inboxSearch,
     setInboxSearch,
@@ -444,6 +443,7 @@ export function ChatSurface({
     onEnableNotifications,
     onSelectConversation,
     onInboxOpenChange,
+    onOpenContactBook: () => onNavigate("network"),
     onConversationPreference,
     openSmsHandoff,
     openPlatformHandoff,
@@ -521,7 +521,7 @@ export function ChatSurface({
             moduleId="messenger-inbox"
             className={`messenger-inbox-module ${isSessionListView ? "sessions-view" : ""}`}
             open={isInboxOpen}
-            title="Contacts"
+            title="Messages"
             onClose={() => onInboxOpenChange(false)}
           >
             <ConversationListPanel showHeading={false} {...conversationListPanelProps} />

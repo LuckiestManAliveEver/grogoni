@@ -1254,9 +1254,7 @@ test("messaging inbox and thread adapt across phone and desktop screens", async 
       await page.getByRole("button", { name: "Open menu" }).click();
       await page.getByRole("button", { name: "Message history" }).click();
     }
-    await expect(
-      page.getByRole("heading", { name: viewport.width < 760 ? "Contacts" : "Messages" })
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Messages" })).toBeVisible();
     await page.getByRole("button", { name: /Delivery coordination/ }).click();
     await expect(
       page.locator(".messenger-thread").getByText("The order is ready.", { exact: true })

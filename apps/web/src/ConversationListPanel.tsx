@@ -64,6 +64,8 @@ export interface ConversationListPanelProps {
   onEnableNotifications: () => void;
   onSelectConversation: (conversationId: string) => void;
   onInboxOpenChange: (open: boolean) => void;
+  /** Opens the contact book (My Network) from the message list; swiping left does the same. */
+  onOpenContactBook?: () => void;
   onConversationPreference: (
     conversationId: string,
     preference: "archive" | "mute" | "pin"
@@ -111,6 +113,7 @@ export function ConversationListPanel({
   onEnableNotifications,
   onSelectConversation,
   onInboxOpenChange,
+  onOpenContactBook,
   onConversationPreference,
   openSmsHandoff,
   onOpenRecycleBin,
@@ -148,6 +151,11 @@ export function ConversationListPanel({
     <>
       <div className="messenger-inbox-heading">
         {showHeading ? <h2>{isSessionListView ? "Chats" : "Messages"}</h2> : null}
+        {onOpenContactBook !== undefined && !isSessionListView ? (
+          <button type="button" className="secondary" onClick={onOpenContactBook}>
+            Contact book
+          </button>
+        ) : null}
         <button
           type="button"
           className="secondary"

@@ -9,6 +9,7 @@ const en = {
   tabs: {
     label: "Main",
     leo: "Today",
+    chats: "Chats",
     kazi: "Jobs",
     duka: "Shop",
     mimi: "Me"
@@ -287,6 +288,7 @@ const sw: typeof en = {
   tabs: {
     label: "Kuu",
     leo: "Leo",
+    chats: "Ujumbe",
     kazi: "Kazi",
     duka: "Duka",
     mimi: "Mimi"
