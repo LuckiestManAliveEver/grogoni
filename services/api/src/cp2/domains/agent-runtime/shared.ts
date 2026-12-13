@@ -117,7 +117,8 @@ import {
   defaultAgentInstructions,
   defaultAgentMemoryPolicy,
   defaultAgentPersonality,
-  defaultAgentSkillBindings
+  defaultAgentSkillBindings,
+  withMissingDefaultSkillBindings
 } from "../../agent-business-runtime.js";
 
 export interface PendingRuntimeAction {
@@ -755,9 +756,8 @@ export function normalizeBusinessAgentProfile(
     ),
     knowledge: normalizeRequiredBoundedText(profile.knowledge, "agent knowledge", 4000),
     tools: normalizeBoundedTextList(profile.tools, "agent tools", 24, 100),
-    skillBindings: normalizeAgentSkillBindings(
-      profile.skillBindings ??
-        defaultAgentSkillBindings(Object.keys(runtimeToolRegistry) as RuntimeToolName[])
+    skillBindings: withMissingDefaultSkillBindings(
+      normalizeAgentSkillBindings(profile.skillBindings ?? [])
     ),
     integrations: normalizeBoundedTextList(profile.integrations, "agent integrations", 24, 100),
     contextScripts: normalizeBoundedTextList(
@@ -820,9 +820,7 @@ export function hydrateBusinessAgentProfile(
     personalityConfig:
       legacy.personalityConfig ?? defaultAgentPersonality(profile.language, profile.personality),
     instructionPolicy: legacy.instructionPolicy ?? defaultAgentInstructions(profile.instructions),
-    skillBindings:
-      legacy.skillBindings ??
-      defaultAgentSkillBindings(Object.keys(runtimeToolRegistry) as RuntimeToolName[]),
+    skillBindings: withMissingDefaultSkillBindings(legacy.skillBindings ?? []),
     memoryPolicy: legacy.memoryPolicy ?? defaultAgentMemoryPolicy(),
     evaluationPolicy: legacy.evaluationPolicy ?? defaultAgentEvaluationPolicy(),
     supportedLanguages: legacy.supportedLanguages ?? [profile.language],
