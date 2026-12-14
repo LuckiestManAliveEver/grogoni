@@ -4,6 +4,7 @@ import type { BusinessTask, BusinessEnvironmentInstance } from "@grogoni/tool-co
 import { runtimeToolRegistry } from "@grogoni/tool-core";
 import { Cp2Error } from "../../cp2-error.js";
 import { stableUuid } from "./shared.js";
+import { effectiveStepInput } from "./business-records-references.js";
 import type { BusinessTaskStepRecord } from "./business-task-step-store.js";
 
 type Actor = { sessionId: string | null; businessId: string };
@@ -77,6 +78,19 @@ export function createPostgresBusinessTaskReconciler(
         if (!["RUNNING", "AWAITING_APPROVAL", "INCONCLUSIVE"].includes(row.status))
           return await finish(false, "Step is already recorded or is not recoverable.");
         const actionId = stableUuid(planned.idempotencyKey);
+        // A step that refers to an earlier step's record ran with that record's id.
+        let effectiveInput: Record<string, unknown>;
+        try {
+          effectiveInput = await effectiveStepInput(
+            (sql, values) => client.query(sql, values) as never,
+            row.task,
+            planned
+          );
+        } catch (error) {
+          if (error instanceof Cp2Error)
+            return await finish(false, "A referenced step is not verified; nothing was replayed.");
+          throw error;
+        }
         // The durable action identity is necessary but insufficient: recheck the whole scope,
         // exact arguments and canonical policy result before advancing only to verification.
         const turns = await client.query<{ entity_id: string }>(
@@ -102,8 +116,9 @@ export function createPostgresBusinessTaskReconciler(
             environment.instance.runtimeSessionId,
             actionId,
             planned.capability,
-            JSON.stringify(planned.input),
-            definition.requiresConfirmation
+            JSON.stringify(effectiveInput),
+            // A step can require approval its tool does not (an OWNER_EVERY_WRITE environment).
+            definition.requiresConfirmation || planned.requiresApproval === true
           ]
         );
         if (turns.rows.length !== 1)

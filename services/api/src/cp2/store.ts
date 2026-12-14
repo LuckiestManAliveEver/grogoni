@@ -492,6 +492,7 @@ import type {
   RuntimeContextSummary,
   RuntimeModelCompletionResult,
   RuntimeModelProvider,
+  RuntimeToolName,
   RuntimeModelTemplateRecipe,
   RuntimeSessionSummary,
   RuntimeTurnSummary,
@@ -8718,6 +8719,58 @@ export class Cp2Store {
 
   setInventoryTaskController(controller: InventoryTaskController): void {
     this.messagingDomain.setInventoryTaskController(controller);
+  }
+
+  /**
+   * One completion from the shop's active agent model, for a server-owned drafting step such as a
+   * task plan (business-records-planner.ts). It proposes nothing and runs no tool: the caller
+   * validates the output. Null when the runtime is not ready or the model is unavailable.
+   */
+  async draftWithShopAgentModel(input: {
+    sessionId: string | null;
+    businessId: string;
+    instructions: string;
+    message: string;
+    allowedTools: RuntimeToolName[];
+    now?: Date;
+  }): Promise<string | null> {
+    const now = input.now ?? new Date();
+    this.authorizeBusinessPermission({ ...input, permission: "business:read", now });
+    if (!this.agentRuntimeDomain.computeAgentRuntimeReadiness(input.businessId, now).ready)
+      return null;
+    const profile = this.agentRuntimeDomain.currentAgentProfile(input.businessId, now);
+    const { activeModelId } = this.agentRuntimeDomain.resolveActiveRuntimeModelId(
+      input.businessId,
+      profile
+    );
+    const shopRuntime = this.agentRuntimeDomain.buildShopAgentRuntime(
+      profile,
+      now,
+      "owner",
+      activeModelId
+    );
+    let provider: RuntimeModelProvider | undefined;
+    try {
+      ({ provider } = this.agentRuntimeDomain.resolveRuntimeModelProvider(
+        shopRuntime,
+        activeModelId
+      ));
+    } catch (error) {
+      if (error instanceof Cp2Error) return null;
+      throw error;
+    }
+    if (provider === undefined) return null;
+    try {
+      const completion = await provider.complete({
+        schemaVersion: "cp11-runtime-model-v1",
+        allowedTools: input.allowedTools,
+        agentInstructions: input.instructions,
+        message: input.message
+      });
+      return completion.status === "available" ? completion.outputText : null;
+    } catch {
+      return null;
+    }
   }
   /** Edge only: agent replies that need a model run after the request (edge-domain-routes.ts). */
   setAgentTurnQueue(queue: AgentTurnQueue): void {

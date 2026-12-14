@@ -13,7 +13,7 @@ import {
   replyVersionsOf
 } from "@grogoni/shared-types";
 import { type ChatAttachment, type ChatMessage } from "./app-shell";
-import { parseInventoryTaskObjective } from "@grogoni/tool-core";
+import { looksLikeBusinessRecordsRequest, parseInventoryTaskObjective } from "@grogoni/tool-core";
 
 import { type DecryptedMessage } from "./e2ee";
 
@@ -681,6 +681,7 @@ export function dataUrlPayload(dataUrl: string): string {
 export function requestRequiresServerTool(message: string): boolean {
   return (
     parseInventoryTaskObjective(message).kind !== "OTHER" ||
+    looksLikeBusinessRecordsRequest(message) ||
     /^\s*[/#]/.test(message) ||
     /\b(create|add|delete|remove|update|change|refund|pay|send|invite|sync|order|receipt)\b/i.test(
       message

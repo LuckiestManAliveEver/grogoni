@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, RefreshCw, X } from "lucide-react";
+import { Check, Pause, Play, RefreshCw, X } from "lucide-react";
 import type { BusinessExecutionTaskView } from "@grogoni/shared-types";
 import { fetchFreshJson, postJson } from "./api-helpers";
 import { getUserFacingErrorMessage } from "./user-facing-error";
@@ -19,6 +19,13 @@ const labels: Record<BusinessExecutionTaskView["status"], string> = {
   EXPIRED: "Expired",
   INCOMPLETE: "Incomplete"
 };
+/** Business Records tasks (the agent creates shop records, the owner approves each step). */
+const recordsLabels: Partial<Record<BusinessExecutionTaskView["status"], string>> = {
+  RUNNING: "Working",
+  VERIFYING: "Checking records",
+  COMPLETED: "Records added"
+};
+const recordsEnvironmentName = "Business Records";
 const terminal = new Set(["COMPLETED", "FAILED", "CANCELLED", "EXPIRED"]);
 const stepLabels: Record<string, string> = {
   NOT_STARTED: "Not started",
@@ -80,17 +87,28 @@ export default function InventoryTaskCard({
     };
   }, [path, taskId, businessId, reload]);
 
-  async function control(command: "SUSPEND" | "RESUME" | "CANCEL") {
+  const records = task?.environmentName === recordsEnvironmentName;
+
+  async function control(
+    command: "SUSPEND" | "RESUME" | "CANCEL",
+    before?: () => Promise<unknown>
+  ) {
     if (!task || pending) return;
     if (
       command === "CANCEL" &&
-      !window.confirm("Cancel this task? Existing drafts will remain unsubmitted.")
+      before === undefined &&
+      !window.confirm(
+        records
+          ? "Cancel this task? Records already added stay; the rest are not added."
+          : "Cancel this task? Existing drafts will remain unsubmitted."
+      )
     )
       return;
     const request = ++generation.current;
     setPending(true);
     setError("");
     try {
+      await before?.();
       const value = await postJson<BusinessExecutionTaskView>(`${path}/control`, {
         command,
         revision: task.revision
@@ -108,14 +126,39 @@ export default function InventoryTaskCard({
     }
   }
 
+  const approval = task?.pendingApproval ?? null;
+  const businessPath = `/businesses/${encodeURIComponent(businessId)}`;
+  function approve() {
+    if (!approval) return;
+    // The owner's confirmation of this exact step, then the task moves on to the next one.
+    void control("RESUME", () =>
+      postJson(`${businessPath}/runtime/turns`, {
+        runtimeSessionId: approval.runtimeSessionId,
+        conversationId: approval.conversationId,
+        confirmationToken: approval.confirmationToken,
+        message: "Approve"
+      })
+    );
+  }
+  function reject() {
+    if (!approval || !window.confirm("Reject this step and stop the task?")) return;
+    void control("CANCEL", () =>
+      postJson(`${businessPath}/runtime/approvals/reject`, {
+        runtimeSessionId: approval.runtimeSessionId,
+        conversationId: approval.conversationId,
+        confirmationToken: approval.confirmationToken
+      })
+    );
+  }
+
   return (
     <section
       className="inventory-task-card"
-      aria-label="Inventory replenishment task"
+      aria-label={records ? "Business records task" : "Inventory replenishment task"}
       aria-busy={pending}
     >
       <header>
-        <h3>Inventory replenishment</h3>
+        <h3>{records ? "Business records" : "Inventory replenishment"}</h3>
         <button
           type="button"
           className="inventory-task-icon"
@@ -132,22 +175,28 @@ export default function InventoryTaskCard({
       {task && (
         <>
           <p role="status" className="inventory-task-state">
-            {labels[task.status]}
+            {(records ? recordsLabels[task.status] : undefined) ?? labels[task.status]}
           </p>
           <p className="inventory-task-objective">{task.objective}</p>
           <dl className="inventory-task-facts">
-            <div>
-              <dt>Budget</dt>
-              <dd>
-                {task.budgetMinor === null
-                  ? "Not specified"
-                  : money(task.budgetMinor, task.currency ?? "KES")}
-              </dd>
-            </div>
-            <div>
-              <dt>Stock horizon</dt>
-              <dd>{task.horizonDays === null ? "Not specified" : `${task.horizonDays} days`}</dd>
-            </div>
+            {!records && (
+              <>
+                <div>
+                  <dt>Budget</dt>
+                  <dd>
+                    {task.budgetMinor === null
+                      ? "Not specified"
+                      : money(task.budgetMinor, task.currency ?? "KES")}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Stock horizon</dt>
+                  <dd>
+                    {task.horizonDays === null ? "Not specified" : `${task.horizonDays} days`}
+                  </dd>
+                </div>
+              </>
+            )}
             <div>
               <dt>Verification</dt>
               <dd>
@@ -176,6 +225,28 @@ export default function InventoryTaskCard({
             </details>
           )}
           {task.reason && <p>{task.reason}</p>}
+          {approval && (
+            <div
+              className="inventory-task-approval"
+              role="group"
+              aria-label="Step awaiting approval"
+            >
+              <p>
+                <strong>{approval.label}</strong>
+                <span>{approval.detail}</span>
+              </p>
+              <div>
+                <button type="button" disabled={pending} onClick={approve}>
+                  <Check size={16} />
+                  Approve
+                </button>
+                <button type="button" disabled={pending} onClick={reject}>
+                  <X size={16} />
+                  Reject
+                </button>
+              </div>
+            </div>
+          )}
           {task.issues.length > 0 && (
             <ul className="inventory-task-issues">
               {task.issues.map((issue, index) => (

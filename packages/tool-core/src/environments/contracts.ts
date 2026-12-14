@@ -1,6 +1,13 @@
 import type { RuntimeToolName } from "../contracts/runtime.js";
 
 export type BusinessEnvironmentExecutionMode = "READ_ONLY" | "SIMULATION" | "LIVE";
+/**
+ * Who must approve a step before it changes business records. TOOL_DEFAULT keeps each tool's own
+ * confirmation rule. OWNER_EVERY_WRITE makes every non-read-only step wait for the shop owner,
+ * even a tool that normally runs without asking, and no standing grant lifts it. It can only
+ * tighten capability policy, never loosen it.
+ */
+export type BusinessEnvironmentApproval = "TOOL_DEFAULT" | "OWNER_EVERY_WRITE";
 export type BusinessEnvironmentStatus =
   | "CREATED"
   | "READY"
@@ -25,6 +32,8 @@ export interface BusinessEnvironmentManifest {
   verificationPolicyId: string;
   evaluationPolicyId: string;
   executionMode: BusinessEnvironmentExecutionMode;
+  /** Absent means TOOL_DEFAULT. */
+  approval?: BusinessEnvironmentApproval;
   status: "DRAFT" | "ACTIVE" | "DEPRECATED";
 }
 

@@ -45,7 +45,10 @@ export function assertRegenerationTool(
     throw regenerationWouldAct();
 }
 
-/** A regenerated turn cannot create a plan that requires shop or skill approval. */
+/**
+ * Whether the turn's plan needs a person's approval: channel, portable skill, tool, owner policy,
+ * skill binding or compiled task step. A regenerated turn cannot create such a plan.
+ */
 export function assertRegenerationApproval(input: {
   regeneration?: boolean;
   channelDelegation?: unknown;
@@ -53,13 +56,17 @@ export function assertRegenerationApproval(input: {
   definition: { name: string; readOnly: boolean; requiresConfirmation: boolean };
   ownerApprovalRequiredFor: readonly string[];
   skillBinding?: { requiredConfirmationLevel: string } | undefined;
+  plannedStep?: { requiresApproval: boolean } | undefined;
 }): boolean {
   const requiresConfirmation =
     (input.channelDelegation !== undefined && !input.definition.readOnly) ||
     (input.portableSkill !== undefined && !input.definition.readOnly) ||
     input.definition.requiresConfirmation ||
     input.ownerApprovalRequiredFor.includes(input.definition.name) ||
-    (input.skillBinding !== undefined && input.skillBinding.requiredConfirmationLevel !== "none");
+    (input.skillBinding !== undefined && input.skillBinding.requiredConfirmationLevel !== "none") ||
+    // A compiled task step that needs approval waits for it, whatever the tool's own gate.
+    // (A regenerated turn never carries a planned step: assertRegenerationInputs.)
+    input.plannedStep?.requiresApproval === true;
   if (input.regeneration === true && requiresConfirmation) throw regenerationWouldAct();
   return requiresConfirmation;
 }

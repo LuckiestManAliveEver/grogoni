@@ -196,9 +196,12 @@ export function intrinsicConfirmationOnly(input: {
   portableSkill?: unknown;
   liveVoice?: boolean | undefined;
   regeneration?: boolean | undefined;
+  plannedStep?: { ownerApproval?: true } | undefined;
 }): boolean {
   return (
     input.definition.requiresConfirmation &&
+    // A step of an owner-approves-every-write environment always waits for the owner.
+    input.plannedStep?.ownerApproval !== true &&
     !input.definition.readOnly &&
     input.channelDelegation === undefined &&
     input.portableSkill === undefined &&

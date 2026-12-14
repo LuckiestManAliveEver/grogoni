@@ -11,6 +11,8 @@ import {
 } from "../../route-helpers.js";
 import type { createPostgresBusinessTaskStore } from "./business-task-store.js";
 import { businessEnvironmentRegistry } from "./business-environment-registry.js";
+import { businessRecordsEnvironment } from "./business-records-environment.js";
+import { referenceProblems } from "./business-records-references.js";
 import type { InventoryTaskController } from "./inventory-task-controller.js";
 
 export type BusinessTaskStore = ReturnType<typeof createPostgresBusinessTaskStore>;
@@ -29,6 +31,10 @@ export function registerBusinessTaskRoutes(
     };
     store.authorizeBusinessPermission({ ...value, permission: "business:read" });
     return value;
+  }
+  /** The caller's membership role; a read, like actor(). */
+  function roleOf(principal: ReturnType<typeof actor>) {
+    return store.authorizeBusinessPermission({ ...principal, permission: "business:read" }).role;
   }
   function repository(): BusinessTaskStore {
     if (!tasks)
@@ -182,6 +188,15 @@ export function registerBusinessTaskRoutes(
             "This business environment is not available."
           );
         }
+        // Steps of an owner-approval environment wait for the task's creator, so only the shop
+        // owner may create one: then every approval in it is the owner's.
+        if (manifest.approval === "OWNER_EVERY_WRITE" && roleOf(principal) !== "owner") {
+          throw new Cp2Error(
+            403,
+            "business_environment_owner_required",
+            "Only the shop owner can start a task in this environment."
+          );
+        }
         if (!Array.isArray(body.steps) || body.steps.length < 1 || body.steps.length > 20) {
           throw new Cp2Error(
             400,
@@ -209,6 +224,13 @@ export function registerBusinessTaskRoutes(
             expectedOutput: parseString(step.expectedOutput, "expectedOutput")
           };
         });
+        // Business Records steps may refer to an earlier step's record; the references must be
+        // well formed before the task exists (execution resolves them again).
+        if (manifest.id === businessRecordsEnvironment.id) {
+          const problems = referenceProblems(steps.map((step) => ({ ...step })));
+          if (problems.length > 0)
+            throw new Cp2Error(400, "business_task_reference_invalid", problems.join("; "));
+        }
         const constraints = parseRequestBody(body.constraints);
         const budgetMinor = constraints.budgetMinor ?? null;
         const currency = constraints.currency ?? null;

@@ -13,6 +13,7 @@ const manifestFields = new Set([
   "verificationPolicyId",
   "evaluationPolicyId",
   "executionMode",
+  "approval",
   "status"
 ]);
 
@@ -31,6 +32,8 @@ function validateManifest(manifest: BusinessEnvironmentManifest): void {
       manifest.evaluationPolicyId
     ].some((value) => typeof value !== "string" || !value.trim()) ||
     !["READ_ONLY", "SIMULATION", "LIVE"].includes(manifest.executionMode) ||
+    (manifest.approval !== undefined &&
+      !["TOOL_DEFAULT", "OWNER_EVERY_WRITE"].includes(manifest.approval)) ||
     !["DRAFT", "ACTIVE", "DEPRECATED"].includes(manifest.status) ||
     !manifest.observationSchema ||
     typeof manifest.observationSchema !== "object" ||

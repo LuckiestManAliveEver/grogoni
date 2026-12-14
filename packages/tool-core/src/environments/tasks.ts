@@ -16,6 +16,11 @@ export interface BusinessTaskPlanStep {
   dependencies: string[];
   risk: RuntimeToolRisk;
   requiresApproval: boolean;
+  /**
+   * Set when the step's environment is OWNER_EVERY_WRITE: the step waits for the owner every
+   * time, and no standing grant lifts it. Absent on every other step.
+   */
+  ownerApproval?: true;
   expectedOutput: string;
   verificationPolicyId: string;
   idempotencyKey: string;
@@ -134,6 +139,7 @@ export function compileBusinessTask(input: {
     if (idempotencyKey.length > 200)
       throw new Error("Task idempotency key exceeds resource limits.");
     seen.add(step.id);
+    const ownerApproval = input.manifest.approval === "OWNER_EVERY_WRITE" && !definition.readOnly;
     return {
       id: step.id,
       capability: step.capability,
@@ -141,7 +147,8 @@ export function compileBusinessTask(input: {
       inputSchema: structuredClone(definition.inputSchema),
       dependencies: [...step.dependencies],
       risk: definition.risk,
-      requiresApproval: definition.requiresConfirmation,
+      requiresApproval: definition.requiresConfirmation || ownerApproval,
+      ...(ownerApproval ? { ownerApproval: true as const } : {}),
       expectedOutput: step.expectedOutput.trim(),
       verificationPolicyId: input.manifest.verificationPolicyId,
       idempotencyKey

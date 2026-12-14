@@ -7,6 +7,7 @@ import {
 import { Cp2Error } from "../../cp2-error.js";
 import type { Cp2Store } from "../../store.js";
 import { registerBusinessTaskRoutes, type BusinessTaskStore } from "./business-task-routes.js";
+import { businessRecordsEnvironment } from "./business-records-environment.js";
 
 const manifest: BusinessEnvironmentManifest = {
   id: "grogoni.retail.inventory",
@@ -21,11 +22,16 @@ const manifest: BusinessEnvironmentManifest = {
   executionMode: "READ_ONLY",
   status: "ACTIVE"
 };
-function setup(available = true, conversationBusiness = "business-1") {
+function setup(
+  available = true,
+  conversationBusiness = "business-1",
+  role = "owner",
+  manifests: BusinessEnvironmentManifest[] = [manifest]
+) {
   const app = Fastify();
   const authorize = vi.fn(({ sessionId }: { sessionId: string | null }) => {
     if (sessionId !== "valid") throw new Cp2Error(401, "unauthorized", "Sign in.");
-    return { userId: "actor-1", role: "owner" };
+    return { userId: "actor-1", role };
   });
   const store = {
     authorizeBusinessPermission: authorize,
@@ -43,7 +49,7 @@ function setup(available = true, conversationBusiness = "business-1") {
     app,
     store,
     available ? tasks : undefined,
-    createBusinessEnvironmentRegistry([manifest])
+    createBusinessEnvironmentRegistry(manifests)
   );
   return { app, create, authorize };
 }
@@ -67,6 +73,89 @@ const request = () => ({
 const headers = { cookie: "grogoni_session=valid" };
 
 describe("structured task HTTP boundary", () => {
+  it("refuses a Business Records plan whose step references are not well formed", async () => {
+    const records = { ...businessRecordsEnvironment };
+    const { app, create } = setup(true, "business-1", "owner", [records]);
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/businesses/business-1/runtime/tasks",
+        headers,
+        payload: {
+          ...request(),
+          environmentId: records.id,
+          environmentVersion: records.version,
+          objective: "Buy from a supplier added later",
+          executionMode: "LIVE",
+          steps: [
+            {
+              id: "buy",
+              capability: "purchase.record",
+              input: {
+                supplierId: "@step:supplier",
+                productId: "p-1",
+                quantity: 1,
+                buyingPrice: 5
+              },
+              dependencies: [],
+              expectedOutput: "Purchase"
+            },
+            {
+              id: "supplier",
+              capability: "supplier.create",
+              input: { name: "Otieno" },
+              dependencies: [],
+              expectedOutput: "Supplier"
+            }
+          ]
+        }
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json().code).toBe("business_task_reference_invalid");
+      expect(create).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+  it("lets only the shop owner start a task in an owner-approval environment", async () => {
+    const records = { ...businessRecordsEnvironment };
+    const body = {
+      ...request(),
+      environmentId: records.id,
+      environmentVersion: records.version,
+      objective: "Add Rice",
+      executionMode: "LIVE",
+      steps: [
+        {
+          id: "add",
+          capability: "product.create",
+          input: { name: "Rice", unit: "kg", quantity: 1 },
+          dependencies: [],
+          expectedOutput: "Product"
+        }
+      ]
+    };
+    for (const [role, status, created] of [
+      ["manager", 403, false],
+      ["staff", 403, false],
+      ["owner", 200, true]
+    ] as const) {
+      const { app, create } = setup(true, "business-1", role, [records]);
+      try {
+        const response = await app.inject({
+          method: "POST",
+          url: "/businesses/business-1/runtime/tasks",
+          headers,
+          payload: body
+        });
+        expect(response.statusCode, role).toBe(status);
+        if (!created) expect(response.json().code).toBe("business_environment_owner_required");
+        expect(create).toHaveBeenCalledTimes(created ? 1 : 0);
+      } finally {
+        await app.close();
+      }
+    }
+  });
   it("requires authenticated business access before exposing storage availability", async () => {
     const { app, create } = setup(false);
     try {
