@@ -103,7 +103,8 @@ export function createPostgresBusinessTaskReconciler(
             actionId,
             planned.capability,
             JSON.stringify(planned.input),
-            definition.requiresConfirmation
+            // A step can require approval its tool does not (an OWNER_EVERY_WRITE environment).
+            definition.requiresConfirmation || planned.requiresApproval === true
           ]
         );
         if (turns.rows.length !== 1)

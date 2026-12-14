@@ -19,6 +19,10 @@ import { parseInventoryTaskObjective } from "./inventory-task-objective.js";
 import type { PurchaseDraft } from "./inventory-procurement-store.js";
 import { readSupplierOffers } from "./supplier-offer-review.js";
 import { createPurchaseOrderStore } from "./purchase-order-store.js";
+import {
+  createBusinessRecordsTaskDriver,
+  isBusinessRecordsTask
+} from "./business-records-task-controller.js";
 
 type Actor = { sessionId: string | null; businessId: string };
 type Native = <T>(work: (pool: Pool) => Promise<T>) => Promise<T>;
@@ -42,7 +46,11 @@ export interface InventoryTaskController {
   ): Promise<BusinessExecutionTaskView>;
 }
 
-/** Finite first-party recipe: every business action still goes through createRuntimeTurn. */
+/**
+ * Finite first-party recipe: every business action still goes through createRuntimeTurn. Also
+ * serves Business Records tasks (business-records-task-controller.ts) through the same task view
+ * and control routes, so both environments share one wiring on every API host.
+ */
 export function createInventoryTaskController(
   runtime: Cp2Store,
   native: Native,
@@ -84,6 +92,22 @@ export function createInventoryTaskController(
         runtimeSessionId: session.id
       };
     });
+  }
+  const records = createBusinessRecordsTaskDriver({
+    runtime,
+    native,
+    commitRuntime,
+    environments
+  });
+  /** A Business Records task, or null for any other task (including one that does not exist). */
+  async function recordsTask(actor: Actor, taskId: string): Promise<BusinessTask | null> {
+    authorize({ ...actor, permission: "business:read" });
+    const task = await native((pool) => tasks(pool).get(actor, taskId));
+    return task && isBusinessRecordsTask(task) ? task : null;
+  }
+  async function inspectAny(actor: Actor, taskId: string): Promise<BusinessExecutionTaskView> {
+    const task = await recordsTask(actor, taskId);
+    return task ? records.inspect(actor, task) : inspect(actor, taskId);
   }
   async function inspect(actor: Actor, taskId: string): Promise<BusinessExecutionTaskView> {
     authorizeSources(actor);
@@ -387,7 +411,7 @@ export function createInventoryTaskController(
       }
       return { ...orders, whatsappAvailable, emailMailboxIds };
     },
-    inspect,
+    inspect: inspectAny,
     async handle(input) {
       const objective = parseInventoryTaskObjective(input.text);
       if (objective.kind === "OTHER") return null;
@@ -470,6 +494,8 @@ export function createInventoryTaskController(
       };
     },
     async control(actor, taskId, revision, command) {
+      const recordTask = await recordsTask(actor, taskId);
+      if (recordTask) return records.control(actor, recordTask, revision, command);
       authorizeSources(actor);
       const task = await native((pool) => tasks(pool).get(actor, taskId));
       if (!task) throw new Cp2Error(404, "business_task_not_found", "Task not found.");

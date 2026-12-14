@@ -16,6 +16,12 @@ import { canonicalJson } from "../model-templates/manifest.js";
 import { Cp2Error } from "../../cp2-error.js";
 import { stableUuid } from "./shared.js";
 import { verifyProcurementDrafts } from "./procurement-verification.js";
+import { verifyBusinessRecordCreated } from "./business-records-verification.js";
+import {
+  businessRecordsEnvironment,
+  businessRecordsVerificationPolicyId,
+  isBusinessRecordCapability
+} from "./business-records-environment.js";
 import { evaluateBusinessTaskStep } from "./business-task-evaluation.js";
 import {
   taskExperienceContextKey,
@@ -51,7 +57,7 @@ export function createPostgresBusinessTaskVerifier(
     sessionId: string | null;
     businessId: string;
     permission: BusinessPermission;
-  }) => { userId: string }
+  }) => { userId: string; role?: string }
 ) {
   return {
     async verify(
@@ -60,7 +66,7 @@ export function createPostgresBusinessTaskVerifier(
     ): Promise<BusinessTaskVerificationReport> {
       if (!Number.isFinite(now.getTime()))
         throw new Cp2Error(400, "business_verification_time_invalid", "Invalid verification time.");
-      const { userId } = authorize({ ...input, permission: "business:read" });
+      const { userId, role } = authorize({ ...input, permission: "business:read" });
       const client = await pool.connect();
       try {
         await client.query("begin isolation level repeatable read");
@@ -140,6 +146,16 @@ export function createPostgresBusinessTaskVerifier(
         const procurement = procurementSupported
           ? await verifyProcurementDrafts(client, row.task, step, row.turn)
           : null;
+        const recordsSupported =
+          row.task.environmentId === businessRecordsEnvironment.id &&
+          row.task.environmentVersion === businessRecordsEnvironment.version &&
+          row.task.executionMode === "LIVE" &&
+          isBusinessRecordCapability(step.capability) &&
+          step.verificationPolicyId === businessRecordsVerificationPolicyId;
+        const records = recordsSupported
+          ? await verifyBusinessRecordCreated(client, row.task, step, row.turn, role ?? null)
+          : null;
+        const policyEvidence = procurement ?? records;
         const turn = row.turn;
         const structurallyValid =
           turn !== null &&
@@ -169,7 +185,8 @@ export function createPostgresBusinessTaskVerifier(
               stepId: input.stepId,
               turn,
               products,
-              procurement: procurement?.state ?? null
+              procurement: procurement?.state ?? null,
+              ...(records ? { records: records.state } : {})
             })
           )
           .digest("hex");
@@ -179,7 +196,11 @@ export function createPostgresBusinessTaskVerifier(
             category,
             status,
             reason,
-            evidenceRefs: [...refs, `state:${stateVersion}`, ...(procurement?.evidenceRefs ?? [])]
+            evidenceRefs: [
+              ...refs,
+              `state:${stateVersion}`,
+              ...(policyEvidence?.evidenceRefs ?? [])
+            ]
           });
         check(
           "STRUCTURAL",
@@ -193,12 +214,14 @@ export function createPostgresBusinessTaskVerifier(
         );
         check(
           "CONSTRAINT",
-          readSupported ? "PASSED" : (procurement?.constraints ?? "INCONCLUSIVE"),
+          readSupported ? "PASSED" : (policyEvidence?.constraints ?? "INCONCLUSIVE"),
           readSupported
             ? "The verified operation is read-only and has no monetary side effect."
             : procurementSupported
               ? "Native draft quantities, immutable quote prices and aggregate task budget were checked independently."
-              : "No independent constraint policy is implemented for this operation."
+              : recordsSupported
+                ? "The shop owner approved this exact action, and is still the owner."
+                : "No independent constraint policy is implemented for this operation."
         );
         check(
           "EXECUTION",
@@ -209,7 +232,9 @@ export function createPostgresBusinessTaskVerifier(
         );
         check(
           "PERSISTENCE",
-          structurallyValid && (!procurementSupported || procurement?.persisted)
+          structurallyValid &&
+            (!procurementSupported || procurement?.persisted) &&
+            (!recordsSupported || records?.persisted)
             ? "PASSED"
             : "FAILED",
           "Canonical turn and claimed step were reread from committed PostgreSQL state."
@@ -236,11 +261,13 @@ export function createPostgresBusinessTaskVerifier(
           canonicalJson(normalized(turn.toolResult)) === canonicalJson(normalized(products));
         check(
           "OUTCOME",
-          outcome || (structurallyValid && procurement?.outcome) ? "PASSED" : "INCONCLUSIVE",
-          outcome || (structurallyValid && procurement?.outcome)
+          outcome || (structurallyValid && policyEvidence?.outcome) ? "PASSED" : "INCONCLUSIVE",
+          outcome || (structurallyValid && policyEvidence?.outcome)
             ? procurementSupported
               ? "Purchase drafts and recommendations match independently read authoritative records and source evidence."
-              : "Returned inventory matches independently read authoritative inventory."
+              : recordsSupported
+                ? "The created record was reread from committed state for this business."
+                : "Returned inventory matches independently read authoritative inventory."
             : "Unsupported policy, changed inventory, incomplete evidence, or observation limit; success is unproven."
         );
         const status: Status = checks.some((entry) => entry.status === "FAILED")

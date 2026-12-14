@@ -2,6 +2,11 @@ import type { BusinessTask, BusinessEnvironmentInstance } from "@grogoni/tool-co
 import type { EnvironmentEvaluation, RuntimeTurnSummary } from "@grogoni/shared-types";
 import type { BusinessTaskVerificationReport } from "./business-task-verification.js";
 import { runtimeExecutedModelId, runtimeModelEvidence } from "./runtime-model-evidence.js";
+import {
+  businessRecordsEnvironment,
+  businessRecordsEvaluationPolicyId,
+  businessRecordsVerificationPolicyId
+} from "./business-records-environment.js";
 
 /** Derived only from an independent report, not the proposing model's success claim. */
 export function evaluateBusinessTaskStep(
@@ -12,10 +17,18 @@ export function evaluateBusinessTaskStep(
 ): EnvironmentEvaluation {
   const replenishment = report.policyId === "grogoni.inventory.replenishment.v1";
   const planned = task.plan.find((step) => step.id === report.stepId);
-  const supported =
+  const inventoryPolicy =
     task.environmentId === "grogoni.retail.inventory" &&
     task.environmentVersion === "1.0.0" &&
     task.evaluationPolicyId === "grogoni.inventory.outcomes.v1" &&
+    (replenishment || report.policyId === "grogoni.inventory.read.v1");
+  const recordsPolicy =
+    task.environmentId === businessRecordsEnvironment.id &&
+    task.environmentVersion === businessRecordsEnvironment.version &&
+    task.evaluationPolicyId === businessRecordsEvaluationPolicyId &&
+    report.policyId === businessRecordsVerificationPolicyId;
+  const supported =
+    (inventoryPolicy || recordsPolicy) &&
     planned?.verificationPolicyId === report.policyId &&
     report.taskId === task.id &&
     report.businessId === task.businessId &&
@@ -23,8 +36,7 @@ export function evaluateBusinessTaskStep(
     instance.taskId === task.id &&
     instance.businessId === task.businessId &&
     instance.environmentId === task.environmentId &&
-    instance.environmentVersion === task.environmentVersion &&
-    (replenishment || report.policyId === "grogoni.inventory.read.v1");
+    instance.environmentVersion === task.environmentVersion;
   const check = (category: string) => {
     const matches = report.checks.filter((entry) => entry.category === category);
     return matches.length === 1 ? matches[0]!.status : "INCONCLUSIVE";
@@ -75,14 +87,15 @@ export function evaluateBusinessTaskStep(
     // No stockout/forecast reward is inferred from preparing a draft or model prose.
     reward: null,
     outcomeStatus,
-    inventory: supported
-      ? {
-          budgetCompliance: replenishment ? metric("CONSTRAINT") : null,
-          orderAccuracy: replenishment ? metric("OUTCOME") : null,
-          forecastAccuracy: null,
-          stockoutReduction: null
-        }
-      : null,
+    inventory:
+      inventoryPolicy && supported
+        ? {
+            budgetCompliance: replenishment ? metric("CONSTRAINT") : null,
+            orderAccuracy: replenishment ? metric("OUTCOME") : null,
+            forecastAccuracy: null,
+            stockoutReduction: null
+          }
+        : null,
     event: {
       id: `business-verification:${report.id}`,
       tenantId: task.businessId,

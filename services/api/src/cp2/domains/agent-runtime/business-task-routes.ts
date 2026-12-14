@@ -30,6 +30,10 @@ export function registerBusinessTaskRoutes(
     store.authorizeBusinessPermission({ ...value, permission: "business:read" });
     return value;
   }
+  /** The caller's membership role; a read, like actor(). */
+  function roleOf(principal: ReturnType<typeof actor>) {
+    return store.authorizeBusinessPermission({ ...principal, permission: "business:read" }).role;
+  }
   function repository(): BusinessTaskStore {
     if (!tasks)
       throw new Cp2Error(
@@ -180,6 +184,15 @@ export function registerBusinessTaskRoutes(
             409,
             "business_environment_unavailable",
             "This business environment is not available."
+          );
+        }
+        // Steps of an owner-approval environment wait for the task's creator, so only the shop
+        // owner may create one: then every approval in it is the owner's.
+        if (manifest.approval === "OWNER_EVERY_WRITE" && roleOf(principal) !== "owner") {
+          throw new Cp2Error(
+            403,
+            "business_environment_owner_required",
+            "Only the shop owner can start a task in this environment."
           );
         }
         if (!Array.isArray(body.steps) || body.steps.length < 1 || body.steps.length > 20) {

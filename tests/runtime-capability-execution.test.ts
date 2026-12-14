@@ -3,6 +3,7 @@ import type { RuntimeModelProvider } from "../packages/shared-types/src";
 import { buildApi } from "../services/api/src/app";
 import { createCp2Store } from "../services/api/src/cp2/store";
 import { compileBusinessTask } from "../packages/tool-core/src";
+import { businessRecordsEnvironment } from "../services/api/src/cp2/domains/agent-runtime/business-records-environment";
 
 interface RuntimeTurnResponse {
   session: { id: string };
@@ -77,6 +78,59 @@ describe("runtime capability execution", () => {
       expect(
         parseRuntimeTurnBody({ message: "hello", plannedStep: task.plan[0] } as never)
       ).not.toHaveProperty("plannedStep");
+    } finally {
+      await app.close();
+    }
+  });
+  it("holds an owner-approval environment step for the owner, even for a tool that never asks", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    try {
+      const { businessId, cookie } = await createOwnerBusiness(app);
+      const sessionId = cookie.slice(cookie.indexOf("=") + 1);
+      const task = compileBusinessTask({
+        taskId: "records-task",
+        businessId,
+        actorId: "test-actor",
+        objective: "Add Sugar to the catalogue",
+        manifest: businessRecordsEnvironment,
+        authorizedCapabilities: [...businessRecordsEnvironment.capabilities],
+        executionMode: "LIVE",
+        constraints: { budgetMinor: null, currency: null, horizonDays: null },
+        steps: [
+          {
+            id: "add",
+            capability: "product.create",
+            input: { name: "Sugar", unit: "kg", quantity: 5 },
+            dependencies: [],
+            expectedOutput: "A Sugar product"
+          }
+        ],
+        now: new Date()
+      });
+      // product.create runs on its own in chat; inside this environment it must wait.
+      expect(task.plan[0]).toMatchObject({ requiresApproval: true, ownerApproval: true });
+      const proposed = await store.createRuntimeTurn({
+        sessionId,
+        businessId,
+        message: task.objective,
+        plannedStep: task.plan[0]
+      });
+      expect(proposed.turn.status).toBe("needs_confirmation");
+      expect(proposed.turn.plan.confirmationToken).toBeTruthy();
+      const before = store.listProducts({ sessionId, businessId });
+      expect(before.some((product) => product.name === "Sugar")).toBe(false);
+
+      const confirmed = await store.createRuntimeTurn({
+        sessionId,
+        businessId,
+        runtimeSessionId: proposed.session.id,
+        message: "confirm",
+        confirmationToken: proposed.turn.plan.confirmationToken!
+      });
+      expect(confirmed.turn.status).toBe("completed");
+      const after = store.listProducts({ sessionId, businessId });
+      expect(after.filter((product) => product.name === "Sugar")).toHaveLength(1);
     } finally {
       await app.close();
     }
