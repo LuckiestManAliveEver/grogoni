@@ -72,6 +72,23 @@ and the number of test accounts, never their ids. For a first, staged release:
 VOICE_CALL_ROLLOUT=off VOICE_CALL_ACCOUNTS=<test account ids> pnpm deploy:api:supabase
 ```
 
+### Automatic deployment on merge
+
+`.github/workflows/deploy-api.yml` deploys after CI passes on a push to `main` (or when run by
+hand). It follows the release order above: `pnpm db:migrate` against `DIRECT_DATABASE_URL`, then
+the `api-candidate` function, then `test-supabase-business.mjs --live` against the candidate, and
+only then the production `api` function. Any failed step stops the run before production.
+Deployments run one at a time, and a run skips itself when `main` has already moved to a newer
+commit, so an older commit never replaces a newer one.
+
+It does nothing until the repository variable `API_AUTO_DEPLOY_ENABLED` is `true`. Configure the
+`production` environment (or the repository) with the secrets `SUPABASE_ACCESS_TOKEN`,
+`DATABASE_URL` and `DIRECT_DATABASE_URL`, and the variable `VOICE_CALL_ROLLOUT`. The secrets
+`VOICE_CALL_ACCOUNTS` and `WEB_ORIGINS` are optional and behave as they do locally: an unset
+`WEB_ORIGINS` allows the three production origins plus localhost. The optional messaging and
+mailbox settings are not passed, so the function keeps its existing values for them. Add
+required reviewers to the `production` environment to approve each deployment by hand.
+
 Native session routes: `GET /session`, `GET /auth/session`, `GET /api/auth/session`,
 and `POST /logout`, `POST /auth/logout`, `POST /api/auth/logout`.
 They query Neon per request. Logout revokes the full refresh family and mirrors the
