@@ -16,10 +16,10 @@ import { canonicalJson } from "../model-templates/manifest.js";
 import { Cp2Error } from "../../cp2-error.js";
 import { stableUuid } from "./shared.js";
 import { verifyProcurementDrafts } from "./procurement-verification.js";
-import { verifyBusinessRecordCreated } from "./business-records-verification.js";
+import { verifyBusinessRecordStep } from "./business-records-verification.js";
 import { effectiveStepInput } from "./business-records-references.js";
 import {
-  businessRecordsEnvironment,
+  businessRecordsManifest,
   businessRecordsVerificationPolicyId,
   isBusinessRecordCapability
 } from "./business-records-environment.js";
@@ -157,13 +157,12 @@ export function createPostgresBusinessTaskVerifier(
           throw error;
         });
         const recordsSupported =
-          row.task.environmentId === businessRecordsEnvironment.id &&
-          row.task.environmentVersion === businessRecordsEnvironment.version &&
+          businessRecordsManifest(row.task)?.capabilities.includes(step.capability) === true &&
           row.task.executionMode === "LIVE" &&
           isBusinessRecordCapability(step.capability) &&
           step.verificationPolicyId === businessRecordsVerificationPolicyId;
         const records = recordsSupported
-          ? await verifyBusinessRecordCreated(
+          ? await verifyBusinessRecordStep(
               client,
               row.task,
               { ...step, input: effectiveInput ?? step.input },
@@ -237,7 +236,7 @@ export function createPostgresBusinessTaskVerifier(
             : procurementSupported
               ? "Native draft quantities, immutable quote prices and aggregate task budget were checked independently."
               : recordsSupported
-                ? "The shop owner approved this exact action, and is still the owner."
+                ? "The shop owner approved this exact action on this exact record, and is still the owner."
                 : "No independent constraint policy is implemented for this operation."
         );
         check(
@@ -283,7 +282,7 @@ export function createPostgresBusinessTaskVerifier(
             ? procurementSupported
               ? "Purchase drafts and recommendations match independently read authoritative records and source evidence."
               : recordsSupported
-                ? "The created record was reread from committed state for this business."
+                ? "The record was reread from committed state for this business; an edited record holds every requested detail."
                 : "Returned inventory matches independently read authoritative inventory."
             : "Unsupported policy, changed inventory, incomplete evidence, or observation limit; success is unproven."
         );

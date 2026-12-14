@@ -1,10 +1,13 @@
 import { openRetailerWebsite } from "./retailer-capabilities.js";
 import type {
   ClientWorkspaceFileTransfer,
+  CustomerSummary,
   FulfillmentStatus,
   PaymentMethod,
   ProductFieldDefinition,
-  RuntimePlannedAction
+  ProductSummary,
+  RuntimePlannedAction,
+  SupplierSummary
 } from "@grogoni/shared-types";
 
 import { Cp2Error } from "../../cp2-error.js";
@@ -22,9 +25,9 @@ import { executeCommerceCapability } from "./commerce-capabilities.js";
 import { executeCommercialRecordsCapability } from "./commercial-records-capabilities.js";
 import { executeProcurementCapability } from "./procurement-capabilities.js";
 import {
-  findRuntimeCustomerByName,
+  editedContact,
   findRuntimeProductByName,
-  findRuntimeSupplierByName
+  findRuntimeUpdateTarget
 } from "./runtime-entity-lookup.js";
 import { classifyComputerAction } from "@grogoni/tool-core";
 
@@ -155,11 +158,12 @@ export async function executeRuntimeCapability(
       });
 
     case "product.update": {
-      const product = findRuntimeProductByName(
+      const product = findRuntimeUpdateTarget(
         deps,
         input.businessId,
-        String(input.action.input.productName ?? "")
-      );
+        "product.update",
+        input.action.input
+      ) as ProductSummary | null;
 
       if (product === null) {
         throw new Cp2Error(
@@ -324,11 +328,12 @@ export async function executeRuntimeCapability(
       });
 
     case "customer.update": {
-      const customer = findRuntimeCustomerByName(
+      const customer = findRuntimeUpdateTarget(
         deps,
         input.businessId,
-        String(input.action.input.customerName ?? "")
-      );
+        "customer.update",
+        input.action.input
+      ) as CustomerSummary | null;
 
       if (customer === null) {
         throw new Cp2Error(404, "runtime_customer_not_found", "The customer was not found.");
@@ -338,15 +343,7 @@ export async function executeRuntimeCapability(
         sessionId: input.sessionId,
         businessId: input.businessId,
         customerId: customer.id,
-        customer: {
-          name: customer.name,
-          phone:
-            typeof input.action.input.phone === "string"
-              ? input.action.input.phone
-              : customer.phone,
-          email: customer.email,
-          notes: customer.notes
-        },
+        customer: editedContact(customer, input.action.input),
         now: input.now
       });
     }
@@ -365,11 +362,12 @@ export async function executeRuntimeCapability(
       });
 
     case "supplier.update": {
-      const supplier = findRuntimeSupplierByName(
+      const supplier = findRuntimeUpdateTarget(
         deps,
         input.businessId,
-        String(input.action.input.supplierName ?? "")
-      );
+        "supplier.update",
+        input.action.input
+      ) as SupplierSummary | null;
 
       if (supplier === null) {
         throw new Cp2Error(404, "runtime_supplier_not_found", "The supplier was not found.");
@@ -379,15 +377,7 @@ export async function executeRuntimeCapability(
         sessionId: input.sessionId,
         businessId: input.businessId,
         supplierId: supplier.id,
-        supplier: {
-          name: supplier.name,
-          phone:
-            typeof input.action.input.phone === "string"
-              ? input.action.input.phone
-              : supplier.phone,
-          email: supplier.email,
-          notes: supplier.notes
-        },
+        supplier: editedContact(supplier, input.action.input),
         now: input.now
       });
     }

@@ -3,7 +3,7 @@ import type { EnvironmentEvaluation, RuntimeTurnSummary } from "@grogoni/shared-
 import type { BusinessTaskVerificationReport } from "./business-task-verification.js";
 import { runtimeExecutedModelId, runtimeModelEvidence } from "./runtime-model-evidence.js";
 import {
-  businessRecordsEnvironment,
+  businessRecordsManifest,
   businessRecordsEvaluationPolicyId,
   businessRecordsVerificationPolicyId
 } from "./business-records-environment.js";
@@ -23,8 +23,7 @@ export function evaluateBusinessTaskStep(
     task.evaluationPolicyId === "grogoni.inventory.outcomes.v1" &&
     (replenishment || report.policyId === "grogoni.inventory.read.v1");
   const recordsPolicy =
-    task.environmentId === businessRecordsEnvironment.id &&
-    task.environmentVersion === businessRecordsEnvironment.version &&
+    businessRecordsManifest(task) !== null &&
     task.evaluationPolicyId === businessRecordsEvaluationPolicyId &&
     report.policyId === businessRecordsVerificationPolicyId;
   const supported =

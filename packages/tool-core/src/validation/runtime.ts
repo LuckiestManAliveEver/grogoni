@@ -500,10 +500,9 @@ export function validateRuntimeToolInput(
     }
 
     case "product.update": {
-      const productName = typeof input.productName === "string" ? input.productName.trim() : "";
       const errors: string[] = [];
 
-      if (productName.length === 0) {
+      if (!hasUpdateTarget(input, "productName", "productId")) {
         errors.push("Which product should I edit?");
       }
 
@@ -576,11 +575,8 @@ export function validateRuntimeToolInput(
         : valid();
     }
 
-    case "customer.update": {
-      const customerName = typeof input.customerName === "string" ? input.customerName.trim() : "";
-
-      return customerName.length === 0 ? invalid("Which customer should I edit?") : valid();
-    }
+    case "customer.update":
+      return contactUpdateErrors(input, "customer");
 
     case "supplier.create": {
       const name = typeof input.name === "string" ? input.name.trim() : "";
@@ -590,11 +586,8 @@ export function validateRuntimeToolInput(
         : valid();
     }
 
-    case "supplier.update": {
-      const supplierName = typeof input.supplierName === "string" ? input.supplierName.trim() : "";
-
-      return supplierName.length === 0 ? invalid("Which supplier should I edit?") : valid();
-    }
+    case "supplier.update":
+      return contactUpdateErrors(input, "supplier");
 
     case "supplier.contact.attach":
       return requiredStrings(
@@ -723,4 +716,21 @@ function requiredStrings(
   )
     ? valid()
     : invalid(message);
+}
+
+function hasUpdateTarget(input: Record<string, unknown>, nameField: string, idField: string) {
+  const present = (value: unknown) => typeof value === "string" && value.trim().length > 0;
+  return present(input[nameField]) || present(input[idField]);
+}
+
+/** A customer or supplier edit names its record and changes at least one detail. */
+function contactUpdateErrors(input: Record<string, unknown>, kind: "customer" | "supplier") {
+  const errors: string[] = [];
+  if (!hasUpdateTarget(input, `${kind}Name`, `${kind}Id`))
+    errors.push(`Which ${kind} should I edit?`);
+  const changed = ["name", "phone", "email", "notes"].filter((field) => input[field] !== undefined);
+  if (changed.length === 0) errors.push(`Which ${kind} details should I change?`);
+  if (changed.some((field) => typeof input[field] !== "string"))
+    errors.push(`New ${kind} details must be text.`);
+  return errors.length === 0 ? valid() : invalid(...errors);
 }

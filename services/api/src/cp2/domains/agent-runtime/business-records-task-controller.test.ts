@@ -36,6 +36,7 @@ describe.skipIf(!url)("Business Records tasks through the real canonical runtime
       );
     for (const table of [
       "cp2_products",
+      "cp2_customers",
       "cp2_suppliers",
       "cp2_purchase_records",
       "cp2_runtime_turns"
@@ -125,6 +126,7 @@ describe.skipIf(!url)("Business Records tasks through the real canonical runtime
         const snapshot = runtime.snapshot();
         await sync("cp2_runtime_turns", snapshot.runtimeTurns);
         await sync("cp2_suppliers", snapshot.suppliers);
+        await sync("cp2_customers", snapshot.customers);
         await sync("cp2_products", snapshot.products);
         await sync("cp2_purchase_records", snapshot.purchaseRecords ?? []);
       }
@@ -466,6 +468,96 @@ describe.skipIf(!url)("Business Records tasks through the real canonical runtime
             (item) => item.businessId === businessId && item.supplierId === supplier.id
           )
       ).toMatchObject([{ productId: product.id }]);
+    } finally {
+      plannerOutput = null;
+      await app.close();
+    }
+  });
+
+  it("edits existing records the owner names, one approved step at a time", async () => {
+    const { runtime, controller, app, cookie, businessId, actor } = await setup("254700009944");
+    const view = async (taskId: string) =>
+      (
+        await app.inject({
+          method: "GET",
+          url: `/businesses/${businessId}/runtime/tasks/${taskId}/view`,
+          headers: { cookie }
+        })
+      ).json() as BusinessExecutionTaskView;
+    const approveAndResume = async (current: BusinessExecutionTaskView) => {
+      const confirmed = await app.inject({
+        method: "POST",
+        url: `/businesses/${businessId}/runtime/turns`,
+        headers: { cookie },
+        payload: { ...current.pendingApproval!, message: "Approve" }
+      });
+      expect(confirmed.statusCode, confirmed.body).toBe(200);
+      const response = await app.inject({
+        method: "POST",
+        url: `/businesses/${businessId}/runtime/tasks/${current.taskId}/control`,
+        headers: { cookie },
+        payload: { revision: current.revision, command: "RESUME" }
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json() as BusinessExecutionTaskView;
+    };
+    try {
+      const rice = runtime.createProduct({
+        ...actor,
+        product: { name: "Rice", unit: "kg", quantity: 20, sellingPrice: 120 }
+      });
+      const ann = runtime.createCustomer({
+        ...actor,
+        customer: { name: "Ann", phone: "0700000001", email: null, notes: null }
+      });
+      plannerOutput = JSON.stringify({
+        steps: [
+          {
+            id: "price",
+            capability: "product.update",
+            input: { productId: rice.id, sellingPrice: 150 }
+          },
+          {
+            id: "phone",
+            capability: "customer.update",
+            input: { customerId: ann.id, phone: "0711111111" }
+          }
+        ]
+      });
+      const reply = await controller.handle({
+        ...actor,
+        conversationId: runtime.createConversation({
+          ...actor,
+          kind: "personal",
+          activeShopId: businessId
+        }).conversation.id,
+        messageId: "m-edit",
+        text: "Change product Rice's price to 150 and customer Ann's phone to 0711111111"
+      });
+      expect(reply?.text).toContain("1. Change product Rice: selling price 150");
+      expect(reply?.text).toContain("2. Change customer Ann: phone 0711111111");
+
+      let current = await view(reply!.taskId!);
+      // Nothing changes until the owner approves, and the card says exactly what will change.
+      expect(current.pendingApproval).toMatchObject({
+        stepId: "price",
+        label: "Edit a product",
+        detail: "Change product Rice: selling price 150"
+      });
+      expect(runtime.listProducts(actor).find((item) => item.id === rice.id)?.sellingPrice).toBe(
+        120
+      );
+      current = await approveAndResume(current);
+      expect(current.pendingApproval?.stepId).toBe("phone");
+      expect(runtime.listProducts(actor).find((item) => item.id === rice.id)?.sellingPrice).toBe(
+        150
+      );
+      current = await approveAndResume(current);
+      expect(current).toMatchObject({ status: "COMPLETED", verificationStatus: "PASSED" });
+      expect(runtime.listCustomers(actor).find((item) => item.id === ann.id)).toMatchObject({
+        name: "Ann",
+        phone: "0711111111"
+      });
     } finally {
       plannerOutput = null;
       await app.close();

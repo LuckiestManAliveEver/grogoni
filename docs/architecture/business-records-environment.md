@@ -1,13 +1,14 @@
 # Business Records Environment
 
-Status: implemented. Environment `grogoni.business.records@1.0.0`, `LIVE`, `ACTIVE`.
+Status: implemented. Environment `grogoni.business.records@1.1.0`, `LIVE`, `ACTIVE`. Version
+`1.0.0` (create only) stays registered for tasks pinned to it.
 
 ## What it is for
 
-The shop agent can plan a multi-step task that creates any of the shop's own business records.
-The shop owner approves every step before it changes anything. The inventory environment
-(`grogoni.retail.inventory`) only drafts purchase orders. This environment covers the shop's
-everyday records:
+The shop agent can plan a multi-step task that creates any of the shop's own business records and
+edits its products, customers and suppliers. The shop owner approves every step before it changes
+anything. The inventory environment (`grogoni.retail.inventory`) only drafts purchase orders.
+This environment covers the shop's everyday records:
 
 | Capability        | Creates                          | Committed in           |
 | ----------------- | -------------------------------- | ---------------------- |
@@ -17,6 +18,15 @@ everyday records:
 | `invoice.draft`   | A draft invoice                  | `cp2_invoices`         |
 | `sale.record`     | A sale, with its invoice         | `cp2_sale_records`     |
 | `purchase.record` | A purchase from a known supplier | `cp2_purchase_records` |
+
+| Capability        | Edits an existing...                                       | Committed in    |
+| ----------------- | ---------------------------------------------------------- | --------------- |
+| `product.update`  | product: name, unit, quantity, buying price, selling price | `cp2_products`  |
+| `customer.update` | customer: name, phone, email, notes                        | `cp2_customers` |
+| `supplier.update` | supplier: name, phone, email, notes                        | `cp2_suppliers` |
+
+Invoices, sales and purchases cannot be edited. They are the shop's history, so a correction is a
+new record, not a rewrite.
 
 It never sends, pays, deletes or leaves the shop. Payments, messages, SMS, supplier order
 submission, checkout, shop pages, product deletion and the computer runtime are not capabilities
@@ -113,16 +123,61 @@ record id. That resolved input is what the runtime proposes, what the owner appr
 approval binds the real ids), what reconciliation matches, and what verification compares. A
 reference that cannot resolve leaves the step unstarted. Nothing is guessed.
 
+## Editing an existing record
+
+An edit names its record by id, never by name alone, so the record the owner approves is the record
+that changes. A name such as "Sugar" could also match "Brown Sugar"; an id cannot.
+
+- The planner sees the shop's records (`existingRecords`, up to 200 of each kind) and puts the
+  record's id in `productId`, `customerId` or `supplierId`, with only the details to change.
+- The server then checks the plan (`editInput` in `business-records-planner.ts`):
+  - The id must be one of the shop's listed records. It can't be a guess, and can't be a record
+    this plan creates. To give a new record a detail, the create step includes it.
+  - `productName`, `customerName` or `supplierName` is overwritten with the record's real name.
+    The approval text then names the record as the shop has it: "Change product Rice: selling
+    price 150".
+  - At least one detail must change.
+  - The new details must pass the domain's own validation (`validateProductInput`,
+    `validateContactRecordInput`), so an approved edit cannot fail on them.
+  - Anything that doesn't pass is turned into a question for the owner.
+- `POST /runtime/tasks` refuses an edit step without the id (400
+  `business_task_edit_target_required`).
+- `findRuntimeUpdateTarget` (`runtime-entity-lookup.ts`) treats the id as authoritative. Three
+  places use it, so they always agree on the record:
+  - the check before approval, which asks again if the record is gone;
+  - execution;
+  - the undo receipt's "before" state.
+- Chat edits without an id still look the record up by name, as before.
+- The edit tools also gained fields, for chat as well as tasks:
+  - `product.update` declares `name` and `buyingPrice`, which it already applied.
+  - `customer.update` and `supplier.update` now change name, email and notes as well as phone.
+  - A customer or supplier edit must change at least one detail.
+- The chat detector treats "change", "update", "edit", "rename", "badilisha", "rekebisha" and
+  "hariri" like create verbs. A single edit ("change the price of rice to 150") stays an ordinary
+  chat turn.
+
+## Versions
+
+A task keeps the manifest version it was planned under (`businessRecordsManifest`). The
+controller runs it with that version, and the verifier and evaluator accept both versions. `1.0.0`
+tasks run and verify exactly as before. New tasks use `1.1.0`.
+
 ## Verification policy `grogoni.business.records.created.v1`
 
 Implemented in `business-records-verification.ts`, called by the shared verifier:
 
 - **CONSTRAINT:** exactly one claimed approval for this action's id, tool and arguments in the
   task conversation, a turn whose `confirmationSatisfied` is true, and an actor who is still the
-  owner. A write that ran without this evidence fails rather than staying inconclusive.
+  owner. A write that ran without this evidence fails rather than staying inconclusive. So does an
+  edit that changed a different record than the id the owner approved.
 - **PERSISTENCE:** the record id the tool returned is committed in the capability's table for this
   business.
-- **OUTCOME:** that record and the tool result both belong to this business.
+- **OUTCOME:** that record and the tool result both belong to this business. For an edit, the
+  committed record also holds every requested detail, normalized as the domain stores it (trimmed
+  text, lower-case email, rounded money). If it doesn't, the outcome stays unproven, because
+  someone may have changed it since. The step then never completes the task.
+
+The policy id predates edits and is kept so stored reports stay comparable.
 
 Evaluation policy `grogoni.business.records.outcomes.v1` scores the step from this report.
 
@@ -145,7 +200,19 @@ Evaluation policy `grogoni.business.records.outcomes.v1` scores the step from th
 - `tests/business-records-references.test.ts`: where references may appear, and resolution.
 - `business-records-task-controller.test.ts` also runs supplier, product, then a purchase of both,
   and checks the owner approved the purchase with the created records' real ids.
+- `business-records-task-controller.test.ts` also edits a product's price and a customer's phone
+  from a chat message, approving each step from the card, through to `COMPLETED`.
+- `tests/business-records-planner.test.ts`: edit requests, edits planned by id and named from the
+  shop's record, and clarification for unknown records, empty or invalid edits.
+- `tests/runtime-capability-execution.test.ts`: an edit by id changes "Brown Sugar" even though the
+  name says "Sugar", and its undo receipt names Brown Sugar; a missing id asks again before approval.
+- `business-records-edit-verification.test.ts` (PostgreSQL): a passing edit, an edit of the wrong
+  record, a record missing a requested detail, and a `1.0.0` task still verifying.
+- `business-task-routes.test.ts`: an edit without an id is refused.
 
 ## Not included
 
 - Planning makes one model call while the chat message is processed.
+- The planner sees at most 200 products, 200 customers and 200 suppliers. A record beyond those
+  cannot be edited in a task yet; the planner asks which record is meant, and chat edits still
+  work.
