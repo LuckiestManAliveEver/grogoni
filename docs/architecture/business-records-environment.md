@@ -88,6 +88,31 @@ status while a step waits. Its `pendingApproval` carries the values the confirma
 while that approval is still pending and unexpired. The view is owner-only. Uncertain or failed steps are never replayed. Driver:
 `business-records-task-controller.ts`, served through the existing task controller wiring.
 
+## Using a record created earlier in the plan
+
+A step can use a record an earlier step of the same task creates, for example a purchase from a
+supplier and product the task has just added. In the plan, the field holds `"@step:<id>"` instead
+of an id (`business-records-references.ts`):
+
+| Capability                     | Fields that may refer to a step   |
+| ------------------------------ | --------------------------------- |
+| `invoice.draft`, `sale.record` | `customerId`, `items[].productId` |
+| `purchase.record`              | `supplierId`, `productId`         |
+
+Rules, checked by the planner, by `POST .../runtime/tasks` (400 `business_task_reference_invalid`)
+and again at execution:
+
+- The target is an earlier step that creates that kind of record (`product.create` for a
+  product id, and so on), and the referring step depends on it. The planner adds the dependency.
+- A reference anywhere else (a name, a price) is refused.
+
+The compiled task keeps the reference. Each stage that needs the step's real input resolves it the
+same way, from the referenced step's verified record: the step must be recorded, its latest
+verification `PASSED` and claim-eligible for the same turn, and its turn must have returned a
+record id. That resolved input is what the runtime proposes, what the owner approves (the
+approval binds the real ids), what reconciliation matches, and what verification compares. A
+reference that cannot resolve leaves the step unstarted. Nothing is guessed.
+
 ## Verification policy `grogoni.business.records.created.v1`
 
 Implemented in `business-records-verification.ts`, called by the shared verifier:
@@ -117,9 +142,10 @@ Evaluation policy `grogoni.business.records.outcomes.v1` scores the step from th
 - `business-records-task-controller.test.ts` also drafts a task from a chat message, approves each
   step the way the card does, and refuses a plan with an invented id.
 - `tests/inventory-task-card.test.tsx`: Approve and Reject on the card, and server routing.
+- `tests/business-records-references.test.ts`: where references may appear, and resolution.
+- `business-records-task-controller.test.ts` also runs supplier, product, then a purchase of both,
+  and checks the owner approved the purchase with the created records' real ids.
 
 ## Not included
 
-- A plan cannot refer to a record created earlier in the same plan (its id does not exist yet).
-  The owner is asked to add the product, customer or supplier first, then ask again.
 - Planning makes one model call while the chat message is processed.

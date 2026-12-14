@@ -17,6 +17,7 @@ import { Cp2Error } from "../../cp2-error.js";
 import { stableUuid } from "./shared.js";
 import { verifyProcurementDrafts } from "./procurement-verification.js";
 import { verifyBusinessRecordCreated } from "./business-records-verification.js";
+import { effectiveStepInput } from "./business-records-references.js";
 import {
   businessRecordsEnvironment,
   businessRecordsVerificationPolicyId,
@@ -146,6 +147,15 @@ export function createPostgresBusinessTaskVerifier(
         const procurement = procurementSupported
           ? await verifyProcurementDrafts(client, row.task, step, row.turn)
           : null;
+        // The input the step ran with: a reference to an earlier step resolves to its record.
+        const effectiveInput = await effectiveStepInput(
+          (sql, values) => client.query(sql, values) as never,
+          row.task,
+          step
+        ).catch((error: unknown) => {
+          if (error instanceof Cp2Error) return null;
+          throw error;
+        });
         const recordsSupported =
           row.task.environmentId === businessRecordsEnvironment.id &&
           row.task.environmentVersion === businessRecordsEnvironment.version &&
@@ -153,7 +163,13 @@ export function createPostgresBusinessTaskVerifier(
           isBusinessRecordCapability(step.capability) &&
           step.verificationPolicyId === businessRecordsVerificationPolicyId;
         const records = recordsSupported
-          ? await verifyBusinessRecordCreated(client, row.task, step, row.turn, role ?? null)
+          ? await verifyBusinessRecordCreated(
+              client,
+              row.task,
+              { ...step, input: effectiveInput ?? step.input },
+              row.turn,
+              role ?? null
+            )
           : null;
         const policyEvidence = procurement ?? records;
         const turn = row.turn;
@@ -165,7 +181,8 @@ export function createPostgresBusinessTaskVerifier(
           turn.id === row.runtime_turn_id &&
           turn.plan?.id === stableUuid(step.idempotencyKey) &&
           turn.plan.toolName === step.capability &&
-          canonicalJson(turn.plan.input) === canonicalJson(step.input);
+          effectiveInput !== null &&
+          canonicalJson(turn.plan.input) === canonicalJson(effectiveInput);
         const refs = [
           `task:${input.taskId}`,
           `step:${input.stepId}`,

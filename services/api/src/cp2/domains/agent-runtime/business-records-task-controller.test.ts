@@ -34,7 +34,12 @@ describe.skipIf(!url)("Business Records tasks through the real canonical runtime
           "utf8"
         )
       );
-    for (const table of ["cp2_products", "cp2_suppliers", "cp2_runtime_turns"])
+    for (const table of [
+      "cp2_products",
+      "cp2_suppliers",
+      "cp2_purchase_records",
+      "cp2_runtime_turns"
+    ])
       await pool.query(
         `create table ${table} (entity_id text primary key,business_id text,record jsonb not null)`
       );
@@ -121,6 +126,7 @@ describe.skipIf(!url)("Business Records tasks through the real canonical runtime
         await sync("cp2_runtime_turns", snapshot.runtimeTurns);
         await sync("cp2_suppliers", snapshot.suppliers);
         await sync("cp2_products", snapshot.products);
+        await sync("cp2_purchase_records", snapshot.purchaseRecords ?? []);
       }
     );
     runtime.setInventoryTaskController(controller);
@@ -363,6 +369,103 @@ describe.skipIf(!url)("Business Records tasks through the real canonical runtime
         text: expect.stringContaining("a product that is already in your shop"),
         taskId: null
       });
+    } finally {
+      plannerOutput = null;
+      await app.close();
+    }
+  });
+
+  it("buys from a supplier and a product created earlier in the same plan", async () => {
+    const { runtime, controller, app, cookie, businessId, actor } = await setup("254700009933");
+    const view = async (taskId: string) =>
+      (
+        await app.inject({
+          method: "GET",
+          url: `/businesses/${businessId}/runtime/tasks/${taskId}/view`,
+          headers: { cookie }
+        })
+      ).json() as BusinessExecutionTaskView;
+    const approve = async (current: BusinessExecutionTaskView) => {
+      const approval = current.pendingApproval!;
+      const confirmed = await app.inject({
+        method: "POST",
+        url: `/businesses/${businessId}/runtime/turns`,
+        headers: { cookie },
+        payload: { ...approval, message: "Approve" }
+      });
+      expect(confirmed.statusCode, confirmed.body).toBe(200);
+      return confirmed.json().turn as { plan: { input: Record<string, unknown> } };
+    };
+    const resume = async (current: BusinessExecutionTaskView) => {
+      const response = await app.inject({
+        method: "POST",
+        url: `/businesses/${businessId}/runtime/tasks/${current.taskId}/control`,
+        headers: { cookie },
+        payload: { revision: current.revision, command: "RESUME" }
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json() as BusinessExecutionTaskView;
+    };
+    try {
+      plannerOutput = JSON.stringify({
+        steps: [
+          { id: "supplier", capability: "supplier.create", input: { name: "Otieno" } },
+          { id: "product", capability: "product.create", input: { name: "Sugar", unit: "kg" } },
+          {
+            id: "buy",
+            capability: "purchase.record",
+            input: {
+              supplierId: "@step:supplier",
+              productId: "@step:product",
+              quantity: 10,
+              buyingPrice: 120
+            }
+          }
+        ]
+      });
+      const reply = await controller.handle({
+        ...actor,
+        conversationId: runtime.createConversation({
+          ...actor,
+          kind: "personal",
+          activeShopId: businessId
+        }).conversation.id,
+        messageId: "m-chain",
+        text: "Add supplier Otieno and product Sugar, then record buying 10 kg from Otieno at 120"
+      });
+      expect(reply?.text).toContain("3. Record a purchase");
+
+      let current = await view(reply!.taskId!);
+      expect(current.pendingApproval?.stepId).toBe("supplier");
+      await approve(current);
+      current = await resume(current);
+      expect(current.pendingApproval?.stepId).toBe("product");
+      await approve(current);
+      current = await resume(current);
+
+      // The owner approves the purchase with the real ids of the records the task created.
+      expect(current.pendingApproval?.stepId).toBe("buy");
+      const supplier = runtime
+        .snapshot()
+        .suppliers.find((item) => item.businessId === businessId && item.name === "Otieno")!;
+      const product = runtime
+        .snapshot()
+        .products.find((item) => item.businessId === businessId && item.name === "Sugar")!;
+      const purchaseTurn = await approve(current);
+      expect(purchaseTurn.plan.input).toMatchObject({
+        supplierId: supplier.id,
+        productId: product.id,
+        quantity: 10
+      });
+      current = await resume(current);
+      expect(current).toMatchObject({ status: "COMPLETED", verificationStatus: "PASSED" });
+      expect(
+        runtime
+          .snapshot()
+          .purchaseRecords!.filter(
+            (item) => item.businessId === businessId && item.supplierId === supplier.id
+          )
+      ).toMatchObject([{ productId: product.id }]);
     } finally {
       plannerOutput = null;
       await app.close();

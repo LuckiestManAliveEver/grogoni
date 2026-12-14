@@ -1,4 +1,8 @@
-import type { BusinessEnvironmentManifest } from "@grogoni/tool-core";
+import type {
+  BusinessEnvironmentManifest,
+  BusinessTask,
+  BusinessTaskPlanStep
+} from "@grogoni/tool-core";
 import { createBusinessEnvironmentRegistry, runtimeToolRegistry } from "@grogoni/tool-core";
 import type { Cp2Store } from "../../store.js";
 import { Cp2Error } from "../../cp2-error.js";
@@ -20,6 +24,14 @@ export async function executeBusinessTaskRootStep(input: {
   runtime: Pick<Cp2Store, "createRuntimeTurn" | "getConversation">;
   /** Must await the authoritative runtime write, not just queue a snapshot. */
   commitRuntime: () => Promise<void>;
+  /**
+   * The input the step runs with, when the environment lets a step refer to an earlier step's
+   * record (business-records-references.ts). Absent: the compiled input, unchanged.
+   */
+  resolveInput?: (
+    task: BusinessTask,
+    step: BusinessTaskPlanStep
+  ) => Promise<Record<string, unknown>>;
 }) {
   const actor = { sessionId: input.sessionId, businessId: input.businessId };
   const task = await input.tasks.get(actor, input.taskId);
@@ -79,6 +91,8 @@ export async function executeBusinessTaskRootStep(input: {
       "The pinned environment is not running at this revision."
     );
   }
+  // Resolved before the claim: a reference that cannot resolve leaves the step unstarted.
+  const effectiveInput = input.resolveInput ? await input.resolveInput(task, step) : step.input;
   const claim = await input.steps.claim(actor, task.id, step.id, input.expectedEnvironmentRevision);
   try {
     const result = await input.runtime.createRuntimeTurn({
@@ -86,7 +100,7 @@ export async function executeBusinessTaskRootStep(input: {
       runtimeSessionId: environment.instance.runtimeSessionId,
       conversationId: task.id,
       message: task.objective,
-      plannedStep: step
+      plannedStep: { ...step, input: effectiveInput }
     });
     await input.commitRuntime();
     const status =

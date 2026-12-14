@@ -73,6 +73,57 @@ describe("drafting a Business Records task from a chat message", () => {
     expect(result.steps[2]!.expectedOutput).toBe("Record a purchase");
   });
 
+  it("lets a step use a record an earlier step creates, and waits for that step", () => {
+    const result = parseBusinessRecordsPlan(
+      plan([
+        { id: "supplier", capability: "supplier.create", input: { name: "Otieno" } },
+        { id: "product", capability: "product.create", input: { name: "Sugar", unit: "kg" } },
+        {
+          id: "buy",
+          capability: "purchase.record",
+          input: {
+            supplierId: "@step:supplier",
+            productId: "@step:product",
+            quantity: 10,
+            buyingPrice: 120
+          }
+        },
+        {
+          id: "sell",
+          capability: "sale.record",
+          input: {
+            customerId: "c-ann",
+            items: [{ productId: "@step:product", quantity: 2, unitPrice: 150 }]
+          }
+        }
+      ]),
+      records
+    );
+    if (result.kind !== "PLAN") throw new Error(JSON.stringify(result));
+    expect(result.steps[2]!.dependencies).toEqual(["supplier", "product"]);
+    expect(result.steps[3]!.dependencies).toEqual(["product"]);
+  });
+
+  it("refuses a reference to a later step or the wrong kind of record", () => {
+    for (const steps of [
+      [
+        {
+          capability: "purchase.record",
+          input: { supplierId: "@step:s", productId: "p-rice", quantity: 1, buyingPrice: 5 }
+        },
+        { id: "s", capability: "supplier.create", input: { name: "Otieno" } }
+      ],
+      [
+        { id: "c", capability: "customer.create", input: { name: "Ann" } },
+        {
+          capability: "purchase.record",
+          input: { supplierId: "@step:c", productId: "p-rice", quantity: 1, buyingPrice: 5 }
+        }
+      ]
+    ])
+      expect(parseBusinessRecordsPlan(plan(steps), records).kind).toBe("CLARIFY");
+  });
+
   it("passes the model's own question through", () => {
     expect(parseBusinessRecordsPlan(JSON.stringify({ clarify: "Which unit?" }), records)).toEqual({
       kind: "CLARIFY",

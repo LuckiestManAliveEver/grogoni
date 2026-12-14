@@ -11,6 +11,8 @@ import {
 } from "../../route-helpers.js";
 import type { createPostgresBusinessTaskStore } from "./business-task-store.js";
 import { businessEnvironmentRegistry } from "./business-environment-registry.js";
+import { businessRecordsEnvironment } from "./business-records-environment.js";
+import { referenceProblems } from "./business-records-references.js";
 import type { InventoryTaskController } from "./inventory-task-controller.js";
 
 export type BusinessTaskStore = ReturnType<typeof createPostgresBusinessTaskStore>;
@@ -222,6 +224,13 @@ export function registerBusinessTaskRoutes(
             expectedOutput: parseString(step.expectedOutput, "expectedOutput")
           };
         });
+        // Business Records steps may refer to an earlier step's record; the references must be
+        // well formed before the task exists (execution resolves them again).
+        if (manifest.id === businessRecordsEnvironment.id) {
+          const problems = referenceProblems(steps.map((step) => ({ ...step })));
+          if (problems.length > 0)
+            throw new Cp2Error(400, "business_task_reference_invalid", problems.join("; "));
+        }
         const constraints = parseRequestBody(body.constraints);
         const budgetMinor = constraints.budgetMinor ?? null;
         const currency = constraints.currency ?? null;

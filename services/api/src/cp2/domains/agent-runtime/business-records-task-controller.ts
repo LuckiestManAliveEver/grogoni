@@ -17,6 +17,7 @@ import { createPostgresBusinessTaskReconciler } from "./business-task-reconcilia
 import { executeBusinessTaskRootStep } from "./business-task-execution.js";
 import { createHash } from "node:crypto";
 import { businessRecordsEnvironment } from "./business-records-environment.js";
+import { effectiveStepInput } from "./business-records-references.js";
 import {
   businessRecordsPlannerInstructions,
   businessRecordsPlannerMessage,
@@ -172,7 +173,11 @@ export function createBusinessRecordsTaskDriver(input: {
             get: (...args) => native((pool) => environments(pool, task.id).get(...args))
           },
           runtime,
-          commitRuntime
+          commitRuntime,
+          resolveInput: (current, step) =>
+            native((pool) =>
+              effectiveStepInput((sql, values) => pool.query(sql, values) as never, current, step)
+            )
         });
       } else if (["RUNNING", "AWAITING_APPROVAL", "INCONCLUSIVE"].includes(entry.status)) {
         // Advances only if the owner's approved turn is committed; otherwise it keeps waiting.
