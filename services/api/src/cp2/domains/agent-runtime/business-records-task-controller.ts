@@ -15,7 +15,16 @@ import {
 } from "./business-task-verification.js";
 import { createPostgresBusinessTaskReconciler } from "./business-task-reconciliation.js";
 import { executeBusinessTaskRootStep } from "./business-task-execution.js";
+import { createHash } from "node:crypto";
 import { businessRecordsEnvironment } from "./business-records-environment.js";
+import {
+  businessRecordsPlannerInstructions,
+  businessRecordsPlannerMessage,
+  looksLikeBusinessRecordsRequest,
+  parseBusinessRecordsPlan,
+  type PlannerRecords
+} from "./business-records-planner.js";
+import { stableUuid } from "./shared.js";
 
 type Actor = { sessionId: string | null; businessId: string };
 type Native = <T>(work: (pool: Pool) => Promise<T>) => Promise<T>;
@@ -223,6 +232,7 @@ export function createBusinessRecordsTaskDriver(input: {
     const failed =
       verificationStatus === "FAILED" || journal.some((entry) => entry.status === "FAILED");
     const awaiting = journal.some((entry) => entry.status === "AWAITING_APPROVAL");
+    const pendingApproval = awaiting ? await pendingApprovalOf(actor, task, journal) : null;
     const status = ["CANCELLED", "EXPIRED", "SUSPENDED"].includes(underlying)
       ? underlying
       : failed || (underlying === "COMPLETED" && !allVerified)
@@ -256,7 +266,54 @@ export function createBusinessRecordsTaskDriver(input: {
       })),
       orders: [],
       evaluation: null,
-      experienceRetained: null
+      experienceRetained: null,
+      pendingApproval
+    };
+  }
+
+  /**
+   * The approval a waiting step needs, for the owner's task card: the proposed turn's token,
+   * only while that exact approval is still pending and unexpired.
+   */
+  async function pendingApprovalOf(
+    actor: Actor,
+    task: BusinessTask,
+    journal: BusinessTaskStepRecord[]
+  ): Promise<NonNullable<BusinessExecutionTaskView["pendingApproval"]> | null> {
+    const entry = journal.find((candidate) => candidate.status === "AWAITING_APPROVAL");
+    const planned = task.plan.find((step) => step.id === entry?.step_id);
+    if (!entry?.runtime_turn_id || !planned) return null;
+    const turn = (
+      await native((pool) =>
+        pool.query<{ session_id: string | null; token: string | null }>(
+          `select record->>'sessionId' as session_id,record->'plan'->>'confirmationToken' as token
+           from cp2_runtime_turns where business_id=$1 and entity_id=$2
+             and record->>'status'='needs_confirmation' limit 1`,
+          [actor.businessId, entry.runtime_turn_id]
+        )
+      )
+    ).rows[0];
+    if (!turn?.session_id || !turn.token) return null;
+    const open = await native((pool) =>
+      pool.query(
+        `select 1 from business_runtime_approvals where token_hash=$1 and business_id=$2
+           and actor_id=$3 and conversation_id=$4 and status='PENDING' and expires_at>now()`,
+        [
+          createHash("sha256").update(turn.token!).digest("hex"),
+          actor.businessId,
+          task.actorId,
+          task.id
+        ]
+      )
+    );
+    if (open.rows.length !== 1) return null;
+    return {
+      stepId: planned.id,
+      label: stepLabels[planned.capability] ?? planned.capability,
+      detail: planned.expectedOutput,
+      runtimeSessionId: turn.session_id,
+      conversationId: task.id,
+      confirmationToken: turn.token
     };
   }
 
@@ -288,5 +345,106 @@ export function createBusinessRecordsTaskDriver(input: {
     return inspect(actor, task);
   }
 
-  return { drive, inspect, control };
+  function plannerRecords(actor: Actor): PlannerRecords {
+    const cap = <T>(items: T[]) => items.slice(0, 200);
+    return {
+      products: cap(runtime.listProducts(actor)).map(({ id, name, unit }) => ({ id, name, unit })),
+      customers: cap(runtime.listCustomers(actor)).map(({ id, name }) => ({ id, name })),
+      suppliers: cap(runtime.listSuppliers(actor)).map(({ id, name }) => ({ id, name }))
+    };
+  }
+
+  /**
+   * A chat message asking for several business records becomes a task the agent drafts and the
+   * owner approves step by step. Null leaves the message to ordinary chat: it does not ask for
+   * several records, or the sender is not the shop owner (chat still confirms each action).
+   */
+  async function handle(
+    input: Actor & { conversationId: string; messageId: string; text: string }
+  ): Promise<{ text: string; taskId: string | null } | null> {
+    if (!looksLikeBusinessRecordsRequest(input.text)) return null;
+    const { userId, role } = authorize({ ...input, permission: "business:read" });
+    if (role !== "owner") return null;
+    const parent = runtime.getConversation({
+      sessionId: input.sessionId,
+      conversationId: input.conversationId
+    }).conversation;
+    if (parent.activeShopId !== input.businessId) return null;
+    const taskId = stableUuid(`records-task:${input.businessId}:${userId}:${input.messageId}`);
+    let task = await native((pool) => tasks(pool).get(input, taskId));
+    let summary: string[] = task?.plan.map((step) => step.expectedOutput) ?? [];
+    if (!task) {
+      const effective = await runtime.getEffectiveRuntime({
+        ...input,
+        conversationId: input.conversationId
+      });
+      if (!effective.binding)
+        return {
+          text: "I can't plan that right now because the agent runtime is unavailable. Nothing was added.",
+          taskId: null
+        };
+      const records = plannerRecords(input);
+      const plan = parseBusinessRecordsPlan(
+        await runtime.draftWithShopAgentModel({
+          sessionId: input.sessionId,
+          businessId: input.businessId,
+          instructions: businessRecordsPlannerInstructions(),
+          message: businessRecordsPlannerMessage(input.text, records),
+          allowedTools: [...businessRecordsEnvironment.capabilities]
+        }),
+        records
+      );
+      if (plan.kind === "CLARIFY") return { text: plan.message, taskId: null };
+      runtime.createConversation({
+        sessionId: input.sessionId,
+        kind: "personal",
+        activeShopId: input.businessId,
+        taskConversationId: taskId,
+        taskParentConversationId: input.conversationId,
+        title: "Business records",
+        runtimeBindingId: effective.binding.id
+      });
+      // Scoped by the task, not the parent chat (see inventory-task-controller.ts).
+      runtime.createRuntimeSession({
+        sessionId: input.sessionId,
+        businessId: input.businessId,
+        idempotencyKey: `business-task:${taskId}`
+      });
+      await commitRuntime();
+      try {
+        task = await native((pool) =>
+          tasks(pool).create(input, businessRecordsEnvironment, {
+            taskId,
+            objective: input.text,
+            constraints: { budgetMinor: null, currency: null, horizonDays: null },
+            executionMode: "LIVE",
+            steps: plan.steps
+          })
+        );
+      } catch (error) {
+        if (error instanceof Cp2Error && [401, 403].includes(error.statusCode)) throw error;
+        return {
+          text: "Some of those details don't fit the records I can create. Tell me each record with its name and details, and I'll try again.",
+          taskId: null
+        };
+      }
+      summary = plan.summary;
+    }
+    const steps = summary.map((line, index) => `${index + 1}. ${line}`).join("\n");
+    try {
+      await drive(input, task);
+    } catch (error) {
+      if (error instanceof Cp2Error && [401, 403].includes(error.statusCode)) throw error;
+      return {
+        text: `I planned these records:\n${steps}\nThe task stopped before the first step. Its state is on the card; nothing uncertain was repeated.`,
+        taskId
+      };
+    }
+    return {
+      text: `I planned these records:\n${steps}\nNothing is added until you approve it. Approve each step on the card below.`,
+      taskId
+    };
+  }
+
+  return { drive, inspect, control, handle };
 }

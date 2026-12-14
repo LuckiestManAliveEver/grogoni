@@ -692,6 +692,18 @@ export interface BusinessExecutionTaskView {
   }[];
   evaluation: EnvironmentEvaluation | null;
   experienceRetained: boolean | null;
+  /**
+   * The owner approval a waiting step needs (Business Records tasks only). Confirm it through the
+   * runtime turn route with these values; absent or null when nothing is waiting.
+   */
+  pendingApproval?: {
+    stepId: string;
+    label: string;
+    detail: string;
+    runtimeSessionId: string;
+    conversationId: string;
+    confirmationToken: string;
+  } | null;
 }
 
 export interface AccountShopSummary {

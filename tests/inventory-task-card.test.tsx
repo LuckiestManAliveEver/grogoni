@@ -141,5 +141,93 @@ describe("verified inventory task card", () => {
     ).toBe(true);
     expect(requestRequiresServerTool("Restock my inventory within three days")).toBe(true);
     expect(requestRequiresServerTool("Hello there")).toBe(false);
+    // Business Records requests are drafted by the server planner, never answered on-device.
+    expect(requestRequiresServerTool("Register supplier Otieno and product Sugar")).toBe(true);
+    expect(requestRequiresServerTool("Ongeza bidhaa Sukari na mteja Ann")).toBe(true);
+  });
+  it("lets the owner approve a waiting Business Records step, then resumes the task", async () => {
+    const approval = {
+      stepId: "supplier",
+      label: "Add a supplier",
+      detail: "Add supplier Otieno",
+      runtimeSessionId: "runtime-session",
+      conversationId: "task",
+      confirmationToken: "token"
+    };
+    api.fetchFreshJson.mockResolvedValue(
+      fixture({
+        environmentName: "Business Records",
+        status: "AWAITING_APPROVAL",
+        budgetMinor: null,
+        currency: null,
+        horizonDays: null,
+        orders: [],
+        pendingApproval: approval
+      })
+    );
+    api.postJson
+      .mockResolvedValueOnce({ turn: { status: "completed" } })
+      .mockResolvedValueOnce(
+        fixture({ environmentName: "Business Records", status: "COMPLETED", orders: [] })
+      );
+    await render();
+    expect(host.textContent).toContain("Business records");
+    expect(host.textContent).toContain("Add supplier Otieno");
+    expect(host.textContent).not.toContain("Budget");
+    await click("Approve");
+    expect(api.postJson).toHaveBeenNthCalledWith(1, "/businesses/business/runtime/turns", {
+      runtimeSessionId: "runtime-session",
+      conversationId: "task",
+      confirmationToken: "token",
+      message: "Approve"
+    });
+    expect(api.postJson).toHaveBeenNthCalledWith(
+      2,
+      "/businesses/business/runtime/tasks/task/control",
+      { command: "RESUME", revision: 4 }
+    );
+    expect(host.textContent).toContain("Records added");
+  });
+  it("rejects a waiting step and stops the task only after the owner confirms", async () => {
+    const approval = {
+      stepId: "supplier",
+      label: "Add a supplier",
+      detail: "Add supplier Otieno",
+      runtimeSessionId: "runtime-session",
+      conversationId: "task",
+      confirmationToken: "token"
+    };
+    api.fetchFreshJson.mockResolvedValue(
+      fixture({
+        environmentName: "Business Records",
+        status: "AWAITING_APPROVAL",
+        orders: [],
+        pendingApproval: approval
+      })
+    );
+    const confirm = vi
+      .spyOn(window, "confirm")
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    api.postJson
+      .mockResolvedValueOnce({ approval: "rejected" })
+      .mockResolvedValueOnce(
+        fixture({ environmentName: "Business Records", status: "CANCELLED", orders: [] })
+      );
+    await render();
+    await click("Reject");
+    expect(api.postJson).not.toHaveBeenCalled();
+    await click("Reject");
+    expect(api.postJson).toHaveBeenNthCalledWith(
+      1,
+      "/businesses/business/runtime/approvals/reject",
+      { runtimeSessionId: "runtime-session", conversationId: "task", confirmationToken: "token" }
+    );
+    expect(api.postJson).toHaveBeenNthCalledWith(
+      2,
+      "/businesses/business/runtime/tasks/task/control",
+      { command: "CANCEL", revision: 4 }
+    );
+    confirm.mockRestore();
   });
 });

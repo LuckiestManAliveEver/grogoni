@@ -414,7 +414,7 @@ export function createInventoryTaskController(
     inspect: inspectAny,
     async handle(input) {
       const objective = parseInventoryTaskObjective(input.text);
-      if (objective.kind === "OTHER") return null;
+      if (objective.kind === "OTHER") return records.handle(input);
       authorizeSources(input);
       const parent = runtime.getConversation({
         sessionId: input.sessionId,

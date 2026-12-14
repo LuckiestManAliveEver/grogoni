@@ -45,7 +45,32 @@ rule can only make a manifest stricter:
 Environments without the field keep `TOOL_DEFAULT`, so the inventory environment behaves exactly
 as before.
 
-## Running a task
+## From a chat message
+
+The owner can ask in chat, for example "Add supplier Otieno and product Sugar, 5 kg":
+
+1. `looksLikeBusinessRecordsRequest` (`packages/tool-core/src/environments/business-records-request.ts`)
+   picks out messages that ask for several records: a create verb and two record mentions, or one
+   plural record with a list. English and Swahili. A single record, a question, or a message with
+   "don't" stays an ordinary chat turn. The web client uses the same rule to send these messages to
+   the server (`requestRequiresServerTool`).
+2. Only a shop owner's message is planned. Anyone else's falls through to ordinary chat, which
+   still confirms each action.
+3. The shop's active agent model drafts the plan (`Cp2Store.draftWithShopAgentModel`,
+   `business-records-planner.ts`). Its instructions are trusted. The owner's words and the shop's
+   existing products, customers and suppliers (up to 200 of each) go in the message as data.
+4. The server validates the plan: only this environment's capabilities, at most 20 steps,
+   dependencies only on earlier steps, and invoice, sale and purchase lines only referring to ids
+   that exist. Anything else becomes a question back to the owner, and no task is started.
+   `compileBusinessTask` then checks every argument again.
+5. The task is created and the first step is proposed. The reply lists the planned records and a
+   task card appears under it.
+6. On the card, **Approve** confirms the waiting step and resumes the task. **Reject** rejects
+   that approval and cancels the task. Records already added stay.
+
+A retry of the same message finds its task and does not draft again (task id from the message id).
+
+## Running a task through the API
 
 1. The owner's client creates a task conversation and posts the plan to
    `POST /businesses/:businessId/runtime/tasks` with this environment's id and version, `LIVE`,
@@ -59,7 +84,8 @@ as before.
 5. When every step has passed verification, the environment moves to `COMPLETED`.
 
 `GET .../runtime/tasks/:taskId/view` shows each step's status and an `AWAITING_APPROVAL` task
-status while a step waits. Uncertain or failed steps are never replayed. Driver:
+status while a step waits. Its `pendingApproval` carries the values the confirmation needs, only
+while that approval is still pending and unexpired. The view is owner-only. Uncertain or failed steps are never replayed. Driver:
 `business-records-task-controller.ts`, served through the existing task controller wiring.
 
 ## Verification policy `grogoni.business.records.created.v1`
@@ -87,8 +113,13 @@ Evaluation policy `grogoni.business.records.outcomes.v1` scores the step from th
 - `business-records-task-controller.test.ts` (PostgreSQL): a two-step task through the real
   runtime, with an owner approval for each step, completes verified.
 
+- `tests/business-records-planner.test.ts`: which messages are planned, and plan validation.
+- `business-records-task-controller.test.ts` also drafts a task from a chat message, approves each
+  step the way the card does, and refuses a plan with an invented id.
+- `tests/inventory-task-card.test.tsx`: Approve and Reject on the card, and server routing.
+
 ## Not included
 
-- The chat agent does not yet start these tasks from a message. A client or a later model-planning
-  step must post the plan.
-- There is no screen that lists a waiting step's approval outside the task conversation.
+- A plan cannot refer to a record created earlier in the same plan (its id does not exist yet).
+  The owner is asked to add the product, customer or supplier first, then ask again.
+- Planning makes one model call while the chat message is processed.
