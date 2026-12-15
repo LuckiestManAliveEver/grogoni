@@ -56,7 +56,8 @@ import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
 import { SellerWaitingStrip } from "./SellerWaitingStrip";
 import { SellerToday } from "./SellerToday";
-import { HomeWelcome, TodayInbox } from "./TodayInbox";
+import { HomeWelcome } from "./TodayInbox";
+import { SellerHomeOpening } from "./SellerHomeOpening";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
 import { ChatToolTrace } from "./ChatToolTrace";
@@ -112,6 +113,7 @@ export function ChatSurface({
   waitingJobs = 0,
   leoDashboard = false,
   todayTaps = 0,
+  canvas = false,
   onOpenAgentJobs,
   onCloseAgentJobs,
   buyFeed,
@@ -670,7 +672,11 @@ export function ChatSurface({
             />
           ) : null}
           {/* An owner sees waiting orders and customers on home in either mode. */}
-          {hasBusiness && isHomeConversation && !isHumanConversation && !showSellerToday ? (
+          {hasBusiness &&
+          isHomeConversation &&
+          !isHumanConversation &&
+          !showSellerToday &&
+          !canvas ? (
             <SellerWaitingStrip
               invoices={invoices}
               conversations={conversations}
@@ -679,7 +685,7 @@ export function ChatSurface({
             />
           ) : null}
           {showSellerToday ? (
-            <TodayInbox {...todayInboxProps} role="seller">
+            <SellerHomeOpening canvas={canvas} inbox={todayInboxProps}>
               <SellerToday
                 businessName={businessName}
                 businessId={businessId}
@@ -696,7 +702,7 @@ export function ChatSurface({
                 onSell={() => onNavigate("pos")}
                 onProductPhoto={onSellerPhotoCapture}
               />
-            </TodayInbox>
+            </SellerHomeOpening>
           ) : isHomeEmpty ? (
             <HomeWelcome inbox={isAuthenticated ? todayInboxProps : null} />
           ) : null}

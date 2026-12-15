@@ -249,7 +249,9 @@ const lineBudgets = new Map([
   // Bumped to match the existing size at this baseline (pre-existing, unrelated debt surfaced by the
   // CI gate); the application shell and chat runtime have absorbed cohesive wiring over several PRs.
   // +12: hands voice navigation the shell's state and actions (messaging/voice-destinations.ts).
-  ["apps/web/src/GrogoniApplication.tsx", 2222],
+  // +11 (2026-12-15): the seller canvas switch and its one-navigation rule; the setting lives in
+  // seller-canvas-preference.ts and the typed navigation in seller-canvas-navigation.ts.
+  ["apps/web/src/GrogoniApplication.tsx", 2233],
   ["apps/web/src/OwnerWorkspace.tsx", 800],
   // Bumped for the offline human-chat SMS fallback: passing the selected human recipient's
   // smsFallbackRecipient into useChatComposerState is cohesive with the surrounding composer
@@ -268,7 +270,9 @@ const lineBudgets = new Map([
   // ChatOrderSuggestion.tsx and the buyer's logic lives in CustomerOrderCard.tsx.
   // +9 (2026-12-12): Today as contact book and messages; the list, strip and buyer welcome live
   // in TodayInbox.tsx, ChatSurface only wraps Leo and passes the inbox's handlers.
-  ["apps/web/src/ChatSurface.tsx", 1277],
+  // +6 (2026-12-15): the seller canvas flag (no waiting strip, opening block); the opening lives
+  // in SellerHomeOpening.tsx (docs/frontend/frontend.md, "Seller canvas").
+  ["apps/web/src/ChatSurface.tsx", 1283],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).
