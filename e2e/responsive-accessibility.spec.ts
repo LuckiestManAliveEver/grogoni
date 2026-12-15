@@ -939,12 +939,16 @@ for (const locale of ["en-US", "sw-KE"] as const) {
       await expect(dialog).toHaveAccessibleName(sw ? "Duka lako" : "Your shop");
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL(/\/sell\/shop$/u);
-      await expect(dialog.locator(".shop-hub-tile").first()).toBeVisible();
+      // The registry modules sit under "More tools", which starts closed until it is opened.
+      const firstTile = dialog.locator(".shop-hub-tile").first();
+      await expect(dialog.locator(".shop-hub-more > summary")).toBeVisible();
+      if (!(await firstTile.isVisible())) await dialog.locator(".shop-hub-more > summary").click();
+      await expect(firstTile).toBeVisible();
       await expect(dialog).toContainText(sw ? "Njia za mauzo" : "Channels");
       await expect(dialog).toContainText(sw ? "Yanahitaji kushughulikiwa" : "Needs attention");
       await expectNoViewportOverflow(page);
       await expectInteractiveControlsInsideViewport(page, dialog.locator(".shop-hub-header"));
-      const tileBox = await dialog.locator(".shop-hub-tile").first().boundingBox();
+      const tileBox = await firstTile.boundingBox();
       expect(tileBox?.width ?? 0).toBeGreaterThan(120);
       const results = await new AxeBuilder({ page })
         .include(".shop-hub")
