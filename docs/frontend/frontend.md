@@ -1259,7 +1259,7 @@ Not done: the buyer's "Your orders" numbers in the assistant's message (on the w
 which wait for a buyer-side orders summary. Regression tests: `tests/today-inbox.test.tsx`,
 `e2e/mobile-chat-navigation.spec.ts`.
 
-## Seller canvas (Phase 11 — PRs 1-3 implemented)
+## Seller canvas (Phase 11 — PRs 1-4 implemented)
 
 Date: 2026-12-15. Design: the "Grogoni blank canvas" canvas (nine phone screens; not committed).
 
@@ -1276,8 +1276,8 @@ until the canvas covers everything:
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | 1   | Canvas start page behind a device switch (on by default): no top bar, bottom bar, credits, Today inbox or waiting strip; today's summary is the assistant's opening block; typed "fungua mipangilio" / "open customers" opens that module. | #175    |
 | 2   | Today's summary as a real assistant turn (a generated-surface variant posted into the home conversation) instead of a client-drawn block, so it stays in the history.                                                                      | #176    |
-| 3   | Kazi's waiting jobs and receipts as turns in the canvas (approve / undo in the thread), not a module.                                                                                                                                      | This PR |
-| 4   | Duka's quick jobs and Mimi's settings as generated cards answered in the thread; the voice-note path also understands navigation phrases.                                                                                                  | Planned |
+| 3   | Kazi's waiting jobs and receipts as turns in the canvas (approve / undo in the thread), not a module.                                                                                                                                      | #177    |
+| 4   | Duka's quick jobs and Mimi's quick settings as cards in the thread when the owner asks for the shop or the settings (typed, dictated or in a call).                                                                                        | This PR |
 | 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | Planned |
 
 What PR 1 does:
@@ -1339,8 +1339,25 @@ What PR 3 does:
   list (polled every 30 seconds and after any runtime change in the shop) and derives the Kazi
   badge's count from it, so the canvas adds no second poller.
 
+What PR 4 does:
+
+- **Asking for the shop or the settings answers in the conversation.** A third content type,
+  `{ type: "seller-menu"; shopId; menu: "shop" | "settings" }`, under the same server rule (any
+  other menu is refused). `sellerCanvasNavigation` (`seller-menu-turn.tsx`) wraps the shell's
+  navigation on the canvas: "shop" and "settings" post a menu card into the open home
+  conversation; every other destination opens its screen as before. It serves typed phrases,
+  dictation (the composer's mic puts the words in the draft, so the same path applies) and voice
+  calls (`ChatSurface`'s `voiceNavigation`). Voice notes stay messages: they are sent as audio and
+  never read as commands. If the card cannot be posted, the page opens instead.
+- **The cards are live.** The shop card is Duka's six quick jobs (`shopHubQuickJobs`, moved to
+  `shop-hub-surfaces.ts` so the card does not load the lazily loaded Shop Hub) and "More tools"
+  for the full Shop Hub; a workspace tile such as Products now opens the drawer when it is closed.
+  The settings card is Mimi's quick switches (`HelperQuickSettings`, drawn by the shell that holds
+  the agent settings), the one-canvas switch, and "All settings" for the full page.
+
 Regression tests: `tests/seller-canvas.test.tsx` (PR 1), `tests/seller-today-turn.test.tsx` (PR 2),
-`tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-canvas-messages.test.ts` (PRs 2-3, API),
+`tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-menu-turn.test.tsx` (PR 4),
+`tests/seller-canvas-messages.test.ts` (PRs 2-4, API),
 `tests/merchant-shell-single-navigation.test.ts`, `tests/lazy-module-recovery-coverage.test.tsx`.
 
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)

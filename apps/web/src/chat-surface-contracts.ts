@@ -84,6 +84,8 @@ export interface ChatSurfaceProps {
   canvas?: boolean;
   /** The shop's helper jobs, for the canvas's job turns (seller-job messages). */
   agentJobs?: readonly AgentJobSummary[];
+  /** The owner's quick settings, for the canvas's settings card (seller-menu messages). */
+  sellerSettings?: ReactNode;
   onOpenAgentJobs?: (view?: "list" | "hire") => void;
   onCloseAgentJobs?: () => void;
   buyFeed: BuyFeedSummary | null;

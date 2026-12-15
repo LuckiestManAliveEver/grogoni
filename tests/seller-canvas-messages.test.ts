@@ -5,8 +5,8 @@ import { buildApi } from "../services/api/src/app";
 import { createCp2Store } from "../services/api/src/cp2/store";
 
 // The seller canvas's turns (docs/frontend/frontend.md, "Seller canvas"): the owner's client posts
-// today's summary ("seller-today", PR 2) and helpers' jobs ("seller-job", PR 3) into the home
-// conversation.
+// today's summary ("seller-today", PR 2), helpers' jobs ("seller-job", PR 3) and the shop and
+// settings cards ("seller-menu", PR 4) into the home conversation.
 
 describe("seller canvas messages", () => {
   it("accept today's summary once per shop and day, in seller mode for the active shop only", async () => {
@@ -150,6 +150,27 @@ describe("seller canvas messages", () => {
 
     const blank = await send(app, "POST", "/v1/messages", job(""), cookie);
     expect(blank.status).toBe(400);
+
+    // PR 4: the shop and settings cards, under the same rule; only those two menus exist.
+    const menu = (name: string) => ({
+      conversationId: context.conversationId,
+      clientMessageId: `seller-menu-${name}-ask-1`,
+      author: "agent",
+      content: { type: "seller-menu", shopId, menu: name }
+    });
+    for (const name of ["shop", "settings"]) {
+      const card = await send<ConversationMessageSummary>(
+        app,
+        "POST",
+        "/v1/messages",
+        menu(name),
+        cookie
+      );
+      expect(card.status).toBe(200);
+      expect(card.json.content).toEqual({ type: "seller-menu", shopId, menu: name });
+    }
+    const unknown = await send(app, "POST", "/v1/messages", menu("reports"), cookie);
+    expect(unknown.status).toBe(400);
     await app.close();
   });
 });

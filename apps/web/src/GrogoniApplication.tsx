@@ -156,6 +156,8 @@ import { readSellerCanvas, subscribeSellerCanvas } from "./seller-canvas-prefere
 import { openCanvasDestination } from "./seller-canvas-navigation";
 import { useSellerTodayTurn } from "./seller-today-turn";
 import { useSellerJobTurns } from "./seller-job-turn";
+import { sellerCanvasNavigation, sellerHomeConversation } from "./seller-menu-turn";
+import { HelperQuickSettings } from "./HelperQuickSettings";
 import { shellVoiceNavigation } from "./messaging/voice-destinations";
 import { useAgentJobs, waitingJobCount } from "./hooks/useAgentJobs";
 
@@ -1671,6 +1673,12 @@ export function OwnerApp() {
     returnToChat,
     openScreen: navigateToView
   });
+  // "fungua duka" / "fungua mipangilio" answer with a card in the conversation (seller-menu-turn).
+  const canvasNavigation = sellerCanvasNavigation(
+    voiceNavigation,
+    sellerCanvas ? sellerHomeConversation(activeConversation, business?.id ?? null) : null,
+    canvasTurns.onPosted
+  );
 
   function selectMerchantTab(tab: MerchantTab) {
     setIsMenuDrawerOpen(false);
@@ -2008,6 +2016,15 @@ export function OwnerApp() {
                 {...{ todayTaps, leoDashboard: showsMerchantTabs && leoDashboard }}
                 canvas={sellerCanvas}
                 agentJobs={agentJobs}
+                sellerSettings={
+                  business === null ? null : (
+                    <HelperQuickSettings
+                      business={business}
+                      agent={agentSettings}
+                      onAgentChange={setAgentSettings}
+                    />
+                  )
+                }
                 onOpenAgentJobs={(jobsView = "list") => setAgentJobsView(jobsView)}
                 onCloseAgentJobs={closeAgentJobs}
                 buyFeed={buyFeed}
@@ -2026,7 +2043,7 @@ export function OwnerApp() {
                   if (business !== null) void loadInvoices(business.id);
                 }}
                 onBackToChat={returnToChat}
-                voiceNavigation={voiceNavigation}
+                voiceNavigation={canvasNavigation}
                 onConfirm={(token) =>
                   void runAction("runtime-confirm", () => confirmRuntimeAction(token))
                 }
@@ -2156,7 +2173,7 @@ export function OwnerApp() {
                     );
                   // On the canvas, "fungua mipangilio" opens settings instead of being sent.
                   if (!sellerCanvas || pendingAttachments.length > 0) return send();
-                  void openCanvasDestination(draft, voiceNavigation, [agentSettings.name]).then(
+                  void openCanvasDestination(draft, canvasNavigation, [agentSettings.name]).then(
                     (opened) => opened || send()
                   );
                 }}

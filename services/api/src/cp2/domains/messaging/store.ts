@@ -4496,7 +4496,8 @@ export class MessagingDomain {
     if (
       input.content.type === "owner-controls" ||
       input.content.type === "seller-today" ||
-      input.content.type === "seller-job"
+      input.content.type === "seller-job" ||
+      input.content.type === "seller-menu"
     ) {
       this.deps.requireMembership(input.content.shopId, session.user.id);
       // Only owner controls need the session's mode, which a trusted daemon writer never sends.

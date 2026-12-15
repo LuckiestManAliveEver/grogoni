@@ -485,9 +485,14 @@ const en = {
     deliveriesHint: "Send orders",
     report: "Report",
     reportHint: "How business is going",
-    moreTools: "More tools"
+    moreTools: "More tools",
+    /** The seller canvas's shop card (docs/frontend/frontend.md, "Seller canvas", PR 4). */
+    canvasTitle: "Your shop"
   },
   mimi: {
+    /** The seller canvas's settings card (docs/frontend/frontend.md, "Seller canvas", PR 4). */
+    canvasTitle: "Your settings",
+    allSettings: "All settings",
     myHelper: "My helper",
     shop: "Shop",
     account: "Account",
@@ -999,9 +1004,12 @@ const sw: typeof en = {
     deliveriesHint: "Tuma oda",
     report: "Ripoti",
     reportHint: "Biashara inaendeleaje",
-    moreTools: "Zana zaidi"
+    moreTools: "Zana zaidi",
+    canvasTitle: "Duka lako"
   },
   mimi: {
+    canvasTitle: "Mipangilio yako",
+    allSettings: "Mipangilio yote",
     myHelper: "Msaidizi wangu",
     shop: "Duka",
     account: "Akaunti",

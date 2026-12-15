@@ -1,3 +1,4 @@
+import { sokoIconPaths } from "./soko-icons";
 import type { ShopModuleId } from "@grogoni/tool-core";
 
 import type { ShellView } from "./app-shell";
@@ -53,3 +54,42 @@ export function surfacesForModule(moduleId: string): readonly ShopHubSurface[] {
     ? shopHubSurfaces[moduleId as ShopModuleId]
     : [];
 }
+
+/**
+ * Duka's six quick jobs (docs/frontend/frontend.md, "Merchant bottom bar"): the screens a
+ * shopkeeper opens most, as big tiles above the registry-driven modules, which move under "More
+ * tools". Every tile opens an existing surface - nothing here is a new page.
+ */
+export const shopHubQuickJobs: {
+  id: "sell" | "products" | "money" | "people" | "deliveries" | "report";
+  surface: ShopHubSurface;
+  /** Soko icon path (docs/frontend/soko-design-system.md, "Icons"). */
+  icon: string;
+}[] = [
+  { id: "sell", surface: { kind: "view", view: "pos", label: "pos" }, icon: sokoIconPaths.cash },
+  {
+    id: "products",
+    surface: { kind: "workspace", view: "catalogue", label: "catalogue" },
+    icon: "M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"
+  },
+  {
+    id: "money",
+    surface: { kind: "view", view: "payments", label: "payments" },
+    icon: sokoIconPaths.mpesa
+  },
+  {
+    id: "people",
+    surface: { kind: "view", view: "customers", label: "customers" },
+    icon: sokoIconPaths.people
+  },
+  {
+    id: "deliveries",
+    surface: { kind: "view", view: "logistics", label: "logistics" },
+    icon: sokoIconPaths.boda
+  },
+  {
+    id: "report",
+    surface: { kind: "view", view: "reports", label: "reports" },
+    icon: "M5 20V10M10 20V4M15 20v-7M20 20v-11"
+  }
+];

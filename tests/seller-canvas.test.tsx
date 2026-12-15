@@ -138,7 +138,7 @@ describe("asking for a screen on the canvas", () => {
       "if (!sellerCanvas || pendingAttachments.length > 0) return send();"
     );
     expect(grogoniApplication).toMatch(
-      /openCanvasDestination\(draft, voiceNavigation, \[agentSettings\.name\]\)\.then\(\s*\(opened\) => opened \|\| send\(\)/u
+      /openCanvasDestination\(draft, canvasNavigation, \[agentSettings\.name\]\)\.then\(\s*\(opened\) => opened \|\| send\(\)/u
     );
   });
 });
