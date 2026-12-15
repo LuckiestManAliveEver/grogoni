@@ -61,6 +61,7 @@ import { SellerHomeOpening } from "./SellerHomeOpening";
 import { SellerTodayTurn } from "./seller-today-turn";
 import { SellerJobTurn } from "./seller-job-turn";
 import { SellerMenuTurn } from "./seller-menu-turn";
+import { SellerStockStart } from "./SellerStockStart";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
 import { ChatToolTrace } from "./ChatToolTrace";
@@ -468,23 +469,29 @@ export function ChatSurface({
     // Only on opening Leo; the callback's identity changes every render.
   }, [showSellerToday]);
 
+  // An empty shop's canvas opens on adding stock first (SellerStockStart), then today's numbers.
   const sellerToday = (
-    <SellerToday
-      businessName={businessName}
-      businessId={businessId}
-      invoices={invoices}
-      products={products}
-      waitingJobs={waitingJobs}
-      onOpenJobs={() => onOpenAgentJobs?.("list")}
-      onOpenInvoices={() => onNavigate("invoices")}
-      onOpenCatalogue={() => {
-        setWorkspaceCardView("catalogue");
-        onOpenWorkspace();
-      }}
-      onOpenReports={() => onNavigate("reports")}
-      onSell={() => onNavigate("pos")}
-      onProductPhoto={onSellerPhotoCapture}
-    />
+    <>
+      {canvas && businessId !== null ? (
+        <SellerStockStart businessId={businessId} onSay={commitDraft} />
+      ) : null}
+      <SellerToday
+        businessName={businessName}
+        businessId={businessId}
+        invoices={invoices}
+        products={products}
+        waitingJobs={waitingJobs}
+        onOpenJobs={() => onOpenAgentJobs?.("list")}
+        onOpenInvoices={() => onNavigate("invoices")}
+        onOpenCatalogue={() => {
+          setWorkspaceCardView("catalogue");
+          onOpenWorkspace();
+        }}
+        onOpenReports={() => onNavigate("reports")}
+        onSell={() => onNavigate("pos")}
+        onProductPhoto={onSellerPhotoCapture}
+      />
+    </>
   );
 
   const todayInboxProps = {

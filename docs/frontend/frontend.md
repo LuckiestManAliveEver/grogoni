@@ -1283,7 +1283,8 @@ until the canvas covers everything:
 | 3   | Kazi's waiting jobs and receipts as turns in the canvas (approve / undo in the thread), not a module.                                                                                                                                      | #177    |
 | 4   | Duka's quick jobs and Mimi's quick settings as cards in the thread when the owner asks for the shop or the settings (typed, dictated or in a call).                                                                                        | #178    |
 | 4b  | The owner's chats and contacts as a card in the thread ("fungua ujumbe", "open my messages"): the Today inbox's people, chats and Start a new message, so the canvas covers what the bar and Today inbox gave.                             | #179    |
-| 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | This PR |
+| 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | #180    |
+| 6   | An empty shop's canvas opens on the five ways to add stock (the design's "New shop, no data yet" screen).                                                                                                                                  | This PR |
 
 What PR 1 does:
 
@@ -1396,8 +1397,18 @@ What PR 5 does:
   logo test became a check that the canvas has no header. `scripts/eval-user-journey.mjs` and
   `scripts/test-messenger-browser-live.mjs` follow.
 
+What PR 6 does:
+
+- **An empty shop starts by adding stock.** On the canvas, today's opening and today's turn begin
+  with `SellerStockStart`: when `GET /businesses/:businessId/products` says the shop has no
+  products, the existing Add stock sheet (say it, photos, your records, another shop, the market
+  list) is drawn in the conversation above today's numbers, loaded lazily under its own recovery
+  key (`canvas-add-stock`). "Just say it" puts the start of a sentence in the composer. It shows
+  nothing until the server answers (or if it cannot), and re-checks after any product change in
+  this tab, so it goes away with the first product.
+
 Regression tests: `tests/seller-canvas.test.tsx` (PR 1), `tests/seller-today-turn.test.tsx` (PR 2),
-`tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-menu-turn.test.tsx` (PR 4),
+`tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-menu-turn.test.tsx` (PR 4), `tests/seller-stock-start.test.tsx` (PR 6),
 `tests/seller-canvas-messages.test.ts` (PRs 2-4, API),
 `tests/merchant-shell-single-navigation.test.ts`, `tests/lazy-module-recovery-coverage.test.tsx`.
 
