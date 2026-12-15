@@ -120,15 +120,13 @@ describe("asking for a screen on the canvas", () => {
     expect(detectNavigation("show me customers who owe me", canvasDestinations)).toBeNull();
   });
 
-  it("opens the module from a typed phrase and sends everything else", async () => {
+  it("opens the module from a typed phrase and sends everything else", () => {
     const go = vi.fn();
     const navigation = { available: [...canvasDestinations], go };
-    await expect(openCanvasDestination("fungua mipangilio", navigation)).resolves.toBe(true);
+    expect(openCanvasDestination("fungua mipangilio", navigation)).toBe(true);
     expect(go).toHaveBeenCalledWith("settings");
-    await expect(openCanvasDestination("nataka sukari tatu", navigation)).resolves.toBe(false);
-    await expect(openCanvasDestination("fungua mipangilio", { available: [], go })).resolves.toBe(
-      false
-    );
+    expect(openCanvasDestination("nataka sukari tatu", navigation)).toBe(false);
+    expect(openCanvasDestination("fungua mipangilio", { available: [], go })).toBe(false);
     expect(go).toHaveBeenCalledTimes(1);
   });
 
@@ -137,8 +135,8 @@ describe("asking for a screen on the canvas", () => {
     expect(grogoniApplication).toContain(
       "if (!sellerCanvas || pendingAttachments.length > 0) return send();"
     );
-    expect(grogoniApplication).toMatch(
-      /openCanvasDestination\(draft, voiceNavigation, \[agentSettings\.name\]\)\.then\(\s*\(opened\) => opened \|\| send\(\)/u
+    expect(grogoniApplication).toContain(
+      "if (!openCanvasDestination(draft, voiceNavigation, [agentSettings.name])) send();"
     );
   });
 });
