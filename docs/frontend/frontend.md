@@ -1305,6 +1305,10 @@ What PR 1 does:
 Not changed: routes, `ShellView`s, the composer, the server, buyers, and the bar for owners who
 switch the canvas off.
 
+The end-to-end certification suite (`pnpm test:ui-cert`) still certifies the shell the canvas
+replaces, so `playwright.config.ts` runs it with the switch off (`grogoni.seller-canvas=off` in
+the default storage state). PR 5 moves it onto the canvas when it removes the bar.
+
 What PR 2 does:
 
 - **A new message content type**, `{ type: "seller-today"; shopId; day }` in
