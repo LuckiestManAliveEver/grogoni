@@ -3,6 +3,7 @@ import type { ShopDirectoryFilter } from "./shop-directory";
 import type { ChangeEvent, ReactNode } from "react";
 
 import type {
+  AgentJobSummary,
   BuyFeedSummary,
   BuyResultSummary,
   ChannelEndpointSummary,
@@ -81,6 +82,8 @@ export interface ChatSurfaceProps {
    * around it.
    */
   canvas?: boolean;
+  /** The shop's helper jobs, for the canvas's job turns (seller-job messages). */
+  agentJobs?: readonly AgentJobSummary[];
   onOpenAgentJobs?: (view?: "list" | "hire") => void;
   onCloseAgentJobs?: () => void;
   buyFeed: BuyFeedSummary | null;

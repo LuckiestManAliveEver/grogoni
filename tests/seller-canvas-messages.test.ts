@@ -4,11 +4,12 @@ import type { ConversationMessageSummary, GrogoniSessionContext } from "@grogoni
 import { buildApi } from "../services/api/src/app";
 import { createCp2Store } from "../services/api/src/cp2/store";
 
-// The seller canvas's opening turn (docs/frontend/frontend.md, "Seller canvas", PR 2): the owner's
-// client posts today's summary into the home conversation as a "seller-today" message.
+// The seller canvas's turns (docs/frontend/frontend.md, "Seller canvas"): the owner's client posts
+// today's summary ("seller-today", PR 2) and helpers' jobs ("seller-job", PR 3) into the home
+// conversation.
 
-describe("seller-today messages", () => {
-  it("are posted once per shop and day, in seller mode for the active shop only", async () => {
+describe("seller canvas messages", () => {
+  it("accept today's summary once per shop and day, in seller mode for the active shop only", async () => {
     const app = buildApi({ cp2: { store: createCp2Store() } });
     const cookie = await signUp(app, "254700000191");
     const shop = await send<{ business: { id: string } }>(
@@ -86,6 +87,69 @@ describe("seller-today messages", () => {
       stranger
     );
     expect(foreign.status).toBeGreaterThanOrEqual(403);
+    await app.close();
+  });
+
+  it("accept a helper's job by turn id under the same rule, once per job", async () => {
+    const app = buildApi({ cp2: { store: createCp2Store() } });
+    const cookie = await signUp(app, "254700000193");
+    const shop = await send<{ business: { id: string } }>(
+      app,
+      "POST",
+      "/businesses",
+      { name: "Duka la Kamau", language: "en" },
+      cookie
+    );
+    const shopId = shop.json.business.id;
+    const context = (
+      await send<GrogoniSessionContext>(app, "GET", "/v1/session/context", null, cookie)
+    ).json;
+    const job = (turnId: string) => ({
+      conversationId: context.conversationId,
+      clientMessageId: `seller-job-${turnId || "blank"}`,
+      author: "agent",
+      content: { type: "seller-job", shopId, turnId }
+    });
+
+    const marketplace = await send(app, "POST", "/v1/messages", job("turn-1"), cookie);
+    expect(marketplace.status).toBe(403);
+    expect(marketplace.json).toMatchObject({ code: "seller_context_required" });
+
+    await send(
+      app,
+      "PATCH",
+      "/v1/session/context",
+      {
+        mode: "seller",
+        activeShopId: shopId,
+        activeSurface: "owner-controls",
+        expectedSessionVersion: context.sessionVersion
+      },
+      cookie
+    );
+    const first = await send<ConversationMessageSummary>(
+      app,
+      "POST",
+      "/v1/messages",
+      job("turn-1"),
+      cookie
+    );
+    expect(first.status).toBe(200);
+    expect(first.json).toMatchObject({
+      author: "agent",
+      content: { type: "seller-job", shopId, turnId: "turn-1" }
+    });
+    const again = await send<ConversationMessageSummary>(
+      app,
+      "POST",
+      "/v1/messages",
+      job("turn-1"),
+      cookie
+    );
+    expect(again.json.id).toBe(first.json.id);
+
+    const blank = await send(app, "POST", "/v1/messages", job(""), cookie);
+    expect(blank.status).toBe(400);
     await app.close();
   });
 });

@@ -89,6 +89,7 @@ export function conversationMessageText(message: ConversationMessageSummary): st
   if (message.content.type === "status-broadcast") return "Posted a status";
   if (message.content.type === "unified-checkout") return "Checked out";
   if (message.content.type === "seller-today") return "Today's summary";
+  if (message.content.type === "seller-job") return "A helper's job";
   return "Shared owner controls";
 }
 

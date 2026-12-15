@@ -87,7 +87,8 @@ failure to build a receipt never fails the tool; the job simply has no receipt.
   Grants are the existing standing delegations (`docs/agents/delegated-authority.md`); the planner
   enforces them. Payments, messages to people and deletions still always ask.
 
-- `useWaitingJobs` polls the waiting count every 30 seconds for the Kazi badge and Leo. Job views
+- `useAgentJobs` (`hooks/useAgentJobs.ts`) polls the job list every 30 seconds for the Kazi badge,
+  Leo and the seller canvas's job turns (docs/frontend/frontend.md, "Seller canvas"). Job views
   and the badge also refresh when this tab changes the shop's runtime or an account realtime hint
   arrives. Polling remains the fallback when the stream is unavailable.
 - Owners and managers can see aggregate counts of available team work and up to 20 completed or blocked

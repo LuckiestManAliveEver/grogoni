@@ -625,6 +625,13 @@ export type ConversationMessageContent =
    * that day and becomes a one-line record afterwards.
    */
   | { type: "seller-today"; shopId: string; day: string }
+  /**
+   * A helper's job surfaced on the seller canvas (docs/frontend/frontend.md, "Seller canvas", PR 3):
+   * a runtime turn from another chat that waits for the owner or changed the shop, posted by the
+   * owner's client into the home conversation. Only the turn's id is stored; the client draws the
+   * job live from GET /businesses/:businessId/runtime/jobs, so Allow, Refuse and Undo stay current.
+   */
+  | { type: "seller-job"; shopId: string; turnId: string }
   | {
       type: "confirmation";
       confirmationToken: string;

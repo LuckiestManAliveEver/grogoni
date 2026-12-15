@@ -4492,8 +4492,12 @@ export class MessagingDomain {
         throw new Cp2Error(400, "message_reference_invalid", "Referenced message was deleted.");
       }
     }
-    // Owner controls and the seller canvas's today summary are the active shop's, in seller mode.
-    if (input.content.type === "owner-controls" || input.content.type === "seller-today") {
+    // Owner controls and the seller canvas's turns are the active shop's, in seller mode.
+    if (
+      input.content.type === "owner-controls" ||
+      input.content.type === "seller-today" ||
+      input.content.type === "seller-job"
+    ) {
       this.deps.requireMembership(input.content.shopId, session.user.id);
       // Only owner controls need the session's mode, which a trusted daemon writer never sends.
       const context = this.deps.ensureGrogoniSessionContext(session as AuthSessionView, now);

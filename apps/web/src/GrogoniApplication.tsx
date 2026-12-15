@@ -155,8 +155,9 @@ import { MerchantTabBar, type MerchantTab } from "./MerchantTabBar";
 import { readSellerCanvas, subscribeSellerCanvas } from "./seller-canvas-preference";
 import { openCanvasDestination } from "./seller-canvas-navigation";
 import { useSellerTodayTurn } from "./seller-today-turn";
+import { useSellerJobTurns } from "./seller-job-turn";
 import { shellVoiceNavigation } from "./messaging/voice-destinations";
-import { useWaitingJobs } from "./hooks/useWaitingJobs";
+import { useAgentJobs, waitingJobCount } from "./hooks/useAgentJobs";
 
 const AgentProfileSurface = lazy(() =>
   loadLazyModuleWithRecovery(
@@ -851,7 +852,8 @@ export function OwnerApp() {
   // The merchant shell's bottom bar shows for a signed-in shop in seller mode, outside the auth,
   // restoration and setup screens (docs/frontend/frontend.md, "Merchant bottom bar").
   const showsMerchantTabs = setupComplete && !isAuthScreen && mode === "seller";
-  const waitingJobs = useWaitingJobs(business?.id ?? null, showsMerchantTabs, agentJobsRevision);
+  const agentJobs = useAgentJobs(business?.id ?? null, showsMerchantTabs, agentJobsRevision);
+  const waitingJobs = waitingJobCount(agentJobs);
   const {
     businessName,
     setBusinessName,
@@ -1622,12 +1624,14 @@ export function OwnerApp() {
   const sellerCanvas = merchantShell && sellerCanvasEnabled;
   const merchantTabsVisible = merchantShell && !sellerCanvas;
   // The canvas's opening turn: today's summary, posted once a day into the home conversation.
-  useSellerTodayTurn({
+  const canvasTurns = {
     enabled: sellerCanvas,
     shopId: business?.id ?? null,
     view: activeConversation,
-    onPosted: (conversationId) => void loadConversationThread(conversationId)
-  });
+    onPosted: (conversationId: string) => void loadConversationThread(conversationId)
+  };
+  useSellerTodayTurn(canvasTurns);
+  useSellerJobTurns({ ...canvasTurns, jobs: agentJobs }); // Kazi's work, as turns
   function openSettingsFromMenu(section: "business" | "agent" | "security") {
     setIsMenuDrawerOpen(false);
     setAgentProfileInitialSection(section);
@@ -2003,6 +2007,7 @@ export function OwnerApp() {
                 waitingJobs={waitingJobs}
                 {...{ todayTaps, leoDashboard: showsMerchantTabs && leoDashboard }}
                 canvas={sellerCanvas}
+                agentJobs={agentJobs}
                 onOpenAgentJobs={(jobsView = "list") => setAgentJobsView(jobsView)}
                 onCloseAgentJobs={closeAgentJobs}
                 buyFeed={buyFeed}

@@ -59,6 +59,7 @@ import { SellerToday } from "./SellerToday";
 import { HomeWelcome } from "./TodayInbox";
 import { SellerHomeOpening } from "./SellerHomeOpening";
 import { SellerTodayTurn } from "./seller-today-turn";
+import { SellerJobTurn } from "./seller-job-turn";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
 import { ChatToolTrace } from "./ChatToolTrace";
@@ -115,6 +116,7 @@ export function ChatSurface({
   leoDashboard = false,
   todayTaps = 0,
   canvas = false,
+  agentJobs = [],
   onOpenAgentJobs,
   onCloseAgentJobs,
   buyFeed,
@@ -797,6 +799,14 @@ export function ChatSurface({
                     <SellerTodayTurn day={message.content.day} onShown={onRefreshInvoices}>
                       {sellerToday}
                     </SellerTodayTurn>
+                  ) : null}
+                  {message.content?.type === "seller-job" &&
+                  message.content.shopId === businessId ? (
+                    <SellerJobTurn
+                      businessId={businessId}
+                      turnId={message.content.turnId}
+                      jobs={agentJobs}
+                    />
                   ) : null}
                   {message.content?.type === "owner-controls" &&
                   message.content.shopId === businessId ? (
