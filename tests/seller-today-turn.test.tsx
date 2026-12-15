@@ -52,6 +52,7 @@ function view(
     conversation: {
       id: "home-1",
       kind: "personal",
+      isPermanentDaemon: true,
       activeShopId: "shop-a",
       ...conversation
     } as ConversationView["conversation"],
@@ -70,11 +71,21 @@ describe("which day and which conversation", () => {
     );
   });
 
-  it("needs a turn only in the shop's personal chat without one for today", () => {
+  it("needs a turn only in My Assistant, for this shop or none, without one for today", () => {
     expect(needsSellerTodayTurn(view(), "shop-a", today)).toBe(true);
     expect(needsSellerTodayTurn(view([], { activeShopId: null }), "shop-a", today)).toBe(true);
     expect(needsSellerTodayTurn(view([], { activeShopId: "shop-b" }), "shop-a", today)).toBe(false);
     expect(needsSellerTodayTurn(view([], { kind: "storefront" }), "shop-a", today)).toBe(false);
+    // Only My Assistant: never an agent session, a help topic or a task under it.
+    expect(needsSellerTodayTurn(view([], { isPermanentDaemon: false }), "shop-a", today)).toBe(
+      false
+    );
+    expect(needsSellerTodayTurn(view([], { helpTopic: "pricing" } as never), "shop-a", today)).toBe(
+      false
+    );
+    expect(
+      needsSellerTodayTurn(view([], { taskParentConversationId: "home-0" }), "shop-a", today)
+    ).toBe(false);
     expect(needsSellerTodayTurn(null, "shop-a", today)).toBe(false);
     expect(needsSellerTodayTurn(view(), null, today)).toBe(false);
     const posted = { content: { type: "seller-today" as const, shopId: "shop-a", day: today } };
