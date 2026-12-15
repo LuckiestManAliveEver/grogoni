@@ -49,10 +49,7 @@ const nonUiDynamicImports: Record<string, string[]> = {
   "hooks/useDaemonLane.ts": ["../device-model-engine"],
   // The native-channel disconnect before an account change is best effort; a failed import is
   // ignored so it never blocks signing in or out.
-  "lib/api.ts": ["../device-messaging"],
-  // The seller canvas's typed navigation phrases: a failed import sends the words to the agent
-  // as an ordinary message instead (docs/frontend/frontend.md, "Seller canvas").
-  "seller-canvas-navigation.ts": ["./messaging/voice-navigation"]
+  "lib/api.ts": ["../device-messaging"]
 };
 
 function sourceFiles(directory: string): string[] {
