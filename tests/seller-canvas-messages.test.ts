@@ -158,7 +158,7 @@ describe("seller canvas messages", () => {
       author: "agent",
       content: { type: "seller-menu", shopId, menu: name }
     });
-    for (const name of ["shop", "settings", "messages"]) {
+    for (const name of ["shop", "settings", "messages", "session"]) {
       const card = await send<ConversationMessageSummary>(
         app,
         "POST",

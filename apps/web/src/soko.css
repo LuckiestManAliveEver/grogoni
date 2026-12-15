@@ -1997,3 +1997,33 @@
   border-bottom: 1px solid var(--grogoni-line);
   padding: 12px;
 }
+
+/* The shop session card (seller-session.tsx): lengths as a column of large choices. */
+:root .seller-session {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+:root .seller-session-lengths {
+  border: 0;
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+:root .seller-session-lengths label {
+  align-items: center;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 12px;
+  display: flex;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+}
+
+:root .seller-session-running {
+  color: var(--grogoni-ink);
+  margin: 0;
+}

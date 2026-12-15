@@ -489,6 +489,23 @@ const en = {
     /** The seller canvas's shop card (docs/frontend/frontend.md, "Seller canvas", PR 4). */
     canvasTitle: "Your shop"
   },
+  /** The seller canvas's shop session (docs/frontend/frontend.md, "Seller canvas", PR 7). */
+  session: {
+    title: "A shop session",
+    intro:
+      "Run the shop hands-free. Your helpers keep working; anything they send to a customer is read to you first.",
+    howLong: "How long?",
+    open: "Until I say “funga”",
+    shift: "An 8-hour shift",
+    day: "24 hours",
+    hour: "1 hour",
+    start: "Start the session",
+    running: "Session running",
+    endsAt: (time: string) => `Ends at ${time}`,
+    untilYouSay: "Until you say “funga”",
+    end: "End the session",
+    unavailable: "Clear your message, then start the session."
+  },
   mimi: {
     /** The seller canvas's settings card (docs/frontend/frontend.md, "Seller canvas", PR 4). */
     canvasTitle: "Your settings",
@@ -1006,6 +1023,22 @@ const sw: typeof en = {
     reportHint: "Biashara inaendeleaje",
     moreTools: "Zana zaidi",
     canvasTitle: "Duka lako"
+  },
+  session: {
+    title: "Kikao cha duka",
+    intro:
+      "Endesha duka bila kushika simu. Wasaidizi wako wanaendelea na kazi; chochote watakachomtumia mteja kitasomwa kwako kwanza.",
+    howLong: "Kitadumu muda gani?",
+    open: "Mpaka niseme “funga”",
+    shift: "Zamu ya saa 8",
+    day: "Saa 24",
+    hour: "Saa 1",
+    start: "Anza kikao",
+    running: "Kikao kiko hai",
+    endsAt: (time: string) => `Kinaisha saa ${time}`,
+    untilYouSay: "Mpaka useme “funga”",
+    end: "Funga kikao",
+    unavailable: "Futa ujumbe wako, kisha uanze kikao."
   },
   mimi: {
     canvasTitle: "Mipangilio yako",
