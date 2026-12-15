@@ -104,7 +104,8 @@ existing inference provider registry.
 ## Plan, in order
 
 Each phase ships alone, keeps the current voice path as a fallback, and keeps every approval,
-permission and tenant check.
+permission and tenant check. A phase is done only when every box in its checklist is ticked, with
+the test, measurement or log line that proves it linked next to the box.
 
 ### 1. Measure the real voice delay (small)
 
@@ -113,6 +114,17 @@ Take post-deploy numbers for the 2026-12-09 changes (`voice.first_heard_ms`,
 `tool.completed`, approval wait), which are currently an open gap. This is the baseline every
 later phase is judged against, and it shows how much of the 30 s-2 min is still left.
 
+Checklist:
+
+- [ ] The 2026-12-09 voice changes are deployed and p50 / p90 / worst of `voice.first_heard_ms`
+      and `voice.full_turn_ms` are recorded for at least one week of real calls.
+- [ ] Every tool call logs `tool.started`, `tool.completed` and approval wait time, with no message
+      text, audio or account ids in the line.
+- [ ] `pnpm measure:voice-turns` reports these new marks next to the existing stages.
+- [ ] A test asserts the marks are written for one `sale.record` and one read-only tool.
+- [ ] The baseline table in `docs/performance/latency-baseline.md` is updated with the new numbers
+      and the date, so later phases have a fixed "before".
+
 ### 2. Live voice session in the PWA, talk only (medium)
 
 A server route that mints a short-lived token for the current shop, and a PWA client that opens a
@@ -120,8 +132,21 @@ WebRTC audio session to the live voice model with the shop's instructions, langu
 Kiswahili, Sheng) and personality. No tools yet: it answers questions it can answer from the
 prompt and says "I'll note that" for the rest, which goes through today's path.
 
-Done when: first spoken answer under 1 s on a mid-range Android phone on mobile data, and the PWA
-falls back to today's voice notes when WebRTC or the network is not good enough.
+Checklist:
+
+- [ ] A signed-in owner can open a live voice session from the PWA in Chrome on Android, with
+      hold-to-talk, and from the Android shell, with no app install or update.
+- [ ] The server mints a short-lived token scoped to one account and one shop; provider keys never
+      reach the phone, and an expired or other-shop token is refused (tested).
+- [ ] The session carries the shop's own instructions, personality and language, and answers in
+      English, Kiswahili or Sheng as the owner speaks.
+- [ ] First spoken answer in under 1 s at p50 and under 2 s at p90, measured on a mid-range Android
+      phone over mobile data, logged as a new `voice.live.first_audio_ms` beacon.
+- [ ] Releasing the button stops the microphone and the paid audio stream within 1 s.
+- [ ] Requests it cannot answer are handed to today's voice path and still produce a saved reply.
+- [ ] When WebRTC is unavailable or the network is too weak, the PWA falls back to today's voice
+      notes automatically, and says so in one line.
+- [ ] The whole feature is behind a per-shop flag, off by default.
 
 ### 3. Fast action lane (medium, the main win)
 
@@ -129,9 +154,25 @@ Give the live session the 5-10 tools that cover most counter interactions. Each 
 the existing tool validation, writes to the offline runtime at once (`packages/offline-runtime`),
 shows an Undo card, speaks the result back, and syncs. Money is always read back.
 
-Done when: "sold two sugar to Wanjiku" is spoken, confirmed aloud and visible as a sale within
-2 s, and an eval set of real owner phrases shows the fast lane picks the same tool and inputs as
-the full agent.
+Checklist:
+
+- [ ] The live session can call only the listed everyday tools: record a sale, record a payment,
+      stock received, price check, stock check, who owes. Any other tool name is refused.
+- [ ] Every call passes the same server-side validation, permission, tenant and approval checks as
+      a typed request; a test proves a voice call cannot do what the same typed call cannot.
+- [ ] "Sold two sugar to Wanjiku" is heard, read back with the amount and visible as a sale on the
+      phone within 2 s at p50, measured with phase 1's marks.
+- [ ] Every money record is spoken back with item, quantity, amount and customer.
+- [ ] Each record shows an Undo card; "undo" or "no, three sugar" by voice corrects it, and the
+      correction is a normal audited change, not a silent overwrite.
+- [ ] Records are written to the offline store at once and sync to the server; a sale made with no
+      signal appears on the server once the phone is back online (tested).
+- [ ] An eval set of at least 200 real owner phrases (English, Kiswahili, Sheng; names, prices,
+      quantities) shows the fast lane picks the same tool and inputs as the full agent, with the
+      agreement rate recorded and any money mismatch treated as a failure.
+- [ ] When the fast lane is unsure, it asks one short question or hands the request on; it never
+      guesses a price, quantity or customer.
+- [ ] Cost per recorded sale is measured and written into this document.
 
 ### 4. Hand hard requests to the planner (medium)
 
@@ -140,15 +181,49 @@ background, while the voice says it is working on it. The Business Records plann
 one JSON object to one step per line, so each step appears, and can be approved, as it is written.
 Read-only steps run at once; others wait for approval as today.
 
+Checklist:
+
+- [ ] A multi-step request ("add three new products and invoice Mama Njeri for them") is handed to
+      the planner, and the voice acknowledges it within 1 s instead of going silent.
+- [ ] The planner writes one step per line, and the first step appears on screen before the plan
+      is finished (tested with a slowed fake model).
+- [ ] Each step is checked with the existing reference rules as it arrives; a bad step stops the
+      plan without running anything after it.
+- [ ] Read-only steps run at once; steps that change records still need the owner's approval, and
+      the owner can approve step 1 while later steps are still being written.
+- [ ] The voice tells the owner when the planned task is done or needs them.
+- [ ] Existing Business Records planner tests still pass.
+
 ### 5. Decider and always-on listening (medium)
 
 Add a typed decider (yes/no, choice, score; hard timeout; safe fallback) for "addressed to me?",
 "done?" and "risky?". With it, offer an always-listening mode for owners who want hands-free use.
 
+Checklist:
+
+- [ ] A decider interface in `packages/tool-core` answers yes/no, choice and score questions with a
+      hard timeout; on timeout or error it falls back to the safe choice (ask, or full path).
+- [ ] The decider can only choose a cheaper path or ask a question; a test shows it cannot approve,
+      authorize or skip a check.
+- [ ] "Was that addressed to me?" is right on a recorded set of shop audio with customers talking,
+      and a false "yes" never records money without the read-back.
+- [ ] Always-listening is a separate opt-in setting, shows a visible "listening" state at all times,
+      and can be turned off with one tap or by voice.
+- [ ] Decider answers come back in under 500 ms at p50.
+
 ### 6. Weak or no network (later)
 
 When there is no data, fall back to on-device speech recognition plus the deterministic parser for
 the top intents, written to the offline store and synced later. See `docs/on-device-ai-models.md`.
+
+Checklist:
+
+- [ ] With the phone in airplane mode, a spoken sale, payment or stock-received note is understood
+      on the device and saved to the offline store.
+- [ ] Anything the on-device parser cannot understand is saved as a voice note to handle later,
+      never dropped.
+- [ ] Offline records sync once the network returns, with the existing conflict rules.
+- [ ] The owner can see which records were made offline and are waiting to sync.
 
 ### Later: the computer runtime
 
@@ -156,6 +231,14 @@ The first version of this plan led with the browser computer runtime: send only 
 after each action instead of 40,000 characters of page text, skip unchanged screen frames, and
 run several low-risk commands per call. Still worth doing, but it does not help the shopkeeper at
 the counter, so it comes after voice.
+
+Checklist (when picked up):
+
+- [ ] After an action, the runtime returns what changed instead of the full page text; full
+      observation is still available on request.
+- [ ] Live-view frames that did not change are not sent again.
+- [ ] Several low-risk commands can run in one call, stopping at the first that needs approval.
+- [ ] Observation size and actions per minute are measured before and after on a fixture page.
 
 ## Costs and risks
 
