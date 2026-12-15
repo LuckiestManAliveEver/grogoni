@@ -16,6 +16,18 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:5173",
     ...(channel ? { channel } : {}),
     locale: "en-US",
+    // The seller canvas (docs/frontend/frontend.md, "Seller canvas") is on by default but still
+    // behind its device switch. This suite certifies the shell it replaces (bottom bar, Today
+    // inbox), so it runs with the switch off until the canvas replaces that shell (Phase 11, PR 5).
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: "http://127.0.0.1:5173",
+          localStorage: [{ name: "grogoni.seller-canvas", value: "off" }]
+        }
+      ]
+    },
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
     video: "off"

@@ -1303,7 +1303,11 @@ What PR 1 does:
   table cannot load, the message is sent.
 
 Not changed: routes, `ShellView`s, the composer, the server, buyers, and the bar for owners who
-switch the canvas off. Regression tests: `tests/seller-canvas.test.tsx` (new),
+switch the canvas off.
+
+The end-to-end certification suite (`pnpm test:ui-cert`) still certifies the shell the canvas
+replaces, so `playwright.config.ts` runs it with the switch off (`grogoni.seller-canvas=off` in
+the default storage state). PR 5 moves it onto the canvas when it removes the bar. Regression tests: `tests/seller-canvas.test.tsx` (new),
 `tests/merchant-shell-single-navigation.test.ts`, `tests/lazy-module-recovery-coverage.test.tsx`.
 
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)
