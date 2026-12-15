@@ -550,9 +550,9 @@ export function AgentProfileSurface({
         <SettingsGroup
           id="settings-group-display"
           title="Display"
-          description="Appearance, keeping the screen awake and the one-canvas home"
+          description="Appearance and keeping the screen awake"
         >
-          <DisplaySettings sellerCanvas />
+          <DisplaySettings />
           <AndroidDownloadLink />
         </SettingsGroup>
 

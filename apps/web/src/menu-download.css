@@ -90,15 +90,13 @@
   gap: 4px;
 }
 
-.keep-screen-awake,
-.seller-canvas-setting {
+.keep-screen-awake {
   display: grid;
   gap: 4px;
   padding: 0 10px 12px;
 }
 
-.keep-screen-awake label,
-.seller-canvas-setting label {
+.keep-screen-awake label label {
   align-items: center;
   color: var(--grogoni-ink);
   cursor: pointer;
@@ -109,8 +107,7 @@
   min-height: 44px;
 }
 
-.keep-screen-awake input,
-.seller-canvas-setting input {
+.keep-screen-awake input input {
   accent-color: var(--grogoni-accent);
   flex: none;
   height: 24px;
@@ -118,14 +115,12 @@
   width: 24px;
 }
 
-.keep-screen-awake input:focus-visible,
-.seller-canvas-setting input:focus-visible {
+.keep-screen-awake input:focus-visible input:focus-visible {
   outline: 2px solid var(--grogoni-accent);
   outline-offset: 2px;
 }
 
-.keep-screen-awake small,
-.seller-canvas-setting small {
+.keep-screen-awake small small {
   color: var(--grogoni-ink-soft);
   font-size: 12px;
   line-height: 1.4;

@@ -40,9 +40,10 @@ export interface MenuDrawerProps {
  * the customer-facing header has no Buy/Sell toggle (selling is reachable only through the header
  * shop icon before a shop exists, or here once one does).
  *
- * Buyers and visitors only: a shop owner in seller mode navigates with the merchant bottom bar
- * (MerchantTabBar.tsx) instead, and GrogoniApplication renders neither this drawer nor its button
- * there. Mimi carries the drawer's Message history, Browse marketplace and Download app for them.
+ * Buyers and visitors only: a shop owner in seller mode is on the seller canvas, where screens open
+ * by asking (docs/frontend/frontend.md, "Seller canvas"), and GrogoniApplication renders neither
+ * this drawer nor its button there. Mimi carries the drawer's Message history, Browse marketplace
+ * and Download app for them.
  */
 export function MenuDrawer({
   open,

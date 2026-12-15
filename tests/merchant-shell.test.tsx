@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentJobSummary } from "@grogoni/shared-types";
 
 // The merchant shell (docs/frontend/frontend.md, "Merchant bottom bar"; docs/agents/agent-jobs.md):
-// bottom bar, Leo, Kazi with receipts and undo, adding a helper and Mimi's switches.
+// Leo, Kazi with receipts and undo, adding a helper and Mimi's switches (the bottom bar itself was
+// retired by the seller canvas).
 
 const fetchFreshJson = vi.fn();
 const postJson = vi.fn();
@@ -23,7 +24,6 @@ vi.mock("../apps/web/src/lib/api", async (importOriginal) => ({
   apiCloudFetch: (...args: unknown[]) => apiCloudFetch(...args)
 }));
 
-const { MerchantTabBar } = await import("../apps/web/src/MerchantTabBar");
 const { SellerToday } = await import("../apps/web/src/SellerToday");
 const { AgentJobsPanel, hireJobTools } = await import("../apps/web/src/AgentJobsPanel");
 const { HelperQuickSettings } = await import("../apps/web/src/HelperQuickSettings");
@@ -117,27 +117,6 @@ describe("merchant shell", () => {
         ? item.textContent?.trim() === label
         : label.test(item.textContent ?? "")
     )!;
-
-  it("renders Leo · Kazi · Duka · Mimi with the waiting badge, outside the app root", async () => {
-    const onSelect = vi.fn();
-    await act(async () =>
-      root.render(
-        <MerchantTabBar active="kazi" waitingCount={2} onSelect={onSelect} language="sw" />
-      )
-    );
-    const nav = document.body.querySelector("nav.merchant-tab-bar")!;
-    expect(host.contains(nav)).toBe(false);
-    expect(document.body.dataset.merchantTabs).toBe("on");
-    expect([...nav.querySelectorAll("button")].map((item) => item.textContent)).toEqual([
-      "Leo",
-      "2Kazi, Mambo 2 yanakusubiri",
-      "Duka",
-      "Mimi"
-    ]);
-    expect(nav.querySelector('[aria-current="page"]')?.textContent).toContain("Kazi");
-    await act(async () => button("Duka").click());
-    expect(onSelect).toHaveBeenCalledWith("duka");
-  });
 
   it("opens Leo on today's numbers and what waits for the owner", async () => {
     const onOpenJobs = vi.fn();

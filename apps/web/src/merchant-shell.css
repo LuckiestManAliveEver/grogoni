@@ -1,87 +1,10 @@
-/* Merchant shell (docs/frontend/frontend.md, "Merchant bottom bar"): the bottom bar, Leo, Kazi,
-   job receipts and adding a helper. Colours come only from the --grogoni-* palette so light mode
+/* Merchant shell (docs/frontend/frontend.md, "Merchant bottom bar" and "Seller canvas"): Leo,
+   Kazi, job receipts and adding a helper; the bottom bar itself was retired by the canvas. Colours come only from the --grogoni-* palette so light mode
    follows the generated theme tokens. */
 
 :root {
-  --merchant-tab-bar-height: 64px;
   /* The buy green lifted toward ink, so small text and marks keep contrast on the dark paper. */
   --merchant-done: color-mix(in srgb, var(--grogoni-buy) 50%, var(--grogoni-ink));
-}
-
-body[data-merchant-tabs="on"] .app-frame:not(.auth-frame) {
-  padding-bottom: calc(var(--merchant-tab-bar-height) + env(safe-area-inset-bottom, 0px));
-}
-
-body[data-merchant-tabs="on"] .app-frame:not(.auth-frame) > .app-credits {
-  display: none;
-}
-
-/* The bar replaces the menu drawer and Mimi the initial button, so the top bar keeps only the
-   brand and the capability-trace toggle. */
-body[data-merchant-tabs="on"] .app-frame:not(.auth-frame) .top-bar {
-  grid-template-columns: minmax(0, 1fr) 38px;
-}
-
-/* Modules sit above the bar's row, so the bar stays reachable over any of them. */
-body[data-merchant-tabs="on"] .stacked-module-backdrop {
-  padding-bottom: calc(var(--merchant-tab-bar-height) + env(safe-area-inset-bottom, 0px) + 12px);
-}
-
-.merchant-tab-bar {
-  background: var(--grogoni-bezel);
-  border-top: 1px solid var(--grogoni-line);
-  bottom: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  left: 0;
-  padding: 4px 6px env(safe-area-inset-bottom, 0px);
-  position: fixed;
-  right: 0;
-  z-index: 45;
-}
-
-.merchant-tab {
-  align-items: center;
-  background: transparent;
-  border: 0;
-  color: var(--grogoni-ink-soft);
-  display: flex;
-  flex-direction: column;
-  font-size: 13px;
-  font-weight: 600;
-  gap: 3px;
-  justify-content: center;
-  min-height: 56px;
-  padding: 6px 0;
-}
-
-.merchant-tab.active {
-  color: var(--grogoni-accent);
-}
-
-.merchant-tab:focus-visible {
-  outline: 2px solid var(--grogoni-accent);
-  outline-offset: -4px;
-}
-
-.merchant-tab-icon {
-  display: inline-flex;
-  position: relative;
-}
-
-.merchant-tab-badge {
-  background: var(--grogoni-sell);
-  border-radius: 999px;
-  color: var(--grogoni-ink);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 18px;
-  min-width: 18px;
-  padding: 0 5px;
-  position: absolute;
-  right: -12px;
-  text-align: center;
-  top: -6px;
 }
 
 /* Leo */

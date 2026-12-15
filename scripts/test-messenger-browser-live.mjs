@@ -142,15 +142,25 @@ async function selected(page, id) {
     0
   );
 }
-// On a phone the conversation list opens from "Message history" - in the menu, or in Mimi for a
-// shop owner in seller mode, who has the bottom bar instead - and closes with its own close
-// button (a swipe on the chat opens the contact book or the shop instead).
+// On a phone the conversation list opens from "Message history" in the menu, or, for a shop owner
+// on the seller canvas (no menu), by asking for it; it closes with its own close button (a swipe
+// on the chat opens the contact book or the shop instead).
 async function toggleInbox(page, direction) {
   if (direction === "open") {
-    const mimi = page.getByTestId("merchant-tab-mimi");
-    if ((await mimi.count()) > 0) {
-      await mimi.click();
-      await page.getByRole("button", { name: "Message history", exact: true }).click();
+    if ((await page.locator('.app-frame[data-seller-canvas="on"]').count()) > 0) {
+      const composer = page.getByRole("textbox", { name: "Message", exact: true });
+      await composer.fill("fungua ujumbe");
+      await composer.press("Enter");
+      // In My Assistant the canvas answers with a card; elsewhere the list opens directly.
+      const allMessages = page
+        .locator(".seller-menu-turn")
+        .last()
+        .getByRole("button", { name: "All messages", exact: true });
+      await allMessages
+        .or(page.locator(".messenger-inbox-module"))
+        .first()
+        .waitFor({ timeout: 15_000 });
+      if (await allMessages.isVisible()) await allMessages.click();
       return;
     }
     await page.getByRole("button", { name: "Open menu", exact: true }).click();

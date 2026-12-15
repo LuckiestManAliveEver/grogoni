@@ -249,13 +249,14 @@ const lineBudgets = new Map([
   // Bumped to match the existing size at this baseline (pre-existing, unrelated debt surfaced by the
   // CI gate); the application shell and chat runtime have absorbed cohesive wiring over several PRs.
   // +12: hands voice navigation the shell's state and actions (messaging/voice-destinations.ts).
-  // +11 (2026-12-15): the seller canvas switch and its one-navigation rule; the setting lives in
-  // seller-canvas-preference.ts and the typed navigation in seller-canvas-navigation.ts.
+  // +11 (2026-12-15): the seller canvas and its one-navigation rule; the typed navigation lives in
+  // seller-canvas-navigation.ts (the device switch it started behind was removed in PR 5).
   // +8 (2026-12-15): posts the seller canvas's opening turn (seller-today-turn.tsx).
   // +5 (2026-12-15): the canvas's job turns share the today turn's inputs (seller-job-turn.tsx).
   // +17 (2026-12-15): the canvas's navigation (shop and settings as cards) and the quick settings it
   // hands the thread; the logic lives in seller-menu-turn.tsx.
-  ["apps/web/src/GrogoniApplication.tsx", 2263],
+  // -23 (2026-12-16): the bottom bar and the canvas switch are gone (Seller canvas, PR 5).
+  ["apps/web/src/GrogoniApplication.tsx", 2240],
   ["apps/web/src/OwnerWorkspace.tsx", 800],
   // Bumped for the offline human-chat SMS fallback: passing the selected human recipient's
   // smsFallbackRecipient into useChatComposerState is cohesive with the surrounding composer
@@ -283,7 +284,8 @@ const lineBudgets = new Map([
   // +13 (2026-12-15): the shop and settings cards as turns in the thread (seller-menu-turn.tsx),
   // and opening a workspace surface from a card when the drawer is closed.
   // +5 (2026-12-16): the messages card hands the thread's Today inbox to seller-menu-turn.tsx.
-  ["apps/web/src/ChatSurface.tsx", 1322],
+  // -2 (2026-12-16): the seller's Today inbox wrapper is gone (Seller canvas, PR 5).
+  ["apps/web/src/ChatSurface.tsx", 1320],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).
