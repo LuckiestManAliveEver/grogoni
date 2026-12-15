@@ -1671,6 +1671,7 @@ export function OwnerApp() {
     closeJobs: closeAgentJobs,
     closeShopHub,
     returnToChat,
+    openMessages: openMessageHistory,
     openScreen: navigateToView
   });
   // "fungua duka" / "fungua mipangilio" answer with a card in the conversation (seller-menu-turn).

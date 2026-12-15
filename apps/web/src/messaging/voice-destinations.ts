@@ -13,6 +13,8 @@ export type VoiceDestination =
   | "jobs"
   | "shop"
   | "settings"
+  /** The owner's chats and contacts: the inbox, or on the seller canvas a card in the thread. */
+  | "messages"
   | "products"
   | "suppliers"
   | "customers"
@@ -45,7 +47,7 @@ export function voiceDestinationsFor(input: {
 }): VoiceDestination[] {
   return [
     ...(input.screenOpen ? (["chat"] as const) : []),
-    ...(input.merchantTabs ? (["today", "jobs", "shop", "settings"] as const) : []),
+    ...(input.merchantTabs ? (["today", "jobs", "shop", "settings", "messages"] as const) : []),
     ...(input.seller && input.hasShop
       ? ([
           "products",
@@ -80,8 +82,10 @@ export function shellVoiceNavigation(input: {
   closeJobs(): void;
   closeShopHub(): void;
   returnToChat(): void;
+  /** The owner's chats: the message inbox over the chat. */
+  openMessages(): void;
   openScreen(
-    destination: Exclude<VoiceDestination, "chat" | keyof typeof merchantTabForVoice>
+    destination: Exclude<VoiceDestination, "chat" | "messages" | keyof typeof merchantTabForVoice>
   ): void;
 }): { available: VoiceDestination[]; go(destination: VoiceDestination): void } {
   return {
@@ -96,6 +100,7 @@ export function shellVoiceNavigation(input: {
         );
       if (input.jobsOpen) input.closeJobs();
       if (input.shopHubOpen) input.closeShopHub();
+      if (destination === "messages") return input.openMessages();
       if (destination !== "chat")
         input.openScreen(destination as Parameters<typeof input.openScreen>[0]);
       else if (input.screenShown) input.returnToChat();

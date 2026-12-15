@@ -56,7 +56,7 @@ import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
 import { SellerWaitingStrip } from "./SellerWaitingStrip";
 import { SellerToday } from "./SellerToday";
-import { HomeWelcome } from "./TodayInbox";
+import { HomeWelcome, TodayInbox } from "./TodayInbox";
 import { SellerHomeOpening } from "./SellerHomeOpening";
 import { SellerTodayTurn } from "./seller-today-turn";
 import { SellerJobTurn } from "./seller-job-turn";
@@ -816,6 +816,11 @@ export function ChatSurface({
                     <SellerMenuTurn
                       menu={message.content.menu}
                       settings={sellerSettings}
+                      messages={
+                        <TodayInbox {...todayInboxProps} role="seller">
+                          {null}
+                        </TodayInbox>
+                      }
                       onOpenSurface={openShopHubSurface}
                       onOpenShopHub={onOpenWorkspace}
                       onOpenSettings={onOpenAgentProfile}

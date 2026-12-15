@@ -282,7 +282,8 @@ const lineBudgets = new Map([
   // Undo live in seller-job-turn.tsx.
   // +13 (2026-12-15): the shop and settings cards as turns in the thread (seller-menu-turn.tsx),
   // and opening a workspace surface from a card when the drawer is closed.
-  ["apps/web/src/ChatSurface.tsx", 1317],
+  // +5 (2026-12-16): the messages card hands the thread's Today inbox to seller-menu-turn.tsx.
+  ["apps/web/src/ChatSurface.tsx", 1322],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).

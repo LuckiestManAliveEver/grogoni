@@ -151,14 +151,14 @@ describe("seller canvas messages", () => {
     const blank = await send(app, "POST", "/v1/messages", job(""), cookie);
     expect(blank.status).toBe(400);
 
-    // PR 4: the shop and settings cards, under the same rule; only those two menus exist.
+    // PRs 4 and 4b: the shop, settings and messages cards, under the same rule; no other menu.
     const menu = (name: string) => ({
       conversationId: context.conversationId,
       clientMessageId: `seller-menu-${name}-ask-1`,
       author: "agent",
       content: { type: "seller-menu", shopId, menu: name }
     });
-    for (const name of ["shop", "settings"]) {
+    for (const name of ["shop", "settings", "messages"]) {
       const card = await send<ConversationMessageSummary>(
         app,
         "POST",
