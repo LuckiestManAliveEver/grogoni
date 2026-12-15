@@ -973,7 +973,8 @@ test("existing shops keep the Shop Hub out of the chat until the launcher opens 
   await expect(page.locator(".shop-hub")).toHaveCount(0);
   await expect(launcher).toBeFocused();
 
-  await launcher.click();
+  // Asking again opens it again (from a new card, or straight away outside My Assistant).
+  await openShopOnCanvas(page);
   await expect(page.getByRole("dialog", { name: "Your shop" })).toHaveCount(1);
   await page.keyboard.press("Escape");
 
