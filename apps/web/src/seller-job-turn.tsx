@@ -13,7 +13,7 @@ import {
   undoAgentJob
 } from "./agent-jobs";
 import { merchantCopy, merchantLanguage } from "./merchant-copy";
-import { sellerTodayDay } from "./seller-today-turn";
+import { isSellerCanvasHome, sellerTodayDay } from "./seller-today-turn";
 import { agentForTool } from "./soko-agents";
 import { getErrorMessage } from "./chat-message-plumbing";
 
@@ -41,9 +41,7 @@ export function jobsNeedingTurns(
   shopId: string | null,
   now: Date = new Date()
 ): AgentJobSummary[] {
-  if (view === null || shopId === null || view.conversation.kind !== "personal") return [];
-  if (view.conversation.activeShopId !== shopId && view.conversation.activeShopId !== null)
-    return [];
+  if (!isSellerCanvasHome(view, shopId)) return [];
   const shown = new Set(
     view.messages.flatMap((message) =>
       message.content.type === "seller-job" ? [message.content.turnId] : []

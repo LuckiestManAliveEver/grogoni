@@ -72,6 +72,7 @@ function view(messages: Partial<ConversationMessageSummary>[] = []): Conversatio
     conversation: {
       id: "home-1",
       kind: "personal",
+      isPermanentDaemon: true,
       activeShopId: "shop-a"
     } as ConversationView["conversation"],
     participants: [],
