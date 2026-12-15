@@ -909,7 +909,7 @@ test("the Shop Hub opens at /sell/shop, opens modules as drawers, and closes wit
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/sell$/u);
-  // Focus returns to the card's More tools, which opened the hub.
+  // Focus returns to what opened the hub: the card's More tools, or the composer.
   await expect(launcher).toBeFocused();
 });
 
@@ -1451,7 +1451,8 @@ test("reduced-motion and forced-color preferences keep the page operable", async
  * The seller canvas has no bar or menu: the owner asks for a module ("fungua mipangilio"), and the
  * card the canvas puts into the conversation opens its full screen (docs/frontend/frontend.md,
  * "Seller canvas"). Where there is no home conversation to post into, the canvas opens the screen
- * directly, so this accepts either. Returns the card's button, which focus goes back to.
+ * directly, so this accepts either. Returns what opened the screen, which focus goes back to: the
+ * card's button, or the composer the owner asked in.
  */
 async function askCanvas(
   page: Page,
@@ -1468,7 +1469,8 @@ async function askCanvas(
     .last()
     .getByRole("button", { name: cardButton, exact: true });
   await expect(button.or(opened).first()).toBeVisible({ timeout: 15_000 });
-  if (await button.isVisible()) await button.click();
+  if (!(await button.isVisible())) return composer;
+  await button.click();
   return button;
 }
 
