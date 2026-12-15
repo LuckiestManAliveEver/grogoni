@@ -1297,10 +1297,10 @@ What PR 1 does:
 - **Asking opens modules.** A voice call already navigated by phrase; the bar's destinations
   (today, jobs, shop, settings) are now open to it whenever `merchantShell` is true, so they work
   with no bar. A typed message that is only a navigation phrase (`seller-canvas-navigation.ts`, over
-  `detectNavigation` in `messaging/voice-navigation.ts`, loaded on first use) opens that module
-  instead of being sent;
-  anything else, or any message with attachments, goes to the agent as before. If the phrase
-  table cannot load, the message is sent.
+  `detectNavigation` in `messaging/voice-navigation.ts`) opens that module instead of being sent;
+  anything else, or any message with attachments, goes to the agent as before. The check is
+  synchronous (the phrase table ships with the owner app), so it never delays a message or lets it
+  land in a conversation opened after send was pressed.
 
 Not changed: routes, `ShellView`s, the composer, the server, buyers, and the bar for owners who
 switch the canvas off.
