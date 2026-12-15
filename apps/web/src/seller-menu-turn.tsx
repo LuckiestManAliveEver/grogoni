@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ConversationView } from "@grogoni/shared-types";
 
 import { postJson } from "./api-helpers";
+import { isSellerCanvasHome } from "./seller-today-turn";
 import type { VoiceDestination } from "./messaging/voice-destinations";
 import { merchantCopy, merchantLanguage } from "./merchant-copy";
 import { SellerCanvasSetting } from "./SellerCanvasSetting";
@@ -23,15 +24,14 @@ interface Navigation {
   go(destination: VoiceDestination): void;
 }
 
-/** The shop's home conversation, when the open conversation is it. */
+/** The canvas's home conversation (My Assistant), when the open conversation is it. */
 export function sellerHomeConversation(
   view: ConversationView | null,
   shopId: string | null
 ): { conversationId: string; shopId: string } | null {
-  if (view === null || shopId === null || view.conversation.kind !== "personal") return null;
-  if (view.conversation.activeShopId !== shopId && view.conversation.activeShopId !== null)
-    return null;
-  return { conversationId: view.conversation.id, shopId };
+  return isSellerCanvasHome(view, shopId) && shopId !== null
+    ? { conversationId: view.conversation.id, shopId }
+    : null;
 }
 
 function askId(): string {

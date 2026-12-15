@@ -1318,8 +1318,9 @@ What PR 2 does:
   and products. The server accepts it under the same rule as owner controls: a member of the
   shop, in seller mode with that shop active (`seller_context_required` otherwise).
 - **Posted once a day** by `useSellerTodayTurn` (`seller-today-turn.tsx`), called from the shell
-  only while the canvas shows: when the open conversation is the shop's personal agent chat and
-  has no `seller-today` message for today, it posts one as the agent with the idempotent client
+  only while the canvas shows: when the open conversation is the canvas's home, the owner's
+  permanent assistant thread ("My Assistant", `isPermanentDaemon`, not a help topic or a task
+  under it; `isSellerCanvasHome`), and has no `seller-today` message for today, it posts one as the agent with the idempotent client
   id `seller-today-<shopId>-<day>` (so a retry, a second tab or a second device never posts
   twice), then reloads the thread. One attempt per conversation and day on a page; if it fails,
   the client-drawn opening from PR 1 stays.

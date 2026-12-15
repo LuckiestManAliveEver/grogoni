@@ -22,16 +22,33 @@ export function sellerTodayClientMessageId(shopId: string, day: string): string 
   return `seller-today-${shopId}-${day}`;
 }
 
-/** The home conversation is the shop's (or no shop's) personal agent chat. */
+/**
+ * Whether the open conversation is the canvas's home: the owner's permanent assistant thread ("My
+ * Assistant", `isPermanentDaemon`), not a help topic or a task under it, for this shop or none.
+ * The canvas's own turns go there only, never into an agent session the owner started.
+ */
+export function isSellerCanvasHome(
+  view: ConversationView | null,
+  shopId: string | null
+): view is ConversationView {
+  if (view === null || shopId === null) return false;
+  const conversation = view.conversation;
+  return (
+    conversation.kind === "personal" &&
+    conversation.isPermanentDaemon === true &&
+    !conversation.helpTopic &&
+    !conversation.taskParentConversationId &&
+    (conversation.activeShopId === shopId || conversation.activeShopId === null)
+  );
+}
+
+/** Today's summary is missing from the canvas's home conversation. */
 export function needsSellerTodayTurn(
   view: ConversationView | null,
   shopId: string | null,
   day: string
 ): view is ConversationView {
-  if (view === null || shopId === null) return false;
-  if (view.conversation.kind !== "personal") return false;
-  if (view.conversation.activeShopId !== shopId && view.conversation.activeShopId !== null)
-    return false;
+  if (!isSellerCanvasHome(view, shopId)) return false;
   return !view.messages.some(
     (message) =>
       message.content.type === "seller-today" &&

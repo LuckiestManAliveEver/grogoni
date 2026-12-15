@@ -47,6 +47,7 @@ function view(conversation: Partial<ConversationView["conversation"]> = {}): Con
     conversation: {
       id: "home-1",
       kind: "personal",
+      isPermanentDaemon: true,
       activeShopId: "shop-a",
       ...conversation
     } as ConversationView["conversation"],
@@ -56,7 +57,7 @@ function view(conversation: Partial<ConversationView["conversation"]> = {}): Con
 }
 
 describe("the shop's home conversation", () => {
-  it("is the open personal chat of this shop, or of no shop", () => {
+  it("is My Assistant, for this shop or no shop, and never an agent session", () => {
     expect(sellerHomeConversation(view(), "shop-a")).toEqual({
       conversationId: "home-1",
       shopId: "shop-a"
@@ -65,6 +66,7 @@ describe("the shop's home conversation", () => {
     expect(sellerHomeConversation(view({ activeShopId: "shop-b" }), "shop-a")).toBeNull();
     expect(sellerHomeConversation(view({ kind: "storefront" }), "shop-a")).toBeNull();
     expect(sellerHomeConversation(null, "shop-a")).toBeNull();
+    expect(sellerHomeConversation(view({ isPermanentDaemon: false }), "shop-a")).toBeNull();
   });
 });
 
