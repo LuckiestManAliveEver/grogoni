@@ -88,6 +88,7 @@ export function conversationMessageText(message: ConversationMessageSummary): st
   if (message.content.type === "product-capture-progress") return "Reviewing a photo capture";
   if (message.content.type === "status-broadcast") return "Posted a status";
   if (message.content.type === "unified-checkout") return "Checked out";
+  if (message.content.type === "seller-today") return "Today's summary";
   return "Shared owner controls";
 }
 

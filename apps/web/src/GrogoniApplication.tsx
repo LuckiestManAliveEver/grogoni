@@ -154,6 +154,7 @@ import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen
 import { MerchantTabBar, type MerchantTab } from "./MerchantTabBar";
 import { readSellerCanvas, subscribeSellerCanvas } from "./seller-canvas-preference";
 import { openCanvasDestination } from "./seller-canvas-navigation";
+import { useSellerTodayTurn } from "./seller-today-turn";
 import { shellVoiceNavigation } from "./messaging/voice-destinations";
 import { useWaitingJobs } from "./hooks/useWaitingJobs";
 
@@ -1620,6 +1621,13 @@ export function OwnerApp() {
   const merchantShell = showsMerchantTabs && !isBusinessSetupOpen; // hides the menu drawer
   const sellerCanvas = merchantShell && sellerCanvasEnabled;
   const merchantTabsVisible = merchantShell && !sellerCanvas;
+  // The canvas's opening turn: today's summary, posted once a day into the home conversation.
+  useSellerTodayTurn({
+    enabled: sellerCanvas,
+    shopId: business?.id ?? null,
+    view: activeConversation,
+    onPosted: (conversationId) => void loadConversationThread(conversationId)
+  });
   function openSettingsFromMenu(section: "business" | "agent" | "security") {
     setIsMenuDrawerOpen(false);
     setAgentProfileInitialSection(section);

@@ -58,6 +58,7 @@ import { SellerWaitingStrip } from "./SellerWaitingStrip";
 import { SellerToday } from "./SellerToday";
 import { HomeWelcome } from "./TodayInbox";
 import { SellerHomeOpening } from "./SellerHomeOpening";
+import { SellerTodayTurn } from "./seller-today-turn";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
 import { ChatToolTrace } from "./ChatToolTrace";
@@ -462,6 +463,25 @@ export function ChatSurface({
     // Only on opening Leo; the callback's identity changes every render.
   }, [showSellerToday]);
 
+  const sellerToday = (
+    <SellerToday
+      businessName={businessName}
+      businessId={businessId}
+      invoices={invoices}
+      products={products}
+      waitingJobs={waitingJobs}
+      onOpenJobs={() => onOpenAgentJobs?.("list")}
+      onOpenInvoices={() => onNavigate("invoices")}
+      onOpenCatalogue={() => {
+        setWorkspaceCardView("catalogue");
+        onOpenWorkspace();
+      }}
+      onOpenReports={() => onNavigate("reports")}
+      onSell={() => onNavigate("pos")}
+      onProductPhoto={onSellerPhotoCapture}
+    />
+  );
+
   const todayInboxProps = {
     conversations,
     homeConversationId: activeConversationId,
@@ -686,22 +706,7 @@ export function ChatSurface({
           ) : null}
           {showSellerToday ? (
             <SellerHomeOpening canvas={canvas} inbox={todayInboxProps}>
-              <SellerToday
-                businessName={businessName}
-                businessId={businessId}
-                invoices={invoices}
-                products={products}
-                waitingJobs={waitingJobs}
-                onOpenJobs={() => onOpenAgentJobs?.("list")}
-                onOpenInvoices={() => onNavigate("invoices")}
-                onOpenCatalogue={() => {
-                  setWorkspaceCardView("catalogue");
-                  onOpenWorkspace();
-                }}
-                onOpenReports={() => onNavigate("reports")}
-                onSell={() => onNavigate("pos")}
-                onProductPhoto={onSellerPhotoCapture}
-              />
+              {sellerToday}
             </SellerHomeOpening>
           ) : isHomeEmpty ? (
             <HomeWelcome inbox={isAuthenticated ? todayInboxProps : null} />
@@ -786,6 +791,12 @@ export function ChatSurface({
                   ) : null}
                   {message.author === "grogoniclaw" ? (
                     <ChatToolTrace content={message.content} />
+                  ) : null}
+                  {message.content?.type === "seller-today" &&
+                  message.content.shopId === businessId ? (
+                    <SellerTodayTurn day={message.content.day} onShown={onRefreshInvoices}>
+                      {sellerToday}
+                    </SellerTodayTurn>
                   ) : null}
                   {message.content?.type === "owner-controls" &&
                   message.content.shopId === businessId ? (
