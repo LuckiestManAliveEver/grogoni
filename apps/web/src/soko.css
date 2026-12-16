@@ -1986,3 +1986,23 @@
   justify-self: center;
   min-height: 44px;
 }
+
+/* Seller canvas (docs/frontend/frontend.md, "Seller canvas"): the shop owner's seller side is one
+   conversation. No top bar, bottom bar or credits; only the composer is fixed, and today's
+   summary is the assistant's opening block in the thread. */
+:root .app-frame[data-seller-canvas] > .top-bar,
+:root .app-frame[data-seller-canvas] > .app-credits {
+  display: none;
+}
+
+:root .app-frame[data-seller-canvas] .chat-workspace-shell {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+:root .seller-canvas-opening {
+  background: var(--grogoni-paper);
+  border: 1px solid var(--grogoni-line);
+  border-radius: 18px;
+  margin: 16px 12px 8px;
+  overflow: hidden;
+}

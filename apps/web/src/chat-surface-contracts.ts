@@ -75,6 +75,12 @@ export interface ChatSurfaceProps {
   leoDashboard?: boolean;
   /** Changes each time Today is tapped in the bottom bar. */
   todayTaps?: number;
+  /**
+   * The one-canvas seller home (docs/frontend/frontend.md, "Seller canvas"): today's summary is
+   * the assistant's opening turn in the conversation, with no contact list or waiting strip
+   * around it.
+   */
+  canvas?: boolean;
   onOpenAgentJobs?: (view?: "list" | "hire") => void;
   onCloseAgentJobs?: () => void;
   buyFeed: BuyFeedSummary | null;

@@ -152,6 +152,8 @@ import ShellNotices from "./ShellNotices";
 import { permissionsForOpenShop } from "./active-shop-permissions";
 import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen-wake-lock";
 import { MerchantTabBar, type MerchantTab } from "./MerchantTabBar";
+import { readSellerCanvas, subscribeSellerCanvas } from "./seller-canvas-preference";
+import { openCanvasDestination } from "./seller-canvas-navigation";
 import { shellVoiceNavigation } from "./messaging/voice-destinations";
 import { useWaitingJobs } from "./hooks/useWaitingJobs";
 
@@ -266,6 +268,9 @@ export function OwnerApp() {
   const [agentJobsRevision, setAgentJobsRevision] = useState(0);
   const [leoDashboard, setLeoDashboard] = useState(false);
   const [todayTaps, setTodayTaps] = useState(0);
+  // The one-canvas home (docs/frontend/frontend.md, "Seller canvas"): a device setting, on by default.
+  const [sellerCanvasEnabled, setSellerCanvasEnabled] = useState(readSellerCanvas);
+  useEffect(() => subscribeSellerCanvas(setSellerCanvasEnabled), []);
   const [agentProfileInitialSection, setAgentProfileInitialSection] = useState<
     "business" | "agent" | "security" | null
   >(null);
@@ -1610,7 +1615,11 @@ export function OwnerApp() {
     chatThreadState: { setChatMessages, setRuntimeSessionId }
   };
 
-  const merchantTabsVisible = showsMerchantTabs && !isBusinessSetupOpen; // hides the menu drawer
+  // One navigation at a time: the one-canvas home (no top bar; screens open by asking) or, with
+  // the canvas off, the bottom bar. Either way the menu drawer is for buyers and visitors only.
+  const merchantShell = showsMerchantTabs && !isBusinessSetupOpen; // hides the menu drawer
+  const sellerCanvas = merchantShell && sellerCanvasEnabled;
+  const merchantTabsVisible = merchantShell && !sellerCanvas;
   function openSettingsFromMenu(section: "business" | "agent" | "security") {
     setIsMenuDrawerOpen(false);
     setAgentProfileInitialSection(section);
@@ -1640,7 +1649,7 @@ export function OwnerApp() {
   const voiceNavigation = shellVoiceNavigation({
     seller: mode === "seller",
     hasShop: business !== null,
-    merchantTabs: merchantTabsVisible,
+    merchantTabs: merchantShell,
     screenShown: view !== "chat" && view !== "home",
     jobsOpen: agentJobsView !== null,
     shopHubOpen: isWorkspacePanelOpen,
@@ -1680,9 +1689,10 @@ export function OwnerApp() {
           data-capability-profile={capabilitySettingsRef.current.profile}
           data-commerce-mode={mode === "seller" ? "sell" : "buy"}
           data-shell-view={view}
+          data-seller-canvas={sellerCanvas ? "on" : undefined}
         >
           <header className={isAuthScreen ? "top-bar auth-top-bar" : "top-bar"}>
-            {!isAuthScreen && !merchantTabsVisible ? (
+            {!isAuthScreen && !merchantShell ? (
               <button
                 className="shell-menu-button"
                 type="button"
@@ -1747,7 +1757,7 @@ export function OwnerApp() {
                 >
                   <span className="capability-trace-icon" aria-hidden="true" />
                 </button>
-                {merchantTabsVisible ? null : (
+                {merchantShell ? null : (
                   <button
                     className={
                       business === null
@@ -1801,7 +1811,7 @@ export function OwnerApp() {
               </button>
             </nav>
           ) : null}
-          {!isAuthScreen && !merchantTabsVisible ? (
+          {!isAuthScreen && !merchantShell ? (
             <MenuDrawer
               open={isMenuDrawerOpen}
               hasBusiness={business !== null}
@@ -1984,6 +1994,7 @@ export function OwnerApp() {
                 agentJobsView={agentJobsView}
                 waitingJobs={waitingJobs}
                 {...{ todayTaps, leoDashboard: showsMerchantTabs && leoDashboard }}
+                canvas={sellerCanvas}
                 onOpenAgentJobs={(jobsView = "list") => setAgentJobsView(jobsView)}
                 onCloseAgentJobs={closeAgentJobs}
                 buyFeed={buyFeed}
@@ -2126,9 +2137,13 @@ export function OwnerApp() {
                 onCloseMarketplace={() => setIsMarketplaceShortcutOpen(false)}
                 onSend={(draft, provider, subject, invoiceId, options) => {
                   setLeoDashboard(false);
-                  void runAction("chat-send", () =>
-                    sendChatDraft(draft, provider, subject, invoiceId, options)
-                  );
+                  const send = () =>
+                    void runAction("chat-send", () =>
+                      sendChatDraft(draft, provider, subject, invoiceId, options)
+                    );
+                  // On the canvas, "fungua mipangilio" opens settings instead of being sent.
+                  if (!sellerCanvas || pendingAttachments.length > 0) return send();
+                  if (!openCanvasDestination(draft, voiceNavigation, [agentSettings.name])) send();
                 }}
                 channelEndpoints={activeConversation?.channels ?? []}
                 onCancelGeneration={() => cancelGeneration()}
@@ -2143,8 +2158,8 @@ export function OwnerApp() {
                     <Suspense fallback={<NativeLaunchScreen message="Opening agent settings…" />}>
                       <AgentProfileSurface
                         initialOpenSection={agentProfileInitialSection}
-                        onMessageHistory={merchantTabsVisible ? openMessageHistory : null}
-                        onBrowseMarketplace={merchantTabsVisible ? browseShops : null}
+                        onMessageHistory={merchantShell ? openMessageHistory : null}
+                        onBrowseMarketplace={merchantShell ? browseShops : null}
                         onCallHelper={returnToChat}
                         conversationId={activeConversationId}
                         chatMessages={chatMessages}

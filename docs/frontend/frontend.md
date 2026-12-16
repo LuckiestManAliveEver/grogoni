@@ -1,6 +1,6 @@
 # Grogoni conversation-first frontend: architecture and migration roadmap
 
-Status: roadmap adopted and fully implemented — Phases 1-3, 4a-4m (all ShellViews audited), 5 (architectural enforcement), and 6 (permanent tab bar removed) all shipped; Phase 8 (merchant bottom bar, 2026-12-06) brings back a four-item bar for shop owners only, built from modules rather than pages
+Status: roadmap adopted and fully implemented — Phases 1-3, 4a-4m (all ShellViews audited), 5 (architectural enforcement), and 6 (permanent tab bar removed) all shipped; Phase 8 (merchant bottom bar, 2026-12-06) brings back a four-item bar for shop owners only, built from modules rather than pages; Phase 11 (seller canvas, 2026-12-15) makes the seller side one conversation canvas, with the bar behind a switch until the canvas covers it
 Date: 2026-08-21
 Design contract: three mockups reviewed as one product system —
 `grogoni-shell-mockup.html`, `grogoni-sell-status-mockup.html`,
@@ -1258,6 +1258,57 @@ No route, `ShellView` or data change: every row opens through the existing `onSe
 Not done: the buyer's "Your orders" numbers in the assistant's message (on the way, spent today),
 which wait for a buyer-side orders summary. Regression tests: `tests/today-inbox.test.tsx`,
 `e2e/mobile-chat-navigation.spec.ts`.
+
+## Seller canvas (Phase 11 — PR 1 implemented)
+
+Date: 2026-12-15. Design: the "Grogoni blank canvas" canvas (nine phone screens; not committed).
+
+The seller side becomes **one blank canvas**: a single conversation where the shop owner, customers,
+businesses and agents meet by voice, text and calls. Only the composer is fixed. Everything else
+is built into the conversation from what was said and the data that exists, and each session's
+blocks stay in it as message history. The rule is: **the session's conversation decides what gets
+built.** Settings, jobs and the shop are asked for ("fungua mipangilio"), not tapped in a menu.
+
+It lands as a pull-request series, like Phase 10, with the old seller home kept behind a switch
+until the canvas covers everything:
+
+| PR  | Scope                                                                                                                                                                                                                                      | State   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| 1   | Canvas start page behind a device switch (on by default): no top bar, bottom bar, credits, Today inbox or waiting strip; today's summary is the assistant's opening block; typed "fungua mipangilio" / "open customers" opens that module. | This PR |
+| 2   | Today's summary as a real assistant turn (a generated-surface variant posted into the home conversation) instead of a client-drawn block, so it stays in the history.                                                                      | Planned |
+| 3   | Kazi's waiting jobs and receipts as turns in the canvas (approve / undo in the thread), not a module.                                                                                                                                      | Planned |
+| 4   | Duka's quick jobs and Mimi's settings as generated cards answered in the thread; the voice-note path also understands navigation phrases.                                                                                                  | Planned |
+| 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | Planned |
+
+What PR 1 does:
+
+- **One navigation at a time, still.** `GrogoniApplication.tsx` now has `merchantShell` (a shop
+  owner past setup, in seller mode), `sellerCanvas` (`merchantShell` and the device switch) and
+  `merchantTabsVisible` (`merchantShell` without the canvas). The menu drawer, its button and the
+  round initial button hide for `merchantShell`; the bar shows only for `merchantTabsVisible`.
+  `tests/merchant-shell-single-navigation.test.ts` holds the new rule.
+- **The switch** is `seller-canvas-preference.ts` (`grogoni.seller-canvas`, on by default, this
+  device only, same shape as the keep-screen-awake preference) and `SellerCanvasSetting.tsx`
+  under Settings → Display on the shop owner's settings page only; the buyers' menu leaves it out.
+- **No chrome.** On the canvas `.app-frame[data-seller-canvas]` hides the top bar and the
+  credits. `ChatSurface` takes `canvas`: an empty home opens on `SellerToday` inside
+  `.seller-canvas-opening` (`SellerHomeOpening.tsx`: a block in the thread, no `TodayInbox`
+  around it) and `SellerWaitingStrip` is left out.
+- **Asking opens modules.** A voice call already navigated by phrase; the bar's destinations
+  (today, jobs, shop, settings) are now open to it whenever `merchantShell` is true, so they work
+  with no bar. A typed message that is only a navigation phrase (`seller-canvas-navigation.ts`, over
+  `detectNavigation` in `messaging/voice-navigation.ts`) opens that module instead of being sent;
+  anything else, or any message with attachments, goes to the agent as before. The check is
+  synchronous (the phrase table ships with the owner app), so it never delays a message or lets it
+  land in a conversation opened after send was pressed.
+
+Not changed: routes, `ShellView`s, the composer, the server, buyers, and the bar for owners who
+switch the canvas off.
+
+The end-to-end certification suite (`pnpm test:ui-cert`) still certifies the shell the canvas
+replaces, so `playwright.config.ts` runs it with the switch off (`grogoni.seller-canvas=off` in
+the default storage state). PR 5 moves it onto the canvas when it removes the bar. Regression tests: `tests/seller-canvas.test.tsx` (new),
+`tests/merchant-shell-single-navigation.test.ts`, `tests/lazy-module-recovery-coverage.test.tsx`.
 
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)
 
