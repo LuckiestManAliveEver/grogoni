@@ -633,11 +633,12 @@ export type ConversationMessageContent =
    */
   | { type: "seller-job"; shopId: string; turnId: string }
   /**
-   * The seller canvas's answer to "fungua duka" or "fungua mipangilio" (docs/frontend/frontend.md,
-   * "Seller canvas", PR 4): the shop's quick jobs or the owner's quick settings as a card in the home
-   * conversation, in place of the Shop Hub page or the settings page. Drawn live by the client.
+   * The seller canvas's answer to "fungua duka", "fungua mipangilio" or "fungua ujumbe"
+   * (docs/frontend/frontend.md, "Seller canvas", PRs 4 and 4b): the shop's quick jobs, the owner's
+   * quick settings, or their chats and contacts as a card in the home conversation, in place of the
+   * Shop Hub, the settings page or the inbox. Drawn live by the client.
    */
-  | { type: "seller-menu"; shopId: string; menu: "shop" | "settings" }
+  | { type: "seller-menu"; shopId: string; menu: "shop" | "settings" | "messages" }
   | {
       type: "confirmation";
       confirmationToken: string;

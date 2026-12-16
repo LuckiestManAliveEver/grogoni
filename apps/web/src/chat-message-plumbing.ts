@@ -91,7 +91,11 @@ export function conversationMessageText(message: ConversationMessageSummary): st
   if (message.content.type === "seller-today") return "Today's summary";
   if (message.content.type === "seller-job") return "A helper's job";
   if (message.content.type === "seller-menu")
-    return message.content.menu === "shop" ? "Your shop" : "Your settings";
+    return message.content.menu === "shop"
+      ? "Your shop"
+      : message.content.menu === "messages"
+        ? "Your messages"
+        : "Your settings";
   return "Shared owner controls";
 }
 

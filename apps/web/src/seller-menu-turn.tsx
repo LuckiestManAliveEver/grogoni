@@ -9,14 +9,15 @@ import { SellerCanvasSetting } from "./SellerCanvasSetting";
 import { shopHubQuickJobs, type ShopHubSurface } from "./shop-hub-surfaces";
 
 /*
- * The seller canvas's menu turns (docs/frontend/frontend.md, "Seller canvas", PR 4). On the canvas,
- * "fungua duka" and "fungua mipangilio" no longer open the Shop Hub page or the settings page:
- * they put the shop's quick jobs, or the owner's quick settings, into the conversation as a card.
+ * The seller canvas's menu turns (docs/frontend/frontend.md, "Seller canvas", PRs 4 and 4b). On the
+ * canvas, "fungua duka", "fungua mipangilio" and "fungua ujumbe" no longer open the Shop Hub, the
+ * settings page or the inbox: they put the shop's quick jobs, the owner's quick settings, or their
+ * chats and contacts into the conversation as a card.
  * Every other destination opens its screen as before. If the card cannot be posted (no home
  * conversation open, offline), the page opens instead, so asking always gets an answer.
  */
 
-export type SellerMenu = "shop" | "settings";
+export type SellerMenu = "shop" | "settings" | "messages";
 
 interface Navigation {
   available: readonly VoiceDestination[];
@@ -40,9 +41,9 @@ function askId(): string {
 }
 
 /**
- * The canvas's navigation: the shell's own (voice calls, typed phrases), except that the shop and
- * settings become menu turns while `home` is the open shop conversation. Off the canvas, pass
- * `home: null` and it is the shell's navigation unchanged.
+ * The canvas's navigation: the shell's own (voice calls, typed phrases), except that the shop, the
+ * settings and the messages become menu turns while `home` is the open shop conversation. Off the
+ * canvas, pass `home: null` and it is the shell's navigation unchanged.
  */
 export function sellerCanvasNavigation(
   navigation: Navigation,
@@ -53,7 +54,8 @@ export function sellerCanvasNavigation(
   return {
     available: navigation.available,
     go(destination) {
-      if (destination !== "shop" && destination !== "settings") return navigation.go(destination);
+      if (destination !== "shop" && destination !== "settings" && destination !== "messages")
+        return navigation.go(destination);
       postJson("/v1/messages", {
         conversationId: home.conversationId,
         // One card per ask; the id only keeps a retry of this ask from posting twice.
@@ -73,6 +75,7 @@ export function sellerCanvasNavigation(
 export function SellerMenuTurn({
   menu,
   settings,
+  messages,
   onOpenSurface,
   onOpenShopHub,
   onOpenSettings
@@ -80,12 +83,25 @@ export function SellerMenuTurn({
   menu: SellerMenu;
   /** The owner's quick settings (HelperQuickSettings), drawn by the shell that holds them. */
   settings: ReactNode;
+  /** The owner's chats and contacts (TodayInbox), drawn by the thread that holds them. */
+  messages: ReactNode;
   onOpenSurface: (surface: ShopHubSurface) => void;
   onOpenShopHub: () => void;
   onOpenSettings: () => void;
 }) {
   const language = merchantLanguage();
   const copy = merchantCopy(language);
+  if (menu === "messages") {
+    return (
+      <section
+        className="seller-canvas-opening seller-menu-turn"
+        aria-label={copy.today.messages}
+        lang={language}
+      >
+        {messages}
+      </section>
+    );
+  }
   if (menu === "settings") {
     return (
       <section

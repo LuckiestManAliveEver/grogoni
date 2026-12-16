@@ -78,18 +78,20 @@ describe("asking for the shop or the settings", () => {
     const go = vi.fn();
     const onPosted = vi.fn();
     const navigation = sellerCanvasNavigation(
-      { available: ["shop", "settings", "customers"], go },
+      { available: ["shop", "settings", "messages", "customers"], go },
       home,
       onPosted
     );
-    expect(navigation.available).toEqual(["shop", "settings", "customers"]);
+    expect(navigation.available).toEqual(["shop", "settings", "messages", "customers"]);
     navigation.go("settings");
     navigation.go("shop");
+    navigation.go("messages");
     navigation.go("customers");
     await act(async () => {});
     expect(postJson.mock.calls.map(([, body]) => body.content)).toEqual([
       { type: "seller-menu", shopId: "shop-a", menu: "settings" },
-      { type: "seller-menu", shopId: "shop-a", menu: "shop" }
+      { type: "seller-menu", shopId: "shop-a", menu: "shop" },
+      { type: "seller-menu", shopId: "shop-a", menu: "messages" }
     ]);
     expect(postJson.mock.calls[0]?.[1]).toMatchObject({
       conversationId: "home-1",
@@ -125,6 +127,7 @@ describe("the cards", () => {
       <SellerMenuTurn
         menu="shop"
         settings={null}
+        messages={null}
         onOpenSurface={onOpenSurface}
         onOpenShopHub={onOpenShopHub}
         onOpenSettings={vi.fn()}
@@ -146,6 +149,7 @@ describe("the cards", () => {
       <SellerMenuTurn
         menu="settings"
         settings={<p>helper switches</p>}
+        messages={null}
         onOpenSurface={vi.fn()}
         onOpenShopHub={vi.fn()}
         onOpenSettings={onOpenSettings}
@@ -155,6 +159,20 @@ describe("the cards", () => {
     expect(page.textContent).toContain("One-canvas home for my shop");
     act(() => page.querySelector<HTMLButtonElement>("button.merchant-wide")!.click());
     expect(onOpenSettings).toHaveBeenCalled();
+  });
+
+  it("shows the owner's chats and contacts for messages", () => {
+    const page = render(
+      <SellerMenuTurn
+        menu="messages"
+        settings={null}
+        messages={<p>today inbox</p>}
+        onOpenSurface={vi.fn()}
+        onOpenShopHub={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />
+    );
+    expect(page.querySelector("section.seller-menu-turn")?.textContent).toBe("today inbox");
   });
 
   it("is wired into the shell, its calls and typed phrases, and the thread", () => {
@@ -167,6 +185,8 @@ describe("the cards", () => {
     expect(shell.indexOf("const canvasNavigation")).toBeGreaterThan(
       shell.indexOf("const voiceNavigation = shellVoiceNavigation(")
     );
+    expect(thread).toMatch(/messages=\{\s*<TodayInbox \{\.\.\.todayInboxProps\} role="seller">/u);
+    expect(shell).toContain("openMessages: openMessageHistory,");
     expect(thread).toMatch(
       /message\.content\?\.type === "seller-menu" &&\s*message\.content\.shopId === businessId \? \(\s*<SellerMenuTurn/u
     );

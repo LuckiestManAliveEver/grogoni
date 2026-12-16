@@ -29,6 +29,8 @@ describe("voice navigation commands", () => {
     ["open my jobs", "jobs", "en"],
     ["go to my shop", "shop", "en"],
     ["open settings", "settings", "en"],
+    ["open my messages", "messages", "en"],
+    ["show me the inbox", "messages", "en"],
     ["go back to the chat", "chat", "en"],
     ["close this page", "chat", "en"],
     ["go back", "chat", "en"],
@@ -38,6 +40,7 @@ describe("voice navigation commands", () => {
     ["Amani, nionyeshe ankara zangu tafadhali", "invoices", "sw"],
     ["nenda kwenye ripoti", "reports", "sw"],
     ["naomba fungua kazi", "jobs", "sw"],
+    ["fungua ujumbe", "messages", "sw"],
     ["rudi", "chat", "sw"],
     ["rudi kwa mazungumzo", "chat", "sw"],
     ["sawa, funga", "chat", "sw"]
@@ -106,5 +109,37 @@ describe("voice navigation commands", () => {
     expect(navigationConfirmation({ destination: "chat", language: "sw" })).toBe(
       "Tumerudi kwenye mazungumzo."
     );
+  });
+});
+
+describe("the messages destination", () => {
+  it("is the seller shell's, and opens the inbox after closing jobs and the shop hub", async () => {
+    const { shellVoiceNavigation } = await import("../apps/web/src/messaging/voice-destinations");
+    expect(
+      voiceDestinationsFor({
+        seller: false,
+        hasShop: false,
+        merchantTabs: false,
+        screenOpen: false
+      })
+    ).not.toContain("messages");
+    const calls: string[] = [];
+    const navigation = shellVoiceNavigation({
+      seller: true,
+      hasShop: true,
+      merchantTabs: true,
+      screenShown: false,
+      jobsOpen: true,
+      shopHubOpen: true,
+      selectMerchantTab: (tab) => calls.push(`tab:${tab}`),
+      closeJobs: () => calls.push("closeJobs"),
+      closeShopHub: () => calls.push("closeShopHub"),
+      returnToChat: () => calls.push("returnToChat"),
+      openMessages: () => calls.push("openMessages"),
+      openScreen: (screen) => calls.push(`screen:${screen}`)
+    });
+    expect(navigation.available).toContain("messages");
+    navigation.go("messages");
+    expect(calls).toEqual(["closeJobs", "closeShopHub", "openMessages"]);
   });
 });

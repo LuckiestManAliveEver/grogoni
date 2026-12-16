@@ -1259,7 +1259,7 @@ Not done: the buyer's "Your orders" numbers in the assistant's message (on the w
 which wait for a buyer-side orders summary. Regression tests: `tests/today-inbox.test.tsx`,
 `e2e/mobile-chat-navigation.spec.ts`.
 
-## Seller canvas (Phase 11 — PRs 1-4 implemented)
+## Seller canvas (Phase 11 — PRs 1-4b implemented)
 
 Date: 2026-12-15. Design: the "Grogoni blank canvas" canvas (nine phone screens; not committed).
 
@@ -1277,7 +1277,8 @@ until the canvas covers everything:
 | 1   | Canvas start page behind a device switch (on by default): no top bar, bottom bar, credits, Today inbox or waiting strip; today's summary is the assistant's opening block; typed "fungua mipangilio" / "open customers" opens that module. | #175    |
 | 2   | Today's summary as a real assistant turn (a generated-surface variant posted into the home conversation) instead of a client-drawn block, so it stays in the history.                                                                      | #176    |
 | 3   | Kazi's waiting jobs and receipts as turns in the canvas (approve / undo in the thread), not a module.                                                                                                                                      | #177    |
-| 4   | Duka's quick jobs and Mimi's quick settings as cards in the thread when the owner asks for the shop or the settings (typed, dictated or in a call).                                                                                        | This PR |
+| 4   | Duka's quick jobs and Mimi's quick settings as cards in the thread when the owner asks for the shop or the settings (typed, dictated or in a call).                                                                                        | #178    |
+| 4b  | The owner's chats and contacts as a card in the thread ("fungua ujumbe", "open my messages"): the Today inbox's people, chats and Start a new message, so the canvas covers what the bar and Today inbox gave.                             | This PR |
 | 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | Planned |
 
 What PR 1 does:
@@ -1359,6 +1360,19 @@ What PR 4 does:
   for the full Shop Hub; a workspace tile such as Products now opens the drawer when it is closed.
   The settings card is Mimi's quick switches (`HelperQuickSettings`, drawn by the shell that holds
   the agent settings), the one-canvas switch, and "All settings" for the full page.
+
+What PR 4b does:
+
+- **A messages destination.** `VoiceDestination` gains `messages` ("open my messages", "show me
+  the inbox", "fungua ujumbe"), open to the seller shell (bar or canvas). Off the canvas it opens
+  the message inbox over the chat, as Mimi's "Message history" does (`openMessages` in
+  `shellVoiceNavigation`); on the canvas `sellerCanvasNavigation` answers it with a
+  `seller-menu` card whose `menu` is `messages`, which the server now accepts too.
+- **The card is the Today inbox.** It draws `TodayInbox` live from the thread's own data: saved
+  contacts with no chat yet, the chats (newest first, unread counts), Contacts for the contact
+  book, Start a new message, and All messages for search, archive and the recycle bin. With it,
+  the canvas reaches everything the bar and the seller's Today inbox gave, which PR 5 needs before
+  removing them.
 
 Regression tests: `tests/seller-canvas.test.tsx` (PR 1), `tests/seller-today-turn.test.tsx` (PR 2),
 `tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-menu-turn.test.tsx` (PR 4),
