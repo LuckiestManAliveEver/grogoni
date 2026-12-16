@@ -33,21 +33,6 @@
   padding: 0 14px;
 }
 
-/* Bottom bar: the active tab sits on a soft green pill; the badge stays readable. */
-:root .merchant-tab-bar {
-  background: var(--grogoni-paper-dim);
-}
-
-:root .merchant-tab.active .merchant-tab-icon {
-  background: var(--grogoni-buy-soft);
-  border-radius: 999px;
-  padding: 2px 14px;
-}
-
-:root .merchant-tab-badge {
-  color: var(--grogoni-accent-ink);
-}
-
 /* Shop Hub quick jobs carry an icon above the words, as in the mockups. */
 :root .shop-hub-quick-icon {
   color: var(--grogoni-buy);

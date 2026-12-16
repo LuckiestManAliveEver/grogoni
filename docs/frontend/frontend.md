@@ -1,6 +1,6 @@
 # Grogoni conversation-first frontend: architecture and migration roadmap
 
-Status: roadmap adopted and fully implemented — Phases 1-3, 4a-4m (all ShellViews audited), 5 (architectural enforcement), and 6 (permanent tab bar removed) all shipped; Phase 8 (merchant bottom bar, 2026-12-06) brings back a four-item bar for shop owners only, built from modules rather than pages; Phase 11 (seller canvas, 2026-12-15) makes the seller side one conversation canvas, with the bar behind a switch until the canvas covers it
+Status: roadmap adopted and fully implemented — Phases 1-3, 4a-4m (all ShellViews audited), 5 (architectural enforcement), and 6 (permanent tab bar removed) all shipped; Phase 8 (merchant bottom bar, 2026-12-06) brings back a four-item bar for shop owners only, built from modules rather than pages; Phase 11 (seller canvas, 2026-12-15) makes the seller side one conversation canvas and retires the bar
 Date: 2026-08-21
 Design contract: three mockups reviewed as one product system —
 `grogoni-shell-mockup.html`, `grogoni-sell-status-mockup.html`,
@@ -1088,7 +1088,11 @@ bootstrap failure and surfaces the failure as a small, dismissable
 `app-action-notice` status line rather than a blocking screen; this
 phase relied on that existing behavior rather than changing it.
 
-## Merchant bottom bar (Phase 8 — implemented)
+## Merchant bottom bar (Phase 8 — retired by the seller canvas)
+
+The bar below was removed in Phase 11 (PR 5, "Seller canvas"): Leo, Kazi, Duka and Mimi are now
+modules a shop owner asks for on the canvas. The rest of this section is kept as the record of
+what the modules are.
 
 Date: 2026-12-06. Design: the "simplified merchant UX" canvas (eight phone screens; not committed).
 
@@ -1259,7 +1263,7 @@ Not done: the buyer's "Your orders" numbers in the assistant's message (on the w
 which wait for a buyer-side orders summary. Regression tests: `tests/today-inbox.test.tsx`,
 `e2e/mobile-chat-navigation.spec.ts`.
 
-## Seller canvas (Phase 11 — PRs 1-4b implemented)
+## Seller canvas (Phase 11 — implemented)
 
 Date: 2026-12-15. Design: the "Grogoni blank canvas" canvas (nine phone screens; not committed).
 
@@ -1278,8 +1282,8 @@ until the canvas covers everything:
 | 2   | Today's summary as a real assistant turn (a generated-surface variant posted into the home conversation) instead of a client-drawn block, so it stays in the history.                                                                      | #176    |
 | 3   | Kazi's waiting jobs and receipts as turns in the canvas (approve / undo in the thread), not a module.                                                                                                                                      | #177    |
 | 4   | Duka's quick jobs and Mimi's quick settings as cards in the thread when the owner asks for the shop or the settings (typed, dictated or in a call).                                                                                        | #178    |
-| 4b  | The owner's chats and contacts as a card in the thread ("fungua ujumbe", "open my messages"): the Today inbox's people, chats and Start a new message, so the canvas covers what the bar and Today inbox gave.                             | This PR |
-| 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | Planned |
+| 4b  | The owner's chats and contacts as a card in the thread ("fungua ujumbe", "open my messages"): the Today inbox's people, chats and Start a new message, so the canvas covers what the bar and Today inbox gave.                             | #179    |
+| 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | This PR |
 
 What PR 1 does:
 
@@ -1306,9 +1310,8 @@ What PR 1 does:
 Not changed: routes, `ShellView`s, the composer, the server, buyers, and the bar for owners who
 switch the canvas off.
 
-The end-to-end certification suite (`pnpm test:ui-cert`) still certifies the shell the canvas
-replaces, so `playwright.config.ts` runs it with the switch off (`grogoni.seller-canvas=off` in
-the default storage state). PR 5 moves it onto the canvas when it removes the bar.
+Until PR 5 the end-to-end certification suite (`pnpm test:ui-cert`) ran with the switch off,
+certifying the shell the canvas replaced; PR 5 moved it onto the canvas.
 
 What PR 2 does:
 
@@ -1373,6 +1376,25 @@ What PR 4b does:
   book, Start a new message, and All messages for search, archive and the recycle bin. With it,
   the canvas reaches everything the bar and the seller's Today inbox gave, which PR 5 needs before
   removing them.
+
+What PR 5 does:
+
+- **The canvas is the only seller shell.** `MerchantTabBar.tsx`, the device switch
+  (`seller-canvas-preference.ts`, `SellerCanvasSetting.tsx`) and the bar's styles are gone;
+  `sellerCanvas` is `merchantShell`. Leo, Kazi, Duka and Mimi remain as modules
+  (`selectMerchantTab`, its `MerchantTab` type now in `messaging/voice-destinations.ts`), opened
+  by asking. The seller's empty home opens on today's summary as a block in the thread
+  (`SellerHomeOpening.tsx`); the Today inbox lives on as the messages card (and the buyer's
+  welcome).
+- **The canvas's turns go to My Assistant only** (`isSellerCanvasHome`, also fixed in PRs 2-4):
+  the permanent assistant thread, never an agent session, help topic or task under it. In any
+  other chat, asking for the shop, the settings or the messages opens the screen directly.
+- **The e2e suite runs on the canvas.** The switch is out of `playwright.config.ts`; steps that
+  tapped the bar now ask the canvas ("fungua mipangilio", "fungua duka", "fungua ujumbe") and use
+  the card's All settings, More tools or All messages, or the screen when it opens directly. The
+  responsive suite's API mock keeps the canvas's own cards so the thread shows them; the header
+  logo test became a check that the canvas has no header. `scripts/eval-user-journey.mjs` and
+  `scripts/test-messenger-browser-live.mjs` follow.
 
 Regression tests: `tests/seller-canvas.test.tsx` (PR 1), `tests/seller-today-turn.test.tsx` (PR 2),
 `tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-menu-turn.test.tsx` (PR 4),

@@ -143,7 +143,7 @@ describe("the cards", () => {
     expect(onOpenShopHub).toHaveBeenCalled();
   });
 
-  it("shows the quick settings, the canvas switch and a way to all settings", () => {
+  it("shows the quick settings and a way to all settings", () => {
     const onOpenSettings = vi.fn();
     const page = render(
       <SellerMenuTurn
@@ -156,7 +156,6 @@ describe("the cards", () => {
       />
     );
     expect(page.textContent).toContain("helper switches");
-    expect(page.textContent).toContain("One-canvas home for my shop");
     act(() => page.querySelector<HTMLButtonElement>("button.merchant-wide")!.click());
     expect(onOpenSettings).toHaveBeenCalled();
   });

@@ -1,31 +1,14 @@
-import type { ComponentProps, ReactNode } from "react";
-
-import { TodayInbox } from "./TodayInbox";
+import type { ReactNode } from "react";
 
 /**
- * Where a shop owner's empty home opens on today's summary (`SellerToday`). On the one-canvas home
+ * Where a shop owner's empty home opens on today's summary (`SellerToday`): on the one-canvas home
  * (docs/frontend/frontend.md, "Seller canvas") it is the assistant's opening block in the
- * conversation with nothing around it; otherwise it sits inside the Today inbox (PR 16).
+ * conversation, with nothing around it, until the day's summary turn is posted.
  */
-export function SellerHomeOpening({
-  canvas,
-  inbox,
-  children
-}: {
-  canvas: boolean;
-  inbox: Omit<ComponentProps<typeof TodayInbox>, "role" | "children">;
-  children: ReactNode;
-}) {
-  if (canvas) {
-    return (
-      <section className="seller-canvas-opening" aria-label="Today">
-        {children}
-      </section>
-    );
-  }
+export function SellerHomeOpening({ children }: { children: ReactNode }) {
   return (
-    <TodayInbox {...inbox} role="seller">
+    <section className="seller-canvas-opening" aria-label="Today">
       {children}
-    </TodayInbox>
+    </section>
   );
 }

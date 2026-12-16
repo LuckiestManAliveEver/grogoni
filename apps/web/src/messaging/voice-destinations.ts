@@ -1,12 +1,17 @@
-import type { MerchantTab } from "../MerchantTabBar";
-
 /*
  * Where a voice call can take the person, kept apart from the phrase tables
  * (voice-navigation.ts, loaded with the call) so the app shell can decide what is open to whom
  * without loading them.
  */
 
-/** Where a call can take the person: a screen, a tab of the shop owner's bar, or the chat. */
+/**
+ * The shop owner's four modules (once the tabs of the retired bottom bar): Leo (today's summary),
+ * Kazi (jobs), Duka (the Shop Hub) and Mimi (settings). On the seller canvas they are asked for,
+ * never tapped (docs/frontend/frontend.md, "Seller canvas").
+ */
+export type MerchantTab = "leo" | "kazi" | "duka" | "mimi";
+
+/** Where a call can take the person: a screen, one of the shop owner's modules, or the chat. */
 export type VoiceDestination =
   | "chat"
   | "today"
@@ -27,7 +32,7 @@ export type VoiceDestination =
   | "reports"
   | "notifications";
 
-/** The shop owner's bottom-bar tabs a call can open. */
+/** The shop owner's modules a call or a typed phrase can open. */
 export const merchantTabForVoice = {
   today: "leo",
   jobs: "kazi",
@@ -37,7 +42,8 @@ export const merchantTabForVoice = {
 
 /**
  * What a call can open for this person now. The shop's screens are for a seller with a shop; the
- * bottom bar's tabs only where the bar is shown; "back to the chat" only while a screen is open.
+ * owner's modules and messages only in the seller shell (`merchantTabs`, named after the retired
+ * bar); "back to the chat" only while a screen is open.
  */
 export function voiceDestinationsFor(input: {
   seller: boolean;

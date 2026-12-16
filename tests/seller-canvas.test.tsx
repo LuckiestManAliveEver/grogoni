@@ -4,15 +4,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  defaultSellerCanvas,
-  readSellerCanvas,
-  saveSellerCanvas,
-  sellerCanvasStorageKey,
-  subscribeSellerCanvas
-} from "../apps/web/src/seller-canvas-preference";
-import { SellerCanvasSetting } from "../apps/web/src/SellerCanvasSetting";
-import { DisplaySettings } from "../apps/web/src/DisplaySettings";
 import { SellerHomeOpening } from "../apps/web/src/SellerHomeOpening";
 import { detectNavigation } from "../apps/web/src/messaging/voice-navigation";
 import { voiceDestinationsFor } from "../apps/web/src/messaging/voice-destinations";
@@ -45,62 +36,6 @@ function render(element: React.ReactElement) {
   return host;
 }
 
-describe("seller canvas preference", () => {
-  it("is on by default", () => {
-    expect(defaultSellerCanvas).toBe(true);
-    expect(readSellerCanvas()).toBe(true);
-  });
-
-  it("is saved on the device, read back, and survives bad or blocked storage", () => {
-    saveSellerCanvas(false);
-    expect(localStorage.getItem(sellerCanvasStorageKey)).toBe("off");
-    expect(readSellerCanvas()).toBe(false);
-    saveSellerCanvas(true);
-    expect(readSellerCanvas()).toBe(true);
-    localStorage.setItem(sellerCanvasStorageKey, "maybe");
-    expect(readSellerCanvas()).toBe(true);
-    const blocked = {
-      getItem: () => {
-        throw new Error("SecurityError");
-      }
-    };
-    expect(readSellerCanvas(blocked)).toBe(true);
-  });
-
-  it("notifies this tab and other tabs, and unsubscribes cleanly", () => {
-    const listener = vi.fn();
-    const unsubscribe = subscribeSellerCanvas(listener);
-    saveSellerCanvas(false);
-    expect(listener).toHaveBeenLastCalledWith(false);
-    localStorage.setItem(sellerCanvasStorageKey, "on");
-    window.dispatchEvent(new StorageEvent("storage", { key: sellerCanvasStorageKey }));
-    expect(listener).toHaveBeenLastCalledWith(true);
-    unsubscribe();
-    saveSellerCanvas(false);
-    expect(listener).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("the switch in Settings → Display", () => {
-  it("turns the canvas off and on", () => {
-    const view = render(<SellerCanvasSetting />);
-    const toggle = view.querySelector<HTMLInputElement>('input[role="switch"]')!;
-    expect(toggle.checked).toBe(true);
-    act(() => toggle.click());
-    expect(readSellerCanvas()).toBe(false);
-    expect(view.textContent).toContain("Leo · Kazi · Duka · Mimi");
-  });
-
-  it("shows only on the shop owner's settings, not in the buyers' menu", () => {
-    expect(render(<DisplaySettings />).textContent).not.toContain("One-canvas home");
-    act(() => root?.unmount());
-    expect(render(<DisplaySettings sellerCanvas />).textContent).toContain("One-canvas home");
-    expect(readFileSync("apps/web/src/AgentProfileSurface.tsx", "utf8")).toContain(
-      "<DisplaySettings sellerCanvas />"
-    );
-  });
-});
-
 describe("asking for a screen on the canvas", () => {
   const canvasDestinations = new Set(
     voiceDestinationsFor({ seller: true, hasShop: true, merchantTabs: true, screenOpen: false })
@@ -130,7 +65,7 @@ describe("asking for a screen on the canvas", () => {
     expect(go).toHaveBeenCalledTimes(1);
   });
 
-  it("is wired to the canvas's send, with the bar's destinations open to voice", () => {
+  it("is wired to the canvas's send, with the owner's modules open to voice", () => {
     expect(grogoniApplication).toContain("merchantTabs: merchantShell,");
     expect(grogoniApplication).toContain(
       "if (!sellerCanvas || pendingAttachments.length > 0) return send();"
@@ -142,6 +77,17 @@ describe("asking for a screen on the canvas", () => {
 });
 
 describe("the canvas shell", () => {
+  it("left the Display settings' styles as they were when the canvas switch was removed", () => {
+    // PR 5 removed the switch's selectors from a shared rule list; a bad edit once turned
+    // ".keep-screen-awake input" into ".keep-screen-awake input input", shrinking the switch to a
+    // 13 px target that failed the WCAG touch-target certification.
+    const css = readFileSync("apps/web/src/menu-download.css", "utf8");
+    for (const rule of ["label", "input", "input:focus-visible", "small"])
+      expect(css).toContain(`.keep-screen-awake ${rule} {`);
+    expect(css).not.toMatch(/\.keep-screen-awake (\S+) \1 \{/u);
+    expect(css).not.toContain("seller-canvas-setting");
+  });
+
   it("has no top bar or credits and marks the frame", () => {
     expect(grogoniApplication).toContain('data-seller-canvas={sellerCanvas ? "on" : undefined}');
     expect(grogoniApplication).toContain("canvas={sellerCanvas}");
@@ -150,16 +96,16 @@ describe("the canvas shell", () => {
     );
   });
 
-  it("opens on today's summary as a block in the conversation, without the inbox or strip", () => {
+  it("opens on today's summary as a block in the conversation, without the strip", () => {
     const view = render(
-      <SellerHomeOpening canvas inbox={{} as never}>
+      <SellerHomeOpening>
         <p>Today</p>
       </SellerHomeOpening>
     );
     const opening = view.querySelector("section.seller-canvas-opening");
     expect(opening?.getAttribute("aria-label")).toBe("Today");
     expect(opening?.textContent).toBe("Today");
-    expect(chatSurface).toMatch(/<SellerHomeOpening canvas=\{canvas\} inbox=\{todayInboxProps\}>/u);
+    expect(chatSurface).toContain("<SellerHomeOpening>");
     expect(chatSurface).toMatch(/!showSellerToday &&\s*!canvas \? \(\s*<SellerWaitingStrip/u);
   });
 });

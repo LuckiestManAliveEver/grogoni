@@ -1,30 +1,27 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// A shop owner in seller mode navigates with one system: the one-canvas home, or the merchant
-// bottom bar (Leo · Kazi · Duka · Mimi) when the canvas is switched off. The menu drawer and its
-// top-bar button are for buyers and visitors only, and the old merchant workspace dashboard is
-// replaced by Leo (docs/frontend/frontend.md, "Merchant bottom bar" and "Seller canvas").
+// A shop owner in seller mode navigates with one system: the one-canvas home, where Leo, Kazi,
+// Duka and Mimi are asked for (docs/frontend/frontend.md, "Seller canvas"). The menu drawer and
+// its top-bar button are for buyers and visitors only, and the old merchant workspace dashboard is
+// replaced by Leo.
 const grogoniApplication = readFileSync("apps/web/src/GrogoniApplication.tsx", "utf8");
 const chatSurface = readFileSync("apps/web/src/ChatSurface.tsx", "utf8");
 const agentProfile = readFileSync("apps/web/src/AgentProfileSurface.tsx", "utf8");
 
 describe("merchant shell is the seller's only navigation", () => {
-  it("gives a shop owner one navigation: the canvas, or the bar when the canvas is off", () => {
+  it("gives a shop owner one navigation: the canvas, with no bar and no menu drawer", () => {
     expect(grogoniApplication).toContain(
       "const merchantShell = showsMerchantTabs && !isBusinessSetupOpen;"
     );
-    expect(grogoniApplication).toContain(
-      "const sellerCanvas = merchantShell && sellerCanvasEnabled;"
-    );
-    expect(grogoniApplication).toContain(
-      "const merchantTabsVisible = merchantShell && !sellerCanvas;"
-    );
+    expect(grogoniApplication).toContain("const sellerCanvas = merchantShell;");
+    expect(grogoniApplication).not.toContain("MerchantTabBar");
+    expect(existsSync("apps/web/src/MerchantTabBar.tsx")).toBe(false);
+    expect(existsSync("apps/web/src/seller-canvas-preference.ts")).toBe(false);
     expect(grogoniApplication).toMatch(
       /\{!isAuthScreen && !merchantShell \? \(\s*<button\s+className="shell-menu-button"/u
     );
     expect(grogoniApplication).toMatch(/\{!isAuthScreen && !merchantShell \? \(\s*<MenuDrawer/u);
-    expect(grogoniApplication).toMatch(/\{merchantTabsVisible \? \(\s*<MerchantTabBar/u);
   });
 
   it("leaves the round initial button to buyers, since Mimi opens the same settings", () => {

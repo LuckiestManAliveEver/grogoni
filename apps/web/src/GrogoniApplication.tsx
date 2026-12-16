@@ -151,14 +151,12 @@ import {
 import ShellNotices from "./ShellNotices";
 import { permissionsForOpenShop } from "./active-shop-permissions";
 import { useScreenWakeLock, useWakeLockAuthentication } from "./wake-lock/screen-wake-lock";
-import { MerchantTabBar, type MerchantTab } from "./MerchantTabBar";
-import { readSellerCanvas, subscribeSellerCanvas } from "./seller-canvas-preference";
 import { openCanvasDestination } from "./seller-canvas-navigation";
 import { useSellerTodayTurn } from "./seller-today-turn";
 import { useSellerJobTurns } from "./seller-job-turn";
 import { sellerCanvasNavigation, sellerHomeConversation } from "./seller-menu-turn";
 import { HelperQuickSettings } from "./HelperQuickSettings";
-import { shellVoiceNavigation } from "./messaging/voice-destinations";
+import { shellVoiceNavigation, type MerchantTab } from "./messaging/voice-destinations";
 import { useAgentJobs, waitingJobCount } from "./hooks/useAgentJobs";
 
 const AgentProfileSurface = lazy(() =>
@@ -267,14 +265,11 @@ export function OwnerApp() {
   // should open+scroll to on arrival - both purely local UI state, reset once consumed.
   const [isMenuDrawerOpen, setIsMenuDrawerOpen] = useState(false);
   // Kazi (the helpers' jobs module) and Leo (the seller's today screen): ephemeral module state
-  // like the Shop Hub's, opened from the merchant bottom bar (MerchantTabBar.tsx).
+  // like the Shop Hub's, opened by asking on the seller canvas (selectMerchantTab).
   const [agentJobsView, setAgentJobsView] = useState<"list" | "hire" | null>(null);
   const [agentJobsRevision, setAgentJobsRevision] = useState(0);
   const [leoDashboard, setLeoDashboard] = useState(false);
   const [todayTaps, setTodayTaps] = useState(0);
-  // The one-canvas home (docs/frontend/frontend.md, "Seller canvas"): a device setting, on by default.
-  const [sellerCanvasEnabled, setSellerCanvasEnabled] = useState(readSellerCanvas);
-  useEffect(() => subscribeSellerCanvas(setSellerCanvasEnabled), []);
   const [agentProfileInitialSection, setAgentProfileInitialSection] = useState<
     "business" | "agent" | "security" | null
   >(null);
@@ -1620,11 +1615,10 @@ export function OwnerApp() {
     chatThreadState: { setChatMessages, setRuntimeSessionId }
   };
 
-  // One navigation at a time: the one-canvas home (no top bar; screens open by asking) or, with
-  // the canvas off, the bottom bar. Either way the menu drawer is for buyers and visitors only.
+  // A shop owner's seller side is the one-canvas home (docs/frontend/frontend.md, "Seller canvas"):
+  // no top bar, no bottom bar, no menu drawer; screens open by asking. The drawer is for buyers.
   const merchantShell = showsMerchantTabs && !isBusinessSetupOpen; // hides the menu drawer
-  const sellerCanvas = merchantShell && sellerCanvasEnabled;
-  const merchantTabsVisible = merchantShell && !sellerCanvas;
+  const sellerCanvas = merchantShell;
   // The canvas's opening turn: today's summary, posted once a day into the home conversation.
   const canvasTurns = {
     enabled: sellerCanvas,
@@ -1644,15 +1638,6 @@ export function OwnerApp() {
     if (view !== "chat" && view !== "home") returnToChat();
     setIsMessagingInboxOpen(true);
   }
-
-  const activeMerchantTab: MerchantTab =
-    agentJobsView !== null
-      ? "kazi"
-      : isWorkspacePanelOpen
-        ? "duka"
-        : view === "agent"
-          ? "mimi"
-          : "leo";
 
   function closeAgentJobs() {
     setAgentJobsView(null);
@@ -2243,13 +2228,6 @@ export function OwnerApp() {
               </ChatSurface>
             </main>
           )}
-          {merchantTabsVisible ? (
-            <MerchantTabBar
-              active={activeMerchantTab}
-              waitingCount={waitingJobs}
-              onSelect={selectMerchantTab}
-            />
-          ) : null}
           <footer className="app-credits">
             <span>Karibu Grogoni</span>
             <BuildIdentity />

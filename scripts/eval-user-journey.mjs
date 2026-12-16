@@ -444,8 +444,8 @@ if (target === "local") {
     await page.waitForTimeout(4000);
     const headings = await visibleHeadings();
     const url = new URL(page.url()).pathname;
-    // The shop is open: the owner's merchant bottom bar shows, in seller mode.
-    const shopOpen = await page.getByTestId("merchant-tab-mimi").isVisible();
+    // The shop is open: the owner is on the seller canvas, in seller mode.
+    const shopOpen = await page.locator('.app-frame[data-seller-canvas="on"]').isVisible();
     return {
       passed:
         shopless &&

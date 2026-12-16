@@ -457,7 +457,7 @@ for (const width of [360, 1280]) {
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/sell/conversations/responsive-conversation");
-    await page.getByTestId("merchant-tab-mimi").click();
+    await openSettingsOnCanvas(page);
     const dialog = page.getByRole("dialog", { name: "Account and agent settings" });
     const header = dialog.locator(".agent-profile-header");
     await expect(header.locator(".agent-profile-actions button")).toHaveText(["Edit", "Sign out"]);
@@ -526,7 +526,7 @@ test("a stale agent-profile chunk reloads once and reopens settings instead of g
   });
 
   await page.goto("/");
-  await page.getByTestId("merchant-tab-mimi").click();
+  await openSettingsOnCanvas(page);
 
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible({
     timeout: 30_000
@@ -568,7 +568,7 @@ for (const nestedProfileChunk of [
     });
 
     await page.goto("/");
-    await page.getByTestId("merchant-tab-mimi").click();
+    await openSettingsOnCanvas(page);
 
     await expect.poll(() => rejectedNestedProfileChunk).toBe(true);
     await expect.poll(() => documentRequestCount, { timeout: 30_000 }).toBe(2);
@@ -630,7 +630,7 @@ test("the agent catalogue hides an unavailable agent instead of listing it disab
   );
 
   await page.goto("/");
-  await page.getByTestId("merchant-tab-mimi").click();
+  await openSettingsOnCanvas(page);
   const settingsDialog = page.getByRole("dialog", { name: "Account and agent settings" });
   await openSettingsGroup(settingsDialog, "Agent behavior");
   await expect(settingsDialog.getByText("Retail Agent", { exact: true })).toBeVisible();
@@ -886,8 +886,8 @@ test("the Shop Hub opens at /sell/shop, opens modules as drawers, and closes wit
   page
 }) => {
   await page.goto("/sell");
-  // A shop owner reaches the Shop Hub from Duka on the merchant bottom bar.
-  await page.getByTestId("merchant-tab-duka").click();
+  // On the seller canvas the owner asks for the shop; the card's More tools opens the Shop Hub.
+  const launcher = await openShopOnCanvas(page);
   const dialog = page.getByRole("dialog", { name: "Your shop" });
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/sell\/shop$/u);
@@ -909,8 +909,8 @@ test("the Shop Hub opens at /sell/shop, opens modules as drawers, and closes wit
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/sell$/u);
-  // Focus returns to the bottom-bar tab that opened the hub.
-  await expect(page.getByTestId("merchant-tab-duka")).toBeFocused();
+  // Focus returns to what opened the hub: the card's More tools, or the composer.
+  await expect(launcher).toBeFocused();
 });
 
 test("Ask the agent pre-fills the chat with the tool's command", async ({ page }) => {
@@ -930,21 +930,25 @@ for (const locale of ["en-US", "sw-KE"] as const) {
   test.describe(`Duka at 360px (${locale})`, () => {
     test.use({ locale });
 
-    test("opens the Shop Hub from the bottom bar without overflow", async ({ page }) => {
+    test("opens the Shop Hub from the canvas without overflow", async ({ page }) => {
       const sw = locale === "sw-KE";
       await page.setViewportSize({ width: 360, height: 800 });
       await page.goto("/sell");
-      await page.getByTestId("merchant-tab-duka").click();
+      await openShopOnCanvas(page, sw);
       const dialog = page.locator('.mobile-chat-panel[data-module-id="workspace"]');
       await expect(dialog).toHaveAccessibleName(sw ? "Duka lako" : "Your shop");
       await expect(dialog).toBeVisible();
       await expect(page).toHaveURL(/\/sell\/shop$/u);
-      await expect(dialog.locator(".shop-hub-tile").first()).toBeVisible();
+      // The registry modules sit under "More tools", which starts closed until it is opened.
+      const firstTile = dialog.locator(".shop-hub-tile").first();
+      await expect(dialog.locator(".shop-hub-more > summary")).toBeVisible();
+      if (!(await firstTile.isVisible())) await dialog.locator(".shop-hub-more > summary").click();
+      await expect(firstTile).toBeVisible();
       await expect(dialog).toContainText(sw ? "Njia za mauzo" : "Channels");
       await expect(dialog).toContainText(sw ? "Yanahitaji kushughulikiwa" : "Needs attention");
       await expectNoViewportOverflow(page);
       await expectInteractiveControlsInsideViewport(page, dialog.locator(".shop-hub-header"));
-      const tileBox = await dialog.locator(".shop-hub-tile").first().boundingBox();
+      const tileBox = await firstTile.boundingBox();
       expect(tileBox?.width ?? 0).toBeGreaterThan(120);
       const results = await new AxeBuilder({ page })
         .include(".shop-hub")
@@ -961,9 +965,8 @@ test("existing shops keep the Shop Hub out of the chat until the launcher opens 
   await page.goto("/sell");
   await expect(page.locator(".shop-hub")).toHaveCount(0);
 
-  // A shop owner reaches the Shop Hub from Duka on the merchant bottom bar.
-  const launcher = page.getByTestId("merchant-tab-duka");
-  await launcher.click();
+  // On the seller canvas the owner asks for the shop; the card's More tools opens the Shop Hub.
+  const launcher = await openShopOnCanvas(page);
   const dialog = page.getByRole("dialog", { name: "Your shop" });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(".shop-hub")).toHaveCount(1);
@@ -974,7 +977,8 @@ test("existing shops keep the Shop Hub out of the chat until the launcher opens 
   await expect(page.locator(".shop-hub")).toHaveCount(0);
   await expect(launcher).toBeFocused();
 
-  await launcher.click();
+  // Asking again opens it again (from a new card, or straight away outside My Assistant).
+  await openShopOnCanvas(page);
   await expect(page.getByRole("dialog", { name: "Your shop" })).toHaveCount(1);
   await page.keyboard.press("Escape");
 
@@ -1172,9 +1176,13 @@ test("messaging inbox and thread adapt across phone and desktop screens", async 
     await page.setViewportSize(viewport);
     await page.goto("/");
     if (viewport.width < 760) {
-      // A shop owner on a phone opens the conversation list from Mimi on the bottom bar.
-      await page.getByTestId("merchant-tab-mimi").click();
-      await page.getByRole("button", { name: "Message history" }).click();
+      // A shop owner on a phone asks the canvas for their messages; the card opens the full list.
+      await askCanvas(
+        page,
+        "fungua ujumbe",
+        "All messages",
+        page.locator(".messenger-inbox-module")
+      );
     }
     // The inbox's own heading; Today's "Messages" section heading sits under it.
     await expect(
@@ -1445,6 +1453,51 @@ test("reduced-motion and forced-color preferences keep the page operable", async
 });
 
 /**
+ * The seller canvas has no bar or menu: the owner asks for a module ("fungua mipangilio"), and the
+ * card the canvas puts into the conversation opens its full screen (docs/frontend/frontend.md,
+ * "Seller canvas"). Where there is no home conversation to post into, the canvas opens the screen
+ * directly, so this accepts either. Returns what opened the screen, which focus goes back to: the
+ * card's button, or the composer the owner asked in.
+ */
+async function askCanvas(
+  page: Page,
+  phrase: string,
+  cardButton: string,
+  opened: Locator
+): Promise<Locator> {
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(composer).toBeVisible({ timeout: 15_000 });
+  await composer.fill(phrase);
+  await composer.press("Enter");
+  const button = page
+    .locator(".seller-menu-turn")
+    .last()
+    .getByRole("button", { name: cardButton, exact: true });
+  await expect(button.or(opened).first()).toBeVisible({ timeout: 15_000 });
+  if (!(await button.isVisible())) return composer;
+  await button.click();
+  return button;
+}
+
+function openSettingsOnCanvas(page: Page): Promise<Locator> {
+  return askCanvas(
+    page,
+    "fungua mipangilio",
+    "All settings",
+    page.getByRole("dialog", { name: "Account and agent settings" })
+  );
+}
+
+function openShopOnCanvas(page: Page, swahili = false): Promise<Locator> {
+  return askCanvas(
+    page,
+    "fungua duka",
+    swahili ? "Zana zaidi" : "More tools",
+    page.locator(".shop-hub")
+  );
+}
+
+/**
  * The merchant shell keeps the registry modules under the Shop Hub's "More tools" and technical
  * settings under "For developers" (docs/frontend/frontend.md, "Merchant bottom bar"). These open
  * the wrapper first when it is closed, then the target.
@@ -1468,7 +1521,7 @@ async function openAgentSettings(
 ): Promise<void> {
   await page.setViewportSize(viewport);
   await page.goto("/");
-  await page.getByTestId("merchant-tab-mimi").click();
+  await openSettingsOnCanvas(page);
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("button", { name: "Open model library" })).toHaveCount(0);
@@ -1521,6 +1574,10 @@ async function expectInteractiveControlsInsideViewport(
 
 async function installApiMocks(page: Page): Promise<void> {
   let accountDeleted = false;
+  // The seller canvas posts its own cards (today's summary, shop, settings, messages) into the
+  // home conversation and reloads the thread to show them (docs/frontend/frontend.md, "Seller
+  // canvas"), so the mock keeps them and returns them with the conversation.
+  const canvasMessages: Array<typeof mockMessage & { content: unknown }> = [];
   let installedOssAgentManifests: Array<{
     manifestVersion: 1;
     accountId: string;
@@ -1656,16 +1713,37 @@ async function installApiMocks(page: Page): Promise<void> {
       return json({ conversations: [mockConversationInbox] });
     }
     if (path === "/v1/conversations/responsive-conversation" && method === "GET") {
-      return json(
+      const view =
         route.request().headers()["x-grogoni-test-owner-controls"] === "true"
           ? mockOwnerControlsConversationView
-          : mockConversationView
-      );
+          : mockConversationView;
+      return json({ ...view, messages: [...view.messages, ...canvasMessages] });
     }
     if (path === "/v1/conversations/responsive-conversation" && method === "PATCH") {
       return json(mockConversationView);
     }
     if (path.endsWith("/typing")) return json({ typing: [] });
+    if (path === "/v1/messages" && method === "POST") {
+      const body = route.request().postDataJSON() as {
+        clientMessageId?: string;
+        content?: { type?: string };
+      };
+      if (body.content?.type?.startsWith("seller-")) {
+        const known = canvasMessages.find(
+          (message) => message.clientMessageId === body.clientMessageId
+        );
+        if (known !== undefined) return json(known);
+        const card = {
+          ...mockMessage,
+          id: `canvas-${canvasMessages.length + 1}`,
+          clientMessageId: body.clientMessageId ?? `canvas-${canvasMessages.length + 1}`,
+          content: body.content,
+          createdAt: new Date().toISOString()
+        };
+        canvasMessages.push(card);
+        return json(card);
+      }
+    }
     if (path === "/v1/messages") return json(mockMessage);
     if (path.endsWith("/runtime/sessions") && method === "GET") return json([mockRuntimeSession]);
     if (path.endsWith("/runtime/sessions") && method === "POST") {

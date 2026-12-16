@@ -517,12 +517,6 @@ test("New message starts in the chat window, and opens the chat of the number ch
   // Cancel goes back to it, draft and all.
   await chat.getByRole("button", { name: "Cancel" }).click();
   await expect(composer).toHaveValue("Meant for the first chat");
-  // So does Today.
-  await page.getByRole("button", { name: "New message", exact: true }).click();
-  await expect(picker).toBeVisible();
-  await page.getByRole("button", { name: "Today", exact: true }).click();
-  await expect(picker).toHaveCount(0);
-  await expect(composer).toBeVisible();
   await page.getByRole("button", { name: "Message a phone number or email" }).click();
 
   await picker.getByLabel("Name, phone number or email").fill("0712 345678");
@@ -564,8 +558,11 @@ test("on a phone, New message leaves the contact list for the chat window", asyn
   await fixture.threadLoaded();
   const picker = page.getByRole("region", { name: "New message recipient" });
   const drawer = page.locator(".messenger-inbox-module");
-  await page.getByRole("button", { name: "Me", exact: true }).click();
-  await page.getByRole("button", { name: "Message history" }).click();
+  // The seller canvas has no bar: the owner asks for their messages. In an agent session (not My
+  // Assistant) there is no card to post, so the canvas opens the message list straight away.
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await composer.fill("fungua ujumbe");
+  await composer.press("Enter");
   await expect(drawer).toBeVisible();
   await drawer.getByRole("button", { name: "New message", exact: true }).click();
   await expect(drawer).toHaveCount(0);

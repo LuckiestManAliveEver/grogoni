@@ -710,9 +710,7 @@ export function ChatSurface({
             />
           ) : null}
           {showSellerToday ? (
-            <SellerHomeOpening canvas={canvas} inbox={todayInboxProps}>
-              {sellerToday}
-            </SellerHomeOpening>
+            <SellerHomeOpening>{sellerToday}</SellerHomeOpening>
           ) : isHomeEmpty ? (
             <HomeWelcome inbox={isAuthenticated ? todayInboxProps : null} />
           ) : null}

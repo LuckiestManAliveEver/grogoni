@@ -5,7 +5,6 @@ import { postJson } from "./api-helpers";
 import { isSellerCanvasHome } from "./seller-today-turn";
 import type { VoiceDestination } from "./messaging/voice-destinations";
 import { merchantCopy, merchantLanguage } from "./merchant-copy";
-import { SellerCanvasSetting } from "./SellerCanvasSetting";
 import { shopHubQuickJobs, type ShopHubSurface } from "./shop-hub-surfaces";
 
 /*
@@ -111,7 +110,6 @@ export function SellerMenuTurn({
       >
         <h4>{copy.mimi.canvasTitle}</h4>
         {settings}
-        <SellerCanvasSetting />
         <button type="button" className="secondary merchant-wide" onClick={onOpenSettings}>
           {copy.mimi.allSettings}
         </button>

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { buildShopCapabilities } from "../services/api/src/cp2/domains/shop-hub/capabilities";
 
 test.describe.configure({ mode: "serial" });
@@ -23,9 +23,10 @@ test.beforeEach(async ({ page }) => {
 
 test("primary navigation remains local while data refreshes slowly", async ({ page }) => {
   await page.goto("/sell");
-  // A shop owner opens the Shop Hub from Duka on the merchant bottom bar.
-  const workspaceButton = page.getByTestId("merchant-tab-duka");
-  await expect(workspaceButton).toBeVisible({ timeout: 30_000 });
+  // On the seller canvas the owner asks for the shop (docs/frontend/frontend.md, "Seller canvas").
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible({
+    timeout: 30_000
+  });
   const shellId = await page.locator(".app-frame").getAttribute("data-shell-instance");
   const timings: Record<string, number> = {};
 
@@ -37,7 +38,7 @@ test("primary navigation remains local while data refreshes slowly", async ({ pa
     { module: "receipts", surface: "Receipts & files", dialogTitle: "Purchase receipts" },
     { module: "insights", surface: "Business summary", dialogTitle: "Reports" }
   ]) {
-    await workspaceButton.click();
+    await openShopOnCanvas(page);
     const hub = page.getByRole("dialog", { name: "Your shop" });
     await expect(hub).toBeVisible();
     // Registry modules sit under "More tools" (docs/frontend/frontend.md, "Merchant bottom bar").
@@ -53,7 +54,7 @@ test("primary navigation remains local while data refreshes slowly", async ({ pa
 
   // Catalogue is a nested view inside the same launcher dialog (relabeled "Catalogue" instead of
   // "Your shop") rather than its own dialog - apps/web/src/workspace-panel-title.ts.
-  await workspaceButton.click();
+  await openShopOnCanvas(page);
   await expect(page.getByRole("dialog", { name: "Your shop" })).toBeVisible();
   await page.locator(".shop-hub-more > summary").click();
   await page.locator('.shop-hub-tile[data-module-id="catalog"]').click();
@@ -73,10 +74,10 @@ test("workspace and agent settings do not replace the authenticated shell", asyn
   await page.goto("/sell");
   const shellId = await page.locator(".app-frame").getAttribute("data-shell-instance");
 
-  await page.getByTestId("merchant-tab-duka").click();
+  await openShopOnCanvas(page);
   await expect(page.getByRole("dialog", { name: "Your shop" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByTestId("merchant-tab-mimi").click();
+  await openSettingsOnCanvas(page);
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible();
   await expect(page).toHaveURL(/\/sell$/);
   await expect(page.getByRole("button", { name: "Open model library" })).toHaveCount(0);
@@ -85,24 +86,45 @@ test("workspace and agent settings do not replace the authenticated shell", asyn
   expect(await page.locator(".app-frame").getAttribute("data-shell-instance")).toBe(shellId);
 });
 
-test("the header logo goes home instead of opening settings", async ({ page }) => {
+test("the seller canvas has no header and lands on today's summary", async ({ page }) => {
   await page.goto("/sell");
-  const logo = page.getByRole("button", { name: "Grogoni home, Performance Shop" });
-  await expect(logo).toBeVisible({ timeout: 30_000 });
-  const shellId = await page.locator(".app-frame").getAttribute("data-shell-instance");
-  const settings = page.getByRole("dialog", { name: "Account and agent settings" });
-  const today = page.locator(".seller-today-numbers");
-
-  // From home, the logo stays home: it must not open the settings dialog and its loading splash.
-  await logo.click();
-  await expect(settings).toHaveCount(0);
-  await expect(page.locator(".app-frame")).toHaveAttribute("data-shell-view", /^(chat|home)$/);
-  await expect(today).toBeVisible();
-
-  await expect(page.getByTestId("merchant-tab-leo")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible({
+    timeout: 30_000
+  });
+  // Only the composer is fixed: no top bar, logo or bottom bar (docs/frontend/frontend.md).
+  await expect(page.locator(".app-frame")).toHaveAttribute("data-seller-canvas", "on");
+  await expect(page.locator(".top-bar")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Grogoni home, Performance Shop" })).toBeHidden();
+  await expect(page.locator(".seller-today-numbers")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toHaveCount(0);
   await expect(page).toHaveURL(/\/sell$/);
-  expect(await page.locator(".app-frame").getAttribute("data-shell-instance")).toBe(shellId);
 });
+
+/**
+ * The seller canvas has no bar or menu: the owner asks for a module, and the card the canvas puts
+ * into My Assistant opens its full screen; outside My Assistant the canvas opens it directly.
+ */
+async function askCanvas(page: Page, phrase: string, cardButton: string, opened: Locator) {
+  const composer = page.getByRole("textbox", { name: "Message", exact: true });
+  await composer.fill(phrase);
+  await composer.press("Enter");
+  const button = page
+    .locator(".seller-menu-turn")
+    .last()
+    .getByRole("button", { name: cardButton, exact: true });
+  await expect(button.or(opened).first()).toBeVisible({ timeout: 15_000 });
+  if (await button.isVisible()) await button.click();
+}
+
+const openShopOnCanvas = (page: Page) =>
+  askCanvas(page, "fungua duka", "More tools", page.locator(".shop-hub"));
+const openSettingsOnCanvas = (page: Page) =>
+  askCanvas(
+    page,
+    "fungua mipangilio",
+    "All settings",
+    page.getByRole("dialog", { name: "Account and agent settings" })
+  );
 
 async function clickToSecondPaint(page: Page, label: string): Promise<number> {
   return page.getByRole("button", { name: label, exact: true }).evaluate(async (button) => {
