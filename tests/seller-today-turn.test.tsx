@@ -174,7 +174,8 @@ describe("drawing the turn", () => {
   it("is wired into the shell and the thread", () => {
     const shell = readFileSync("apps/web/src/GrogoniApplication.tsx", "utf8");
     const thread = readFileSync("apps/web/src/ChatSurface.tsx", "utf8");
-    expect(shell).toMatch(/useSellerTodayTurn\(\{\s*enabled: sellerCanvas,/u);
+    expect(shell).toMatch(/const canvasTurns = \{\s*enabled: sellerCanvas,/u);
+    expect(shell).toContain("useSellerTodayTurn(canvasTurns);");
     expect(thread).toMatch(
       /message\.content\?\.type === "seller-today" &&\s*message\.content\.shopId === businessId \? \(\s*<SellerTodayTurn day=\{message\.content\.day\} onShown=\{onRefreshInvoices\}>/u
     );

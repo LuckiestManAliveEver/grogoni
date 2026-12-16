@@ -2136,6 +2136,14 @@ export function parseConversationMessageContent(value: unknown): ConversationMes
     return { type, shopId: parseString(content.shopId, "content.shopId") };
   }
 
+  if (type === "seller-job") {
+    return {
+      type,
+      shopId: parseString(content.shopId, "content.shopId"),
+      turnId: parseString(content.turnId, "content.turnId")
+    };
+  }
+
   if (type === "seller-today") {
     return {
       type,

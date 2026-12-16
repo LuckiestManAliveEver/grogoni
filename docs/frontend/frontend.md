@@ -1259,7 +1259,7 @@ Not done: the buyer's "Your orders" numbers in the assistant's message (on the w
 which wait for a buyer-side orders summary. Regression tests: `tests/today-inbox.test.tsx`,
 `e2e/mobile-chat-navigation.spec.ts`.
 
-## Seller canvas (Phase 11 — PRs 1-2 implemented)
+## Seller canvas (Phase 11 — PRs 1-3 implemented)
 
 Date: 2026-12-15. Design: the "Grogoni blank canvas" canvas (nine phone screens; not committed).
 
@@ -1275,8 +1275,8 @@ until the canvas covers everything:
 | PR  | Scope                                                                                                                                                                                                                                      | State   |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | 1   | Canvas start page behind a device switch (on by default): no top bar, bottom bar, credits, Today inbox or waiting strip; today's summary is the assistant's opening block; typed "fungua mipangilio" / "open customers" opens that module. | #175    |
-| 2   | Today's summary as a real assistant turn (a generated-surface variant posted into the home conversation) instead of a client-drawn block, so it stays in the history.                                                                      | This PR |
-| 3   | Kazi's waiting jobs and receipts as turns in the canvas (approve / undo in the thread), not a module.                                                                                                                                      | Planned |
+| 2   | Today's summary as a real assistant turn (a generated-surface variant posted into the home conversation) instead of a client-drawn block, so it stays in the history.                                                                      | #176    |
+| 3   | Kazi's waiting jobs and receipts as turns in the canvas (approve / undo in the thread), not a module.                                                                                                                                      | This PR |
 | 4   | Duka's quick jobs and Mimi's settings as generated cards answered in the thread; the voice-note path also understands navigation phrases.                                                                                                  | Planned |
 | 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | Planned |
 
@@ -1327,9 +1327,26 @@ What PR 2 does:
   as it appears, as Leo does), an older day's card as one line, "Summary for 2026-12-14". The
   message's text, in previews and the inbox, is "Today's summary".
 
-Regression tests: `tests/seller-canvas.test.tsx` (PR 1), `tests/seller-today-turn.test.tsx` and
-`tests/seller-today-message.test.ts` (PR 2), `tests/merchant-shell-single-navigation.test.ts`,
-`tests/lazy-module-recovery-coverage.test.tsx`.
+What PR 3 does:
+
+- **Kazi's work comes to the conversation.** A second content type,
+  `{ type: "seller-job"; shopId; turnId }`, under the same server rule. `useSellerJobTurns`
+  (`seller-job-turn.tsx`) posts one for each of today's jobs from another chat (a storefront
+  customer, WhatsApp, an agent session) that waits for the owner or is done with a receipt,
+  oldest first, with the idempotent client id `seller-job-<turnId>`. Jobs from the open
+  conversation are left out: their confirmation card or reply is already in the thread.
+- **Answered in the thread.** `SellerJobTurn` draws the job from the live list: waiting shows
+  what was asked and the helper's question with Allow and Refuse; done shows what changed, before
+  and after, with Undo where the receipt has one. The calls are Kazi's own (`allowAgentJob`,
+  `refuseAgentJob`, `undoAgentJob`), so permissions, audit and the job list's refresh are
+  unchanged. A job no longer in the list (it keeps the newest 50) is one line.
+- **One job list.** `hooks/useWaitingJobs.ts` became `hooks/useAgentJobs.ts`: the shell keeps the
+  list (polled every 30 seconds and after any runtime change in the shop) and derives the Kazi
+  badge's count from it, so the canvas adds no second poller.
+
+Regression tests: `tests/seller-canvas.test.tsx` (PR 1), `tests/seller-today-turn.test.tsx` (PR 2),
+`tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-canvas-messages.test.ts` (PRs 2-3, API),
+`tests/merchant-shell-single-navigation.test.ts`, `tests/lazy-module-recovery-coverage.test.tsx`.
 
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)
 
