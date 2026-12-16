@@ -3,6 +3,7 @@ import type { ConversationView } from "@grogoni/shared-types";
 
 import { postJson } from "./api-helpers";
 import { isSellerCanvasHome } from "./seller-today-turn";
+import { postHistoryTurn, type HistoryAsk } from "./seller-history";
 import type { VoiceDestination } from "./messaging/voice-destinations";
 import { merchantCopy, merchantLanguage } from "./merchant-copy";
 import { shopHubQuickJobs, type ShopHubSurface } from "./shop-hub-surfaces";
@@ -21,6 +22,8 @@ export type SellerMenu = "shop" | "settings" | "messages" | "session";
 interface Navigation {
   available: readonly VoiceDestination[];
   go(destination: VoiceDestination): void;
+  /** In My Assistant: answer "show me everything with Kamau" with a history card (PR 8). */
+  askHistory?: (ask: HistoryAsk) => Promise<void>;
 }
 
 /** The canvas's home conversation (My Assistant), when the open conversation is it. */
@@ -53,6 +56,7 @@ export function sellerCanvasNavigation(
   return {
     // A shop session runs in My Assistant, so only its home offers one.
     available: [...navigation.available, "session"],
+    askHistory: (ask) => postHistoryTurn(home, ask, onPosted),
     go(destination) {
       if (
         destination !== "shop" &&

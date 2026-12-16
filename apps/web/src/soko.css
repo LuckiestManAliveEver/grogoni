@@ -2027,3 +2027,71 @@
   color: var(--grogoni-ink);
   margin: 0;
 }
+
+/* The history card (seller-history.tsx): three numbers, then chats and orders as plain rows. */
+:root .seller-history {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+:root .seller-history h4,
+:root .seller-history-period {
+  margin: 0;
+}
+
+:root .seller-history-period {
+  color: var(--grogoni-ink-soft);
+  font-size: 13px;
+}
+
+:root .seller-history-numbers {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+:root .seller-history-numbers div {
+  background: var(--grogoni-paper-dim);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+:root .seller-history-numbers dt {
+  color: var(--grogoni-ink-soft);
+  font-size: 12px;
+}
+
+:root .seller-history-numbers dd {
+  font-weight: 700;
+  margin: 0;
+}
+
+:root .seller-history-chats,
+:root .seller-history-orders {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:root .seller-history-chats button {
+  align-items: center;
+  background: none;
+  border: 1px solid var(--grogoni-line);
+  border-radius: 12px;
+  color: var(--grogoni-ink);
+  display: flex;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  width: 100%;
+}
+
+:root .seller-history-orders li {
+  display: flex;
+  font-size: 14px;
+  justify-content: space-between;
+}

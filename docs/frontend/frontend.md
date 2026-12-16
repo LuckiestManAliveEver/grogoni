@@ -1285,7 +1285,8 @@ until the canvas covers everything:
 | 4b  | The owner's chats and contacts as a card in the thread ("fungua ujumbe", "open my messages"): the Today inbox's people, chats and Start a new message, so the canvas covers what the bar and Today inbox gave.                             | #179    |
 | 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | #180    |
 | 6   | An empty shop's canvas opens on the five ways to add stock (the design's "New shop, no data yet" screen).                                                                                                                                  | #181    |
-| 7   | A hands-free shop session of a chosen length ("fungua kikao"): the design's "Open a session" and hands-free screens, on the existing voice call.                                                                                           | This PR |
+| 7   | A hands-free shop session of a chosen length ("fungua kikao"): the design's "Open a session" and hands-free screens, on the existing voice call.                                                                                           | #182    |
+| 8   | History on request ("nionyeshe kila kitu na Kamau mwezi huu"): one card with that person's orders, money and chats for the period, made in My Assistant (the design's last screen).                                                        | This PR |
 
 What PR 1 does:
 
@@ -1423,8 +1424,22 @@ What PR 7 does:
   card says until when. A session cannot start while a message is being written; if its card
   cannot be posted, nothing opens instead (there is no session screen to fall back to).
 
+What PR 8 does:
+
+- **History is asked for, not browsed.** In My Assistant a whole message like "nionyeshe kila kitu
+  na Kamau mwezi huu", "historia ya Mama Njeri wiki hii" or "show me everything with Kamau this
+  month" (`parseHistoryAsk` in `seller-history.tsx`; today, this week, this month or this year,
+  a month by default) posts a `seller-history` card instead of being sent. A sentence that only
+  mentions such words, or a name longer than six words, still goes to the agent, and if the card
+  cannot be posted the words are sent as usual.
+- **One summary, made by the server.** The card reads `GET /businesses/:businessId/history?name=&since=`
+  (`invoice:read`; at most a year back): the orders whose customer name contains every word
+  asked, their total, what was paid against them, and the 20 newest. The card adds the chats
+  whose title matches the same way, so one tap opens the conversation. Nothing is stored beyond
+  the card's name and start date, so asking again later shows the numbers as they are then.
+
 Regression tests: `tests/seller-canvas.test.tsx` (PR 1), `tests/seller-today-turn.test.tsx` (PR 2),
-`tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-menu-turn.test.tsx` (PR 4), `tests/seller-stock-start.test.tsx` (PR 6), `tests/seller-session.test.tsx` (PR 7),
+`tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-menu-turn.test.tsx` (PR 4), `tests/seller-stock-start.test.tsx` (PR 6), `tests/seller-session.test.tsx` (PR 7), `tests/seller-history.test.tsx` and `tests/contact-history.test.ts` (PR 8),
 `tests/seller-canvas-messages.test.ts` (PRs 2-4, API),
 `tests/merchant-shell-single-navigation.test.ts`, `tests/lazy-module-recovery-coverage.test.tsx`.
 

@@ -179,7 +179,7 @@ describe("the cards", () => {
     const thread = readFileSync("apps/web/src/ChatSurface.tsx", "utf8");
     expect(shell).toMatch(/const canvasNavigation = sellerCanvasNavigation\(\s*voiceNavigation,/u);
     expect(shell).toContain("voiceNavigation={canvasNavigation}");
-    expect(shell).toContain("openCanvasDestination(draft, canvasNavigation, [agentSettings.name])");
+    expect(shell).toContain("openCanvasDestination(draft, canvasNavigation, names, send)");
     // Declared after the navigation it wraps, or the shell would read it before it exists.
     expect(shell.indexOf("const canvasNavigation")).toBeGreaterThan(
       shell.indexOf("const voiceNavigation = shellVoiceNavigation(")

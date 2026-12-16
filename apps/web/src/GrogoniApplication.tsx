@@ -2159,7 +2159,8 @@ export function OwnerApp() {
                     );
                   // On the canvas, "fungua mipangilio" opens settings instead of being sent.
                   if (!sellerCanvas || pendingAttachments.length > 0) return send();
-                  if (!openCanvasDestination(draft, canvasNavigation, [agentSettings.name])) send();
+                  const names = [agentSettings.name];
+                  if (!openCanvasDestination(draft, canvasNavigation, names, send)) send();
                 }}
                 channelEndpoints={activeConversation?.channels ?? []}
                 onCancelGeneration={() => cancelGeneration()}

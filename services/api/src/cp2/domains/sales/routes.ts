@@ -637,6 +637,30 @@ export function registerSalesRoutes(app: FastifyInstance, store: Cp2Store): void
     }
   );
 
+  // The seller canvas's history card: orders and payments with one person or business.
+  app.get(
+    "/businesses/:businessId/history",
+    async (
+      request: FastifyRequest<{
+        Params: BusinessParams;
+        Querystring: { name?: string; since?: string };
+      }>,
+      reply
+    ) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.getContactHistory({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          name: typeof request.query.name === "string" ? request.query.name : "",
+          ...(typeof request.query.since === "string" ? { since: request.query.since } : {})
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.get(
     "/businesses/:businessId/briefing",
     async (

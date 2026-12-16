@@ -171,6 +171,31 @@ describe("seller canvas messages", () => {
     }
     const unknown = await send(app, "POST", "/v1/messages", menu("reports"), cookie);
     expect(unknown.status).toBe(400);
+
+    // PR 8: the history card; a name of at most 80 characters and a real date.
+    const history = (name: string, since: string) => ({
+      conversationId: context.conversationId,
+      clientMessageId: `seller-history-${name.length}-${since}`,
+      author: "agent",
+      content: { type: "seller-history", shopId, name, since }
+    });
+    const asked = await send<ConversationMessageSummary>(
+      app,
+      "POST",
+      "/v1/messages",
+      history("Kamau", "2026-12-01T00:00:00.000Z"),
+      cookie
+    );
+    expect(asked.status).toBe(200);
+    expect(asked.json.content).toMatchObject({ type: "seller-history", name: "Kamau" });
+    for (const [name, since] of [
+      ["", "2026-12-01T00:00:00.000Z"],
+      ["x".repeat(81), "2026-12-01T00:00:00.000Z"],
+      ["Kamau", "this month"]
+    ] as const)
+      expect((await send(app, "POST", "/v1/messages", history(name, since), cookie)).status).toBe(
+        400
+      );
     await app.close();
   });
 });
