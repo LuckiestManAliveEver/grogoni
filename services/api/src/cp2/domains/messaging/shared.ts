@@ -499,6 +499,15 @@ export function validateConversationMessageContent(content: ConversationMessageC
         throw new Cp2Error(400, "message_content_invalid", "shopId is required.");
       }
       return;
+    case "seller-today":
+      if (content.shopId.trim().length === 0 || !isCalendarDay(content.day)) {
+        throw new Cp2Error(
+          400,
+          "message_content_invalid",
+          "shopId and a YYYY-MM-DD day are required."
+        );
+      }
+      return;
     case "product-card":
       if (
         content.product.productId.trim().length === 0 ||
@@ -552,4 +561,11 @@ export function validateConversationMessageContent(content: ConversationMessageC
         throw new Cp2Error(400, "message_content_invalid", "businessId is required.");
       }
   }
+}
+
+/** A calendar day written YYYY-MM-DD that really exists (2026-02-30 does not). */
+function isCalendarDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }

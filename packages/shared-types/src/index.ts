@@ -618,6 +618,13 @@ export type ConversationMessageContent =
     }
   | { type: "storefront"; shopId: string }
   | { type: "owner-controls"; shopId: string }
+  /**
+   * The seller canvas's opening turn (docs/frontend/frontend.md, "Seller canvas"): today's summary
+   * for a shop, posted by the owner's client into the home conversation once per local day. It
+   * carries no numbers; the client draws them live, so the card for `day` is only shown in full on
+   * that day and becomes a one-line record afterwards.
+   */
+  | { type: "seller-today"; shopId: string; day: string }
   | {
       type: "confirmation";
       confirmationToken: string;

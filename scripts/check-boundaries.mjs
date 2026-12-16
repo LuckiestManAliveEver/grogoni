@@ -251,7 +251,8 @@ const lineBudgets = new Map([
   // +12: hands voice navigation the shell's state and actions (messaging/voice-destinations.ts).
   // +11 (2026-12-15): the seller canvas switch and its one-navigation rule; the setting lives in
   // seller-canvas-preference.ts and the typed navigation in seller-canvas-navigation.ts.
-  ["apps/web/src/GrogoniApplication.tsx", 2233],
+  // +8 (2026-12-15): posts the seller canvas's opening turn (seller-today-turn.tsx).
+  ["apps/web/src/GrogoniApplication.tsx", 2241],
   ["apps/web/src/OwnerWorkspace.tsx", 800],
   // Bumped for the offline human-chat SMS fallback: passing the selected human recipient's
   // smsFallbackRecipient into useChatComposerState is cohesive with the surrounding composer
@@ -272,7 +273,9 @@ const lineBudgets = new Map([
   // in TodayInbox.tsx, ChatSurface only wraps Leo and passes the inbox's handlers.
   // +6 (2026-12-15): the seller canvas flag (no waiting strip, opening block); the opening lives
   // in SellerHomeOpening.tsx (docs/frontend/frontend.md, "Seller canvas").
-  ["apps/web/src/ChatSurface.tsx", 1283],
+  // +11 (2026-12-15): today's summary as a turn in the thread; the turn lives in
+  // seller-today-turn.tsx, ChatSurface only hoists SellerToday so both places draw the same card.
+  ["apps/web/src/ChatSurface.tsx", 1294],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).

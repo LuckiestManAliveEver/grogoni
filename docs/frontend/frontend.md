@@ -1259,7 +1259,7 @@ Not done: the buyer's "Your orders" numbers in the assistant's message (on the w
 which wait for a buyer-side orders summary. Regression tests: `tests/today-inbox.test.tsx`,
 `e2e/mobile-chat-navigation.spec.ts`.
 
-## Seller canvas (Phase 11 — PR 1 implemented)
+## Seller canvas (Phase 11 — PRs 1-2 implemented)
 
 Date: 2026-12-15. Design: the "Grogoni blank canvas" canvas (nine phone screens; not committed).
 
@@ -1274,8 +1274,8 @@ until the canvas covers everything:
 
 | PR  | Scope                                                                                                                                                                                                                                      | State   |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| 1   | Canvas start page behind a device switch (on by default): no top bar, bottom bar, credits, Today inbox or waiting strip; today's summary is the assistant's opening block; typed "fungua mipangilio" / "open customers" opens that module. | This PR |
-| 2   | Today's summary as a real assistant turn (a generated-surface variant posted into the home conversation) instead of a client-drawn block, so it stays in the history.                                                                      | Planned |
+| 1   | Canvas start page behind a device switch (on by default): no top bar, bottom bar, credits, Today inbox or waiting strip; today's summary is the assistant's opening block; typed "fungua mipangilio" / "open customers" opens that module. | #175    |
+| 2   | Today's summary as a real assistant turn (a generated-surface variant posted into the home conversation) instead of a client-drawn block, so it stays in the history.                                                                      | This PR |
 | 3   | Kazi's waiting jobs and receipts as turns in the canvas (approve / undo in the thread), not a module.                                                                                                                                      | Planned |
 | 4   | Duka's quick jobs and Mimi's settings as generated cards answered in the thread; the voice-note path also understands navigation phrases.                                                                                                  | Planned |
 | 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | Planned |
@@ -1307,8 +1307,29 @@ switch the canvas off.
 
 The end-to-end certification suite (`pnpm test:ui-cert`) still certifies the shell the canvas
 replaces, so `playwright.config.ts` runs it with the switch off (`grogoni.seller-canvas=off` in
-the default storage state). PR 5 moves it onto the canvas when it removes the bar. Regression tests: `tests/seller-canvas.test.tsx` (new),
-`tests/merchant-shell-single-navigation.test.ts`, `tests/lazy-module-recovery-coverage.test.tsx`.
+the default storage state). PR 5 moves it onto the canvas when it removes the bar.
+
+What PR 2 does:
+
+- **A new message content type**, `{ type: "seller-today"; shopId; day }` in
+  `@grogoni/shared-types`. It carries no numbers: `day` is the owner's local calendar day
+  (YYYY-MM-DD, checked to be a real date) and the card is drawn live from the loaded invoices
+  and products. The server accepts it under the same rule as owner controls: a member of the
+  shop, in seller mode with that shop active (`seller_context_required` otherwise).
+- **Posted once a day** by `useSellerTodayTurn` (`seller-today-turn.tsx`), called from the shell
+  only while the canvas shows: when the open conversation is the canvas's home, the owner's
+  permanent assistant thread ("My Assistant", `isPermanentDaemon`, not a help topic or a task
+  under it; `isSellerCanvasHome`), and has no `seller-today` message for today, it posts one as the agent with the idempotent client
+  id `seller-today-<shopId>-<day>` (so a retry, a second tab or a second device never posts
+  twice), then reloads the thread. One attempt per conversation and day on a page; if it fails,
+  the client-drawn opening from PR 1 stays.
+- **Drawn in the thread** by `SellerTodayTurn`: today's card in full (and invoices refreshed once
+  as it appears, as Leo does), an older day's card as one line, "Summary for 2026-12-14". The
+  message's text, in previews and the inbox, is "Today's summary".
+
+Regression tests: `tests/seller-canvas.test.tsx` (PR 1), `tests/seller-today-turn.test.tsx` and
+`tests/seller-today-message.test.ts` (PR 2), `tests/merchant-shell-single-navigation.test.ts`,
+`tests/lazy-module-recovery-coverage.test.tsx`.
 
 ## Chat gestures and guest chat (October 2026 journey fixes, implemented)
 
