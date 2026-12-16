@@ -77,6 +77,17 @@ describe("asking for a screen on the canvas", () => {
 });
 
 describe("the canvas shell", () => {
+  it("left the Display settings' styles as they were when the canvas switch was removed", () => {
+    // PR 5 removed the switch's selectors from a shared rule list; a bad edit once turned
+    // ".keep-screen-awake input" into ".keep-screen-awake input input", shrinking the switch to a
+    // 13 px target that failed the WCAG touch-target certification.
+    const css = readFileSync("apps/web/src/menu-download.css", "utf8");
+    for (const rule of ["label", "input", "input:focus-visible", "small"])
+      expect(css).toContain(`.keep-screen-awake ${rule} {`);
+    expect(css).not.toMatch(/\.keep-screen-awake (\S+) \1 \{/u);
+    expect(css).not.toContain("seller-canvas-setting");
+  });
+
   it("has no top bar or credits and marks the frame", () => {
     expect(grogoniApplication).toContain('data-seller-canvas={sellerCanvas ? "on" : undefined}');
     expect(grogoniApplication).toContain("canvas={sellerCanvas}");

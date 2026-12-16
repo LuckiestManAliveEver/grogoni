@@ -96,7 +96,7 @@
   padding: 0 10px 12px;
 }
 
-.keep-screen-awake label label {
+.keep-screen-awake label {
   align-items: center;
   color: var(--grogoni-ink);
   cursor: pointer;
@@ -107,7 +107,7 @@
   min-height: 44px;
 }
 
-.keep-screen-awake input input {
+.keep-screen-awake input {
   accent-color: var(--grogoni-accent);
   flex: none;
   height: 24px;
@@ -115,12 +115,12 @@
   width: 24px;
 }
 
-.keep-screen-awake input:focus-visible input:focus-visible {
+.keep-screen-awake input:focus-visible {
   outline: 2px solid var(--grogoni-accent);
   outline-offset: 2px;
 }
 
-.keep-screen-awake small small {
+.keep-screen-awake small {
   color: var(--grogoni-ink-soft);
   font-size: 12px;
   line-height: 1.4;
