@@ -285,7 +285,8 @@ const lineBudgets = new Map([
   // and opening a workspace surface from a card when the drawer is closed.
   // +5 (2026-12-16): the messages card hands the thread's Today inbox to seller-menu-turn.tsx.
   // -2 (2026-12-16): the seller's Today inbox wrapper is gone (Seller canvas, PR 5).
-  ["apps/web/src/ChatSurface.tsx", 1320],
+  // +7 (2026-12-16): an empty shop's canvas opens on adding stock (SellerStockStart.tsx).
+  ["apps/web/src/ChatSurface.tsx", 1327],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).

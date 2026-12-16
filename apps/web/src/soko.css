@@ -1991,3 +1991,9 @@
   margin: 16px 12px 8px;
   overflow: hidden;
 }
+
+/* An empty shop's canvas (SellerStockStart): the add-stock sources sit above today's numbers. */
+:root .seller-stock-start {
+  border-bottom: 1px solid var(--grogoni-line);
+  padding: 12px;
+}
