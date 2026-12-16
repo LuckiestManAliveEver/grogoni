@@ -62,6 +62,7 @@ import { SellerTodayTurn } from "./seller-today-turn";
 import { SellerJobTurn } from "./seller-job-turn";
 import { SellerMenuTurn } from "./seller-menu-turn";
 import { SellerStockStart } from "./SellerStockStart";
+import { SellerSessionCard, useSellerSession } from "./seller-session";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
 import { ChatToolTrace } from "./ChatToolTrace";
@@ -356,6 +357,8 @@ export function ChatSurface({
       if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
     }
   });
+  // A shop session (PR 7) is this call with a length; its clock lives here, beside the call.
+  const sellerSession = useSellerSession(conversationVoice);
   const visibleConversations = showMessageThread
     ? conversations.filter((conversation) => {
         const query = inboxSearch.trim().toLowerCase();
@@ -821,6 +824,12 @@ export function ChatSurface({
                     <SellerMenuTurn
                       menu={message.content.menu}
                       settings={sellerSettings}
+                      session={
+                        <SellerSessionCard
+                          session={sellerSession}
+                          available={conversationVoiceAvailable && liveDraft.trim() === ""}
+                        />
+                      }
                       messages={
                         <TodayInbox {...todayInboxProps} role="seller">
                           {null}

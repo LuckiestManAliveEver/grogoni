@@ -1284,7 +1284,8 @@ until the canvas covers everything:
 | 4   | Duka's quick jobs and Mimi's quick settings as cards in the thread when the owner asks for the shop or the settings (typed, dictated or in a call).                                                                                        | #178    |
 | 4b  | The owner's chats and contacts as a card in the thread ("fungua ujumbe", "open my messages"): the Today inbox's people, chats and Start a new message, so the canvas covers what the bar and Today inbox gave.                             | #179    |
 | 5   | Retire the bar, Shop Hub page, Today inbox and the switch once the canvas covers them; update the single-navigation tests.                                                                                                                 | #180    |
-| 6   | An empty shop's canvas opens on the five ways to add stock (the design's "New shop, no data yet" screen).                                                                                                                                  | This PR |
+| 6   | An empty shop's canvas opens on the five ways to add stock (the design's "New shop, no data yet" screen).                                                                                                                                  | #181    |
+| 7   | A hands-free shop session of a chosen length ("fungua kikao"): the design's "Open a session" and hands-free screens, on the existing voice call.                                                                                           | This PR |
 
 What PR 1 does:
 
@@ -1407,8 +1408,23 @@ What PR 6 does:
   nothing until the server answers (or if it cannot), and re-checks after any product change in
   this tab, so it goes away with the first product.
 
+What PR 7 does:
+
+- **A shop session is the hands-free call with a length.** "fungua kikao", "anza kikao" or "start
+  the session" (a new `session` destination, offered only on the canvas's home: My Assistant)
+  posts a `seller-menu` card whose `menu` is `session`. The card (`seller-session.tsx`) offers
+  four lengths - until I say "funga", an 8-hour shift, 24 hours, 1 hour - and Start, which starts
+  the existing hands-free voice call in My Assistant. Everything the call already guarantees
+  stays: each utterance is an ordinary message, replies are spoken, voice navigation works, and
+  nothing consequential runs without an explicit confirmation.
+- **It ends by itself.** `useSellerSession`, kept beside the call in `ChatSurface`, ends the call
+  when a timed session's time is up (checked every 30 seconds), and forgets the length when the
+  call ends any other way (hang-up, the call's own closings, End on the card). While it runs the
+  card says until when. A session cannot start while a message is being written; if its card
+  cannot be posted, nothing opens instead (there is no session screen to fall back to).
+
 Regression tests: `tests/seller-canvas.test.tsx` (PR 1), `tests/seller-today-turn.test.tsx` (PR 2),
-`tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-menu-turn.test.tsx` (PR 4), `tests/seller-stock-start.test.tsx` (PR 6),
+`tests/seller-job-turn.test.tsx` (PR 3), `tests/seller-menu-turn.test.tsx` (PR 4), `tests/seller-stock-start.test.tsx` (PR 6), `tests/seller-session.test.tsx` (PR 7),
 `tests/seller-canvas-messages.test.ts` (PRs 2-4, API),
 `tests/merchant-shell-single-navigation.test.ts`, `tests/lazy-module-recovery-coverage.test.tsx`.
 

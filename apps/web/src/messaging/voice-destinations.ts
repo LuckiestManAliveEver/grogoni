@@ -20,6 +20,8 @@ export type VoiceDestination =
   | "settings"
   /** The owner's chats and contacts: the inbox, or on the seller canvas a card in the thread. */
   | "messages"
+  /** A hands-free shop session of a chosen length: on the seller canvas's home only (PR 7). */
+  | "session"
   | "products"
   | "suppliers"
   | "customers"
@@ -91,7 +93,10 @@ export function shellVoiceNavigation(input: {
   /** The owner's chats: the message inbox over the chat. */
   openMessages(): void;
   openScreen(
-    destination: Exclude<VoiceDestination, "chat" | "messages" | keyof typeof merchantTabForVoice>
+    destination: Exclude<
+      VoiceDestination,
+      "chat" | "messages" | "session" | keyof typeof merchantTabForVoice
+    >
   ): void;
 }): { available: VoiceDestination[]; go(destination: VoiceDestination): void } {
   return {
@@ -107,6 +112,8 @@ export function shellVoiceNavigation(input: {
       if (input.jobsOpen) input.closeJobs();
       if (input.shopHubOpen) input.closeShopHub();
       if (destination === "messages") return input.openMessages();
+      // A session is only offered on the canvas's home, which answers it with a card.
+      if (destination === "session") return;
       if (destination !== "chat")
         input.openScreen(destination as Parameters<typeof input.openScreen>[0]);
       else if (input.screenShown) input.returnToChat();

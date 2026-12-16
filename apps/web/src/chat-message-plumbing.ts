@@ -95,7 +95,9 @@ export function conversationMessageText(message: ConversationMessageSummary): st
       ? "Your shop"
       : message.content.menu === "messages"
         ? "Your messages"
-        : "Your settings";
+        : message.content.menu === "session"
+          ? "A shop session"
+          : "Your settings";
   return "Shared owner controls";
 }
 

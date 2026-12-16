@@ -82,7 +82,7 @@ describe("asking for the shop or the settings", () => {
       home,
       onPosted
     );
-    expect(navigation.available).toEqual(["shop", "settings", "messages", "customers"]);
+    expect(navigation.available).toEqual(["shop", "settings", "messages", "customers", "session"]);
     navigation.go("settings");
     navigation.go("shop");
     navigation.go("messages");

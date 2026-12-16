@@ -16,7 +16,7 @@ import { shopHubQuickJobs, type ShopHubSurface } from "./shop-hub-surfaces";
  * conversation open, offline), the page opens instead, so asking always gets an answer.
  */
 
-export type SellerMenu = "shop" | "settings" | "messages";
+export type SellerMenu = "shop" | "settings" | "messages" | "session";
 
 interface Navigation {
   available: readonly VoiceDestination[];
@@ -51,9 +51,15 @@ export function sellerCanvasNavigation(
 ): Navigation {
   if (home === null) return navigation;
   return {
-    available: navigation.available,
+    // A shop session runs in My Assistant, so only its home offers one.
+    available: [...navigation.available, "session"],
     go(destination) {
-      if (destination !== "shop" && destination !== "settings" && destination !== "messages")
+      if (
+        destination !== "shop" &&
+        destination !== "settings" &&
+        destination !== "messages" &&
+        destination !== "session"
+      )
         return navigation.go(destination);
       postJson("/v1/messages", {
         conversationId: home.conversationId,
@@ -64,7 +70,8 @@ export function sellerCanvasNavigation(
         clientTimestamp: new Date().toISOString()
       }).then(
         () => onPosted(home.conversationId),
-        () => navigation.go(destination)
+        // No card for a session: it needs the card to choose a length and start.
+        () => (destination === "session" ? undefined : navigation.go(destination))
       );
     }
   };
@@ -75,6 +82,7 @@ export function SellerMenuTurn({
   menu,
   settings,
   messages,
+  session = null,
   onOpenSurface,
   onOpenShopHub,
   onOpenSettings
@@ -84,12 +92,26 @@ export function SellerMenuTurn({
   settings: ReactNode;
   /** The owner's chats and contacts (TodayInbox), drawn by the thread that holds them. */
   messages: ReactNode;
+  /** The shop session card (seller-session.tsx), drawn by the thread that holds the call. */
+  session?: ReactNode;
   onOpenSurface: (surface: ShopHubSurface) => void;
   onOpenShopHub: () => void;
   onOpenSettings: () => void;
 }) {
   const language = merchantLanguage();
   const copy = merchantCopy(language);
+  if (menu === "session") {
+    return (
+      <section
+        className="seller-canvas-opening seller-menu-turn"
+        aria-label={copy.session.title}
+        lang={language}
+      >
+        <h4>{copy.session.title}</h4>
+        {session}
+      </section>
+    );
+  }
   if (menu === "messages") {
     return (
       <section

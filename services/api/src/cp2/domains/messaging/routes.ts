@@ -2138,11 +2138,11 @@ export function parseConversationMessageContent(value: unknown): ConversationMes
 
   if (type === "seller-menu") {
     const menu = parseString(content.menu, "content.menu");
-    if (menu !== "shop" && menu !== "settings" && menu !== "messages") {
+    if (menu !== "shop" && menu !== "settings" && menu !== "messages" && menu !== "session") {
       throw new Cp2Error(
         400,
         "message_content_invalid",
-        "content.menu must be shop, settings or messages."
+        "content.menu must be shop, settings, messages or session."
       );
     }
     return { type, shopId: parseString(content.shopId, "content.shopId"), menu };
