@@ -633,6 +633,12 @@ export type ConversationMessageContent =
    */
   | { type: "seller-job"; shopId: string; turnId: string }
   /**
+   * The seller canvas's answer to "show me everything with Kamau this month"
+   * (docs/frontend/frontend.md, "Seller canvas", PR 8): who was asked about and from when. The
+   * client draws it live from ContactHistorySummary and the owner's own inbox.
+   */
+  | { type: "seller-history"; shopId: string; name: string; since: string }
+  /**
    * The seller canvas's answer to "fungua duka", "fungua mipangilio" or "fungua ujumbe"
    * (docs/frontend/frontend.md, "Seller canvas", PRs 4 and 4b): the shop's quick jobs, the owner's
    * quick settings, or their chats and contacts as a card in the home conversation, in place of the
@@ -3153,6 +3159,36 @@ export interface MerchantBriefing {
   paidOrders: number;
   paidAmount: number;
 }
+
+/**
+ * Everything a shop did with one person or business since a date (GET
+ * /businesses/:businessId/history?name=&since=; docs/frontend/frontend.md, "Seller canvas", PR 8):
+ * the orders whose customer name matches and what was paid against them. The seller canvas's
+ * history card adds the owner's own chats with that name from their inbox.
+ */
+export interface ContactHistorySummary {
+  businessId: string;
+  /** The name asked about, as asked. */
+  name: string;
+  since: string;
+  until: string;
+  orderCount: number;
+  /** Sum of the matched orders' totals, in the shop's currency's major unit. */
+  orderTotal: number;
+  /** Paid against the matched orders in the window. */
+  paidAmount: number;
+  /** Newest first, at most contactHistoryOrderLimit. */
+  orders: {
+    invoiceId: string;
+    invoiceNumber: string;
+    customerName: string | null;
+    status: InvoiceStatus;
+    total: number;
+    createdAt: string;
+  }[];
+}
+
+export const contactHistoryOrderLimit = 20;
 
 export interface InvoicePaymentSummary {
   invoiceId: string;

@@ -1,5 +1,6 @@
 import type { VoiceTranscriber } from "./voice/voice-speech.js";
 import { briefingSince, buildMerchantBriefing } from "./domains/sales/briefing.js";
+import { buildContactHistory, contactHistorySince } from "./domains/sales/contact-history.js";
 import { buildBuyerHome } from "./domains/commerce/buyer-home.js";
 import {
   darajaConfig,
@@ -462,6 +463,7 @@ import type {
   StaffInvitationSummary,
   OfflineCacheSnapshot,
   PaymentSummary,
+  ContactHistorySummary,
   MerchantBriefing,
   CreditRequestSummary,
   CustomerProfileSummary,
@@ -11985,6 +11987,45 @@ export class Cp2Store {
         (request) => request.businessId === input.businessId
       ),
       now
+    });
+  }
+
+  /** "Everything with Kamau this month" for the seller canvas (domains/sales/contact-history.ts). */
+  getContactHistory(input: {
+    sessionId: string | null;
+    businessId: string;
+    name: string;
+    since?: string;
+    now?: Date;
+  }): ContactHistorySummary {
+    const now = input.now ?? new Date();
+    this.requireAuthorizedActor(input.sessionId, input.businessId, "invoice:read", now);
+    const name = input.name.trim();
+    if (name.length === 0 || name.length > 80) {
+      throw new Cp2Error(
+        400,
+        "history_name_invalid",
+        "Say whose history, in 80 characters or fewer."
+      );
+    }
+    let payments: PaymentSummary[] = [];
+    try {
+      payments = this.salesDomain.listPayments({
+        sessionId: input.sessionId,
+        businessId: input.businessId,
+        now
+      });
+    } catch (error) {
+      // A role without payment access still gets the orders.
+      if (!(error instanceof Cp2Error) || error.statusCode !== 403) throw error;
+    }
+    return buildContactHistory({
+      businessId: input.businessId,
+      name,
+      since: contactHistorySince(input.since, now),
+      now,
+      invoices: this.salesDomain.invoicesForBusiness(input.businessId),
+      payments
     });
   }
 

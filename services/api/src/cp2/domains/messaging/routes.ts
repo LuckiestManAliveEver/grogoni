@@ -2148,6 +2148,15 @@ export function parseConversationMessageContent(value: unknown): ConversationMes
     return { type, shopId: parseString(content.shopId, "content.shopId"), menu };
   }
 
+  if (type === "seller-history") {
+    return {
+      type,
+      shopId: parseString(content.shopId, "content.shopId"),
+      name: parseString(content.name, "content.name"),
+      since: parseString(content.since, "content.since")
+    };
+  }
+
   if (type === "seller-job") {
     return {
       type,

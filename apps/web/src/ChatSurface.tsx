@@ -62,6 +62,7 @@ import { SellerTodayTurn } from "./seller-today-turn";
 import { SellerJobTurn } from "./seller-job-turn";
 import { SellerMenuTurn } from "./seller-menu-turn";
 import { SellerStockStart } from "./SellerStockStart";
+import { SellerHistoryTurn } from "./seller-history";
 import { SellerSessionCard, useSellerSession } from "./seller-session";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
@@ -817,6 +818,17 @@ export function ChatSurface({
                       businessId={businessId}
                       turnId={message.content.turnId}
                       jobs={agentJobs}
+                    />
+                  ) : null}
+                  {message.content?.type === "seller-history" &&
+                  message.content.shopId === businessId ? (
+                    <SellerHistoryTurn
+                      businessId={businessId}
+                      name={message.content.name}
+                      since={message.content.since}
+                      conversations={conversations}
+                      devicePhonebook={networkDevicePhonebook}
+                      onSelectConversation={onSelectConversation}
                     />
                   ) : null}
                   {message.content?.type === "seller-menu" &&

@@ -90,6 +90,7 @@ export function conversationMessageText(message: ConversationMessageSummary): st
   if (message.content.type === "unified-checkout") return "Checked out";
   if (message.content.type === "seller-today") return "Today's summary";
   if (message.content.type === "seller-job") return "A helper's job";
+  if (message.content.type === "seller-history") return `Everything with ${message.content.name}`;
   if (message.content.type === "seller-menu")
     return message.content.menu === "shop"
       ? "Your shop"

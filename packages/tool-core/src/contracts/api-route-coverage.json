@@ -22,6 +22,10 @@
       "status": "exempt",
       "reason": "Leo's home-screen counts since the owner last looked; derived from orders, payments and chats that reports.summary and the messaging tools already expose."
     },
+    "history": {
+      "status": "exempt",
+      "reason": "The seller canvas's read-only history card: one person's or business's orders and payments in a period, derived from the invoices and payments the sales tools already expose."
+    },
     "capabilities": {
       "status": "exempt",
       "reason": "Read-only capability discovery used by clients to build their UI."

@@ -507,6 +507,20 @@ export function validateConversationMessageContent(content: ConversationMessageC
         throw new Cp2Error(400, "message_content_invalid", "shopId and a menu are required.");
       }
       return;
+    case "seller-history":
+      if (
+        content.shopId.trim().length === 0 ||
+        content.name.trim().length === 0 ||
+        content.name.length > 80 ||
+        !Number.isFinite(Date.parse(content.since))
+      ) {
+        throw new Cp2Error(
+          400,
+          "message_content_invalid",
+          "shopId, a name of at most 80 characters and a since date are required."
+        );
+      }
+      return;
     case "seller-job":
       if (content.shopId.trim().length === 0 || content.turnId.trim().length === 0) {
         throw new Cp2Error(400, "message_content_invalid", "shopId and turnId are required.");

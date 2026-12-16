@@ -256,7 +256,8 @@ const lineBudgets = new Map([
   // +17 (2026-12-15): the canvas's navigation (shop and settings as cards) and the quick settings it
   // hands the thread; the logic lives in seller-menu-turn.tsx.
   // -23 (2026-12-16): the bottom bar and the canvas switch are gone (Seller canvas, PR 5).
-  ["apps/web/src/GrogoniApplication.tsx", 2240],
+  // +1 (2026-12-16): a history card that cannot be posted sends the words instead (PR 8).
+  ["apps/web/src/GrogoniApplication.tsx", 2241],
   ["apps/web/src/OwnerWorkspace.tsx", 800],
   // Bumped for the offline human-chat SMS fallback: passing the selected human recipient's
   // smsFallbackRecipient into useChatComposerState is cohesive with the surrounding composer
@@ -287,7 +288,8 @@ const lineBudgets = new Map([
   // -2 (2026-12-16): the seller's Today inbox wrapper is gone (Seller canvas, PR 5).
   // +7 (2026-12-16): an empty shop's canvas opens on adding stock (SellerStockStart.tsx).
   // +9 (2026-12-16): the shop session's clock beside the call, and its card (seller-session.tsx).
-  ["apps/web/src/ChatSurface.tsx", 1336],
+  // +12 (2026-12-16): the history card as a turn in the thread (seller-history.tsx, PR 8).
+  ["apps/web/src/ChatSurface.tsx", 1348],
   ["apps/web/src/ChatComposer.tsx", 375],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).
