@@ -4,8 +4,11 @@ import { createBusinessEnvironmentRegistry } from "../packages/tool-core/src/env
 import type { BusinessEnvironmentManifest } from "../packages/tool-core/src/environments/contracts.js";
 import { runtimeToolRegistry } from "../packages/tool-core/src/registry/index.js";
 import {
+  businessRecordEdits,
   businessRecordTables,
-  businessRecordsEnvironment
+  businessRecordsEnvironment,
+  businessRecordsEnvironmentV1,
+  businessRecordsManifest
 } from "../services/api/src/cp2/domains/agent-runtime/business-records-environment";
 import { businessEnvironmentRegistry } from "../services/api/src/cp2/domains/agent-runtime/business-environment-registry";
 import { intrinsicConfirmationOnly } from "../services/api/src/cp2/domains/agent-runtime/standing-delegations";
@@ -39,6 +42,39 @@ describe("Business Records environment", () => {
     ])
       expect(capabilities).not.toContain(forbidden);
     expect(capabilities.some((name) => name.startsWith("computer."))).toBe(false);
+  });
+
+  it("edits products, customers and suppliers, but never rewrites invoices, sales or purchases", () => {
+    expect(businessRecordsEnvironment.version).toBe("1.1.0");
+    expect(Object.keys(businessRecordEdits).sort()).toEqual([
+      "customer.update",
+      "product.update",
+      "supplier.update"
+    ]);
+    for (const edit of Object.keys(businessRecordEdits))
+      expect(businessRecordsEnvironment.capabilities).toContain(edit);
+    const capabilities: string[] = [...businessRecordsEnvironment.capabilities];
+    for (const history of ["invoice.update", "sale.update", "purchase.update", "sale.delete"])
+      expect(capabilities).not.toContain(history);
+  });
+
+  it("keeps the first, create-only version for tasks already pinned to it", () => {
+    const v1 = businessEnvironmentRegistry.get(businessRecordsEnvironment.id, "1.0.0");
+    expect(v1).toEqual(businessRecordsEnvironmentV1);
+    expect(v1?.status).toBe("ACTIVE");
+    expect(v1?.capabilities).not.toContain("product.update");
+    expect(businessRecordsManifest({ environmentId: v1!.id, environmentVersion: "1.0.0" })).toBe(
+      businessRecordsEnvironmentV1
+    );
+    expect(
+      businessRecordsManifest({ environmentId: v1!.id, environmentVersion: "9.9.9" })
+    ).toBeNull();
+    expect(
+      businessRecordsManifest({
+        environmentId: "grogoni.retail.inventory",
+        environmentVersion: "1.1.0"
+      })
+    ).toBeNull();
   });
 
   it("compiles every step to wait for the owner, with no standing grant able to lift it", () => {

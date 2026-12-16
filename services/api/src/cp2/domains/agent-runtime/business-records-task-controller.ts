@@ -16,7 +16,10 @@ import {
 import { createPostgresBusinessTaskReconciler } from "./business-task-reconciliation.js";
 import { executeBusinessTaskRootStep } from "./business-task-execution.js";
 import { createHash } from "node:crypto";
-import { businessRecordsEnvironment } from "./business-records-environment.js";
+import {
+  businessRecordsEnvironment,
+  businessRecordsManifest
+} from "./business-records-environment.js";
 import { effectiveStepInput } from "./business-records-references.js";
 import {
   businessRecordsPlannerInstructions,
@@ -40,8 +43,22 @@ const stepLabels: Record<string, string> = {
   "supplier.create": "Add a supplier",
   "invoice.draft": "Draft an invoice",
   "sale.record": "Record a sale",
-  "purchase.record": "Record a purchase"
+  "purchase.record": "Record a purchase",
+  "product.update": "Edit a product",
+  "customer.update": "Edit a customer",
+  "supplier.update": "Edit a supplier"
 };
+
+function pinnedManifest(task: BusinessTask) {
+  const manifest = businessRecordsManifest(task);
+  if (!manifest)
+    throw new Cp2Error(
+      409,
+      "business_task_environment_mismatch",
+      "Pinned environment is unavailable."
+    );
+  return manifest;
+}
 
 export function isBusinessRecordsTask(task: Pick<BusinessTask, "environmentId">): boolean {
   return task.environmentId === businessRecordsEnvironment.id;
@@ -163,7 +180,8 @@ export function createBusinessRecordsTaskDriver(input: {
           taskId: task.id,
           stepId: planned.id,
           expectedEnvironmentRevision: environment.revision,
-          manifest: businessRecordsEnvironment,
+          // The version the task was planned under, so a newer version never changes its rules.
+          manifest: pinnedManifest(task),
           tasks: { get: (...args) => native((pool) => tasks(pool).get(...args)) },
           steps: {
             claim: (...args) => native((pool) => steps(pool).claim(...args)),

@@ -72,6 +72,49 @@ export function findRuntimeCustomerByName(
   );
 }
 
+const updateTargets = {
+  "product.update": { idField: "productId", nameField: "productName" },
+  "customer.update": { idField: "customerId", nameField: "customerName" },
+  "supplier.update": { idField: "supplierId", nameField: "supplierName" }
+} as const;
+
+type UpdateTool = keyof typeof updateTargets;
+
+/**
+ * The record an edit changes. An id, when given, is authoritative: it is what the owner approved
+ * in a Business Records task, so a similar name can never redirect the edit. Without an id the
+ * record is looked up by name, as chat edits always have been. Execution, the pre-approval check
+ * and the undo receipt all use this, so they always agree on the record.
+ */
+export function findRuntimeUpdateTarget(
+  deps: AgentRuntimeDomainDeps,
+  businessId: string,
+  toolName: UpdateTool,
+  input: Record<string, unknown>
+): ProductSummary | CustomerSummary | SupplierSummary | null {
+  const { idField, nameField } = updateTargets[toolName];
+  const id = input[idField];
+  if (typeof id === "string" && id.trim().length > 0) {
+    const found =
+      toolName === "product.update"
+        ? deps.products.get(id)
+        : toolName === "customer.update"
+          ? deps.customers.get(id)
+          : deps.suppliersForBusiness(businessId).find((supplier) => supplier.id === id);
+    return found !== undefined && found.businessId === businessId ? found : null;
+  }
+  const name = String(input[nameField] ?? "");
+  return toolName === "product.update"
+    ? findRuntimeProductByName(deps, businessId, name)
+    : toolName === "customer.update"
+      ? findRuntimeCustomerByName(deps, businessId, name)
+      : findRuntimeSupplierByName(deps, businessId, name);
+}
+
+export function isRuntimeUpdateTool(toolName: string): toolName is UpdateTool {
+  return Object.hasOwn(updateTargets, toolName);
+}
+
 type EntityFinder = (
   deps: AgentRuntimeDomainDeps,
   businessId: string,
@@ -111,6 +154,14 @@ export function findRuntimeUnknownEntityReferenceError(
   const lookup = runtimeEntityReferenceFields[toolName];
   if (lookup === undefined) return null;
 
+  if (isRuntimeUpdateTool(toolName)) {
+    const id = toolInput[updateTargets[toolName].idField];
+    if (typeof id === "string" && id.trim().length > 0)
+      return findRuntimeUpdateTarget(deps, businessId, toolName, toolInput) === null
+        ? `I couldn't find that ${lookup.noun} in your records. It may have been removed.`
+        : null;
+  }
+
   const rawName = toolInput[lookup.field];
   // An empty/missing name is already caught by validateRuntimeToolInput (packages/tool-core/src/
   // validation/runtime.ts) as a required-field error on every one of these tools - nothing to add
@@ -120,4 +171,20 @@ export function findRuntimeUnknownEntityReferenceError(
   if (lookup.find(deps, businessId, rawName) !== null) return null;
 
   return `I couldn't find a ${lookup.noun} named "${rawName.trim()}" in your records. Please check the name, or add it first.`;
+}
+
+/** A contact with the edited details applied; a detail not given keeps its current value. */
+export function editedContact(
+  current: { name: string; phone: string | null; email: string | null; notes: string | null },
+  changes: Record<string, unknown>
+) {
+  const text = (field: "name" | "phone" | "email" | "notes") =>
+    typeof changes[field] === "string" ? (changes[field] as string) : current[field];
+  return {
+    name:
+      typeof changes.name === "string" && changes.name.trim() !== "" ? changes.name : current.name,
+    phone: text("phone"),
+    email: text("email"),
+    notes: text("notes")
+  };
 }

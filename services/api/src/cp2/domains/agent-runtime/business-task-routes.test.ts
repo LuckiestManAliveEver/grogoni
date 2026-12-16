@@ -117,6 +117,39 @@ describe("structured task HTTP boundary", () => {
       await app.close();
     }
   });
+  it("refuses a Business Records edit that does not name its record by id", async () => {
+    const records = { ...businessRecordsEnvironment };
+    const { app, create } = setup(true, "business-1", "owner", [records]);
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/businesses/business-1/runtime/tasks",
+        headers,
+        payload: {
+          ...request(),
+          environmentId: records.id,
+          environmentVersion: records.version,
+          objective: "Raise the price of sugar",
+          executionMode: "LIVE",
+          steps: [
+            {
+              id: "price",
+              capability: "product.update",
+              // A name alone could match "Brown Sugar"; the owner must approve one exact record.
+              input: { productName: "Sugar", sellingPrice: 150 },
+              dependencies: [],
+              expectedOutput: "Sugar sells at 150"
+            }
+          ]
+        }
+      });
+      expect(response.statusCode).toBe(400);
+      expect(response.json().code).toBe("business_task_edit_target_required");
+      expect(create).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
   it("lets only the shop owner start a task in an owner-approval environment", async () => {
     const records = { ...businessRecordsEnvironment };
     const body = {

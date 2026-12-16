@@ -11,7 +11,11 @@ import {
 } from "../../route-helpers.js";
 import type { createPostgresBusinessTaskStore } from "./business-task-store.js";
 import { businessEnvironmentRegistry } from "./business-environment-registry.js";
-import { businessRecordsEnvironment } from "./business-records-environment.js";
+import {
+  businessRecordEdits,
+  businessRecordsEnvironment,
+  isBusinessRecordEdit
+} from "./business-records-environment.js";
 import { referenceProblems } from "./business-records-references.js";
 import type { InventoryTaskController } from "./inventory-task-controller.js";
 
@@ -230,6 +234,18 @@ export function registerBusinessTaskRoutes(
           const problems = referenceProblems(steps.map((step) => ({ ...step })));
           if (problems.length > 0)
             throw new Cp2Error(400, "business_task_reference_invalid", problems.join("; "));
+          // An edit names its record by id, so the record the owner approves is the one changed.
+          const untargeted = steps.find(
+            (step) =>
+              isBusinessRecordEdit(step.capability) &&
+              typeof step.input[businessRecordEdits[step.capability].idField] !== "string"
+          );
+          if (untargeted)
+            throw new Cp2Error(
+              400,
+              "business_task_edit_target_required",
+              `Step ${untargeted.id} must name the record it edits by id.`
+            );
         }
         const constraints = parseRequestBody(body.constraints);
         const budgetMinor = constraints.budgetMinor ?? null;
