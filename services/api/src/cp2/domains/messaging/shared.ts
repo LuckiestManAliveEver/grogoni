@@ -499,6 +499,14 @@ export function validateConversationMessageContent(content: ConversationMessageC
         throw new Cp2Error(400, "message_content_invalid", "shopId is required.");
       }
       return;
+    case "seller-menu":
+      if (
+        content.shopId.trim().length === 0 ||
+        (content.menu !== "shop" && content.menu !== "settings")
+      ) {
+        throw new Cp2Error(400, "message_content_invalid", "shopId and a menu are required.");
+      }
+      return;
     case "seller-job":
       if (content.shopId.trim().length === 0 || content.turnId.trim().length === 0) {
         throw new Cp2Error(400, "message_content_invalid", "shopId and turnId are required.");

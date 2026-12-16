@@ -2136,6 +2136,14 @@ export function parseConversationMessageContent(value: unknown): ConversationMes
     return { type, shopId: parseString(content.shopId, "content.shopId") };
   }
 
+  if (type === "seller-menu") {
+    const menu = parseString(content.menu, "content.menu");
+    if (menu !== "shop" && menu !== "settings") {
+      throw new Cp2Error(400, "message_content_invalid", "content.menu must be shop or settings.");
+    }
+    return { type, shopId: parseString(content.shopId, "content.shopId"), menu };
+  }
+
   if (type === "seller-job") {
     return {
       type,

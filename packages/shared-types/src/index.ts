@@ -632,6 +632,12 @@ export type ConversationMessageContent =
    * job live from GET /businesses/:businessId/runtime/jobs, so Allow, Refuse and Undo stay current.
    */
   | { type: "seller-job"; shopId: string; turnId: string }
+  /**
+   * The seller canvas's answer to "fungua duka" or "fungua mipangilio" (docs/frontend/frontend.md,
+   * "Seller canvas", PR 4): the shop's quick jobs or the owner's quick settings as a card in the home
+   * conversation, in place of the Shop Hub page or the settings page. Drawn live by the client.
+   */
+  | { type: "seller-menu"; shopId: string; menu: "shop" | "settings" }
   | {
       type: "confirmation";
       confirmationToken: string;

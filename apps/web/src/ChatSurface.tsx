@@ -60,6 +60,7 @@ import { HomeWelcome } from "./TodayInbox";
 import { SellerHomeOpening } from "./SellerHomeOpening";
 import { SellerTodayTurn } from "./seller-today-turn";
 import { SellerJobTurn } from "./seller-job-turn";
+import { SellerMenuTurn } from "./seller-menu-turn";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
 import { AgentJobsModule } from "./AgentJobsModule";
 import { ChatToolTrace } from "./ChatToolTrace";
@@ -117,6 +118,7 @@ export function ChatSurface({
   todayTaps = 0,
   canvas = false,
   agentJobs = [],
+  sellerSettings = null,
   onOpenAgentJobs,
   onCloseAgentJobs,
   buyFeed,
@@ -266,6 +268,7 @@ export function ChatSurface({
       onNavigate(surface.view);
     } else {
       setWorkspaceCardView(surface.view);
+      if (!workspaceOpen) onOpenWorkspace(); // from a canvas card, the drawer is not open yet
     }
   }
   const showMessageThread = true;
@@ -806,6 +809,16 @@ export function ChatSurface({
                       businessId={businessId}
                       turnId={message.content.turnId}
                       jobs={agentJobs}
+                    />
+                  ) : null}
+                  {message.content?.type === "seller-menu" &&
+                  message.content.shopId === businessId ? (
+                    <SellerMenuTurn
+                      menu={message.content.menu}
+                      settings={sellerSettings}
+                      onOpenSurface={openShopHubSurface}
+                      onOpenShopHub={onOpenWorkspace}
+                      onOpenSettings={onOpenAgentProfile}
                     />
                   ) : null}
                   {message.content?.type === "owner-controls" &&

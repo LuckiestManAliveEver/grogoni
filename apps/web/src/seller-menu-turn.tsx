@@ -1,0 +1,146 @@
+import type { ReactNode } from "react";
+import type { ConversationView } from "@grogoni/shared-types";
+
+import { postJson } from "./api-helpers";
+import { isSellerCanvasHome } from "./seller-today-turn";
+import type { VoiceDestination } from "./messaging/voice-destinations";
+import { merchantCopy, merchantLanguage } from "./merchant-copy";
+import { SellerCanvasSetting } from "./SellerCanvasSetting";
+import { shopHubQuickJobs, type ShopHubSurface } from "./shop-hub-surfaces";
+
+/*
+ * The seller canvas's menu turns (docs/frontend/frontend.md, "Seller canvas", PR 4). On the canvas,
+ * "fungua duka" and "fungua mipangilio" no longer open the Shop Hub page or the settings page:
+ * they put the shop's quick jobs, or the owner's quick settings, into the conversation as a card.
+ * Every other destination opens its screen as before. If the card cannot be posted (no home
+ * conversation open, offline), the page opens instead, so asking always gets an answer.
+ */
+
+export type SellerMenu = "shop" | "settings";
+
+interface Navigation {
+  available: readonly VoiceDestination[];
+  go(destination: VoiceDestination): void;
+}
+
+/** The canvas's home conversation (My Assistant), when the open conversation is it. */
+export function sellerHomeConversation(
+  view: ConversationView | null,
+  shopId: string | null
+): { conversationId: string; shopId: string } | null {
+  return isSellerCanvasHome(view, shopId) && shopId !== null
+    ? { conversationId: view.conversation.id, shopId }
+    : null;
+}
+
+function askId(): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+}
+
+/**
+ * The canvas's navigation: the shell's own (voice calls, typed phrases), except that the shop and
+ * settings become menu turns while `home` is the open shop conversation. Off the canvas, pass
+ * `home: null` and it is the shell's navigation unchanged.
+ */
+export function sellerCanvasNavigation(
+  navigation: Navigation,
+  home: { conversationId: string; shopId: string } | null,
+  onPosted: (conversationId: string) => void
+): Navigation {
+  if (home === null) return navigation;
+  return {
+    available: navigation.available,
+    go(destination) {
+      if (destination !== "shop" && destination !== "settings") return navigation.go(destination);
+      postJson("/v1/messages", {
+        conversationId: home.conversationId,
+        // One card per ask; the id only keeps a retry of this ask from posting twice.
+        clientMessageId: `seller-menu-${destination}-${askId()}`,
+        author: "agent",
+        content: { type: "seller-menu", shopId: home.shopId, menu: destination },
+        clientTimestamp: new Date().toISOString()
+      }).then(
+        () => onPosted(home.conversationId),
+        () => navigation.go(destination)
+      );
+    }
+  };
+}
+
+/** A menu card in the thread. Its controls are live: tiles open screens, switches save. */
+export function SellerMenuTurn({
+  menu,
+  settings,
+  onOpenSurface,
+  onOpenShopHub,
+  onOpenSettings
+}: {
+  menu: SellerMenu;
+  /** The owner's quick settings (HelperQuickSettings), drawn by the shell that holds them. */
+  settings: ReactNode;
+  onOpenSurface: (surface: ShopHubSurface) => void;
+  onOpenShopHub: () => void;
+  onOpenSettings: () => void;
+}) {
+  const language = merchantLanguage();
+  const copy = merchantCopy(language);
+  if (menu === "settings") {
+    return (
+      <section
+        className="seller-canvas-opening seller-menu-turn"
+        aria-label={copy.mimi.canvasTitle}
+        lang={language}
+      >
+        <h4>{copy.mimi.canvasTitle}</h4>
+        {settings}
+        <SellerCanvasSetting />
+        <button type="button" className="secondary merchant-wide" onClick={onOpenSettings}>
+          {copy.mimi.allSettings}
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section
+      className="seller-canvas-opening seller-menu-turn"
+      aria-label={copy.duka.canvasTitle}
+      lang={language}
+    >
+      <h4>{copy.duka.canvasTitle}</h4>
+      <div className="shop-hub-quick">
+        {shopHubQuickJobs.map((job, index) => (
+          <button
+            type="button"
+            key={job.id}
+            className={`shop-hub-quick-tile${index === 0 ? " primary" : ""}`}
+            data-quick-job={job.id}
+            onClick={() => onOpenSurface(job.surface)}
+          >
+            <svg
+              className="shop-hub-quick-icon"
+              aria-hidden="true"
+              focusable="false"
+              viewBox="0 0 24 24"
+              width="26"
+              height="26"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={job.icon} />
+            </svg>
+            <strong>{copy.duka[job.id]}</strong>
+            <small>{copy.duka[`${job.id}Hint`]}</small>
+          </button>
+        ))}
+      </div>
+      <button type="button" className="secondary merchant-wide" onClick={onOpenShopHub}>
+        {copy.duka.moreTools}
+      </button>
+    </section>
+  );
+}
