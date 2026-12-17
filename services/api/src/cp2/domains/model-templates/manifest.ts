@@ -126,6 +126,38 @@ export function validateManifest(manifest: GrogoniModelTemplateManifestV1): void
     if (!checksumPattern.test(artifact.inlineSha256) || artifact.sizeBytes < 0) {
       throw invalidManifest("Compiled artifacts require a SHA-256 checksum and non-negative size.");
     }
+    if (artifact.trainingProvenance !== undefined) {
+      const provenance = artifact.trainingProvenance;
+      if (
+        provenance === null ||
+        typeof provenance !== "object" ||
+        [
+          provenance.provider,
+          provenance.trainingRunId,
+          provenance.datasetVersionId,
+          provenance.baseModelRevision,
+          provenance.format,
+          provenance.ownerBusinessId
+        ].some((value) => typeof value !== "string" || value.trim().length === 0) ||
+        provenance.ownerBusinessId !== manifest.ownership.businessId ||
+        !Array.isArray(provenance.supportedTasks) ||
+        provenance.supportedTasks.length === 0 ||
+        provenance.supportedTasks.some(
+          (task) => typeof task !== "string" || !manifest.tasks.includes(task)
+        ) ||
+        new Set(provenance.supportedTasks).size !== provenance.supportedTasks.length ||
+        !Array.isArray(provenance.compatibleRuntimes) ||
+        provenance.compatibleRuntimes.length === 0 ||
+        provenance.compatibleRuntimes.some(
+          (runtime) => typeof runtime !== "string" || runtime.trim().length === 0
+        ) ||
+        new Set(provenance.compatibleRuntimes).size !== provenance.compatibleRuntimes.length
+      ) {
+        throw invalidManifest(
+          "Trained artifact provenance must declare its owner, source, revision, format, supported tasks, and compatible runtimes."
+        );
+      }
+    }
     if (
       (artifact.kind === "ADAPTER" || artifact.kind === "DELTA") &&
       (artifact.baseModelId === null || artifact.baseArchitecture === null)

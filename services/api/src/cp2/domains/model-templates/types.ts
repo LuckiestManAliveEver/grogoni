@@ -38,6 +38,18 @@ export interface SourceExpertise {
   rules: SourceExpertiseRule[];
 }
 
+/** Declared provenance for a trained artifact. This metadata does not itself verify the artifact. */
+export interface TrainedArtifactProvenance {
+  provider: string;
+  trainingRunId: string;
+  datasetVersionId: string;
+  baseModelRevision: string;
+  format: string;
+  ownerBusinessId: string;
+  supportedTasks: string[];
+  compatibleRuntimes: string[];
+}
+
 export interface CompiledExpertiseArtifactDescriptor {
   id: string;
   kind: "PROMPT" | "GIST" | "ADAPTER" | "DELTA" | "VOCABULARY";
@@ -46,6 +58,7 @@ export interface CompiledExpertiseArtifactDescriptor {
   objectKey: string | null;
   inlineSha256: string;
   sizeBytes: number;
+  trainingProvenance?: TrainedArtifactProvenance;
 }
 
 export interface GrogoniModelTemplateManifestV1 {

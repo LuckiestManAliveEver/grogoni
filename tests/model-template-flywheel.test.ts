@@ -25,6 +25,36 @@ function promptText(prompt: { message: string; agentInstructions?: string } | un
 const baseModelId = "qwen2.5-0.5b-android";
 
 describe("Grogoni Model Templates expertise flywheel", () => {
+  it("validates declared trained artifact provenance without breaking legacy manifests", () => {
+    const value = manifest("shop-a", "agent-a");
+    expect(() => validateManifest(value)).not.toThrow();
+    value.expertise.compiledArtifacts.push({
+      id: "artifact-a",
+      kind: "ADAPTER",
+      baseModelId: "base",
+      baseArchitecture: "architecture",
+      objectKey: "private/artifact",
+      inlineSha256: `sha256:${"a".repeat(64)}`,
+      sizeBytes: 100,
+      trainingProvenance: {
+        provider: "example",
+        trainingRunId: "run",
+        datasetVersionId: "dataset",
+        baseModelRevision: "revision",
+        format: "peft_lora",
+        ownerBusinessId: "shop-a",
+        supportedTasks: ["catalog.product-classify"],
+        compatibleRuntimes: ["hosted"]
+      }
+    });
+    expect(() => validateManifest(value)).not.toThrow();
+    value.expertise.compiledArtifacts[0]!.trainingProvenance!.ownerBusinessId = "shop-b";
+    expect(() => validateManifest(value)).toThrow();
+    value.expertise.compiledArtifacts[0]!.trainingProvenance!.ownerBusinessId = "shop-a";
+    value.expertise.compiledArtifacts[0]!.trainingProvenance!.supportedTasks = ["other.task"];
+    expect(() => validateManifest(value)).toThrow();
+  });
+
   it("runs the deterministic recursive expertise demonstration end to end", async () => {
     const result = await runRetailProductExpertDemo();
 
