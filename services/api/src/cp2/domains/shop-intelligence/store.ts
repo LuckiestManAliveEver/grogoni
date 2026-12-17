@@ -2,11 +2,14 @@ import type { AuthenticatedActorView } from "@grogoni/shared-types";
 import type { BusinessPermission } from "@grogoni/business-core";
 import { Cp2Error } from "../../cp2-error.js";
 
-/** This policy is a spending limit, not authorization to train. Training is not yet available. */
+/** Owner policy alone does not authorize individual data subjects' information or bypass other gates. */
 export interface ShopIntelligencePolicy {
   id: string;
   businessId: string;
   monthlyBudgetMinor: number;
+  automaticLearningAuthorized?: boolean;
+  authorizationUpdatedAt?: string | null;
+  authorizationUpdatedByUserId?: string | null;
   currency: "KES";
   updatedByUserId: string | null;
   updatedAt: string | null;
@@ -40,6 +43,9 @@ export class ShopIntelligenceDomain {
         id: businessId,
         businessId,
         monthlyBudgetMinor: 0,
+        automaticLearningAuthorized: false,
+        authorizationUpdatedAt: null,
+        authorizationUpdatedByUserId: null,
         currency: "KES",
         updatedByUserId: null,
         updatedAt: null
@@ -59,6 +65,8 @@ export class ShopIntelligenceDomain {
     return {
       businessId: input.businessId,
       monthlyBudgetMinor: policy?.monthlyBudgetMinor ?? 0,
+      automaticLearningAuthorized: policy?.automaticLearningAuthorized === true,
+      authorizationUpdatedAt: policy?.authorizationUpdatedAt ?? null,
       currency: "KES" as const,
       updatedAt: policy?.updatedAt ?? null,
       trainingAvailable: false as const
@@ -69,6 +77,7 @@ export class ShopIntelligenceDomain {
     sessionId: string | null;
     businessId: string;
     monthlyBudgetMinor: unknown;
+    automaticLearningAuthorized?: unknown;
     now?: Date;
   }) {
     const now = input.now ?? new Date();
@@ -86,10 +95,31 @@ export class ShopIntelligenceDomain {
         "The monthly budget must be a non-negative whole number of minor currency units."
       );
     }
+    if (
+      input.automaticLearningAuthorized !== undefined &&
+      typeof input.automaticLearningAuthorized !== "boolean"
+    ) {
+      throw new Cp2Error(
+        400,
+        "SHOP_INTELLIGENCE_INVALID_AUTHORIZATION",
+        "Automatic learning authorization must be true or false."
+      );
+    }
+    const previous = this.policies.get(input.businessId);
+    const oldAuthorization = previous?.automaticLearningAuthorized === true;
+    const authorization = input.automaticLearningAuthorized ?? oldAuthorization;
+    const authorizationChanged = authorization !== oldAuthorization;
     const record: ShopIntelligencePolicy = {
       id: input.businessId,
       businessId: input.businessId,
       monthlyBudgetMinor: amount,
+      automaticLearningAuthorized: authorization as boolean,
+      authorizationUpdatedAt: authorizationChanged
+        ? now.toISOString()
+        : (previous?.authorizationUpdatedAt ?? null),
+      authorizationUpdatedByUserId: authorizationChanged
+        ? userId
+        : (previous?.authorizationUpdatedByUserId ?? null),
       currency: "KES",
       updatedByUserId: userId,
       updatedAt: now.toISOString()
@@ -101,8 +131,22 @@ export class ShopIntelligenceDomain {
       aggregateId: input.businessId,
       actorId: userId,
       occurredAt: now.toISOString(),
-      payload: { monthlyBudgetMinor: amount, currency: "KES" }
+      payload: {
+        monthlyBudgetMinor: amount,
+        currency: "KES",
+        automaticLearningAuthorized: authorization
+      }
     });
+    if (authorizationChanged) {
+      this.deps.recordAuditEvent({
+        type: "shop_intelligence.authorization_updated",
+        aggregateType: "business",
+        aggregateId: input.businessId,
+        actorId: userId,
+        occurredAt: now.toISOString(),
+        payload: { automaticLearningAuthorized: authorization }
+      });
+    }
     return this.get(input);
   }
 
@@ -111,6 +155,13 @@ export class ShopIntelligenceDomain {
       if (
         record.id === record.businessId &&
         record.currency === "KES" &&
+        (record.automaticLearningAuthorized === undefined ||
+          typeof record.automaticLearningAuthorized === "boolean") &&
+        (record.automaticLearningAuthorized !== true ||
+          (typeof record.authorizationUpdatedByUserId === "string" &&
+            record.authorizationUpdatedByUserId.trim().length > 0 &&
+            typeof record.authorizationUpdatedAt === "string" &&
+            Number.isFinite(Date.parse(record.authorizationUpdatedAt)))) &&
         Number.isSafeInteger(record.monthlyBudgetMinor) &&
         record.monthlyBudgetMinor >= 0 &&
         record.monthlyBudgetMinor <= 100_000_000

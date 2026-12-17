@@ -9,13 +9,25 @@ create table if not exists cp2_shop_intelligence_policies (
   updated_at timestamp with time zone not null default now(),
   constraint cp2_shop_intelligence_policy_identity check (entity_id = business_id and record ->> 'id' is not null and record ->> 'id' = business_id and record ->> 'businessId' is not null and record ->> 'businessId' = business_id),
   constraint cp2_shop_intelligence_policy_currency check (record ->> 'currency' is not null and record ->> 'currency' = 'KES'),
+  constraint cp2_shop_intelligence_policy_authorization check (
+    not (record ? 'automaticLearningAuthorized') or (
+      jsonb_typeof(record -> 'automaticLearningAuthorized') = 'boolean' and
+      (record ->> 'automaticLearningAuthorized' = 'false' or (
+        record ? 'authorizationUpdatedAt' and jsonb_typeof(record -> 'authorizationUpdatedAt') = 'string' and
+        length(record ->> 'authorizationUpdatedAt') > 0 and
+        record ? 'authorizationUpdatedByUserId' and jsonb_typeof(record -> 'authorizationUpdatedByUserId') = 'string' and
+        length(trim(record ->> 'authorizationUpdatedByUserId')) > 0
+      ))
+    )
+  ),
   constraint cp2_shop_intelligence_policy_budget check (record ? 'monthlyBudgetMinor' and jsonb_typeof(record -> 'monthlyBudgetMinor') = 'number' and (record ->> 'monthlyBudgetMinor')::numeric between 0 and 100000000 and trunc((record ->> 'monthlyBudgetMinor')::numeric) = (record ->> 'monthlyBudgetMinor')::numeric)
 );
 -- Existing shops start with a zero budget; this neither authorizes nor starts training.
 insert into cp2_shop_intelligence_policies (entity_id, business_id, account_id, user_id, parent_id, record)
 select entity_id, entity_id, null, null, null,
   jsonb_build_object('id', entity_id, 'businessId', entity_id, 'monthlyBudgetMinor', 0,
-    'currency', 'KES', 'updatedByUserId', null, 'updatedAt', null)
+    'currency', 'KES', 'automaticLearningAuthorized', false, 'authorizationUpdatedAt', null,
+    'authorizationUpdatedByUserId', null, 'updatedByUserId', null, 'updatedAt', null)
 from cp2_businesses
 on conflict (entity_id) do nothing;
 

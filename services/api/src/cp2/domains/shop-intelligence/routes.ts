@@ -32,7 +32,10 @@ export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2S
         return store.setShopIntelligencePolicy({
           sessionId: readSessionCookie(request.headers.cookie),
           businessId: request.params.businessId,
-          monthlyBudgetMinor: body.monthlyBudgetMinor
+          monthlyBudgetMinor: body.monthlyBudgetMinor,
+          ...(body.automaticLearningAuthorized === undefined
+            ? {}
+            : { automaticLearningAuthorized: body.automaticLearningAuthorized })
         });
       } catch (error) {
         return sendCp2Error(reply, error);

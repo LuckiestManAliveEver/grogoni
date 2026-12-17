@@ -39,6 +39,7 @@ describe("shop intelligence budget policy", () => {
     expect(await ok(app, "GET", url, first.cookie)).toMatchObject({
       monthlyBudgetMinor: 0,
       currency: "KES",
+      automaticLearningAuthorized: false,
       trainingAvailable: false
     });
     expect((await request(app, "GET", url, second.cookie)).status).toBe(403);
@@ -57,14 +58,32 @@ describe("shop intelligence budget policy", () => {
         (await request(app, "PUT", url, first.cookie, { monthlyBudgetMinor: amount })).status
       ).toBe(400);
     }
+    expect(
+      (
+        await request(app, "PUT", url, first.cookie, {
+          monthlyBudgetMinor: 500,
+          automaticLearningAuthorized: "true"
+        })
+      ).status
+    ).toBe(400);
     const beforePolicy = store.snapshot();
-    expect(await ok(app, "PUT", url, first.cookie, { monthlyBudgetMinor: 500 })).toMatchObject({
+    expect(
+      await ok(app, "PUT", url, first.cookie, {
+        monthlyBudgetMinor: 500,
+        automaticLearningAuthorized: true
+      })
+    ).toMatchObject({
       monthlyBudgetMinor: 500,
+      automaticLearningAuthorized: true,
       trainingAvailable: false
     });
     expect(store.snapshot().shopIntelligencePolicies).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ businessId: first.businessId, monthlyBudgetMinor: 500 })
+        expect.objectContaining({
+          businessId: first.businessId,
+          monthlyBudgetMinor: 500,
+          automaticLearningAuthorized: true
+        })
       ])
     );
     const snapshot = store.snapshot();
@@ -75,12 +94,40 @@ describe("shop intelligence budget policy", () => {
     restored.hydrateSnapshot(snapshot);
     expect(restored.snapshot().shopIntelligencePolicies).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ businessId: first.businessId, monthlyBudgetMinor: 500 })
+        expect.objectContaining({
+          businessId: first.businessId,
+          monthlyBudgetMinor: 500,
+          automaticLearningAuthorized: true
+        })
       ])
     );
+    const corrupted = createCp2Store();
+    corrupted.hydrateSnapshot({
+      ...snapshot,
+      shopIntelligencePolicies: snapshot.shopIntelligencePolicies?.map((policy) =>
+        policy.businessId === first.businessId
+          ? { ...policy, authorizationUpdatedByUserId: null }
+          : policy
+      )
+    });
+    expect(
+      corrupted.getShopIntelligencePolicy({
+        sessionId: first.cookie.split("=")[1] ?? null,
+        businessId: first.businessId
+      }).automaticLearningAuthorized
+    ).toBe(false);
     expect(
       snapshot.auditEvents.some((entry) => entry.type === "shop_intelligence.budget_updated")
     ).toBe(true);
+    expect(
+      snapshot.auditEvents.some((entry) => entry.type === "shop_intelligence.authorization_updated")
+    ).toBe(true);
+    expect(
+      await ok(app, "PUT", url, first.cookie, {
+        monthlyBudgetMinor: 500,
+        automaticLearningAuthorized: false
+      })
+    ).toMatchObject({ automaticLearningAuthorized: false, trainingAvailable: false });
     await app.close();
   });
 });

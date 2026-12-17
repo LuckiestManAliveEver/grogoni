@@ -72,7 +72,10 @@ describePostgres("shop intelligence policy PostgreSQL persistence", () => {
     const owner = await createOwner(app, "Intelligence persistence test");
     const url = `/businesses/${owner.businessId}/shop-intelligence/policy`;
     try {
-      await ok(app, "PUT", url, owner.cookie, { monthlyBudgetMinor: 12345 });
+      await ok(app, "PUT", url, owner.cookie, {
+        monthlyBudgetMinor: 12345,
+        automaticLearningAuthorized: true
+      });
       await store.flush();
       await app.close();
       await store.close();
@@ -80,6 +83,7 @@ describePostgres("shop intelligence policy PostgreSQL persistence", () => {
       app = buildApi({ cp2: { store }, mutationPersistenceFlush: () => store.flush() });
       expect(await ok(app, "GET", url, owner.cookie)).toMatchObject({
         monthlyBudgetMinor: 12345,
+        automaticLearningAuthorized: true,
         trainingAvailable: false
       });
     } finally {
