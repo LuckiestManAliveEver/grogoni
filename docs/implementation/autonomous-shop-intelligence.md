@@ -57,3 +57,27 @@ Last updated: 2026-12-17. Branch `feat/autonomous-shop-intelligence`, based on G
 - The owner selected a disposable local dataset and no paid service for later training. Grad CLI 0.5.0 was checksum-verified and validated six synthetic examples; its CPU plan produced 5 training and 1 evaluation example. No model training or benchmark has occurred. Grad's tiny test model is not a production model.
 - Owner policy can record and revoke standing automatic-learning authorization independently of the budget. Training remains unavailable; the owner's choice does not establish data-subject consent or bypass other policy, security or spending gates. Invalid or unattributed authorization fails closed on snapshot restoration and is rejected by the PostgreSQL constraint. Owner authorization, isolation, pause and restart tests passed, including 2 real PostgreSQL tests and 5 policy/persistence regression tests.
 - A separate Grad 0.5.0 CPU infrastructure check trained a randomly initialized `test/tiny-qwen3` for 3 steps on the six synthetic fixture records and exported a test-only PEFT LoRA bundle (SHA-256 `eea1cf4fb1985749b693e46e897db982452ab542778ff03b0fc0551912b7516b`). Reported final train loss 6.255 and evaluation loss 6.2387 are not commerce accuracy. This did not use Grogoni orchestration, verify a production model, or complete phases 6 or 8; no paid service was used.
+
+## Outstanding requirement groups
+
+Each entry remains incomplete unless individually evidenced; a tested subcomponent does not complete its phase.
+
+- Phase 1: **IN_PROGRESS** — zero-default budget and owner authorization; **NOT_STARTED** — persistent task/version, readiness, jobs, learning curves, teacher assignments, deployments, model health and maintenance records; verify complete tenant isolation and safe shop migration.
+- Phase 2: **NOT_STARTED** — shared-model teacher, scoped context, structured recommendations, marketplace separation and owner overrides.
+- Phase 3: **NOT_STARTED** — versioned task contracts, initial commerce tasks, discovery, validation and fallback compatibility.
+- Phase 4: **NOT_STARTED** — asynchronous verified collection, privacy filtering, deduplication, consent, retention and deletion.
+- Phase 5: **NOT_STARTED** — independent data and policy readiness, empirical curves, initial/retraining states and owner meters.
+- Phase 6: **NOT_STARTED** — Grad provider contract, real service connectivity, dataset lifecycle, planning, cost limits, jobs and reconciliation. Local CLI evidence above is not provider integration.
+- Phase 7: **NOT_STARTED** — authorized scheduling, budget enforcement, immutable datasets, idempotency, fairness and recovery.
+- Phase 8: **NOT_STARTED** — production-suitable model training and measured multilingual/task/runtime benchmarks. The test-only CPU run is not sufficient.
+- Phase 9: **NOT_STARTED** — independent held-out/regression/security evaluation, shadow and canary promotion, atomic rollback.
+- Phase 10: **NOT_STARTED** — task-aware tenant-scoped routing, model health, evidence, overrides and fallback across channels.
+- Phase 11: **NOT_STARTED** — verified separation of learned capability from live stock, prices, balances and permissions across commerce tools.
+- Phase 12: **NOT_STARTED** — agent-first storefront, real commerce, voice/text, performance and existing link preservation.
+- Phase 13: **NOT_STARTED** — owner dashboard, real status and metrics, backend-enforced controls and private datasets.
+- Phase 14: **NOT_STARTED** — health and drift monitoring, controlled retraining, anti-forgetting, rollback and outage resilience.
+- Phase 15: **NOT_STARTED** — runtime compatibility, conversion, integrity, optional downloads and fallback on actual trained artifacts.
+- Phase 16: **NOT_STARTED** — end-to-end tenant isolation, privacy, retention, consent, deletion propagation, artifact signing and security tests.
+- Phase 17: **NOT_STARTED** — real cost accounting, bounded shared resources, fair queues, spending limits and measured return.
+- Phase 18: **NOT_STARTED** — two-shop end-to-end learning lifecycle, genuine training/evaluation, failure injection and measured performance.
+- Phase 19: **NOT_STARTED** — production migrations, operational verification, staged flags and rollout, CI, pull request and authorized merge.
