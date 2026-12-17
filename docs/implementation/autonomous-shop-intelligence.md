@@ -4,7 +4,7 @@ Last updated: 2026-12-17. Branch `feat/autonomous-shop-intelligence`, based on G
 
 | Phase | Status | Evidence and remaining work |
 | --- | --- | --- |
-| 0 — reconciliation and Grad compatibility | IN_PROGRESS | Initial source audit and narrow test baseline recorded in the accompanying audit and architecture documents. Complete path-by-path reconciliation, Grad deployment/auth/isolation/deletion audit, licensing and privacy requirements, and broader baseline before declaring complete. |
+| 0 — reconciliation and Grad compatibility | TESTED | Source-level audit and baseline checks recorded below. Deployed Grad isolation, deletion and connectivity remain mandatory phase 6 gates. |
 | 1 — persistent foundation | NOT_STARTED | Reuse flywheel; implement and verify tenant-scoped persistent state and safe migrations. |
 | 2 — shared teacher | NOT_STARTED | Scoped context, validated recommendations and owner-selected models. |
 | 3 — task registry | NOT_STARTED | Versioned tasks, validation and safe classification. |
@@ -29,5 +29,18 @@ Last updated: 2026-12-17. Branch `feat/autonomous-shop-intelligence`, based on G
 
 - `pnpm -r --filter './packages/**' --if-present build`: passed.
 - `pnpm exec vitest run tests/model-template-flywheel.test.ts --maxWorkers=1 --minWorkers=1`: 6 passed. Initial execution before workspace package build could not resolve the package entry; after building it passed.
+- Expanded baseline: 6 test files, 65 tests passed (model-template flywheel and panels, business-records environment, system shop).
+- `pnpm lint` and `pnpm typecheck`: passed. `pnpm build:production` passed with `VITE_API_BASE_URL=http://127.0.0.1:4000`; the first attempt without an API URL failed at the documented build configuration check.
 - `/tmp` was full during setup; the isolated checkout and temporary files use `/home/kiariejane/.local/tmp` instead.
 - No migrations, application changes, Grad training, benchmarks, production deployment or PR have been made. Costs and production readiness are unknown.
+
+## Phase 0 acceptance evidence
+
+| Requirement | Status | Evidence / outstanding verification |
+| --- | --- | --- |
+| Grad integration method | IMPLEMENTED | Source-level TypeScript SDK and self-hosted/Cloud serving boundaries mapped in the audit. Live configured instance remains unverified and is required in phase 6. |
+| Model and artifact formats | IMPLEMENTED | Catalogue and bundle formats mapped at the pinned Grad revision; runtime compatibility must be tested with an actual artifact. |
+| Grogoni infrastructure mapping | IMPLEMENTED | Existing flywheel, verification, routing, marketplace and UI entry points mapped in the architecture document. |
+| Licensing and privacy requirements | IMPLEMENTED | Grad MIT licence, model-specific licence checks and data-protection requirements identified; legal and provider review remains necessary before production. |
+| Existing test baseline | TESTED | 65 targeted tests, workspace builds, lint, typecheck and configured production build passed. |
+| Implementation dependencies | IMPLEMENTED | Extension order and external service, authorization, deletion and serving gates documented. |
