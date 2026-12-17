@@ -10,6 +10,19 @@ describe("shop intelligence budget policy", () => {
     const first = await createOwner(app);
     const second = await createOwner(app);
     const url = `/businesses/${first.businessId}/shop-intelligence/policy`;
+    expect(store.snapshot().shopIntelligencePolicies).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ businessId: first.businessId, monthlyBudgetMinor: 0 }),
+        expect.objectContaining({ businessId: second.businessId, monthlyBudgetMinor: 0 })
+      ])
+    );
+    const legacy = createCp2Store();
+    legacy.hydrateSnapshot({ ...store.snapshot(), shopIntelligencePolicies: undefined });
+    expect(legacy.snapshot().shopIntelligencePolicies).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ businessId: first.businessId, monthlyBudgetMinor: 0 })
+      ])
+    );
     expect(await ok(app, "GET", url, first.cookie)).toMatchObject({
       monthlyBudgetMinor: 0,
       currency: "KES",
@@ -35,15 +48,19 @@ describe("shop intelligence budget policy", () => {
       monthlyBudgetMinor: 500,
       trainingAvailable: false
     });
-    expect(store.snapshot().shopIntelligencePolicies).toMatchObject([
-      { businessId: first.businessId, monthlyBudgetMinor: 500 }
-    ]);
+    expect(store.snapshot().shopIntelligencePolicies).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ businessId: first.businessId, monthlyBudgetMinor: 500 })
+      ])
+    );
     const snapshot = store.snapshot();
     const restored = createCp2Store();
     restored.hydrateSnapshot(snapshot);
-    expect(restored.snapshot().shopIntelligencePolicies).toMatchObject([
-      { businessId: first.businessId, monthlyBudgetMinor: 500 }
-    ]);
+    expect(restored.snapshot().shopIntelligencePolicies).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ businessId: first.businessId, monthlyBudgetMinor: 500 })
+      ])
+    );
     expect(
       snapshot.auditEvents.some((entry) => entry.type === "shop_intelligence.budget_updated")
     ).toBe(true);

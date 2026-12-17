@@ -4722,6 +4722,7 @@ export class Cp2Store {
     };
 
     this.businesses.set(business.id, business);
+    this.shopIntelligenceDomain.ensureDefault(business.id);
     this.memberships.set(membership.id, membership);
     const currentOwner = this.requireUser(session.user.id);
     this.users.set(session.user.id, {
@@ -15113,6 +15114,8 @@ export class Cp2Store {
     this.shopPagesDomain.hydrate(snapshot.shopPages);
     this.ownModelKeyDomain.hydrate(snapshot.ownModelKeys);
     this.shopIntelligenceDomain.hydrate(snapshot.shopIntelligencePolicies);
+    for (const business of this.businesses.values())
+      this.shopIntelligenceDomain.ensureDefault(business.id);
     for (const entry of snapshot.whatsappLinkedDeviceOutbox ?? [])
       if (isLinkedDeviceOutboxEntry(entry)) this.linkedDeviceOutbox.set(entry.id, entry);
 

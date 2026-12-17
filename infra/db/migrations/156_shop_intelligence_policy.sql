@@ -11,6 +11,14 @@ create table if not exists cp2_shop_intelligence_policies (
   constraint cp2_shop_intelligence_policy_currency check (record ->> 'currency' is not null and record ->> 'currency' = 'KES'),
   constraint cp2_shop_intelligence_policy_budget check (record ? 'monthlyBudgetMinor' and jsonb_typeof(record -> 'monthlyBudgetMinor') = 'number' and (record ->> 'monthlyBudgetMinor')::numeric between 0 and 100000000 and trunc((record ->> 'monthlyBudgetMinor')::numeric) = (record ->> 'monthlyBudgetMinor')::numeric)
 );
+-- Existing shops start with a zero budget; this neither authorizes nor starts training.
+insert into cp2_shop_intelligence_policies (entity_id, business_id, account_id, user_id, parent_id, record)
+select entity_id, entity_id, null, null, null,
+  jsonb_build_object('id', entity_id, 'businessId', entity_id, 'monthlyBudgetMinor', 0,
+    'currency', 'KES', 'updatedByUserId', null, 'updatedAt', null)
+from cp2_businesses
+on conflict (entity_id) do nothing;
+
 revoke all on cp2_shop_intelligence_policies from public;
 do $roles$
 begin

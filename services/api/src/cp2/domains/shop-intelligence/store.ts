@@ -8,8 +8,8 @@ export interface ShopIntelligencePolicy {
   businessId: string;
   monthlyBudgetMinor: number;
   currency: "KES";
-  updatedByUserId: string;
-  updatedAt: string;
+  updatedByUserId: string | null;
+  updatedAt: string | null;
 }
 
 interface Dependencies {
@@ -33,6 +33,19 @@ interface Dependencies {
 export class ShopIntelligenceDomain {
   readonly policies = new Map<string, ShopIntelligencePolicy>();
   constructor(private readonly deps: Dependencies) {}
+
+  ensureDefault(businessId: string): void {
+    if (!this.policies.has(businessId)) {
+      this.policies.set(businessId, {
+        id: businessId,
+        businessId,
+        monthlyBudgetMinor: 0,
+        currency: "KES",
+        updatedByUserId: null,
+        updatedAt: null
+      });
+    }
+  }
 
   private owner(sessionId: string | null, businessId: string, now: Date): string {
     const actor = this.deps.requireAuthorizedSession(sessionId, businessId, "business:write", now);
@@ -87,7 +100,7 @@ export class ShopIntelligenceDomain {
       aggregateType: "business",
       aggregateId: input.businessId,
       actorId: userId,
-      occurredAt: record.updatedAt,
+      occurredAt: now.toISOString(),
       payload: { monthlyBudgetMinor: amount, currency: "KES" }
     });
     return this.get(input);
