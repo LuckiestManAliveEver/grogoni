@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { Cp2Error } from "../../cp2-error.js";
 import { readSessionCookie, type Cp2Store } from "../../store.js";
 import { sendCp2Error, type BusinessParams } from "../../route-helpers.js";
 
@@ -7,6 +8,7 @@ export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2S
     "/businesses/:businessId/shop-intelligence/policy",
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
       try {
+        requireShopIntelligenceEnabled();
         reply.header("cache-control", "no-store");
         return store.getShopIntelligencePolicy({
           sessionId: readSessionCookie(request.headers.cookie),
@@ -21,6 +23,7 @@ export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2S
     "/businesses/:businessId/shop-intelligence/policy",
     async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {
       try {
+        requireShopIntelligenceEnabled();
         const body =
           typeof request.body === "object" && request.body !== null
             ? (request.body as Record<string, unknown>)
@@ -36,4 +39,14 @@ export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2S
       }
     }
   );
+}
+
+function requireShopIntelligenceEnabled(): void {
+  if (process.env.SHOP_INTELLIGENCE_ENABLED !== "true") {
+    throw new Cp2Error(
+      403,
+      "SHOP_INTELLIGENCE_DISABLED",
+      "Shop intelligence settings are disabled."
+    );
+  }
 }

@@ -1,10 +1,23 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApi } from "../services/api/src/app";
 import { createCp2Store } from "../services/api/src/cp2/store";
 import { addMember, createOwner, ok, request, signUp } from "./fixtures/fulfillment-test-helpers";
 
 describe("shop intelligence budget policy", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("keeps settings disabled unless explicitly enabled", async () => {
+    vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "false");
+    const app = buildApi({ cp2: { store: createCp2Store() } });
+    const owner = await createOwner(app);
+    const url = `/businesses/${owner.businessId}/shop-intelligence/policy`;
+    expect((await request(app, "GET", url, owner.cookie)).status).toBe(403);
+    expect((await request(app, "PUT", url, owner.cookie, { monthlyBudgetMinor: 100 })).status).toBe(
+      403
+    );
+    await app.close();
+  });
   it("keeps budgets private, validates amounts and restores persisted policy", async () => {
+    vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "true");
     const store = createCp2Store();
     const app = buildApi({ cp2: { store } });
     const first = await createOwner(app);
