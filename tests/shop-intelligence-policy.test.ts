@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildApi } from "../services/api/src/app";
 import { createCp2Store } from "../services/api/src/cp2/store";
-import { createOwner, ok, request } from "./fixtures/fulfillment-test-helpers";
+import { addMember, createOwner, ok, request, signUp } from "./fixtures/fulfillment-test-helpers";
 
 describe("shop intelligence budget policy", () => {
   it("keeps budgets private, validates amounts and restores persisted policy", async () => {
@@ -16,6 +16,13 @@ describe("shop intelligence budget policy", () => {
       trainingAvailable: false
     });
     expect((await request(app, "GET", url, second.cookie)).status).toBe(403);
+    expect((await request(app, "GET", url, undefined)).status).toBe(401);
+    const manager = await signUp(app);
+    addMember(store, first.businessId, manager.userId, "manager");
+    expect((await request(app, "GET", url, manager.cookie)).status).toBe(403);
+    expect(
+      (await request(app, "PUT", url, manager.cookie, { monthlyBudgetMinor: 500 })).status
+    ).toBe(403);
     expect(
       (await request(app, "PUT", url, second.cookie, { monthlyBudgetMinor: 500 })).status
     ).toBe(403);
