@@ -5,7 +5,7 @@ Last updated: 2026-12-17. Branch `feat/autonomous-shop-intelligence`, based on G
 | Phase | Status | Evidence and remaining work |
 | --- | --- | --- |
 | 0 — reconciliation and Grad compatibility | TESTED | Source-level audit and baseline checks recorded below. Deployed Grad isolation, deletion and connectivity remain mandatory phase 6 gates. |
-| 1 — persistent foundation | NOT_STARTED | Reuse flywheel; implement and verify tenant-scoped persistent state and safe migrations. |
+| 1 — persistent foundation | IN_PROGRESS | Owner-scoped budget policy, snapshot persistence, migration and API started. Training remains unavailable; end-to-end PostgreSQL persistence/restart verification, shop configuration and all other phase 1 entities and acceptance criteria remain outstanding. |
 | 2 — shared teacher | NOT_STARTED | Scoped context, validated recommendations and owner-selected models. |
 | 3 — task registry | NOT_STARTED | Versioned tasks, validation and safe classification. |
 | 4 — verified collection | NOT_STARTED | Async verified, consented, filtered and deduplicated observations. |
@@ -44,3 +44,8 @@ Last updated: 2026-12-17. Branch `feat/autonomous-shop-intelligence`, based on G
 | Licensing and privacy requirements | IMPLEMENTED | Grad MIT licence, model-specific licence checks and data-protection requirements identified; legal and provider review remains necessary before production. |
 | Existing test baseline | TESTED | 65 targeted tests, workspace builds, lint, typecheck and configured production build passed. |
 | Implementation dependencies | IMPLEMENTED | Extension order and external service, authorization, deletion and serving gates documented. |
+
+## Phase 1 progress
+
+- Added an owner-only per-shop budget policy with zero default and an explicit `trainingAvailable: false`; it does not authorize or schedule training. Snapshot integration and deletion hooks reuse CP2. Migration 156 passed a transactional PostgreSQL 16 test in a disposable container, including invalid-scope and missing-budget rejection; it has not been applied to production.
+- `tests/shop-intelligence-policy.test.ts`: 1 passed, including cross-shop denial, input validation and snapshot restoration. API typecheck and targeted ESLint passed. API route coverage passed. Initial test failed because it used the wrong snapshot restore method; corrected and rerun successfully.

@@ -188,6 +188,7 @@ export const normalizedCollections: NormalizedCollection[] = [
   // 153_shop_pages.sql: shop pages (domains/shop-pages), snapshots with a hashed link token.
   { key: "shopPages", tableName: "cp2_shop_pages" },
   { key: "ownModelKeys", tableName: "cp2_own_model_keys" },
+  { key: "shopIntelligencePolicies", tableName: "cp2_shop_intelligence_policies" },
   // 141_whatsapp_linked_device_outbox.sql. Written by any API host (a send or read for a
   // phone-hosted session); claimed and settled by the owner's phone through the same hosts.
   { key: "whatsappLinkedDeviceOutbox", tableName: "cp2_whatsapp_linked_device_outbox" },
@@ -5568,6 +5569,7 @@ function emptySnapshot(): Cp2Snapshot {
     payLinks: [],
     shopPages: [],
     ownModelKeys: [],
+    shopIntelligencePolicies: [],
     whatsappLinkedDeviceOutbox: [],
     accountDeletionRequests: [],
     accountDeletionProofs: [],

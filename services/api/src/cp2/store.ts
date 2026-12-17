@@ -273,6 +273,10 @@ import { notificationRuleKey, summarizeNotifications } from "./domains/notificat
 import { NetworkDomain, type NetworkDomainDeps } from "./domains/network/store.js";
 import { BusinessShareLinksDomain } from "./domains/business-share-links/store.js";
 import { ShopPagesDomain, type ShopPageRecord } from "./domains/shop-pages/store.js";
+import {
+  ShopIntelligenceDomain,
+  type ShopIntelligencePolicy
+} from "./domains/shop-intelligence/store.js";
 import { OwnModelKeyDomain, type OwnModelKeyRecord } from "./domains/own-model-key/store.js";
 import {
   checkOpenRouterKey,
@@ -1041,6 +1045,7 @@ export interface Cp2Snapshot
   /** Shop pages (domains/shop-pages, migration 153): snapshots with hashed link tokens. */
   shopPages?: ShopPageRecord[];
   ownModelKeys?: OwnModelKeyRecord[];
+  shopIntelligencePolicies?: ShopIntelligencePolicy[];
   /** WhatsApp Linked Devices outbox for phone-hosted sessions (device-outbox.ts). */
   whatsappLinkedDeviceOutbox?: LinkedDeviceOutboxEntry[];
   accountDeletionRequests: AccountDeletionRequestSummary[];
@@ -1584,6 +1589,14 @@ export class Cp2Store {
       requireAuthorizedSession: (sessionId, businessId, permission, now) =>
         this.requireAuthorizedActor(sessionId, businessId, permission, now),
       businesses: this.businesses
+    });
+    this.shopIntelligenceDomain = new ShopIntelligenceDomain({
+      requireAuthorizedSession: (sessionId, businessId, permission, now) =>
+        this.requireAuthorizedSession(sessionId, businessId, permission, now),
+      requireOwnerMembership: (businessId, userId) => {
+        this.requireOwnerMembership(businessId, userId);
+      },
+      recordAuditEvent: (input) => this.recordAuditEvent(input)
     });
     this.ownModelKeyDomain = new OwnModelKeyDomain({
       requireAuthorizedSession: (sessionId, businessId, permission, now) =>
@@ -3064,6 +3077,7 @@ export class Cp2Store {
   private readonly businessShareLinksDomain: BusinessShareLinksDomain;
   private readonly shopPagesDomain: ShopPagesDomain;
   private readonly ownModelKeyDomain: OwnModelKeyDomain;
+  private readonly shopIntelligenceDomain: ShopIntelligenceDomain;
   private readonly auditEvents: BusinessEvent[] = [];
 
   continueWithDevice(
@@ -14040,6 +14054,14 @@ export class Cp2Store {
   updateBusinessShareLinks(...args: Parameters<BusinessShareLinksDomain["updateShareLinks"]>) {
     return this.businessShareLinksDomain.updateShareLinks(...args);
   }
+  getShopIntelligencePolicy(...args: Parameters<ShopIntelligenceDomain["get"]>) {
+    return this.shopIntelligenceDomain.get(...args);
+  }
+
+  setShopIntelligencePolicy(...args: Parameters<ShopIntelligenceDomain["set"]>) {
+    return this.shopIntelligenceDomain.set(...args);
+  }
+
   getOwnModelKey(...args: Parameters<OwnModelKeyDomain["get"]>) {
     return this.ownModelKeyDomain.get(...args);
   }
@@ -14772,6 +14794,9 @@ export class Cp2Store {
       payLinks: [...this.payLinks.values()],
       shopPages: this.shopPagesDomain.snapshot(),
       ownModelKeys: this.ownModelKeyDomain.snapshot(),
+      shopIntelligencePolicies: [...this.shopIntelligenceDomain.policies.values()].map((entry) => ({
+        ...entry
+      })),
       whatsappLinkedDeviceOutbox: [...this.linkedDeviceOutbox.values()],
       accountDeletionRequests: [...this.accountDeletionRequests.values()],
       accountDeletionProofs: [...this.accountDeletionProofs.values()],
@@ -14880,6 +14905,7 @@ export class Cp2Store {
     this.payLinks.clear();
     this.shopPagesDomain.clear();
     this.ownModelKeyDomain.clear();
+    this.shopIntelligenceDomain.policies.clear();
     this.linkedReadReceipts.clear();
     this.linkedDeviceOutbox.clear();
     this.accountDeletionRequests.clear();
@@ -15086,6 +15112,7 @@ export class Cp2Store {
       if (isPayLinkRecord(record)) this.payLinks.set(record.id, record);
     this.shopPagesDomain.hydrate(snapshot.shopPages);
     this.ownModelKeyDomain.hydrate(snapshot.ownModelKeys);
+    this.shopIntelligenceDomain.hydrate(snapshot.shopIntelligencePolicies);
     for (const entry of snapshot.whatsappLinkedDeviceOutbox ?? [])
       if (isLinkedDeviceOutboxEntry(entry)) this.linkedDeviceOutbox.set(entry.id, entry);
 
@@ -19156,6 +19183,7 @@ export class Cp2Store {
       if (link.businessId === businessId) this.payLinks.delete(id);
     this.shopPagesDomain.deleteBusiness(businessId);
     this.ownModelKeyDomain.deleteBusiness(businessId);
+    this.shopIntelligenceDomain.policies.delete(businessId);
     for (const [id, entry] of this.linkedReadReceipts.entries()) {
       if (entry.businessId === businessId) this.linkedReadReceipts.delete(id);
     }
@@ -19446,6 +19474,7 @@ export class Cp2Store {
       deletedRecordCount += deleteScopedMapRecords(this.payLinks, scope);
       deletedRecordCount += deleteScopedMapRecords(this.shopPagesDomain.pages, scope);
       deletedRecordCount += deleteScopedMapRecords(this.ownModelKeyDomain.keys, scope);
+      deletedRecordCount += deleteScopedMapRecords(this.shopIntelligenceDomain.policies, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedDeviceOutbox, scope);
       deletedRecordCount += deleteScopedMapRecords(this.accountDeletionRequests, scope);
       deletedRecordCount += deleteScopedMapRecords(this.shopPresences, scope);
