@@ -1,0 +1,11 @@
+# Autonomous shop intelligence: initial reconciliation
+
+Status: in progress. This document records the starting boundary; it does not claim an implementation or deployment.
+
+Grogoni main `f7877d0a` already has an expertise flywheel. Migration `081_model_template_expertise_flywheel.sql` and `services/api/src/cp2/domains/model-templates/` provide scoped template versions, observations, corrections, immutable datasets, evaluation suites and results, artifacts, promotion and runtime bindings. `strategies.ts` implements prompt optimization; it is not evidence of Grad model training. Reuse and extend these facilities, subject to verifying their suitability for each new requirement. See `docs/architecture/model-template-flywheel-audit.md` for the prior detailed mapping.
+
+Agent identity, model selection, context and permissions already have separate runtime concepts. `agent-runtime/business-task-evaluation.ts`, `runtime-model-routing.ts`, `runtime-model-evidence.ts`, `native-runtime`, and `services/api/src/inference/` are integration points, not replacements for tenant authorization. Existing model artifact storage uses object-storage references rather than storing weights in PostgreSQL. Existing owner workbench and public storefront components should be extended after the backend lifecycle is real.
+
+The intended extension needs explicit task versions, verified-example eligibility, consent and deletion, readiness, budget and training policies, durable provider jobs, independently evaluated artifacts and task-aware routing. A teacher recommendation cannot grant permissions or authorize spending. Live inventory, prices, balances and permissions must remain authoritative in existing business tools. Feature flags must default safely and preserve existing inference during provider failure. The exact schemas, migration and provider interface remain to be designed against the existing implementation and verified Grad deployment.
+
+Baseline: workspace package builds passed and `tests/model-template-flywheel.test.ts` passed all 6 tests on 2026-12-17. This is a narrow baseline, not the full regression suite or proof of production isolation. Further reconciliation and checks are tracked in `docs/implementation/autonomous-shop-intelligence.md`.

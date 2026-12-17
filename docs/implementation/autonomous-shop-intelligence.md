@@ -1,0 +1,33 @@
+# Autonomous shop intelligence implementation tracker
+
+Last updated: 2026-12-17. Branch `feat/autonomous-shop-intelligence`, based on Grogoni main `f7877d0a`. Resume by verifying the branch and current main before continuing. Status values: NOT_STARTED, IN_PROGRESS, IMPLEMENTED, TESTED, DEPLOYED, BLOCKED. A phase is not complete until every acceptance criterion has evidence.
+
+| Phase | Status | Evidence and remaining work |
+| --- | --- | --- |
+| 0 — reconciliation and Grad compatibility | IN_PROGRESS | Initial source audit and narrow test baseline recorded in the accompanying audit and architecture documents. Complete path-by-path reconciliation, Grad deployment/auth/isolation/deletion audit, licensing and privacy requirements, and broader baseline before declaring complete. |
+| 1 — persistent foundation | NOT_STARTED | Reuse flywheel; implement and verify tenant-scoped persistent state and safe migrations. |
+| 2 — shared teacher | NOT_STARTED | Scoped context, validated recommendations and owner-selected models. |
+| 3 — task registry | NOT_STARTED | Versioned tasks, validation and safe classification. |
+| 4 — verified collection | NOT_STARTED | Async verified, consented, filtered and deduplicated observations. |
+| 5 — readiness | NOT_STARTED | Per-task data and authorization readiness, honest UI. |
+| 6 — Grad provider | NOT_STARTED | Verify actual API, isolation and deletion, then integrate durable jobs. |
+| 7 — orchestration | NOT_STARTED | Policy, budget, idempotency and recovery. |
+| 8 — training and benchmarks | NOT_STARTED | Real authorized training and measured benchmarks required. |
+| 9 — evaluation and promotion | NOT_STARTED | Independent gates, controlled promotion and rollback. |
+| 10 — inference routing | NOT_STARTED | Tenant-scoped task routing and safe fallback. |
+| 11 — live context | NOT_STARTED | Authoritative dynamic business data and tool permissions. |
+| 12 — agent-first storefront | NOT_STARTED | Real commerce, text and voice with stable identity. |
+| 13 — owner dashboard | NOT_STARTED | Persistent real state and enforceable controls. |
+| 14 — maintenance | NOT_STARTED | Auditable monitoring and budgeted retraining. |
+| 15 — portable execution | NOT_STARTED | Verified artifact conversion and compatible runtime. |
+| 16 — security and privacy | NOT_STARTED | Isolation, consent, deletion propagation and artifact integrity. |
+| 17 — cost and scalability | NOT_STARTED | Enforced budgets, scheduling and measured costs. |
+| 18 — end-to-end verification | NOT_STARTED | Two isolated shops and genuine training lifecycle. |
+| 19 — production deployment | NOT_STARTED | Flags, staged rollout, verified operations and PR. |
+
+## Evidence and limits
+
+- `pnpm -r --filter './packages/**' --if-present build`: passed.
+- `pnpm exec vitest run tests/model-template-flywheel.test.ts --maxWorkers=1 --minWorkers=1`: 6 passed. Initial execution before workspace package build could not resolve the package entry; after building it passed.
+- `/tmp` was full during setup; the isolated checkout and temporary files use `/home/kiariejane/.local/tmp` instead.
+- No migrations, application changes, Grad training, benchmarks, production deployment or PR have been made. Costs and production readiness are unknown.
