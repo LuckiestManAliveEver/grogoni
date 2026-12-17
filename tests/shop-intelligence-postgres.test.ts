@@ -8,6 +8,63 @@ const describePostgres = databaseUrl === undefined ? describe.skip : describe;
 
 describePostgres("shop intelligence policy PostgreSQL persistence", () => {
   afterEach(() => vi.unstubAllEnvs());
+  it("preserves different shops' budgets when two stores started from the same snapshot", async () => {
+    vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "true");
+    const firstStore = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
+    const firstApp = buildApi({
+      cp2: { store: firstStore },
+      mutationPersistenceFlush: () => firstStore.flush()
+    });
+    const ownerA = await createOwner(firstApp, "First intelligence shop");
+    const ownerB = await createOwner(firstApp, "Second intelligence shop");
+    await firstStore.flush();
+    const secondStore = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
+    const secondApp = buildApi({
+      cp2: { store: secondStore },
+      mutationPersistenceFlush: () => secondStore.flush()
+    });
+    try {
+      await ok(
+        firstApp,
+        "PUT",
+        `/businesses/${ownerA.businessId}/shop-intelligence/policy`,
+        ownerA.cookie,
+        { monthlyBudgetMinor: 111 }
+      );
+      await firstStore.flush();
+      await ok(
+        secondApp,
+        "PUT",
+        `/businesses/${ownerB.businessId}/shop-intelligence/policy`,
+        ownerB.cookie,
+        { monthlyBudgetMinor: 222 }
+      );
+      await secondStore.flush();
+      const restored = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
+      try {
+        expect(
+          restored.getShopIntelligencePolicy({
+            sessionId: ownerA.cookie.split("=")[1] ?? null,
+            businessId: ownerA.businessId
+          }).monthlyBudgetMinor
+        ).toBe(111);
+        expect(
+          restored.getShopIntelligencePolicy({
+            sessionId: ownerB.cookie.split("=")[1] ?? null,
+            businessId: ownerB.businessId
+          }).monthlyBudgetMinor
+        ).toBe(222);
+      } finally {
+        await restored.close();
+      }
+    } finally {
+      await firstApp.close();
+      await secondApp.close();
+      await firstStore.close();
+      await secondStore.close();
+    }
+  }, 60_000);
+
   it("persists a budget through the write route and restores it after a store restart", async () => {
     vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "true");
     let store = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });

@@ -257,7 +257,9 @@ export const normalizedCollections: NormalizedCollection[] = [
 const baselineScopedCollections = new Set<SnapshotCollectionKey>([
   "whatsappLinkedDelegationResults",
   "whatsappLinkedOwnerStates",
-  "whatsappLinkedDeviceOutbox"
+  "whatsappLinkedDeviceOutbox",
+  // Budget policy changes must never delete or overwrite another process's unseen shop policy.
+  "shopIntelligencePolicies"
 ]);
 
 // getRuntimeCapabilities/getRuntimeTransfer are deliberately absent: they can expire a stale

@@ -57,6 +57,7 @@ describe("shop intelligence budget policy", () => {
         (await request(app, "PUT", url, first.cookie, { monthlyBudgetMinor: amount })).status
       ).toBe(400);
     }
+    const beforePolicy = store.snapshot();
     expect(await ok(app, "PUT", url, first.cookie, { monthlyBudgetMinor: 500 })).toMatchObject({
       monthlyBudgetMinor: 500,
       trainingAvailable: false
@@ -67,6 +68,9 @@ describe("shop intelligence budget policy", () => {
       ])
     );
     const snapshot = store.snapshot();
+    expect(snapshot.agentProfiles).toEqual(beforePolicy.agentProfiles);
+    expect(snapshot.activeAiModels).toEqual(beforePolicy.activeAiModels);
+    expect(snapshot.nativeRuntimeBindings).toEqual(beforePolicy.nativeRuntimeBindings);
     const restored = createCp2Store();
     restored.hydrateSnapshot(snapshot);
     expect(restored.snapshot().shopIntelligencePolicies).toEqual(
