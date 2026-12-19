@@ -2,6 +2,7 @@ import type { AuthenticatedActorView } from "@grogoni/shared-types";
 import type { BusinessPermission } from "@grogoni/business-core";
 import { Cp2Error } from "../../cp2-error.js";
 import { createShopTaskDraft, isShopTaskDraft, type ShopTaskDraft } from "./task-registry.js";
+import type { ShopIntelligenceFoundationRepository } from "./foundation-records.js";
 
 /** Owner policy alone does not authorize individual data subjects' information or bypass other gates. */
 export interface ShopIntelligencePolicy {
@@ -17,6 +18,7 @@ export interface ShopIntelligencePolicy {
 }
 
 interface Dependencies {
+  foundationRecords?: ShopIntelligenceFoundationRepository;
   requireAuthorizedSession: (
     sessionId: string | null,
     businessId: string,
@@ -59,6 +61,15 @@ export class ShopIntelligenceDomain {
     const actor = this.deps.requireAuthorizedSession(sessionId, businessId, "business:write", now);
     this.deps.requireOwnerMembership(businessId, actor.user.id);
     return actor.user.id;
+  }
+
+  async assertCurrentOwner(input: {
+    sessionId: string | null;
+    businessId: string;
+    now?: Date;
+  }): Promise<void> {
+    const actorId = this.owner(input.sessionId, input.businessId, input.now ?? new Date());
+    await this.deps.foundationRecords?.assertOwner(input.businessId, actorId);
   }
 
   get(input: { sessionId: string | null; businessId: string; now?: Date }) {
@@ -161,6 +172,17 @@ export class ShopIntelligenceDomain {
     return [...this.taskDrafts.values()]
       .filter((task) => task.businessId === input.businessId)
       .map((task) => structuredClone(task));
+  }
+
+  async listFoundationRecords(input: { sessionId: string | null; businessId: string; now?: Date }) {
+    const actorId = this.owner(input.sessionId, input.businessId, input.now ?? new Date());
+    if (!this.deps.foundationRecords)
+      throw new Cp2Error(
+        503,
+        "SHOP_INTELLIGENCE_STORAGE_UNAVAILABLE",
+        "Shop intelligence record storage is unavailable."
+      );
+    return this.deps.foundationRecords.list(input.businessId, actorId);
   }
 
   createTaskDraft(input: {

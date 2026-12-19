@@ -1,13 +1,92 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+import type { Pool as PgPool } from "pg";
 import { buildApi } from "../services/api/src/app";
 import { createPostgresCp2Store } from "../services/api/src/cp2/postgres-store";
+import { createPostgresShopIntelligenceFoundationRepository } from "../services/api/src/cp2/domains/shop-intelligence/foundation-records";
 import { createOwner, ok, request } from "./fixtures/fulfillment-test-helpers";
 
 const databaseUrl = process.env.CP2_POSTGRES_TEST_DATABASE_URL;
+const { Pool } = createRequire(new URL("../services/api/package.json", import.meta.url))("pg") as {
+  Pool: typeof PgPool;
+};
 const describePostgres = databaseUrl === undefined ? describe.skip : describe;
 
 describePostgres("shop intelligence policy PostgreSQL persistence", () => {
   afterEach(() => vi.unstubAllEnvs());
+  it("persists owner-scoped foundation metadata without activating a lifecycle", async () => {
+    vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "true");
+    const pool = new Pool({ connectionString: databaseUrl });
+    const repository = createPostgresShopIntelligenceFoundationRepository(pool);
+    let store = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
+    let app = buildApi({ cp2: { store }, mutationPersistenceFlush: () => store.flush() });
+    try {
+      const owner = await createOwner(app, "Foundation records shop");
+      const other = await createOwner(app, "Other foundation records shop");
+      await expect(
+        pool.query(
+          "insert into cp2_shop_intelligence_foundation_records (id, business_id, created_by_user_id, record_type, data, created_at) values ($1, $2, $3, $4, $5::jsonb, now())",
+          [
+            "invalid-type",
+            owner.businessId,
+            owner.userId,
+            "READINESS",
+            JSON.stringify({ type: null })
+          ]
+        )
+      ).rejects.toThrow();
+      await expect(
+        repository.append(owner.businessId, other.userId, {
+          type: "TEACHER_ASSIGNMENT",
+          modelId: "test-model",
+          provider: "test",
+          source: "OWNER"
+        })
+      ).rejects.toThrow("owner membership");
+      const created = await repository.append(owner.businessId, owner.userId, {
+        type: "READINESS",
+        taskVersionId: "test-task",
+        mode: "INITIAL",
+        verifiedExamples: 0,
+        readinessPercent: null
+      });
+      await repository.append(other.businessId, other.userId, {
+        type: "TEACHER_ASSIGNMENT",
+        modelId: "test-model",
+        provider: "test",
+        source: "OWNER"
+      });
+      await expect(
+        pool.query(
+          "update cp2_shop_intelligence_foundation_records set data = data where id = $1",
+          [created.id]
+        )
+      ).rejects.toThrow();
+      await app.close();
+      await store.close();
+      store = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
+      app = buildApi({ cp2: { store }, mutationPersistenceFlush: () => store.flush() });
+      const url = `/businesses/${owner.businessId}/shop-intelligence/records`;
+      expect(await ok(app, "GET", url, owner.cookie)).toMatchObject({
+        records: [{ id: created.id, businessId: owner.businessId, data: { type: "READINESS" } }]
+      });
+      expect((await request(app, "GET", url, other.cookie)).status).toBe(403);
+      expect(
+        (
+          await ok<{ records: unknown[] }>(
+            app,
+            "GET",
+            `/businesses/${other.businessId}/shop-intelligence/records`,
+            other.cookie
+          )
+        ).records
+      ).toHaveLength(1);
+    } finally {
+      await app.close();
+      await store.close();
+      await pool.end();
+    }
+  }, 60_000);
   it("purges unseen audit events when an account is deleted by a stale store", async () => {
     vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "true");
     const firstStore = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
@@ -18,6 +97,7 @@ describePostgres("shop intelligence policy PostgreSQL persistence", () => {
     const owner = await createOwner(firstApp, "Audit purge shop");
     await firstStore.flush();
     const staleStore = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
+    const pool = new Pool({ connectionString: databaseUrl });
     try {
       const url = `/businesses/${owner.businessId}/shop-intelligence/tasks`;
       expect(
@@ -32,6 +112,13 @@ describePostgres("shop intelligence policy PostgreSQL persistence", () => {
           })
         ).status
       ).toBe(201);
+      const repository = createPostgresShopIntelligenceFoundationRepository(pool);
+      await repository.append(owner.businessId, owner.userId, {
+        type: "TEACHER_ASSIGNMENT",
+        modelId: "test-model",
+        provider: "test",
+        source: "OWNER"
+      });
       const now = new Date();
       staleStore.requestAccountDeletion({
         sessionId: owner.cookie.split("=")[1] ?? null,
@@ -47,6 +134,46 @@ describePostgres("shop intelligence policy PostgreSQL persistence", () => {
       await staleStore.flush();
       expect(
         (
+          await request(
+            firstApp,
+            "GET",
+            `/businesses/${owner.businessId}/shop-intelligence/records`,
+            owner.cookie
+          )
+        ).status
+      ).toBe(403);
+      expect((await request(firstApp, "GET", url, owner.cookie)).status).toBe(403);
+      expect(
+        (
+          await request(
+            firstApp,
+            "GET",
+            `/businesses/${owner.businessId}/shop-intelligence/policy`,
+            owner.cookie
+          )
+        ).status
+      ).toBe(403);
+      expect(
+        (
+          await request(
+            firstApp,
+            "GET",
+            `/businesses/${owner.businessId}/shop-intelligence`,
+            owner.cookie
+          )
+        ).status
+      ).toBe(403);
+      await expect(repository.list(owner.businessId, owner.userId)).rejects.toThrow();
+      expect(
+        (
+          await pool.query(
+            "select id from cp2_shop_intelligence_foundation_records where business_id = $1",
+            [owner.businessId]
+          )
+        ).rows
+      ).toEqual([]);
+      expect(
+        (
           await request(firstApp, "POST", url, owner.cookie, {
             taskKey: "customer.enquiry",
             version: 2,
@@ -56,7 +183,7 @@ describePostgres("shop intelligence policy PostgreSQL persistence", () => {
             outputSchema: { type: "object" }
           })
         ).status
-      ).toBeGreaterThanOrEqual(400);
+      ).toBe(403);
       const restored = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
       try {
         expect(
@@ -72,8 +199,9 @@ describePostgres("shop intelligence policy PostgreSQL persistence", () => {
       }
     } finally {
       await firstApp.close();
-      await firstStore.close().catch(() => undefined);
+      await firstStore.close();
       await staleStore.close();
+      await pool.end();
     }
   }, 60_000);
   it("does not acknowledge duplicate versions from stale stores", async () => {

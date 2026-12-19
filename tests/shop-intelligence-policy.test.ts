@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { defaultAiModelId } from "../services/api/src/cp2/domains/agent-runtime/model-catalog";
 import { buildApi } from "../services/api/src/app";
 import { createCp2Store } from "../services/api/src/cp2/store";
 import { addMember, createOwner, ok, request, signUp } from "./fixtures/fulfillment-test-helpers";
@@ -78,7 +79,7 @@ describe("shop intelligence budget policy", () => {
       first.cookie
     );
     expect(summaryBefore.agent.id).toBeTruthy();
-    expect(summaryBefore.profileModel.id).toBeTruthy();
+    expect(summaryBefore.profileModel.id).toBe(defaultAiModelId);
     expect((await request(app, "GET", summaryUrl, second.cookie)).status).toBe(403);
     const beforePolicy = store.snapshot();
     expect(

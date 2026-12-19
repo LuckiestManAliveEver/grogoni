@@ -77,6 +77,9 @@ const unclassifiedWhenAdded = new Set([
   "upsertPlatformInferenceProvider"
 ]);
 
+// Authorization checks on a write route perform reads only and need no snapshot save.
+const verifiedReadOnly = new Set(["assertShopIntelligenceOwner"]);
+
 function routeFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -125,7 +128,10 @@ describe("write routes reach the PostgreSQL save queue", () => {
 
   it("lists every store method a POST, PUT, PATCH or DELETE route calls", () => {
     const missing = [...methods]
-      .filter(([name]) => !listed.has(name) && !unclassifiedWhenAdded.has(name))
+      .filter(
+        ([name]) =>
+          !listed.has(name) && !unclassifiedWhenAdded.has(name) && !verifiedReadOnly.has(name)
+      )
       .map(([name, route]) => `${name} (${route})`);
     expect(missing).toEqual([]);
   });
@@ -135,6 +141,12 @@ describe("write routes reach the PostgreSQL save queue", () => {
       (name) => listed.has(name) || !methods.has(name)
     );
     expect(stale).toEqual([]);
+  });
+
+  it("keeps the read-only classifications current", () => {
+    expect([...verifiedReadOnly].filter((name) => listed.has(name) || !methods.has(name))).toEqual(
+      []
+    );
   });
 
   it("saves the shop directory and status broadcast writes", () => {

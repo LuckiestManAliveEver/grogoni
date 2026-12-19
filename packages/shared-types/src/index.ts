@@ -16,6 +16,7 @@ export * from "./computer-runtime.js";
 export * from "./fulfillment.js";
 export * from "./grams.js";
 export * from "./shop-pages.js";
+export * from "./shop-intelligence.js";
 export * from "./stock-groups.js";
 export * from "./own-model-key.js";
 export * from "./live-host.js";

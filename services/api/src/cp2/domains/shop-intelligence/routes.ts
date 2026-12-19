@@ -5,10 +5,35 @@ import { sendCp2Error, type BusinessParams } from "../../route-helpers.js";
 
 export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2Store): void {
   app.get(
+    "/businesses/:businessId/shop-intelligence/records",
+    async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
+      try {
+        requireShopIntelligenceEnabled();
+        await store.assertShopIntelligenceOwner({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
+        reply.header("cache-control", "no-store");
+        return {
+          records: await store.listShopIntelligenceFoundationRecords({
+            sessionId: readSessionCookie(request.headers.cookie),
+            businessId: request.params.businessId
+          })
+        };
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.get(
     "/businesses/:businessId/shop-intelligence",
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
       try {
         requireShopIntelligenceEnabled();
+        await store.assertShopIntelligenceOwner({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
         reply.header("cache-control", "no-store");
         const input = {
           sessionId: readSessionCookie(request.headers.cookie),
@@ -32,6 +57,10 @@ export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2S
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
       try {
         requireShopIntelligenceEnabled();
+        await store.assertShopIntelligenceOwner({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
         reply.header("cache-control", "no-store");
         return {
           tasks: store.listShopIntelligenceTaskDrafts({
@@ -49,6 +78,10 @@ export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2S
     async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {
       try {
         requireShopIntelligenceEnabled();
+        await store.assertShopIntelligenceOwner({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
         const body =
           typeof request.body === "object" && request.body !== null
             ? (request.body as Record<string, unknown>)
@@ -76,6 +109,10 @@ export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2S
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
       try {
         requireShopIntelligenceEnabled();
+        await store.assertShopIntelligenceOwner({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
         reply.header("cache-control", "no-store");
         return store.getShopIntelligencePolicy({
           sessionId: readSessionCookie(request.headers.cookie),
@@ -91,6 +128,10 @@ export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2S
     async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {
       try {
         requireShopIntelligenceEnabled();
+        await store.assertShopIntelligenceOwner({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
         const body =
           typeof request.body === "object" && request.body !== null
             ? (request.body as Record<string, unknown>)

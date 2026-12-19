@@ -278,6 +278,7 @@ import {
   type ShopIntelligencePolicy
 } from "./domains/shop-intelligence/store.js";
 import type { ShopTaskDraft } from "./domains/shop-intelligence/task-registry.js";
+import type { ShopIntelligenceFoundationRepository } from "./domains/shop-intelligence/foundation-records.js";
 import { OwnModelKeyDomain, type OwnModelKeyRecord } from "./domains/own-model-key/store.js";
 import {
   checkOpenRouterKey,
@@ -1111,6 +1112,7 @@ export interface Cp2Snapshot
 }
 
 export interface Cp2StoreOptions {
+  shopIntelligenceFoundationRecords?: ShopIntelligenceFoundationRepository;
   /**
    * The deployment knows Jane's Shop (domains/system-shop) is provisioned even though this store
    * may not have loaded it. Edge marketplace requests never load the shop; they show it from its
@@ -1593,6 +1595,9 @@ export class Cp2Store {
       businesses: this.businesses
     });
     this.shopIntelligenceDomain = new ShopIntelligenceDomain({
+      ...(options.shopIntelligenceFoundationRecords === undefined
+        ? {}
+        : { foundationRecords: options.shopIntelligenceFoundationRecords }),
       requireAuthorizedSession: (sessionId, businessId, permission, now) =>
         this.requireAuthorizedSession(sessionId, businessId, permission, now),
       requireOwnerMembership: (businessId, userId) => {
@@ -14059,6 +14064,16 @@ export class Cp2Store {
   }
   listShopIntelligenceTaskDrafts(...args: Parameters<ShopIntelligenceDomain["listTaskDrafts"]>) {
     return this.shopIntelligenceDomain.listTaskDrafts(...args);
+  }
+
+  assertShopIntelligenceOwner(...args: Parameters<ShopIntelligenceDomain["assertCurrentOwner"]>) {
+    return this.shopIntelligenceDomain.assertCurrentOwner(...args);
+  }
+
+  listShopIntelligenceFoundationRecords(
+    ...args: Parameters<ShopIntelligenceDomain["listFoundationRecords"]>
+  ) {
+    return this.shopIntelligenceDomain.listFoundationRecords(...args);
   }
 
   createShopIntelligenceTaskDraft(...args: Parameters<ShopIntelligenceDomain["createTaskDraft"]>) {

@@ -18,6 +18,7 @@ import { createPostgresRuntimeApprovalStore } from "./domains/agent-runtime/runt
 import { guardPgPoolErrors } from "../pg-pool-errors.js";
 import { createPostgresInventoryProcurementStore } from "./domains/agent-runtime/inventory-procurement-store.js";
 import { createBusinessTaskEvaluationReader } from "./domains/agent-runtime/business-task-evaluation-reader.js";
+import { createPostgresShopIntelligenceFoundationRepository } from "./domains/shop-intelligence/foundation-records.js";
 import {
   createCp2Store,
   type Cp2Snapshot,
@@ -763,6 +764,9 @@ export async function createPostgresCp2Store(
     void _metrics;
     store = createCp2Store({
       ...storeOptions,
+      shopIntelligenceFoundationRecords:
+        options.shopIntelligenceFoundationRecords ??
+        createPostgresShopIntelligenceFoundationRepository(pool),
       businessTaskEvaluations:
         options.businessTaskEvaluations ??
         createBusinessTaskEvaluationReader(pool, (input) =>
