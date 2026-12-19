@@ -5,6 +5,21 @@ import { addMember, createOwner, ok, request, signUp } from "./fixtures/fulfillm
 
 describe("shop intelligence task drafts", () => {
   afterEach(() => vi.unstubAllEnvs());
+  it("denies draft access when the feature is disabled", async () => {
+    vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "false");
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    try {
+      const owner = await createOwner(app);
+      const url = `/businesses/${owner.businessId}/shop-intelligence/tasks`;
+      expect((await request(app, "GET", url, owner.cookie)).status).toBe(403);
+      expect((await request(app, "POST", url, owner.cookie, {})).status).toBe(403);
+      expect(store.snapshot().shopIntelligenceTaskDrafts).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("keeps immutable drafts scoped to the owner and never activates submitted definitions", async () => {
     vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "true");
     const store = createCp2Store();
