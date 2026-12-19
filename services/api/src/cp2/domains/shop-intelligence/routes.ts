@@ -5,6 +5,29 @@ import { sendCp2Error, type BusinessParams } from "../../route-helpers.js";
 
 export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2Store): void {
   app.get(
+    "/businesses/:businessId/shop-intelligence",
+    async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
+      try {
+        requireShopIntelligenceEnabled();
+        reply.header("cache-control", "no-store");
+        const input = {
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        };
+        const policy = store.getShopIntelligencePolicy(input);
+        const runtime = store.getAgentRuntime(input);
+        return {
+          businessId: input.businessId,
+          agent: { id: runtime.agentId, name: runtime.identity.agentName },
+          profileModel: { id: runtime.model.modelId, provider: runtime.model.provider },
+          policy
+        };
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.get(
     "/businesses/:businessId/shop-intelligence/policy",
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
       try {

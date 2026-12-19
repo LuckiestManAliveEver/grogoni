@@ -10,6 +10,10 @@ describe("shop intelligence budget policy", () => {
     const app = buildApi({ cp2: { store: createCp2Store() } });
     const owner = await createOwner(app);
     const url = `/businesses/${owner.businessId}/shop-intelligence/policy`;
+    expect(
+      (await request(app, "GET", `/businesses/${owner.businessId}/shop-intelligence`, owner.cookie))
+        .status
+    ).toBe(403);
     expect((await request(app, "GET", url, owner.cookie)).status).toBe(403);
     expect((await request(app, "PUT", url, owner.cookie, { monthlyBudgetMinor: 100 })).status).toBe(
       403
@@ -66,6 +70,16 @@ describe("shop intelligence budget policy", () => {
         })
       ).status
     ).toBe(400);
+    const summaryUrl = `/businesses/${first.businessId}/shop-intelligence`;
+    const summaryBefore = await ok<{ agent: { id: string }; profileModel: { id: string } }>(
+      app,
+      "GET",
+      summaryUrl,
+      first.cookie
+    );
+    expect(summaryBefore.agent.id).toBeTruthy();
+    expect(summaryBefore.profileModel.id).toBeTruthy();
+    expect((await request(app, "GET", summaryUrl, second.cookie)).status).toBe(403);
     const beforePolicy = store.snapshot();
     expect(
       await ok(app, "PUT", url, first.cookie, {
@@ -86,6 +100,14 @@ describe("shop intelligence budget policy", () => {
         })
       ])
     );
+    const summaryAfter = await ok<{ agent: { id: string }; profileModel: { id: string } }>(
+      app,
+      "GET",
+      summaryUrl,
+      first.cookie
+    );
+    expect(summaryAfter.agent).toEqual(summaryBefore.agent);
+    expect(summaryAfter.profileModel).toEqual(summaryBefore.profileModel);
     const snapshot = store.snapshot();
     expect(snapshot.agentProfiles).toEqual(beforePolicy.agentProfiles);
     expect(snapshot.activeAiModels).toEqual(beforePolicy.activeAiModels);

@@ -81,3 +81,4 @@ Each entry remains incomplete unless individually evidenced; a tested subcompone
 - Phase 17: **NOT_STARTED** — real cost accounting, bounded shared resources, fair queues, spending limits and measured return.
 - Phase 18: **NOT_STARTED** — two-shop end-to-end learning lifecycle, genuine training/evaluation, failure injection and measured performance.
 - Phase 19: **NOT_STARTED** — production migrations, operational verification, staged flags and rollout, CI, pull request and authorized merge.
+- An owner-only, feature-gated summary now reports the existing agent identity, its profile's configured model, and policy. The profile model is not a claim about the model actually selected for a specific turn. Policy changes were tested not to alter the agent, profile model or native bindings; cross-shop access and flag-off requests were denied.
