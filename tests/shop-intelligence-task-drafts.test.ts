@@ -80,6 +80,17 @@ describe("shop intelligence task drafts", () => {
     const restored = createCp2Store();
     restored.hydrateSnapshot(store.snapshot());
     expect(restored.snapshot().shopIntelligenceTaskDrafts).toHaveLength(2);
+    const malformed = structuredClone(store.snapshot());
+    malformed.shopIntelligenceTaskDrafts = [
+      ...malformed.shopIntelligenceTaskDrafts!,
+      { ...malformed.shopIntelligenceTaskDrafts![0]!, id: "bad-version", version: 0 },
+      { ...malformed.shopIntelligenceTaskDrafts![0]!, id: "bad-actor", createdByUserId: "" },
+      { ...malformed.shopIntelligenceTaskDrafts![0]!, id: "bad-date", createdAt: "invalid" },
+      { ...malformed.shopIntelligenceTaskDrafts![0]!, id: "orphan", businessId: "missing" }
+    ];
+    const restoredMalformed = createCp2Store();
+    restoredMalformed.hydrateSnapshot(malformed);
+    expect(restoredMalformed.snapshot().shopIntelligenceTaskDrafts).toHaveLength(2);
     expect(
       store
         .snapshot()

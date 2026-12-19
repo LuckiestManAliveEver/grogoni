@@ -81,3 +81,37 @@ export function createShopTaskDraft(input: {
     createdAt: input.now.toISOString()
   };
 }
+
+/** Reject malformed snapshot records; this is not task activation validation. */
+export function isShopTaskDraft(value: unknown): value is ShopTaskDraft {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  if (
+    record.status !== "DRAFT" ||
+    typeof record.id !== "string" ||
+    record.id.trim().length === 0 ||
+    typeof record.businessId !== "string" ||
+    record.businessId.trim().length === 0 ||
+    typeof record.createdByUserId !== "string" ||
+    record.createdByUserId.trim().length === 0 ||
+    typeof record.createdAt !== "string" ||
+    !Number.isFinite(Date.parse(record.createdAt))
+  )
+    return false;
+  try {
+    createShopTaskDraft({
+      businessId: record.businessId,
+      actorId: record.createdByUserId,
+      taskKey: record.taskKey,
+      version: record.version,
+      description: record.description,
+      risk: record.risk,
+      inputSchema: record.inputSchema,
+      outputSchema: record.outputSchema,
+      now: new Date(record.createdAt)
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}

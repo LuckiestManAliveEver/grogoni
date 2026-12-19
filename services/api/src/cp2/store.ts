@@ -15153,7 +15153,10 @@ export class Cp2Store {
     this.shopPagesDomain.hydrate(snapshot.shopPages);
     this.ownModelKeyDomain.hydrate(snapshot.ownModelKeys);
     this.shopIntelligenceDomain.hydrate(snapshot.shopIntelligencePolicies);
-    this.shopIntelligenceDomain.hydrateTaskDrafts(snapshot.shopIntelligenceTaskDrafts);
+    this.shopIntelligenceDomain.hydrateTaskDrafts(
+      snapshot.shopIntelligenceTaskDrafts,
+      new Set(this.businesses.keys())
+    );
     for (const business of this.businesses.values())
       this.shopIntelligenceDomain.ensureDefault(business.id);
     for (const entry of snapshot.whatsappLinkedDeviceOutbox ?? [])

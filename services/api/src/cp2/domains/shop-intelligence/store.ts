@@ -1,7 +1,7 @@
 import type { AuthenticatedActorView } from "@grogoni/shared-types";
 import type { BusinessPermission } from "@grogoni/business-core";
 import { Cp2Error } from "../../cp2-error.js";
-import { createShopTaskDraft, type ShopTaskDraft } from "./task-registry.js";
+import { createShopTaskDraft, isShopTaskDraft, type ShopTaskDraft } from "./task-registry.js";
 
 /** Owner policy alone does not authorize individual data subjects' information or bypass other gates. */
 export interface ShopIntelligencePolicy {
@@ -199,13 +199,12 @@ export class ShopIntelligenceDomain {
     return structuredClone(draft);
   }
 
-  hydrateTaskDrafts(records: readonly ShopTaskDraft[] | undefined): void {
+  hydrateTaskDrafts(
+    records: readonly ShopTaskDraft[] | undefined,
+    businessIds: ReadonlySet<string>
+  ): void {
     for (const record of records ?? []) {
-      if (
-        record.status === "DRAFT" &&
-        typeof record.id === "string" &&
-        typeof record.businessId === "string"
-      )
+      if (isShopTaskDraft(record) && businessIds.has(record.businessId))
         this.taskDrafts.set(record.id, structuredClone(record));
     }
   }
