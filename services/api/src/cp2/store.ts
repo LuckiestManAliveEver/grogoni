@@ -14065,6 +14065,31 @@ export class Cp2Store {
     return this.shopIntelligenceDomain.createTaskDraft(...args);
   }
 
+  /** Reconcile only an uncommitted draft rejected by PostgreSQL's task-version constraint. */
+  reconcileRejectedShopTaskDraft(attempted: ShopTaskDraft, persisted: ShopTaskDraft): void {
+    const current = this.shopIntelligenceDomain.taskDrafts.get(attempted.id);
+    if (
+      current === undefined ||
+      JSON.stringify(current) !== JSON.stringify(attempted) ||
+      attempted.id === persisted.id ||
+      attempted.businessId !== persisted.businessId ||
+      attempted.taskKey !== persisted.taskKey ||
+      attempted.version !== persisted.version ||
+      persisted.status !== "DRAFT"
+    )
+      return;
+    this.shopIntelligenceDomain.taskDrafts.delete(attempted.id);
+    this.shopIntelligenceDomain.taskDrafts.set(persisted.id, structuredClone(persisted));
+    for (let i = this.auditEvents.length - 1; i >= 0; i -= 1) {
+      const event = this.auditEvents[i];
+      if (
+        event?.type === "shop_intelligence.task_draft_created" &&
+        event.payload.taskId === attempted.id
+      )
+        this.auditEvents.splice(i, 1);
+    }
+  }
+
   getShopIntelligencePolicy(...args: Parameters<ShopIntelligenceDomain["get"]>) {
     return this.shopIntelligenceDomain.get(...args);
   }

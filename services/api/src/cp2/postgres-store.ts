@@ -259,6 +259,8 @@ const baselineScopedCollections = new Set<SnapshotCollectionKey>([
   "whatsappLinkedDelegationResults",
   "whatsappLinkedOwnerStates",
   "whatsappLinkedDeviceOutbox",
+  // Audit records created by other hosts must not be deleted by a stale snapshot.
+  "auditEvents",
   // Budget policy changes must never delete or overwrite another process's unseen shop policy.
   "shopIntelligencePolicies",
   "shopIntelligenceTaskDrafts"
@@ -1068,9 +1070,44 @@ export async function createPostgresCp2Store(
         } catch (error) {
           // The commit may have landed even though this failed (lost acknowledgement): stop
           // trusting the baseline for anything the attempt touched.
-          const shrunk = baselineAfterFailedSave(lastPersistedSnapshot, snapshot);
+          const previousBaseline = lastPersistedSnapshot;
+          const shrunk = baselineAfterFailedSave(previousBaseline, snapshot);
           lastPersistedSnapshot = shrunk.baseline;
           for (const key of shrunk.forcedRemovalChecks) forcedRemovalChecks.add(key);
+          // A unique-version conflict is a definitive rollback, not a transient failure. Remove
+          // only rejected local drafts and adopt the committed versions before retrying other work.
+          const pgError = error as { code?: unknown; constraint?: unknown } | null;
+          if (
+            pgError?.code === "23505" &&
+            pgError.constraint === "cp2_shop_task_drafts_version_idx"
+          ) {
+            const baselineIds = new Set(
+              (previousBaseline.shopIntelligenceTaskDrafts ?? []).map((task) => task.id)
+            );
+            const attempted = (snapshot.shopIntelligenceTaskDrafts ?? []).filter(
+              (task) => !baselineIds.has(task.id)
+            );
+            if (attempted.length > 0) {
+              const result = await pool.query<{ record: (typeof attempted)[number] }>(
+                `select persisted.record from cp2_shop_intelligence_task_drafts persisted
+                 join jsonb_to_recordset($1::jsonb) as candidate("businessId" text, "taskKey" text, version integer)
+                   on persisted.business_id = candidate."businessId"
+                  and persisted.record->>'taskKey' = candidate."taskKey"
+                  and (persisted.record->>'version')::integer = candidate.version`,
+                [JSON.stringify(attempted)]
+              );
+              for (const task of attempted) {
+                const persisted = result.rows.find(
+                  ({ record }) =>
+                    record.businessId === task.businessId &&
+                    record.taskKey === task.taskKey &&
+                    record.version === task.version &&
+                    record.id !== task.id
+                )?.record;
+                if (persisted) store.reconcileRejectedShopTaskDraft(task, persisted);
+              }
+            }
+          }
           throw error;
         }
         const previousBaseline = lastPersistedSnapshot;
@@ -3112,6 +3149,22 @@ async function saveNormalizedSnapshot(
 
       for (const collection of normalizedCollections) {
         const records = getSnapshotCollection(snapshot, collection.key);
+        let baseline =
+          previousSnapshot !== undefined && baselineScopedCollections.has(collection.key)
+            ? getSnapshotCollection(previousSnapshot, collection.key)
+            : undefined;
+        // Businesses are written before these children; their foreign-key cascade already removed
+        // child rows for businesses deleted by this snapshot. Do not mistake that for a conflict.
+        if (
+          baseline &&
+          (collection.key === "shopIntelligencePolicies" ||
+            collection.key === "shopIntelligenceTaskDrafts")
+        ) {
+          const remainingBusinesses = new Set(snapshot.businesses.map((business) => business.id));
+          baseline = baseline.filter((record) =>
+            remainingBusinesses.has(firstText(record, ["businessId"]) ?? "")
+          );
+        }
         if (
           previousSnapshot !== undefined &&
           !forcedRemovalChecks.has(collection.key) &&
@@ -3123,14 +3176,10 @@ async function saveNormalizedSnapshot(
           client,
           collection,
           records,
-          previousSnapshot !== undefined && baselineScopedCollections.has(collection.key)
-            ? getSnapshotCollection(previousSnapshot, collection.key)
-            : undefined,
+          baseline,
           // Baseline scoping preserves rows inserted by another host; expected records also
           // prevent a stale host from overwriting a claim or settlement it never observed.
-          previousSnapshot !== undefined && baselineScopedCollections.has(collection.key)
-            ? getSnapshotCollection(previousSnapshot, collection.key)
-            : undefined
+          baseline
         );
       }
 
@@ -4778,6 +4827,17 @@ async function deleteRemovedAccountRelationalGraph(
         or payload->>'accountId' = any($4::text[])
         or payload->>'userId' = any($1::text[])
     `,
+    [userIds, [...userIds, ...businessIds, ...accountIds], businessIds, accountIds]
+  );
+  // Audit snapshots are baseline-scoped, so a purging host may not have seen events another
+  // host wrote. Delete matching normalized events directly in the same purge transaction.
+  await client.query(
+    `delete from cp2_audit_events
+     where record->>'actorId' = any($1::text[])
+        or record->>'aggregateId' = any($2::text[])
+        or record->'payload'->>'businessId' = any($3::text[])
+        or record->'payload'->>'accountId' = any($4::text[])
+        or record->'payload'->>'userId' = any($1::text[])`,
     [userIds, [...userIds, ...businessIds, ...accountIds], businessIds, accountIds]
   );
 

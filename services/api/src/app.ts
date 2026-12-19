@@ -435,6 +435,19 @@ export function buildApi(options: BuildApiOptions = {}) {
         );
       }
     } catch (error) {
+      const databaseError = error as { code?: unknown; constraint?: unknown } | null;
+      if (
+        request.method === "POST" &&
+        request.routeOptions.url === "/businesses/:businessId/shop-intelligence/tasks" &&
+        databaseError?.code === "23505" &&
+        databaseError.constraint === "cp2_shop_task_drafts_version_idx"
+      ) {
+        reply.code(409);
+        return JSON.stringify({
+          code: "SHOP_TASK_VERSION_EXISTS",
+          message: "A task version conflicted with a concurrent write. Refresh before retrying."
+        });
+      }
       if (error instanceof PersistenceFlushDeadlineExceeded) {
         // A deadline bounds response latency, not the durability requirement. The queued
         // write may still commit later; do not acknowledge it or expose uncommitted cookies.
