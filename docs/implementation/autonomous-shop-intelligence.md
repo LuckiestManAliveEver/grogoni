@@ -1,6 +1,6 @@
 # Autonomous shop intelligence implementation tracker
 
-Last updated: 2026-12-17. Branch `feat/autonomous-shop-intelligence`, based on Grogoni main `f7877d0a`. Resume by verifying the branch and current main before continuing. Status values: NOT_STARTED, IN_PROGRESS, IMPLEMENTED, TESTED, DEPLOYED, BLOCKED. A phase is not complete until every acceptance criterion has evidence.
+Last updated: 2026-12-19. Branch `feat/autonomous-shop-intelligence`, based on Grogoni main `f7877d0a`. Resume by verifying the branch and current main before continuing. Status values: NOT_STARTED, IN_PROGRESS, IMPLEMENTED, TESTED, DEPLOYED, BLOCKED. A phase is not complete until every acceptance criterion has evidence.
 
 | Phase | Status | Evidence and remaining work |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Last updated: 2026-12-17. Branch `feat/autonomous-shop-intelligence`, based on G
 - Expanded baseline: 6 test files, 65 tests passed (model-template flywheel and panels, business-records environment, system shop).
 - `pnpm lint` and `pnpm typecheck`: passed. `pnpm build:production` passed with `VITE_API_BASE_URL=http://127.0.0.1:4000`; the first attempt without an API URL failed at the documented build configuration check.
 - `/tmp` was full during setup; the isolated checkout and temporary files use `/home/kiariejane/.local/tmp` instead.
-- No migrations, application changes, Grad training, benchmarks, production deployment or PR have been made. Costs and production readiness are unknown.
+- Migration 156 and application changes exist on the implementation branch; the migration has been tested only in disposable PostgreSQL, not applied to production. A separate test-only Grad CPU run is documented below. No production model benchmark, production deployment or PR has been made. Production costs and readiness are unknown.
 
 ## Phase 0 acceptance evidence
 
@@ -54,15 +54,17 @@ Last updated: 2026-12-17. Branch `feat/autonomous-shop-intelligence`, based on G
 - Fixed the PostgreSQL write-method registration and verified an actual API write and store restart against a disposable PostgreSQL 16 instance with migrations through 156; `tests/shop-intelligence-postgres.test.ts` passed. The write-route persistence regression and policy tests also passed (4 tests). No production migration was applied.
 - Owner policy endpoints are gated by `SHOP_INTELLIGENCE_ENABLED=true`, default off. This flag does not enable training. Flag-off behavior and policy/write-route tests passed (5 tests).
 - Policy snapshots now use conflict-aware baseline scoping. A disposable PostgreSQL test passed for two stale stores updating different shops, plus restart persistence (2 tests). A policy update was also verified not to alter stored agent profiles, selected models or native bindings. The configured production build passed for the foundation code before the final concurrency change.
-- The owner selected a disposable local dataset and no paid service for later training. Grad CLI 0.5.0 was checksum-verified and validated six synthetic examples; its CPU plan produced 5 training and 1 evaluation example. No model training or benchmark has occurred. Grad's tiny test model is not a production model.
+- The owner selected a disposable local dataset and no paid service for later training. Grad CLI 0.5.0 was checksum-verified and validated six synthetic examples; its CPU plan produced 5 training and 1 evaluation example. This plan preceded the test-only training run recorded below; no production benchmark has occurred. Grad's tiny test model is not a production model.
 - Owner policy can record and revoke standing automatic-learning authorization independently of the budget. Training remains unavailable; the owner's choice does not establish data-subject consent or bypass other policy, security or spending gates. Invalid or unattributed authorization fails closed on snapshot restoration and is rejected by the PostgreSQL constraint. Owner authorization, isolation, pause and restart tests passed, including 2 real PostgreSQL tests and 5 policy/persistence regression tests.
 - A separate Grad 0.5.0 CPU infrastructure check trained a randomly initialized `test/tiny-qwen3` for 3 steps on the six synthetic fixture records and exported a test-only PEFT LoRA bundle (SHA-256 `eea1cf4fb1985749b693e46e897db982452ab542778ff03b0fc0551912b7516b`). Reported final train loss 6.255 and evaluation loss 6.2387 are not commerce accuracy. This did not use Grogoni orchestration, verify a production model, or complete phases 6 or 8; no paid service was used.
+- An owner-only, feature-gated summary reports the existing agent identity, its profile's configured model, and policy. The profile model does not establish the model selected for a specific turn. Policy changes were tested not to alter the agent, profile model or native bindings; cross-shop access and flag-off requests were denied.
+- Added owner-scoped, versioned task drafts with audit events and migration 157. Drafts cannot activate routing or training; their stored schema objects have only basic draft checks, not activation validation. The access, snapshot and write-route tests passed (6 tests), as did three disposable PostgreSQL tests including write and restart. API typecheck and targeted lint passed. The complete task contract, validation and catalogue remain outstanding.
 
 ## Outstanding requirement groups
 
 Each entry remains incomplete unless individually evidenced; a tested subcomponent does not complete its phase.
 
-- Phase 1: **IN_PROGRESS** — zero-default budget and owner authorization; **NOT_STARTED** — persistent task/version, readiness, jobs, learning curves, teacher assignments, deployments, model health and maintenance records; verify complete tenant isolation and safe shop migration.
+- Phase 1: **IN_PROGRESS** — zero-default budget, owner authorization and inert task drafts; **NOT_STARTED** — readiness, jobs, learning curves, teacher assignments, deployments, model health and maintenance records; verify complete tenant isolation and safe shop migration.
 - Phase 2: **NOT_STARTED** — shared-model teacher, scoped context, structured recommendations, marketplace separation and owner overrides.
 - Phase 3: **NOT_STARTED** — versioned task contracts, initial commerce tasks, discovery, validation and fallback compatibility.
 - Phase 4: **NOT_STARTED** — asynchronous verified collection, privacy filtering, deduplication, consent, retention and deletion.
@@ -81,4 +83,3 @@ Each entry remains incomplete unless individually evidenced; a tested subcompone
 - Phase 17: **NOT_STARTED** — real cost accounting, bounded shared resources, fair queues, spending limits and measured return.
 - Phase 18: **NOT_STARTED** — two-shop end-to-end learning lifecycle, genuine training/evaluation, failure injection and measured performance.
 - Phase 19: **NOT_STARTED** — production migrations, operational verification, staged flags and rollout, CI, pull request and authorized merge.
-- An owner-only, feature-gated summary now reports the existing agent identity, its profile's configured model, and policy. The profile model is not a claim about the model actually selected for a specific turn. Policy changes were tested not to alter the agent, profile model or native bindings; cross-shop access and flag-off requests were denied.

@@ -1,6 +1,7 @@
 import type { AuthenticatedActorView } from "@grogoni/shared-types";
 import type { BusinessPermission } from "@grogoni/business-core";
 import { Cp2Error } from "../../cp2-error.js";
+import { createShopTaskDraft, type ShopTaskDraft } from "./task-registry.js";
 
 /** Owner policy alone does not authorize individual data subjects' information or bypass other gates. */
 export interface ShopIntelligencePolicy {
@@ -35,6 +36,7 @@ interface Dependencies {
 
 export class ShopIntelligenceDomain {
   readonly policies = new Map<string, ShopIntelligencePolicy>();
+  readonly taskDrafts = new Map<string, ShopTaskDraft>();
   constructor(private readonly deps: Dependencies) {}
 
   ensureDefault(businessId: string): void {
@@ -148,6 +150,64 @@ export class ShopIntelligenceDomain {
       });
     }
     return this.get(input);
+  }
+
+  listTaskDrafts(input: {
+    sessionId: string | null;
+    businessId: string;
+    now?: Date;
+  }): ShopTaskDraft[] {
+    this.owner(input.sessionId, input.businessId, input.now ?? new Date());
+    return [...this.taskDrafts.values()]
+      .filter((task) => task.businessId === input.businessId)
+      .map((task) => structuredClone(task));
+  }
+
+  createTaskDraft(input: {
+    sessionId: string | null;
+    businessId: string;
+    taskKey: unknown;
+    version: unknown;
+    description: unknown;
+    risk: unknown;
+    inputSchema: unknown;
+    outputSchema: unknown;
+    now?: Date;
+  }): ShopTaskDraft {
+    const now = input.now ?? new Date();
+    const actorId = this.owner(input.sessionId, input.businessId, now);
+    const draft = createShopTaskDraft({ ...input, actorId, now });
+    if (
+      [...this.taskDrafts.values()].some(
+        (task) =>
+          task.businessId === draft.businessId &&
+          task.taskKey === draft.taskKey &&
+          task.version === draft.version
+      )
+    ) {
+      throw new Cp2Error(409, "SHOP_TASK_VERSION_EXISTS", "This task version already exists.");
+    }
+    this.taskDrafts.set(draft.id, draft);
+    this.deps.recordAuditEvent({
+      type: "shop_intelligence.task_draft_created",
+      aggregateType: "business",
+      aggregateId: input.businessId,
+      actorId,
+      occurredAt: draft.createdAt,
+      payload: { taskId: draft.id, taskKey: draft.taskKey, version: draft.version }
+    });
+    return structuredClone(draft);
+  }
+
+  hydrateTaskDrafts(records: readonly ShopTaskDraft[] | undefined): void {
+    for (const record of records ?? []) {
+      if (
+        record.status === "DRAFT" &&
+        typeof record.id === "string" &&
+        typeof record.businessId === "string"
+      )
+        this.taskDrafts.set(record.id, structuredClone(record));
+    }
   }
 
   hydrate(records: readonly ShopIntelligencePolicy[] | undefined): void {

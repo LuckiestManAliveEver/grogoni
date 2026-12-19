@@ -189,6 +189,7 @@ export const normalizedCollections: NormalizedCollection[] = [
   { key: "shopPages", tableName: "cp2_shop_pages" },
   { key: "ownModelKeys", tableName: "cp2_own_model_keys" },
   { key: "shopIntelligencePolicies", tableName: "cp2_shop_intelligence_policies" },
+  { key: "shopIntelligenceTaskDrafts", tableName: "cp2_shop_intelligence_task_drafts" },
   // 141_whatsapp_linked_device_outbox.sql. Written by any API host (a send or read for a
   // phone-hosted session); claimed and settled by the owner's phone through the same hosts.
   { key: "whatsappLinkedDeviceOutbox", tableName: "cp2_whatsapp_linked_device_outbox" },
@@ -259,7 +260,8 @@ const baselineScopedCollections = new Set<SnapshotCollectionKey>([
   "whatsappLinkedOwnerStates",
   "whatsappLinkedDeviceOutbox",
   // Budget policy changes must never delete or overwrite another process's unseen shop policy.
-  "shopIntelligencePolicies"
+  "shopIntelligencePolicies",
+  "shopIntelligenceTaskDrafts"
 ]);
 
 // getRuntimeCapabilities/getRuntimeTransfer are deliberately absent: they can expire a stale
@@ -308,6 +310,7 @@ const mutatingMethodNames = new Set([
   "requestCatalogueShare",
   "saveOwnModelKey",
   "setShopIntelligencePolicy",
+  "createShopIntelligenceTaskDraft",
   "setStorefrontTakeover",
   "recordStorefrontCall",
   "removeOwnModelKey",
@@ -5573,6 +5576,7 @@ function emptySnapshot(): Cp2Snapshot {
     shopPages: [],
     ownModelKeys: [],
     shopIntelligencePolicies: [],
+    shopIntelligenceTaskDrafts: [],
     whatsappLinkedDeviceOutbox: [],
     accountDeletionRequests: [],
     accountDeletionProofs: [],

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApi } from "../services/api/src/app";
 import { createPostgresCp2Store } from "../services/api/src/cp2/postgres-store";
-import { createOwner, ok } from "./fixtures/fulfillment-test-helpers";
+import { createOwner, ok, request } from "./fixtures/fulfillment-test-helpers";
 
 const databaseUrl = process.env.CP2_POSTGRES_TEST_DATABASE_URL;
 const describePostgres = databaseUrl === undefined ? describe.skip : describe;
@@ -85,6 +85,36 @@ describePostgres("shop intelligence policy PostgreSQL persistence", () => {
         monthlyBudgetMinor: 12345,
         automaticLearningAuthorized: true,
         trainingAvailable: false
+      });
+    } finally {
+      await app.close();
+      await store.close();
+    }
+  }, 60_000);
+
+  it("persists an inert task draft through a store restart", async () => {
+    vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "true");
+    let store = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
+    let app = buildApi({ cp2: { store }, mutationPersistenceFlush: () => store.flush() });
+    const owner = await createOwner(app, "Task draft persistence test");
+    const url = `/businesses/${owner.businessId}/shop-intelligence/tasks`;
+    try {
+      const created = await request(app, "POST", url, owner.cookie, {
+        taskKey: "customer.enquiry",
+        version: 1,
+        description: "Interpret enquiries",
+        risk: "LOW",
+        inputSchema: { type: "object" },
+        outputSchema: { type: "object" }
+      });
+      expect(created.status).toBe(201);
+      await store.flush();
+      await app.close();
+      await store.close();
+      store = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
+      app = buildApi({ cp2: { store }, mutationPersistenceFlush: () => store.flush() });
+      expect(await ok(app, "GET", url, owner.cookie)).toMatchObject({
+        tasks: [{ taskKey: "customer.enquiry", version: 1, status: "DRAFT" }]
       });
     } finally {
       await app.close();

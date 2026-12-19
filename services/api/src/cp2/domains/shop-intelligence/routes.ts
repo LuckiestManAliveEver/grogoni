@@ -28,6 +28,50 @@ export function registerShopIntelligenceRoutes(app: FastifyInstance, store: Cp2S
     }
   );
   app.get(
+    "/businesses/:businessId/shop-intelligence/tasks",
+    async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
+      try {
+        requireShopIntelligenceEnabled();
+        reply.header("cache-control", "no-store");
+        return {
+          tasks: store.listShopIntelligenceTaskDrafts({
+            sessionId: readSessionCookie(request.headers.cookie),
+            businessId: request.params.businessId
+          })
+        };
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.post(
+    "/businesses/:businessId/shop-intelligence/tasks",
+    async (request: FastifyRequest<{ Params: BusinessParams; Body: unknown }>, reply) => {
+      try {
+        requireShopIntelligenceEnabled();
+        const body =
+          typeof request.body === "object" && request.body !== null
+            ? (request.body as Record<string, unknown>)
+            : {};
+        reply.header("cache-control", "no-store");
+        return reply.code(201).send(
+          store.createShopIntelligenceTaskDraft({
+            sessionId: readSessionCookie(request.headers.cookie),
+            businessId: request.params.businessId,
+            taskKey: body.taskKey,
+            version: body.version,
+            description: body.description,
+            risk: body.risk,
+            inputSchema: body.inputSchema,
+            outputSchema: body.outputSchema
+          })
+        );
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+  app.get(
     "/businesses/:businessId/shop-intelligence/policy",
     async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
       try {
