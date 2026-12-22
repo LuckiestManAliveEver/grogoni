@@ -1,0 +1,83 @@
+/* Grogoni's own pieces over the 3D market (docs/frontend/market.md): loading and the order dialog.
+   They use the app's palette variables, so they follow the light and dark themes. */
+.market-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+}
+
+.market-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: end center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--grogoni-paper) 55%, transparent);
+}
+
+.market-dialog form {
+  width: min(440px, 100%);
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--grogoni-paper-dim);
+  color: var(--grogoni-ink);
+  border: 1px solid var(--grogoni-line);
+}
+
+.market-dialog h2 {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+}
+
+.market-dialog p {
+  margin: 0;
+  color: var(--grogoni-ink-soft);
+}
+
+.market-dialog label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.market-dialog input {
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--grogoni-line-strong);
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+  font: inherit;
+}
+
+.market-dialog-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.market-dialog-actions button {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  background: var(--grogoni-line);
+  color: var(--grogoni-ink);
+}
+
+.market-dialog-actions button[type="submit"] {
+  background: var(--grogoni-accent);
+  color: var(--grogoni-accent-ink);
+}
+
+.market-dialog-actions button:disabled {
+  opacity: 0.5;
+}
