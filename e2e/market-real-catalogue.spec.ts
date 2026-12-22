@@ -1,4 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type Page } from "@playwright/test";
+
+// Walks are animated in the 3D market, and slower on a CI runner than on a laptop.
+const expect = baseExpect.configure({ timeout: 20_000 });
 
 /*
  * The 3D market (docs/frontend/market.md) on a catalogue shaped like grogoni.com's (December 2026):
@@ -97,8 +100,18 @@ async function openMarket(page: Page) {
 }
 
 async function say(page: Page, words: string) {
-  await page.locator("#cmd").fill(words);
-  await page.locator("#cmd").press("Enter");
+  const cmd = page.locator("#cmd");
+  // A sheet left open (the basket, the list) covers the type box; Escape closes it, as for a person.
+  if (!(await cmd.isVisible())) await page.keyboard.press("Escape");
+  await cmd.fill(words);
+  await cmd.press("Enter");
+}
+
+/** Inside a shop once the walk there has ended: the 3D greeting, or the no-3D question. */
+async function arrived(page: Page) {
+  await expect(page.locator("#said")).toContainText(/Pick a section|Which section/u, {
+    timeout: 60_000
+  });
 }
 
 test("shoppers find real goods by everyday and Swahili names, and pick among kinds", async ({
@@ -166,12 +179,15 @@ test("one shop: one arrow to it, and inside, the shopkeeper's own shelves in the
   await expect(page.locator("#next")).toHaveAccessibleName("Next: Grogoni Shop");
 
   await say(page, "visit grogoni shop");
-  await expect(page.locator("#said")).toContainText("Grogoni Shop");
+  await arrived(page);
   // The shelves are the names the shopkeeper gave, in the order their goods are listed, then the
   // general shelf for goods without one; the arrow steps through them and round again.
   const seen: string[] = [];
   for (let step = 0; step < 4; step += 1) {
+    const before = (await page.locator("#said").textContent()) ?? "";
     await page.locator("#next").click();
+    await expect(page.locator("#said")).not.toHaveText(before);
+    await expect(page.locator("#said")).toContainText(":");
     seen.push(((await page.locator("#said").textContent()) ?? "").split(":")[0]!.trim());
   }
   expect(seen).toEqual(["Sukari na unga", "Breakfast", "Shamba tools", "More goods"]);
@@ -228,7 +244,7 @@ test("typed shelf steps and what the plaza sells", async ({ page }) => {
   await say(page, "what do you sell");
   await expect(page.locator("#said")).toContainText("Shops here: Grogoni Shop");
   await say(page, "visit grogoni shop");
-  await expect(page.locator("#said")).toContainText("Grogoni Shop");
+  await arrived(page);
   // A lone "next" is the request itself (the next shelf), not a "then" between two requests.
   await say(page, "next");
   await expect(page.locator("#said")).toContainText("Sukari na unga:");
