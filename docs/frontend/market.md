@@ -118,6 +118,32 @@ the install page are unchanged.
 
 `/market` still serves the market on its own, outside the shell, for anyone with the link.
 
+## Real catalogues
+
+Checked against grogoni.com's public directory (December 2026): one general store of about 500
+brand-named goods sold by the unit (groceries, toiletries, hardware, stationery, over-the-counter
+medicines) and one shop with no goods yet.
+
+- **Every good is findable.** A walk-in shop shows 36 goods on its shelves (6 shelves of 6); the rest
+  wait in the **back room**: found by voice and in the list, added and ordered like any other, with
+  no shelf to light up.
+- **Everyday names.** Each good answers to its full name, each word of it (brands included) and the
+  Swahili names of everyday goods (`SYN` in the engine: sukari, unga, maziwa, mkate, chumvi…). A
+  brand fused with its kind ("Kensalt") still answers to the kind ("salt").
+- **Which one?** A word that fits several goods is answered like a shopkeeper would: the kinds,
+  cheapest first, with chips to tap. An everyday word lists only what the good is ("milk" is
+  Brookside Milk, not Body Milk Lotion); a brand lists every good of that brand. An amount said with
+  the question ("sukari kilo mbili") carries over to the answer; "the cheapest" takes the first.
+- **Not on the list.** A good the shop does not list is said in the market; only questions go to the
+  shop's people, because a guest cannot read the shop's chat from the market.
+- **Clean rows.** Rows without a real name ("500g", "(unidentified item…)") are left out, and generic
+  units ("unit", "pcs") read as "each".
+- **Honest copy.** With real shops the market never calls itself a demo: orders go to real shops and
+  nothing is charged in the market.
+- **Guests** use the engine's rules; the market model needs a session.
+
+`e2e/market-real-catalogue.spec.ts` keeps these working on a catalogue of the same shape.
+
 ## The runtime
 
 The engine asks its host for capabilities through `runtime.use(name)`, the same calls it makes on

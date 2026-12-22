@@ -25,6 +25,18 @@ export function readAtMarket(): boolean {
   return normalizeRestorePath(window.location.pathname) === routes.home;
 }
 
+// Opened at the market: fetch it and its 3D engine alongside the app instead of after it, which saves
+// seconds on a slow connection. Each import happens once; MarketHome then finds the engine ready.
+if (typeof window !== "undefined" && import.meta.env.MODE !== "test" && readAtMarket()) {
+  void loadLazyModuleWithRecovery(appRouteModuleKeys.market, () => import("./MarketPage")).catch(
+    () => undefined
+  );
+  void loadLazyModuleWithRecovery(
+    appRouteModuleKeys.marketEngine,
+    () => import("./engine/market-engine.js")
+  ).catch(() => undefined);
+}
+
 /** True while the path is the market (`/`); follows back, forward and in-app navigation. */
 export function useAtMarket(): boolean {
   return useSyncExternalStore(subscribeToBrowserNavigation, readAtMarket);
@@ -45,12 +57,13 @@ export function marketBuyer(session: SessionResponse | null): BuyerDetails | nul
 /** The market under the shell: shown at `/`, hidden and inert (its loop paused) under the panel. */
 export function MarketLayer({
   atMarket,
-  me,
+  session,
   onSell,
   onPanel
 }: {
   atMarket: boolean;
-  me: BuyerDetails | null;
+  /** Orders use a signed-in person's name and phone; the market model needs any session. */
+  session: SessionResponse | null;
   onSell: () => void;
   onPanel: () => void;
 }) {
@@ -58,7 +71,13 @@ export function MarketLayer({
     <div className="market-layer" data-covered={atMarket ? undefined : "true"}>
       <LazyModuleErrorBoundary moduleKey={appRouteModuleKeys.market} label="The market">
         <Suspense fallback={atMarket ? <NativeLaunchScreen message="Opening the market…" /> : null}>
-          <GrogoniMarket me={me} hidden={!atMarket} onSell={onSell} onPanel={onPanel} />
+          <GrogoniMarket
+            me={marketBuyer(session)}
+            hidden={!atMarket}
+            useModel={session !== null}
+            onSell={onSell}
+            onPanel={onPanel}
+          />
         </Suspense>
       </LazyModuleErrorBoundary>
     </div>

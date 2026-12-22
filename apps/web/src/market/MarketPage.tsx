@@ -36,7 +36,8 @@ export function GrogoniMarket({
   me,
   onSell,
   onPanel,
-  hidden = false
+  hidden = false,
+  useModel = true
 }: {
   /** The signed-in person; orders use their name and phone instead of asking. */
   me: BuyerDetails | null;
@@ -44,14 +45,16 @@ export function GrogoniMarket({
   /** Opens Grogoni's messages, orders and account over the market. */
   onPanel?: () => void;
   hidden?: boolean;
+  /** False for a visitor without a session: the market model needs one, so the engine's rules answer. */
+  useModel?: boolean;
 }) {
   const [runtime, setRuntime] = useState<GrogoniMarketRuntime | null>(null);
   const [ask, setAsk] = useState<{
     shopName: string;
     resolve: (details: BuyerDetails | null) => void;
   } | null>(null);
-  const latest = useRef({ me, onSell, onPanel });
-  latest.current = { me, onSell, onPanel };
+  const latest = useRef({ me, onSell, onPanel, useModel });
+  latest.current = { me, onSell, onPanel, useModel };
 
   useEffect(() => {
     let cancelled = false;
@@ -74,7 +77,7 @@ export function GrogoniMarket({
           ...(hasPanel ? { panel: () => latest.current.onPanel?.() } : {}),
           post,
           visitorId: readStorefrontVisitorId,
-          sample: marketSample(post)
+          sample: latest.current.useModel ? marketSample(post) : null
         })
       );
     };

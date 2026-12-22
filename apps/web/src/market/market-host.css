@@ -83,7 +83,10 @@
 }
 
 /* In the app (/), the market is the home and Grogoni's own screens open as a panel over it. */
+/* The shell's header, sign-in buttons and footer sit under the market there: hidden, so keyboard and
+   screen-reader users do not land on controls they cannot see. Sign-in is in the panel (menu, Messages). */
 .app-frame[data-market-home="on"] > .top-bar,
+.app-frame[data-market-home="on"] > .customer-auth-actions,
 .app-frame[data-market-home="on"] > .app-credits {
   display: none;
 }

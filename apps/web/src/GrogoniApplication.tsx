@@ -20,7 +20,7 @@ import {
   readOwnerRoute
 } from "./routes";
 import { initialModeForPath } from "./session-restore-place";
-import { goToMarket, MarketLayer, MarketPanel, marketBuyer } from "./market/MarketShell";
+import { goToMarket, MarketLayer, MarketPanel } from "./market/MarketShell";
 import { readAtMarket, useAtMarket } from "./market/MarketShell";
 import {
   initializeOwnerHistory,
@@ -2222,7 +2222,7 @@ export function OwnerApp() {
               />
               <MarketLayer
                 atMarket={atMarket}
-                me={marketBuyer(session)}
+                session={session}
                 onSell={sellFromMarket}
                 onPanel={openMarketPanel}
               />
