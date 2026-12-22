@@ -176,3 +176,38 @@ test("one shop: one arrow to it, and inside, the shopkeeper's own shelves in the
   }
   expect(seen).toEqual(["Sukari na unga", "Breakfast", "Shamba tools", "More goods"]);
 });
+
+test("a shopkeeper's way in: Sell opens shop setup, not a demo stall", async ({ page }) => {
+  await openMarket(page);
+  // Real shops: Sell never asks the built-in demo market's "design or take a ready stall". Someone
+  // without a shop goes straight to opening one: the shop's name and phone, or first an account when
+  // there is no session at all; a shopkeeper goes to their seller conversation (/sell).
+  await page.locator("#chips").getByRole("button", { name: "Sell", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: /Your shop's name and your phone|Connect with your market/u })
+  ).toBeVisible({
+    timeout: 15_000
+  });
+  await expect(page.getByText("Take a ready stall")).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.locator("#menuBtn")).toBeVisible({ timeout: 30_000 });
+  await say(page, "nataka kuuza");
+  await expect(
+    page.getByRole("heading", { name: /Your shop's name and your phone|Connect with your market/u })
+  ).toBeVisible({
+    timeout: 15_000
+  });
+});
+
+test("typed shelf steps and what the plaza sells", async ({ page }) => {
+  await openMarket(page);
+  await say(page, "what do you sell");
+  await expect(page.locator("#said")).toContainText("Shops here: Grogoni Shop");
+  await say(page, "visit grogoni shop");
+  await expect(page.locator("#said")).toContainText("Grogoni Shop");
+  // A lone "next" is the request itself (the next shelf), not a "then" between two requests.
+  await say(page, "next");
+  await expect(page.locator("#said")).toContainText("Sukari na unga:");
+  await say(page, "next");
+  await expect(page.locator("#said")).toContainText("Breakfast:");
+});

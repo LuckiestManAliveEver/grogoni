@@ -20,7 +20,7 @@ import {
   readOwnerRoute
 } from "./routes";
 import { initialModeForPath } from "./session-restore-place";
-import { goToMarket, MarketLayer, MarketPanel } from "./market/MarketShell";
+import { goToMarket, MarketLayer, MarketPanel, marketSell } from "./market/MarketShell";
 import { readAtMarket, useAtMarket } from "./market/MarketShell";
 import {
   initializeOwnerHistory,
@@ -1679,7 +1679,6 @@ export function OwnerApp() {
     else openShopHub();
   }
 
-  // Messages, orders and account open where the person last was.
   const openMarketPanel = () =>
     navigateToOwnerRoute({
       mode,
@@ -1688,7 +1687,7 @@ export function OwnerApp() {
         ? { conversationId: activeConversationId }
         : {})
     });
-  const sellFromMarket = () => navigateToOwnerRoute({ mode: "seller", view: "chat" });
+  const sellFromMarket = () => marketSell(business !== null, () => switchMode("seller"));
 
   // Grogoni's conversation, shown as a panel over the market (market/MarketShell.tsx).
   const conversationPanel = (

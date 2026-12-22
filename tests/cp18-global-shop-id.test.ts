@@ -114,7 +114,8 @@ describe("CP18 Grogoni Storefront ID", () => {
           unit: "box",
           available: true,
           sellingPrice: 500,
-          image: null
+          image: null,
+          shelf: null
         }
       ]
     });
