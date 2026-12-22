@@ -1,4 +1,10 @@
 import type { VoiceTranscriber } from "./voice/voice-speech.js";
+import {
+  MarketGenerationLimiter,
+  marketInstructions,
+  parseMarketJson,
+  type MarketPurpose
+} from "./domains/market/shared.js";
 import { briefingSince, buildMerchantBriefing } from "./domains/sales/briefing.js";
 import { buildContactHistory, contactHistorySince } from "./domains/sales/contact-history.js";
 import { buildBuyerHome } from "./domains/commerce/buyer-home.js";
@@ -1346,6 +1352,7 @@ export class Cp2Store {
   private readonly inferencePlatform: InferencePlatform;
   /** The deployment's default runtime, with its engine resolved to one this deployment runs. */
   private readonly platformDefaultRuntime: PlatformDefaultRuntimePolicy;
+  private readonly marketGenerationLimiter = new MarketGenerationLimiter();
   private readonly commerceSources: CommerceSourcesDomain;
   private readonly agentSkills: AgentSkillsDomain;
   private readonly modelRuntimeAdapterResolver: Cp2StoreOptions["modelRuntimeAdapterResolver"];
@@ -17375,6 +17382,52 @@ export class Cp2Store {
         now: syncRecordDate(context.updatedAt)
       });
     }
+  }
+
+  /** The 3D market's model (domains/market): one JSON object for a signed-in caller. */
+  async generateMarketJson(input: {
+    sessionId: string | null;
+    purpose: MarketPurpose;
+    prompt: string;
+    now?: Date;
+  }): Promise<{ json: Record<string, unknown> }> {
+    const now = input.now ?? new Date();
+    const actor = this.requireAnySession(input.sessionId, now);
+    this.marketGenerationLimiter.take(actor.account.id, now.getTime());
+    const modelId = this.platformDefaultRuntime.modelId;
+    const adapter = this.modelRuntimeAdapterResolver?.({
+      modelId,
+      executionTarget: this.platformDefaultRuntime.executionTarget,
+      agentId: "market-model",
+      shopId: ""
+    });
+    const provider =
+      this.options.runtimeModelProviderResolver?.(modelId) ??
+      this.options.runtimeModelProvider ??
+      (adapter
+        ? runtimeProviderFromAdapter({
+            adapter,
+            context: { modelId, agentId: "market-model", shopId: "", accountId: actor.account.id }
+          })
+        : undefined);
+    if (!provider) {
+      throw new Cp2Error(503, "market_model_unavailable", "The market's model is not configured.");
+    }
+    const completion = await provider.complete({
+      schemaVersion: "cp11-runtime-model-v1",
+      allowedTools: [],
+      agentInstructions: marketInstructions[input.purpose],
+      message: input.prompt
+    });
+    if (completion.status !== "available" || !completion.outputText) {
+      throw new Cp2Error(
+        503,
+        "market_generation_failed",
+        "The market's model did not answer.",
+        true
+      );
+    }
+    return { json: parseMarketJson(completion.outputText) };
   }
 
   private requireAnySession(sessionId: string | null, now: Date): AuthSessionView {

@@ -234,6 +234,7 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "POST", path: "/v1/skills/:skillId/lifecycle", websocket: false },
   { method: "GET", path: "/v1/skills/:skillId/export", websocket: false },
   { method: "HEAD", path: "/v1/skills/:skillId/export", websocket: false },
+  { method: "POST", path: "/v1/market/generate", websocket: false },
   { method: "GET", path: "/v1/oss-agents/installed", websocket: false },
   { method: "HEAD", path: "/v1/oss-agents/installed", websocket: false },
   { method: "POST", path: "/v1/oss-agents/installed", websocket: false },

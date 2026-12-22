@@ -1,0 +1,117 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/*
+ * The 3D market (docs/frontend/market.md) on a catalogue shaped like grogoni.com's (December 2026):
+ * one general store of brand-named goods sold by the unit, plus a shop with no goods yet. Shoppers
+ * ask the way they would at a duka ("sukari", "unga", "maziwa"), not by full product names.
+ */
+const product = (name: string, sellingPrice: number) => ({
+  id: `real-${name.toLowerCase().replace(/[^a-z0-9]+/gu, "-")}`,
+  name,
+  unit: "unit",
+  image: null,
+  available: true,
+  sellingPrice
+});
+
+const goods = [
+  ["Kabras Sugar", 340],
+  ["Sugar", 530],
+  ["Upishi Maize Flour", 415],
+  ["Hodari Maize Flour", 115],
+  ["Umi Wheat Flour", 320],
+  ["Brookside Milk", 750],
+  ["Fresha Milk", 505],
+  ["Skala Body Milk Lotion", 80],
+  ["Kensalt", 1235],
+  ["Salit", 1205],
+  ["Colgate", 645],
+  ["Colgate Herbal", 1110],
+  ["Bread Kingsmill", 270],
+  ["Jembe", 850],
+  ["500g", 790],
+  ["(unidentified item from original list)", 930]
+] as const;
+// The real store lists about 500 goods; only 36 fit its shelves, the rest are in the back room.
+const filler = Array.from({ length: 60 }, (_, index) =>
+  product(`Stationery item ${index + 1}`, 50)
+);
+
+const storefronts = {
+  storefronts: [
+    {
+      agentId: "grogoni.grogoni",
+      grogoniId: "grogoni.grogoni",
+      businessName: "Grogoni Shop",
+      pinned: true,
+      presence: { status: "online", updatedAt: "2026-12-22T00:00:00.000Z" },
+      products: [...filler, ...goods.map(([name, price]) => product(name, price))]
+    },
+    {
+      agentId: "grogoni.kwa-jane-mitaboni",
+      grogoniId: "grogoni.kwa-jane-mitaboni",
+      businessName: "Kwa Jane Mitaboni",
+      presence: { status: "online", updatedAt: "2026-12-22T00:00:00.000Z" },
+      products: []
+    }
+  ]
+};
+
+async function openMarket(page: Page) {
+  await page.addInitScript(() => localStorage.setItem("soko-hello", "1"));
+  await page.route("**/public/storefronts?limit=50", (route) =>
+    route.fulfill({ json: storefronts })
+  );
+  await page.route("**/v1/market/generate", (route) =>
+    route.fulfill({ status: 401, json: { code: "auth_required" } })
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("#menuBtn")).toBeVisible({ timeout: 30_000 });
+}
+
+async function say(page: Page, words: string) {
+  await page.locator("#cmd").fill(words);
+  await page.locator("#cmd").press("Enter");
+}
+
+test("shoppers find real goods by everyday and Swahili names, and pick among kinds", async ({
+  page
+}) => {
+  await openMarket(page);
+  const said = page.locator("#said");
+
+  // A shop with no goods yet is not shown; nameless rows are not goods.
+  await expect(page.getByRole("button", { name: /Kwa Jane Mitaboni/u })).toHaveCount(0);
+
+  await say(page, "nataka sukari kilo mbili");
+  await expect(said).toContainText("Kabras Sugar");
+  await expect(said).toContainText("Ipi?");
+  await say(page, "kabras");
+  await expect(said).toContainText("2 kabras sugar");
+
+  // "Milk" is milk, not body lotion; a brand on its own lists all of that brand.
+  await say(page, "maziwa");
+  await expect(said).toContainText("Brookside Milk");
+  await expect(said).not.toContainText("Lotion");
+  await say(page, "colgate");
+  await expect(said).toContainText("Colgate Herbal");
+
+  // Goods beyond the 36 on the shelves are still found (the back room).
+  await say(page, "unga");
+  await expect(said).toContainText("Hodari Maize Flour");
+  await say(page, "the cheapest");
+  await expect(said).toContainText("Hodari Maize Flour: KSh 115");
+  await expect(said).toContainText("How many?");
+
+  // "Salt" is the salt (Kensalt), not the detergent that sounds like it.
+  await say(page, "salt");
+  await expect(said).toContainText("Kensalt");
+
+  // Something the shop does not sell is said in the market, not sent to a chat a guest cannot read.
+  await say(page, "panadol");
+  await expect(said).toContainText('does not list "panadol"');
+
+  await say(page, "basket");
+  await expect(said).toContainText("2 kabras sugar");
+});

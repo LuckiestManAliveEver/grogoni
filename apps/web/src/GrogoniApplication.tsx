@@ -20,6 +20,8 @@ import {
   readOwnerRoute
 } from "./routes";
 import { initialModeForPath } from "./session-restore-place";
+import { goToMarket, MarketLayer, MarketPanel } from "./market/MarketShell";
+import { readAtMarket, useAtMarket } from "./market/MarketShell";
 import {
   initializeOwnerHistory,
   navigateToOwnerRoute,
@@ -430,7 +432,6 @@ export function OwnerApp() {
   // avoid the reverse TDZ problem; useProductsState's dependency on this hook's routedProductId/
   // setRoutedProductId/navigateToView is deferred the same way, via getNavigationHelpers above.
   const {
-    isMarketplaceShortcutOpen,
     setIsMarketplaceShortcutOpen,
     shopPresenceStatus,
     setShopPresenceStatus,
@@ -485,15 +486,12 @@ export function OwnerApp() {
   // buyFeed/setBuyCart/setBuyFeed and loadMarketplaceIntroState/validateStoredBusiness by name, eagerly).
   const {
     isMarketplaceIntroComplete,
-    publicStorefronts,
-    publicStorefrontsLoading,
     buyFeed,
     setBuyFeed,
     buyCart,
     setBuyCart,
     loadMarketplaceIntroState,
     loadPublicStorefronts,
-    completeMarketplaceIntro,
     validateStoredBusiness
   } = useMarketplaceState({
     session,
@@ -841,6 +839,7 @@ export function OwnerApp() {
   const showsSignInEntry = isSignedOut && business === null;
   const setupComplete = business !== null && !shouldShowAuth && !authBootstrapPending;
   const isAuthScreen = authBootstrapPending || shouldShowAuth || isAccountRestorationOpen;
+  const atMarket = useAtMarket();
   // Keep the screen awake through signed-in foreground use, touch or no touch (docs/frontend/
   // screen-wake-lock.md). Sign-out, expiry and revocation clear `session`, which releases it, so the
   // sign-in screen and every authentication prompt keep the phone's normal screen timeout.
@@ -918,11 +917,7 @@ export function OwnerApp() {
     activeConversationId
   );
   // The menu's "Browse" and a swipe right on the chat for someone without a shop.
-  function browseShops() {
-    if (mode !== "marketplace") switchMode("marketplace");
-    if (view !== "chat" && view !== "home") returnToChat();
-    setIsMarketplaceShortcutOpen(true);
-  }
+  const browseShops = goToMarket; // shops are browsed in the market, the app's home
   // The account's session context (its shops, last mode and surface) applies once per sign-in
   // (session-context-retry.ts). A load that failed (offline, server down) used to stay failed until
   // a reload, keeping a stale stored shop, which for a device session also hid Log in
@@ -1040,6 +1035,8 @@ export function OwnerApp() {
     window.history.scrollRestoration = "manual";
 
     function restoreRoute() {
+      // Back at the market: the panel closes and keeps its place for the next time it opens.
+      if (readAtMarket()) return;
       const route = readCurrentOwnerRoute();
       if (route === null) return;
       const measurement = startNavigationMeasurement(window.location.pathname);
@@ -1682,6 +1679,280 @@ export function OwnerApp() {
     else openShopHub();
   }
 
+  // Messages, orders and account open where the person last was.
+  const openMarketPanel = () =>
+    navigateToOwnerRoute({
+      mode,
+      view,
+      ...(view === "chat" && activeConversationId !== null
+        ? { conversationId: activeConversationId }
+        : {})
+    });
+  const sellFromMarket = () => navigateToOwnerRoute({ mode: "seller", view: "chat" });
+
+  // Grogoni's conversation, shown as a panel over the market (market/MarketShell.tsx).
+  const conversationPanel = (
+    <ChatSurface
+      chatDraft={chatDraft}
+      initialEmailSubject={
+        activeConversation?.messages
+          .slice()
+          .reverse()
+          .find((message) => message.provider === "email" && message.subject)?.subject ?? ""
+      }
+      invoices={invoices}
+      messages={chatMessages}
+      conversations={conversationInbox}
+      activeConversationId={activeConversationId}
+      participants={activeConversation?.participants ?? []}
+      onParticipantsUpdated={(conversationId) => void loadMessagingInbox(conversationId)}
+      isInboxOpen={isMessagingInboxOpen}
+      isContactTyping={isContactTyping}
+      isConfirming={isPending("runtime-confirm")}
+      isSending={isPending("chat-send")}
+      isBrowserGenerating={isBrowserGenerating}
+      securityLabel={
+        isBrowserGenerating
+          ? "On-device · generating"
+          : session === null
+            ? "Sign in for end-to-end encrypted messaging"
+            : isHumanDirectConversation(activeConversation, session)
+              ? "End-to-end encrypted"
+              : activeConversation?.conversation.kind === "storefront"
+                ? "Customer from your shop link"
+                : mode === "seller"
+                  ? "Shop assistant"
+                  : "Marketplace assistant"
+      }
+      replyToMessageId={replyToMessageId}
+      networkGraph={networkGraph}
+      networkDevicePhonebook={devicePhonebook}
+      networkInvites={networkInvites}
+      onNetworkConnectionAction={runNetworkConnectionAction}
+      oauthProviders={oauthProviders}
+      oauthProvidersLoaded={oauthProvidersLoaded}
+      pendingAttachments={pendingAttachments}
+      productForm={productForm}
+      productFields={productFields}
+      products={products}
+      shopPresenceStatus={shopPresenceStatus}
+      workspaceOpen={isWorkspacePanelOpen}
+      agentJobsView={agentJobsView}
+      waitingJobs={waitingJobs}
+      {...{ todayTaps, leoDashboard: showsMerchantTabs && leoDashboard }}
+      canvas={sellerCanvas}
+      agentJobs={agentJobs}
+      sellerSettings={
+        business === null ? null : (
+          <HelperQuickSettings
+            business={business}
+            agent={agentSettings}
+            onAgentChange={setAgentSettings}
+          />
+        )
+      }
+      onOpenAgentJobs={(jobsView = "list") => setAgentJobsView(jobsView)}
+      onCloseAgentJobs={closeAgentJobs}
+      buyFeed={buyFeed}
+      isSearchingBuyFeed={isPending("buy-search")}
+      buyCart={buyCart}
+      isCheckingOut={isPending("buy-checkout")}
+      onAttachmentChange={handleChatAttachmentChange}
+      onAddAttachmentFiles={(files) => void addAttachmentFiles(files)}
+      onSellerPhotoCapture={(file) => void handleSellerPhotoCapture(file)}
+      onStatusBroadcastPosted={handleStatusBroadcastPosted}
+      onSearchBuyFeed={(query) => void handleSearchBuyFeed(query)}
+      onAddToCart={handleAddToCart}
+      onRemoveFromCart={handleRemoveFromCart}
+      onCheckout={() => void handleCheckout()}
+      onRefreshInvoices={() => {
+        if (business !== null) void loadInvoices(business.id);
+      }}
+      onBackToChat={returnToChat}
+      voiceNavigation={canvasNavigation}
+      onConfirm={(token) => void runAction("runtime-confirm", () => confirmRuntimeAction(token))}
+      onReject={(token) => void runAction("runtime-confirm", () => rejectRuntimeAction(token))}
+      onDraftChange={(draft) => void signalTyping(draft)}
+      onSelectConversation={(conversationId) => {
+        setLeoDashboard(false);
+        void selectConversation(conversationId);
+      }}
+      onCreateConversation={createDirectConversation}
+      onCreateAgentSession={(title) =>
+        void runAction("agent-session-create", () => createAgentSession(title))
+      }
+      onRequireSignIn={requireMessagingSignIn}
+      onBrowseAsGuest={browseAsGuest}
+      onLogIn={() => openAuth("login")}
+      recognizedDeviceLabel={recognizedDeviceLabel}
+      onConversationPreference={(conversationId, preference) =>
+        void runAction("conversation-preference", () =>
+          updateConversationPreference(conversationId, preference)
+        )
+      }
+      onRenameConversation={(conversationId, title) =>
+        void runAction("conversation-rename", () => renameConversation(conversationId, title))
+      }
+      recycleBin={recycleBin}
+      onDeleteConversation={(conversationId) =>
+        void runAction("conversation-delete", () => deleteConversation(conversationId))
+      }
+      onRestoreConversation={(conversationId) =>
+        void runAction("conversation-restore", () => restoreConversation(conversationId))
+      }
+      onLoadRecycleBin={() => void runAction("recycle-bin-load", loadRecycleBin)}
+      onEmptyRecycleBin={(conversationIds) =>
+        void runAction("recycle-bin-empty", () => emptyRecycleBin(conversationIds))
+      }
+      onEnableNotifications={() =>
+        void runAction("push-notifications", requestMessagingNotifications)
+      }
+      onInboxOpenChange={setIsMessagingInboxOpen}
+      onReply={setReplyToMessageId}
+      onCancelReply={() => setReplyToMessageId(null)}
+      onEditMessage={(messageId, text) =>
+        void runAction("message-edit", () => updateMessageAction(messageId, { text }))
+      }
+      onDeleteMessage={(messageId) =>
+        void runAction("message-delete", () => updateMessageAction(messageId, { deleted: true }))
+      }
+      onReactMessage={(messageId, reaction) =>
+        void runAction(`message-reaction-${messageId}`, () =>
+          updateMessageAction(messageId, { reaction })
+        )
+      }
+      onAgentFeedback={(messageId, correct) =>
+        void runAction(`agent-feedback-${messageId}`, () =>
+          submitAgentResponseFeedback(messageId, correct)
+        )
+      }
+      replyVersionDeps={replyVersionDeps}
+      onForwardMessage={(messageId, conversationId) =>
+        void runAction("message-forward", () => forwardMessage(messageId, conversationId))
+      }
+      onRetryMessages={(clientMessageId) =>
+        void runAction("message-retry", () =>
+          retryQueuedMessages({ ...(clientMessageId ? { clientMessageId } : {}) })
+        )
+      }
+      queuedMessageCount={queuedMessageCount}
+      onOpenShop={() => openShopOrBrowse(browseShops)}
+      onCloseWorkspace={closeShopHub}
+      onOpenWorkspace={openShopHub}
+      onNavigate={navigateToView}
+      onModeChange={switchMode}
+      onProductEdit={(product) => {
+        setProductForm({
+          id: product.id,
+          name: product.name,
+          sku: product.sku ?? "",
+          unit: product.unit,
+          quantity: String(product.quantity),
+          buyingPrice: product.buyingPrice === null ? "" : String(product.buyingPrice),
+          sellingPrice: product.sellingPrice === null ? "" : String(product.sellingPrice),
+          fieldValues: product.fieldValues ?? {}
+        });
+        setStockProductId(product.id);
+        setStockQuantityAfter(String(product.quantity));
+      }}
+      onProductFieldsSave={(fields) =>
+        void runAction("product-fields-save", () => saveProductFieldStructure(fields))
+      }
+      onProductFormChange={setProductForm}
+      onProductRemove={(productId) =>
+        void runAction("product-delete", () => deleteProduct(productId))
+      }
+      onProductReset={() => setProductForm(emptyProductForm)}
+      onProductSave={async () => (await runAction("product-save", saveProduct)) ?? false}
+      onProductsDuplicated={() => {
+        if (business !== null) void loadProducts(business.id);
+      }}
+      onNetworkDisconnectSource={(sourceId) =>
+        void runAction("network-disconnect", () => disconnectNetworkSource(sourceId))
+      }
+      onNetworkPhoneContactsSync={syncSelectedNetworkPhoneContacts}
+      onNetworkInviteContacts={inviteNetworkContacts}
+      onNetworkProviderOAuth={authenticateSocialProfile}
+      onNetworkRefresh={() => void loadNetworkGraph({ fresh: true })}
+      onRemoveAttachment={removePendingAttachment}
+      onStatusChange={updateShopPresenceStatus}
+      onOpenAgentProfile={() => openAgentProfile()}
+      onSend={(draft, provider, subject, invoiceId, options) => {
+        setLeoDashboard(false);
+        const send = () =>
+          void runAction("chat-send", () =>
+            sendChatDraft(draft, provider, subject, invoiceId, options)
+          );
+        // On the canvas, "fungua mipangilio" opens settings instead of being sent.
+        if (!sellerCanvas || pendingAttachments.length > 0) return send();
+        const names = [agentSettings.name];
+        if (!openCanvasDestination(draft, canvasNavigation, names, send)) send();
+      }}
+      channelEndpoints={activeConversation?.channels ?? []}
+      onCancelGeneration={() => cancelGeneration()}
+      onSmsHandoff={recordSmsHandoff}
+      onPlatformHandoff={recordPlatformHandoff}
+    >
+      {view === "agent" && business !== null ? (
+        <LazyModuleErrorBoundary
+          moduleKey={agentProfileModuleKeys.surface}
+          label="Account and agent settings"
+        >
+          <Suspense fallback={<NativeLaunchScreen message="Opening agent settings…" />}>
+            <AgentProfileSurface
+              initialOpenSection={agentProfileInitialSection}
+              onMessageHistory={merchantShell ? openMessageHistory : null}
+              onBrowseMarketplace={merchantShell ? browseShops : null}
+              onCallHelper={returnToChat}
+              conversationId={activeConversationId}
+              chatMessages={chatMessages}
+              agent={agentSettings}
+              accountId={session?.account.id ?? ""}
+              identityLevel={session?.account.identityLevel ?? "device"}
+              business={business}
+              oauthProviders={oauthProviders}
+              ownerLabel={userLabel}
+              ownerUser={session?.user ?? null}
+              registeredEmail={
+                session?.user.emailAddress ??
+                (session?.account.primaryAuthChannel === "email"
+                  ? session.account.primaryAuthDestination
+                  : null)
+              }
+              storefrontUrl={publicStorefrontUrl}
+              shops={grogoniSessionContext?.shops ?? []}
+              onSwitchBusiness={switchActiveBusiness}
+              onAgentChange={setAgentSettings}
+              onIdentityLevelChange={(identityLevel) =>
+                setSession((current) =>
+                  current === null
+                    ? current
+                    : { ...current, account: { ...current.account, identityLevel } }
+                )
+              }
+              onAccountMerged={(response) => {
+                acceptAuthenticatedSession(response);
+                setStatusMessage("Accounts joined after identity verification.");
+              }}
+              onOwnerUserChange={(user) =>
+                setSession((current) => (current === null ? current : { ...current, user }))
+              }
+              onBack={returnToChat}
+              onEnableNotifications={requestMessagingNotifications}
+              onDisableNotifications={disableMessagingNotifications}
+              onLogout={() => void runAction("logout", logout)}
+              onLogoutAll={() => void runAction("logout-all", () => logout(true))}
+              onScheduleAccountDeletion={scheduleAccountDeletion}
+              isLoggingOut={isPending("logout") || isPending("logout-all")}
+            />
+          </Suspense>
+        </LazyModuleErrorBoundary>
+      ) : view === "chat" || view === "home" || view === "agent" ? null : (
+        <LazyOwnerWorkspace {...ownerWorkspaceBindings} />
+      )}
+    </ChatSurface>
+  );
+
   return (
     <OwnerCoreProvider value={ownerCoreValue}>
       <Surface title="Grogoni">
@@ -1696,6 +1967,7 @@ export function OwnerApp() {
           data-commerce-mode={mode === "seller" ? "sell" : "buy"}
           data-shell-view={view}
           data-seller-canvas={sellerCanvas ? "on" : undefined}
+          data-market-home={!isAuthScreen && atMarket ? "on" : undefined}
         >
           <header className={isAuthScreen ? "top-bar auth-top-bar" : "top-bar"}>
             {!isAuthScreen && !merchantShell ? (
@@ -1948,285 +2220,13 @@ export function OwnerApp() {
                 businessId={business?.id}
                 shops={grogoniSessionContext?.shops}
               />
-              <ChatSurface
-                chatDraft={chatDraft}
-                initialEmailSubject={
-                  activeConversation?.messages
-                    .slice()
-                    .reverse()
-                    .find((message) => message.provider === "email" && message.subject)?.subject ??
-                  ""
-                }
-                invoices={invoices}
-                messages={chatMessages}
-                conversations={conversationInbox}
-                activeConversationId={activeConversationId}
-                participants={activeConversation?.participants ?? []}
-                onParticipantsUpdated={(conversationId) => void loadMessagingInbox(conversationId)}
-                isInboxOpen={isMessagingInboxOpen}
-                isContactTyping={isContactTyping}
-                isConfirming={isPending("runtime-confirm")}
-                isSending={isPending("chat-send")}
-                isBrowserGenerating={isBrowserGenerating}
-                securityLabel={
-                  isBrowserGenerating
-                    ? "On-device · generating"
-                    : session === null
-                      ? "Sign in for end-to-end encrypted messaging"
-                      : isHumanDirectConversation(activeConversation, session)
-                        ? "End-to-end encrypted"
-                        : activeConversation?.conversation.kind === "storefront"
-                          ? "Customer from your shop link"
-                          : mode === "seller"
-                            ? "Shop assistant"
-                            : "Marketplace assistant"
-                }
-                replyToMessageId={replyToMessageId}
-                networkGraph={networkGraph}
-                networkDevicePhonebook={devicePhonebook}
-                networkInvites={networkInvites}
-                onNetworkConnectionAction={runNetworkConnectionAction}
-                oauthProviders={oauthProviders}
-                oauthProvidersLoaded={oauthProvidersLoaded}
-                pendingAttachments={pendingAttachments}
-                productForm={productForm}
-                productFields={productFields}
-                productCount={products.length}
-                products={products}
-                publicStorefronts={publicStorefronts}
-                publicStorefrontsLoading={publicStorefrontsLoading}
-                shopPresenceStatus={shopPresenceStatus}
-                workspaceOpen={isWorkspacePanelOpen}
-                agentJobsView={agentJobsView}
-                waitingJobs={waitingJobs}
-                {...{ todayTaps, leoDashboard: showsMerchantTabs && leoDashboard }}
-                canvas={sellerCanvas}
-                agentJobs={agentJobs}
-                sellerSettings={
-                  business === null ? null : (
-                    <HelperQuickSettings
-                      business={business}
-                      agent={agentSettings}
-                      onAgentChange={setAgentSettings}
-                    />
-                  )
-                }
-                onOpenAgentJobs={(jobsView = "list") => setAgentJobsView(jobsView)}
-                onCloseAgentJobs={closeAgentJobs}
-                buyFeed={buyFeed}
-                isSearchingBuyFeed={isPending("buy-search")}
-                buyCart={buyCart}
-                isCheckingOut={isPending("buy-checkout")}
-                onAttachmentChange={handleChatAttachmentChange}
-                onAddAttachmentFiles={(files) => void addAttachmentFiles(files)}
-                onSellerPhotoCapture={(file) => void handleSellerPhotoCapture(file)}
-                onStatusBroadcastPosted={handleStatusBroadcastPosted}
-                onSearchBuyFeed={(query) => void handleSearchBuyFeed(query)}
-                onAddToCart={handleAddToCart}
-                onRemoveFromCart={handleRemoveFromCart}
-                onCheckout={() => void handleCheckout()}
-                onRefreshInvoices={() => {
-                  if (business !== null) void loadInvoices(business.id);
-                }}
-                onBackToChat={returnToChat}
-                voiceNavigation={canvasNavigation}
-                onConfirm={(token) =>
-                  void runAction("runtime-confirm", () => confirmRuntimeAction(token))
-                }
-                onReject={(token) =>
-                  void runAction("runtime-confirm", () => rejectRuntimeAction(token))
-                }
-                onDraftChange={(draft) => void signalTyping(draft)}
-                onSelectConversation={(conversationId) => {
-                  setLeoDashboard(false);
-                  void selectConversation(conversationId);
-                }}
-                onCreateConversation={createDirectConversation}
-                onCreateAgentSession={(title) =>
-                  void runAction("agent-session-create", () => createAgentSession(title))
-                }
-                onRequireSignIn={requireMessagingSignIn}
-                onBrowseAsGuest={browseAsGuest}
-                onSignUp={() => openAuth("signup")}
-                onLogIn={() => openAuth("login")}
-                recognizedDeviceLabel={recognizedDeviceLabel}
-                onRefreshPublicStorefronts={(filter) => void loadPublicStorefronts(filter)}
-                onConversationPreference={(conversationId, preference) =>
-                  void runAction("conversation-preference", () =>
-                    updateConversationPreference(conversationId, preference)
-                  )
-                }
-                onRenameConversation={(conversationId, title) =>
-                  void runAction("conversation-rename", () =>
-                    renameConversation(conversationId, title)
-                  )
-                }
-                recycleBin={recycleBin}
-                onDeleteConversation={(conversationId) =>
-                  void runAction("conversation-delete", () => deleteConversation(conversationId))
-                }
-                onRestoreConversation={(conversationId) =>
-                  void runAction("conversation-restore", () => restoreConversation(conversationId))
-                }
-                onLoadRecycleBin={() => void runAction("recycle-bin-load", loadRecycleBin)}
-                onEmptyRecycleBin={(conversationIds) =>
-                  void runAction("recycle-bin-empty", () => emptyRecycleBin(conversationIds))
-                }
-                onEnableNotifications={() =>
-                  void runAction("push-notifications", requestMessagingNotifications)
-                }
-                onInboxOpenChange={setIsMessagingInboxOpen}
-                onReply={setReplyToMessageId}
-                onCancelReply={() => setReplyToMessageId(null)}
-                onEditMessage={(messageId, text) =>
-                  void runAction("message-edit", () => updateMessageAction(messageId, { text }))
-                }
-                onDeleteMessage={(messageId) =>
-                  void runAction("message-delete", () =>
-                    updateMessageAction(messageId, { deleted: true })
-                  )
-                }
-                onReactMessage={(messageId, reaction) =>
-                  void runAction(`message-reaction-${messageId}`, () =>
-                    updateMessageAction(messageId, { reaction })
-                  )
-                }
-                onAgentFeedback={(messageId, correct) =>
-                  void runAction(`agent-feedback-${messageId}`, () =>
-                    submitAgentResponseFeedback(messageId, correct)
-                  )
-                }
-                replyVersionDeps={replyVersionDeps}
-                onForwardMessage={(messageId, conversationId) =>
-                  void runAction("message-forward", () => forwardMessage(messageId, conversationId))
-                }
-                onRetryMessages={(clientMessageId) =>
-                  void runAction("message-retry", () =>
-                    retryQueuedMessages({ ...(clientMessageId ? { clientMessageId } : {}) })
-                  )
-                }
-                queuedMessageCount={queuedMessageCount}
-                onOpenShop={() => openShopOrBrowse(browseShops)}
-                onCloseWorkspace={closeShopHub}
-                onOpenWorkspace={openShopHub}
-                onNavigate={navigateToView}
-                onModeChange={switchMode}
-                onProductEdit={(product) => {
-                  setProductForm({
-                    id: product.id,
-                    name: product.name,
-                    sku: product.sku ?? "",
-                    unit: product.unit,
-                    quantity: String(product.quantity),
-                    buyingPrice: product.buyingPrice === null ? "" : String(product.buyingPrice),
-                    sellingPrice: product.sellingPrice === null ? "" : String(product.sellingPrice),
-                    fieldValues: product.fieldValues ?? {}
-                  });
-                  setStockProductId(product.id);
-                  setStockQuantityAfter(String(product.quantity));
-                }}
-                onProductFieldsSave={(fields) =>
-                  void runAction("product-fields-save", () => saveProductFieldStructure(fields))
-                }
-                onProductFormChange={setProductForm}
-                onProductRemove={(productId) =>
-                  void runAction("product-delete", () => deleteProduct(productId))
-                }
-                onProductReset={() => setProductForm(emptyProductForm)}
-                onProductSave={async () => (await runAction("product-save", saveProduct)) ?? false}
-                onProductsDuplicated={() => {
-                  if (business !== null) void loadProducts(business.id);
-                }}
-                onNetworkDisconnectSource={(sourceId) =>
-                  void runAction("network-disconnect", () => disconnectNetworkSource(sourceId))
-                }
-                onNetworkPhoneContactsSync={syncSelectedNetworkPhoneContacts}
-                onNetworkInviteContacts={inviteNetworkContacts}
-                onNetworkProviderOAuth={authenticateSocialProfile}
-                onNetworkRefresh={() => void loadNetworkGraph({ fresh: true })}
-                onRemoveAttachment={removePendingAttachment}
-                onStatusChange={updateShopPresenceStatus}
-                onOpenAgentProfile={() => openAgentProfile()}
-                onCompleteMarketplaceIntro={() => void completeMarketplaceIntro()}
-                marketplaceIntroComplete={isMarketplaceIntroComplete}
-                marketplaceShortcutOpen={isMarketplaceShortcutOpen}
-                onCloseMarketplace={() => setIsMarketplaceShortcutOpen(false)}
-                onSend={(draft, provider, subject, invoiceId, options) => {
-                  setLeoDashboard(false);
-                  const send = () =>
-                    void runAction("chat-send", () =>
-                      sendChatDraft(draft, provider, subject, invoiceId, options)
-                    );
-                  // On the canvas, "fungua mipangilio" opens settings instead of being sent.
-                  if (!sellerCanvas || pendingAttachments.length > 0) return send();
-                  const names = [agentSettings.name];
-                  if (!openCanvasDestination(draft, canvasNavigation, names, send)) send();
-                }}
-                channelEndpoints={activeConversation?.channels ?? []}
-                onCancelGeneration={() => cancelGeneration()}
-                onSmsHandoff={recordSmsHandoff}
-                onPlatformHandoff={recordPlatformHandoff}
-              >
-                {view === "agent" && business !== null ? (
-                  <LazyModuleErrorBoundary
-                    moduleKey={agentProfileModuleKeys.surface}
-                    label="Account and agent settings"
-                  >
-                    <Suspense fallback={<NativeLaunchScreen message="Opening agent settings…" />}>
-                      <AgentProfileSurface
-                        initialOpenSection={agentProfileInitialSection}
-                        onMessageHistory={merchantShell ? openMessageHistory : null}
-                        onBrowseMarketplace={merchantShell ? browseShops : null}
-                        onCallHelper={returnToChat}
-                        conversationId={activeConversationId}
-                        chatMessages={chatMessages}
-                        agent={agentSettings}
-                        accountId={session?.account.id ?? ""}
-                        identityLevel={session?.account.identityLevel ?? "device"}
-                        business={business}
-                        oauthProviders={oauthProviders}
-                        ownerLabel={userLabel}
-                        ownerUser={session?.user ?? null}
-                        registeredEmail={
-                          session?.user.emailAddress ??
-                          (session?.account.primaryAuthChannel === "email"
-                            ? session.account.primaryAuthDestination
-                            : null)
-                        }
-                        storefrontUrl={publicStorefrontUrl}
-                        shops={grogoniSessionContext?.shops ?? []}
-                        onSwitchBusiness={switchActiveBusiness}
-                        onAgentChange={setAgentSettings}
-                        onIdentityLevelChange={(identityLevel) =>
-                          setSession((current) =>
-                            current === null
-                              ? current
-                              : { ...current, account: { ...current.account, identityLevel } }
-                          )
-                        }
-                        onAccountMerged={(response) => {
-                          acceptAuthenticatedSession(response);
-                          setStatusMessage("Accounts joined after identity verification.");
-                        }}
-                        onOwnerUserChange={(user) =>
-                          setSession((current) =>
-                            current === null ? current : { ...current, user }
-                          )
-                        }
-                        onBack={returnToChat}
-                        onEnableNotifications={requestMessagingNotifications}
-                        onDisableNotifications={disableMessagingNotifications}
-                        onLogout={() => void runAction("logout", logout)}
-                        onLogoutAll={() => void runAction("logout-all", () => logout(true))}
-                        onScheduleAccountDeletion={scheduleAccountDeletion}
-                        isLoggingOut={isPending("logout") || isPending("logout-all")}
-                      />
-                    </Suspense>
-                  </LazyModuleErrorBoundary>
-                ) : view === "chat" || view === "home" || view === "agent" ? null : (
-                  <LazyOwnerWorkspace {...ownerWorkspaceBindings} />
-                )}
-              </ChatSurface>
+              <MarketLayer
+                atMarket={atMarket}
+                session={session}
+                onSell={sellFromMarket}
+                onPanel={openMarketPanel}
+              />
+              {atMarket ? null : <MarketPanel>{conversationPanel}</MarketPanel>}
             </main>
           )}
           <footer className="app-credits">

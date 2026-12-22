@@ -33,6 +33,7 @@ import {
   chatAttachmentAccept
 } from "./grogoni-application-shared";
 
+import { readStorefrontVisitorId } from "./storefront-visitor";
 import { postJson, getJson } from "./api-helpers";
 import { formatMoney, formatCareRequestType } from "./formatters";
 import { createStorefrontUrl } from "./grogoniid-and-storefront";
@@ -51,7 +52,7 @@ import { ReadAloudButton } from "./ReadAloudButton";
 import { useInstallPrompt } from "./misc-browser-utils";
 
 import { ShopSign } from "./ShopSign";
-import { useBuyerHome } from "./BuyerHome";
+import { useBuyerHome } from "./buyer-home-data";
 import { buyerCopy } from "./buyer-copy";
 import { readCachedAuthSession } from "./auth-bootstrap";
 import { appRouteModuleKeys, loadLazyModuleWithRecovery } from "./lazy-module-recovery";
@@ -1181,18 +1182,6 @@ const storefrontQuickAsks = [
   { label: "Prices", message: "What are your prices?" },
   { label: "Delivery", message: "Do you deliver today?" }
 ] as const;
-
-export function readStorefrontVisitorId(): string {
-  const storageKey = "grogoni.storefront-visitor.v1";
-  const stored = localStorage.getItem(storageKey)?.trim();
-  if (stored) return stored;
-  const visitorId =
-    typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `visitor-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-  localStorage.setItem(storageKey, visitorId);
-  return visitorId;
-}
 
 // Words in a product name that say nothing about which product it is.
 const productNameFiller = new Set(["kg", "bag", "bags", "unit", "piece", "pack", "litre", "box"]);
