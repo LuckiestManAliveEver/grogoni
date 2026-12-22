@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 
 import { getUserFacingErrorMessage } from "./user-facing-error";
 
-import type { InvoiceSummary, ProductSummary } from "./grogoni-application-shared";
+import type { InvoiceSummary } from "./grogoni-application-shared";
 import { formatMoney } from "./formatters";
 import {
   greetingFor,
@@ -10,12 +10,7 @@ import {
   merchantLanguage,
   type MerchantLanguage
 } from "./merchant-copy";
-import {
-  catalogueStockStatus,
-  ordersToday,
-  pendingOrderCount,
-  revenueToday
-} from "./merchant-workspace-dashboard";
+import { pendingOrderCount } from "./merchant-workspace-dashboard";
 import { briefingHasNews, useMerchantBriefing } from "./merchant-briefing";
 import { creditRecordLine, creditTitle, usePendingCreditRequests } from "./credit-requests";
 import "./merchant-shell.css";
@@ -25,7 +20,6 @@ export interface SellerTodayProps {
   /** Loads the "while you were away" briefing; null shows none. */
   businessId?: string | null;
   invoices: InvoiceSummary[];
-  products: ProductSummary[];
   /** Jobs waiting for the owner's Allow/Refuse. */
   waitingJobs: number;
   /** Customer chats with unread messages, opened with onOpenChats. */
@@ -33,8 +27,6 @@ export interface SellerTodayProps {
   onOpenChats?: () => void;
   onOpenJobs: () => void;
   onOpenInvoices: () => void;
-  onOpenCatalogue: () => void;
-  onOpenReports: () => void;
   onSell: () => void;
   /** A product photo taken with the camera, handled like the composer's seller photo. */
   onProductPhoto: (file: File) => void;
@@ -43,23 +35,20 @@ export interface SellerTodayProps {
 }
 
 /**
- * Leo - the seller's home when the chat is empty: today's numbers, what is waiting for the owner
- * (the helper's questions, unconfirmed orders, products running out) and two big actions. Every
- * number is derived from records the app already loads (merchant-workspace-dashboard.ts), so the
- * home opens on answers instead of an empty chat. The composer below stays the way to ask anything.
+ * Leo - the seller's conversation when it is empty: what happened while the owner was away, what
+ * is waiting for them (the helper's questions, unconfirmed orders, pay-later requests) and two big
+ * actions. Today's numbers and what is running low are at the shop's own stall in the market
+ * (docs/frontend/market.md, "Selling"). The composer below stays the way to ask anything.
  */
 export function SellerToday({
   businessName,
   businessId = null,
   invoices,
-  products,
   waitingJobs,
   waitingChats = 0,
   onOpenChats,
   onOpenJobs,
   onOpenInvoices,
-  onOpenCatalogue,
-  onOpenReports,
   onSell,
   onProductPhoto,
   now = new Date(),
@@ -71,9 +60,6 @@ export function SellerToday({
   const [creditError, setCreditError] = useState("");
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const drafts = pendingOrderCount(invoices);
-  const runningOut = products.filter(
-    (product) => catalogueStockStatus(product.quantity) !== "available"
-  ).length;
   const waiting = [
     waitingJobs > 0
       ? {
@@ -103,16 +89,6 @@ export function SellerToday({
           hint: null,
           action: copy.leo.confirm,
           onClick: onOpenInvoices
-        }
-      : null,
-    runningOut > 0
-      ? {
-          key: "stock",
-          tone: "plain",
-          title: copy.leo.lowStock(runningOut),
-          hint: null,
-          action: copy.leo.restock,
-          onClick: onOpenCatalogue
         }
       : null
   ].filter((item) => item !== null);
@@ -151,23 +127,6 @@ export function SellerToday({
           ) : null}
         </section>
       ) : null}
-
-      <section className="seller-today-numbers" aria-label={copy.leo.today}>
-        <h2>{copy.leo.today}</h2>
-        <dl>
-          <div>
-            <dt>{copy.leo.sales}</dt>
-            <dd>{formatMoney(revenueToday(invoices, now))}</dd>
-          </div>
-          <div>
-            <dt>{copy.leo.orders}</dt>
-            <dd>{ordersToday(invoices, now)}</dd>
-          </div>
-        </dl>
-        <button type="button" className="seller-today-link" onClick={onOpenReports}>
-          {copy.leo.fullReport} <span aria-hidden="true">→</span>
-        </button>
-      </section>
 
       <section className="seller-today-waiting" aria-label={copy.leo.waitingForYou(waiting.length)}>
         <h2>

@@ -112,7 +112,6 @@ export function ChatSurface({
   workspaceOpen,
   agentJobsView = null,
   waitingJobs = 0,
-  leoDashboard = false,
   todayTaps = 0,
   canvas = false,
   agentJobs = [],
@@ -453,8 +452,7 @@ export function ChatSurface({
 
   // Leo: a shop owner's empty home opens on today's answers (SellerToday) instead of the welcome.
   const sellerHome = mode === "seller" && hasBusiness;
-  const showSellerToday =
-    sellerHome && isHomeConversation && !isHumanConversation && (isHomeEmpty || leoDashboard);
+  const showSellerToday = sellerHome && isHomeConversation && !isHumanConversation && isHomeEmpty;
   // Leo's numbers come from the invoices, and invoices only refresh themselves on the pos/invoices/
   // payments/logistics views: reload them each time Leo opens so an order placed by a buyer
   // elsewhere shows up without visiting one of those first (audit A27/A28).
@@ -473,15 +471,9 @@ export function ChatSurface({
         businessName={businessName}
         businessId={businessId}
         invoices={invoices}
-        products={products}
         waitingJobs={waitingJobs}
         onOpenJobs={() => onOpenAgentJobs?.("list")}
         onOpenInvoices={() => onNavigate("invoices")}
-        onOpenCatalogue={() => {
-          setWorkspaceCardView("catalogue");
-          onOpenWorkspace();
-        }}
-        onOpenReports={() => onNavigate("reports")}
         onSell={() => onNavigate("pos")}
         onProductPhoto={onSellerPhotoCapture}
       />

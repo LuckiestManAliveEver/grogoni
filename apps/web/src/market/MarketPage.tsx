@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { getJson, postJson } from "../api-helpers";
+import { deleteJson, fetchFreshJson, getJson, patchJson, postJson, putJson } from "../api-helpers";
 import { navigateToBrowserUrl } from "../browser-navigation";
 import { routes } from "../routes";
 import { readStorefrontVisitorId } from "../storefront-visitor";
 import "./market-host.css";
 import { MarketHome } from "./MarketHome";
+import { createKeeperRuntime } from "./market-keeper";
 import { browserDictation, createBrowserMarketRuntime } from "./market-runtime";
 import { grogoniSpeech, serverDictation } from "./market-voice";
 import {
@@ -37,7 +38,8 @@ export function GrogoniMarket({
   onSell,
   onPanel,
   hidden = false,
-  useModel = true
+  useModel = true,
+  shop = null
 }: {
   /** The signed-in person; orders use their name and phone instead of asking. */
   me: BuyerDetails | null;
@@ -47,14 +49,16 @@ export function GrogoniMarket({
   hidden?: boolean;
   /** False for a visitor without a session: the market model needs one, so the engine's rules answer. */
   useModel?: boolean;
+  /** The signed-in person's own shop: they open the market behind its counter ("Selling"). */
+  shop?: MarketShop | null;
 }) {
   const [runtime, setRuntime] = useState<GrogoniMarketRuntime | null>(null);
   const [ask, setAsk] = useState<{
     shopName: string;
     resolve: (details: BuyerDetails | null) => void;
   } | null>(null);
-  const latest = useRef({ me, onSell, onPanel, useModel });
-  latest.current = { me, onSell, onPanel, useModel };
+  const latest = useRef({ me, onSell, onPanel, useModel, shop });
+  latest.current = { me, onSell, onPanel, useModel, shop };
 
   useEffect(() => {
     let cancelled = false;
@@ -77,7 +81,8 @@ export function GrogoniMarket({
           ...(hasPanel ? { panel: () => latest.current.onPanel?.() } : {}),
           post,
           visitorId: readStorefrontVisitorId,
-          sample: latest.current.useModel ? marketSample(post) : null
+          sample: latest.current.useModel ? marketSample(post) : null,
+          keeper: keeperFor(latest.current.shop)
         })
       );
     };
@@ -108,6 +113,35 @@ export function GrogoniMarket({
       )}
     </>
   );
+}
+
+export interface MarketShop {
+  businessId: string;
+  /** Its storefront id, as the market's shop list knows it. */
+  shopId: string;
+  name: string;
+}
+
+/** The shopkeeper's side, on Grogoni's own routes with the owner's session. */
+function keeperFor(shop: MarketShop | null) {
+  if (shop === null) return null;
+  return createKeeperRuntime({
+    ...shop,
+    language: () => {
+      try {
+        return localStorage.getItem("soko-lang") === "sw" ? "sw" : "en";
+      } catch {
+        return "en";
+      }
+    },
+    api: {
+      get: (path) => fetchFreshJson(path),
+      post: (path, body) => postJson(path, body),
+      patch: (path, body) => patchJson(path, body),
+      put: (path, body) => putJson(path, body),
+      del: (path) => deleteJson(path)
+    }
+  });
 }
 
 /** Name and phone for the shop, asked once per visit and only when an order needs them. */
