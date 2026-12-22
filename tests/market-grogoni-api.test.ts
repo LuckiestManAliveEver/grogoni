@@ -60,4 +60,47 @@ describe("the market on the Grogoni API", () => {
     expect(snapshot.mpesaPayments).toHaveLength(0);
     await app.close();
   });
+
+  it("puts a shopper's question to the shop's own agent and returns its reply", async () => {
+    const provider = {
+      name: "test-provider",
+      complete: async () => ({
+        provider: "test-provider",
+        status: "available" as const,
+        outputText: JSON.stringify({ type: "response", message: "Yes, they came in today." }),
+        durationMs: 1,
+        errorCode: null,
+        metadata: {}
+      })
+    };
+    const store = createCp2Store({ runtimeModelProvider: provider as never });
+    store.provisionSystemShop();
+    const app = buildApi({ cp2: { store } });
+    const post = async <T>(path: string, body: Record<string, unknown>): Promise<T> => {
+      const response = await app.inject({
+        method: "POST",
+        url: path,
+        headers: { "content-type": "application/json" },
+        payload: JSON.stringify(body)
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<T>();
+    };
+    const get = async <T>(path: string): Promise<T> =>
+      (await app.inject({ method: "GET", url: path })).json<T>();
+    const shops = await loadMarketShops(get);
+    const runtime = createGrogoniMarketRuntime({
+      base: createBrowserMarketRuntime({ dictation: null, speech: null }),
+      shops,
+      me: null,
+      askDetails: async () => null,
+      sell: () => undefined,
+      post,
+      visitorId: () => "market-visitor-2"
+    });
+    await expect(runtime.askShop(shops[0]!.id, "Are the wafers fresh?")).resolves.toBe(
+      "Yes, they came in today."
+    );
+    await app.close();
+  });
 });

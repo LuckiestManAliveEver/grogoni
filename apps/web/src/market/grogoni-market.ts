@@ -52,6 +52,53 @@ export interface GrogoniMarketRuntime extends MarketRuntime {
   preload: MarketPreload;
   order: (request: MarketOrderRequest) => Promise<MarketOrderResult>;
   sell: () => void;
+  /** Opens Grogoni's own screens (messages, orders, account) as a panel over the market. */
+  panel?: () => void;
+  /** A question to one shop's own agent (its storefront), answered on the shop's chosen model. */
+  askShop: (shopId: string, text: string) => Promise<string | null>;
+}
+
+export type MarketPurpose = "world" | "shop" | "host";
+
+/**
+ * Which of the market model's jobs a request is. The engine words each request itself (it was
+ * written for claude.ai, where every call goes to one model); Grogoni sends each job with its own
+ * instructions (services/api/src/cp2/domains/market).
+ */
+export function marketPurpose(prompt: string): MarketPurpose {
+  if (/^You are the world model\b/u.test(prompt)) return "world";
+  if (/^You are the shop designer\b/u.test(prompt)) return "shop";
+  return "host";
+}
+
+/**
+ * The engine's `sample` capability on Grogoni's market model (POST /v1/market/generate). Images are
+ * not offered, so the engine hides the photo-inventory path. A refusal that needs sign-in reads as
+ * `not_granted`, which turns the engine back to its rules for the rest of the visit.
+ */
+export function marketSample(post: PostJson) {
+  return {
+    limits: async () => ({ images: false, webSearch: false }),
+    async json(prompt: string) {
+      try {
+        const result = await post<{ json: Record<string, unknown> }>("/v1/market/generate", {
+          purpose: marketPurpose(prompt),
+          prompt
+        });
+        return result.json;
+      } catch (error) {
+        const status = (error as { status?: number }).status;
+        const code = (error as { code?: string }).code;
+        if (status === 401 || code === "auth_required") {
+          throw { code: "not_granted", message: "Sign in to use the market's model." };
+        }
+        if (status === 429 || code === "market_generation_limited") {
+          throw { code: "rate_limited", message: "The market's model is busy for you." };
+        }
+        throw { code: "unavailable", message: "The market's model did not answer." };
+      }
+    }
+  };
 }
 
 type GetJson = <T>(path: string) => Promise<T>;
@@ -94,14 +141,44 @@ export function createGrogoniMarketRuntime(options: {
   me: BuyerDetails | null;
   askDetails: (shopName: string) => Promise<BuyerDetails | null>;
   sell: () => void;
+  panel?: () => void;
   post: PostJson;
   visitorId: () => string;
+  /** The market model; null keeps the engine on its rules (for example a signed-out visitor). */
+  sample?: ReturnType<typeof marketSample> | null;
 }): GrogoniMarketRuntime {
   let details: BuyerDetails | null = options.me;
+  const sessions = new Map<string, Promise<string>>();
+  const storefrontSession = (shopId: string) => {
+    let token = sessions.get(shopId);
+    if (token === undefined) {
+      token = options
+        .post<{ capabilityToken: string }>(
+          `/public/storefronts/${encodeURIComponent(shopId)}/sessions`,
+          { visitorId: options.visitorId(), displayName: details?.name ?? null }
+        )
+        .then((session) => session.capabilityToken);
+      token.catch(() => sessions.delete(shopId));
+      sessions.set(shopId, token);
+    }
+    return token;
+  };
   return {
-    use: (name) => options.base.use(name),
+    use: (name) =>
+      name === "sample" && options.sample !== undefined
+        ? Promise.resolve(options.sample)
+        : options.base.use(name),
+    async askShop(shopId, text) {
+      const capabilityToken = await storefrontSession(shopId);
+      const result = await options.post<{ agentReply: { body: string } | null }>(
+        `/public/storefronts/${encodeURIComponent(shopId)}/messages`,
+        { capabilityToken, body: text, attachmentNames: [] }
+      );
+      return result.agentReply?.body ?? null;
+    },
     preload: { shops: options.shops, me: options.me },
     sell: options.sell,
+    ...(options.panel === undefined ? {} : { panel: options.panel }),
     async order(request) {
       if (details === null) details = await options.askDetails(request.shopName);
       if (details === null) {

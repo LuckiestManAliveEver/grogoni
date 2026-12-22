@@ -2,7 +2,7 @@
 
 The market is a voice-first 3D open-air market seen at eye level. Shoppers walk between stalls and
 shops, ask prices, and fill a basket by speaking, tapping or typing. Shopkeepers run their stall or
-designed shop the same way. It is becoming Grogoni's home for both shoppers and shopkeepers. The
+designed shop the same way. It is Grogoni's home (`/`) for both shoppers and shopkeepers. The
 conversation (chats, the seller canvas, settings, stock, invoices, orders) opens as a panel over
 it.
 
@@ -10,11 +10,11 @@ This series of pull requests brings it in:
 
 1. **Engine**: the market at `/market`, on its own, with the browser's speech and the built-in
    stalls kept on the device.
-2. **Grogoni data** (this PR): real shops, their goods and orders through the Grogoni API.
-3. **Models and voice**: the market model and each shop's agent through Grogoni's model bindings,
+2. **Grogoni data**: real shops, their goods and orders through the Grogoni API.
+3. **Models and voice**: the market model and each shop's own agent through Grogoni,
    and speech through Grogoni's voice stack.
-4. **Home**: the market becomes `/` for shoppers and shopkeepers, the conversation becomes its
-   panel, and the buyer home is removed.
+4. **Home** (this PR): the market becomes `/` for shoppers and shopkeepers, the conversation
+   becomes its panel, and the buyer home and the in-chat Marketplace sheet are removed.
 
 No step moves money. Orders placed in the market are requests to the shop; payment stays in
 Grogoni's existing, separately confirmed flows.
@@ -66,25 +66,106 @@ come in.
 - If the directory cannot load, or no shop has goods that fit a stall, the market opens on its
   built-in stalls.
 
+## The market model, shop agents and voice
+
+Grogoni keeps the hierarchy the market was designed with: one model runs the market, and each shop
+answers with its own agent, on the model the shopkeeper chose for it.
+
+- **The market model** designs worlds and walk-in shops, and its host answers shoppers. The engine
+  sends each request to `POST /v1/market/generate` (`services/api/src/cp2/domains/market`) with its
+  purpose (`world`, `shop` or `host`). The server runs it on the platform's default model with that
+  purpose's own instructions, accepts only a signed-in caller, caps the request at 12,000
+  characters and the answer at one JSON object of 32,000, and allows 30 requests per account in any
+  10 minutes. The engine validates every field before it draws or says anything. Signed out, the
+  market keeps to its rules and built-in designs. Photo inventory is not offered: the endpoint takes
+  text only.
+- **Each shop's own agent.** Inside a Grogoni shop's walk-in shop, a question the market's rules
+  do not understand goes to that shop's storefront agent (`POST /public/storefronts/:agentId/messages`
+  on one storefront session per shop), so it is answered on the shop's own model binding. A reply
+  that quotes a price not on the shop's list is not repeated; the market points to the good's price
+  instead. When a person at the shop will answer, the market says so.
+- **Voice out** goes through Grogoni's speech player (`speakReply`): server voices when signed in,
+  the device's voice otherwise.
+- **Voice in** uses the browser's live speech recognition where it exists, because it gives words
+  while the person is still talking. Where it does not (Grogoni's Android app runs in a WebView
+  without it), the market records, cuts each phrase at the same pause a hands-free call uses
+  (`watchVoiceActivity`) and has `POST /v1/voice/transcribe` transcribe it. Those phrases arrive
+  whole, so the market acts on each one but cannot turn towards a place mid-sentence.
+
+## The home and its panel
+
+`GrogoniApplication` keeps the market mounted under the shell for the life of the page and shows
+it whenever the path is `/`; the shell's header and footer are hidden there. Every other owner
+path (`/marketplace`, `/sell`, a conversation, a module) opens Grogoni's conversation as a panel
+over the market, with **Back to the market** at its top. Behind the panel the market is hidden and
+inert and its render loop pauses, so the world, the basket and a live voice session wait as they
+were.
+
+- The market's menu has **Messages, orders and account**, and saying "messages", "my orders" or
+  "account" does the same: it opens the panel where the person last was (their last mode, view and
+  conversation).
+- Sell opens the seller conversation (`/sell`), with its canvas and cards.
+- A signed-in person with a name and phone orders under them; anyone else is asked once per
+  visit.
+- A session restored at `/` remembers the last place for the panel and keeps the market on
+  screen (`session-restore-place.ts`); `/chat` still opens the last place.
+- "Browse shops" anywhere in the conversation goes back to the market.
+
+Removed with this step: the buyer home (`BuyerHome`), whose data helpers moved to
+`buyer-home-data.ts` for the public shop page and order details, and the Marketplace sheet
+(`MarketplaceModeCard`). Sign-in, account deletion, legal pages, public shop and pay links, and
+the install page are unchanged.
+
+`/market` still serves the market on its own, outside the shell, for anyone with the link.
+
+## Real catalogues
+
+Checked against grogoni.com's public directory (December 2026): one general store of about 500
+brand-named goods sold by the unit (groceries, toiletries, hardware, stationery, over-the-counter
+medicines) and one shop with no goods yet.
+
+- **Every good is findable.** A walk-in shop shows 36 goods on its shelves (6 shelves of 6); the rest
+  wait in the **back room**: found by voice and in the list, added and ordered like any other, with
+  no shelf to light up.
+- **Everyday names.** Each good answers to its full name, each word of it (brands included) and the
+  Swahili names of everyday goods (`SYN` in the engine: sukari, unga, maziwa, mkate, chumvi…). A
+  brand fused with its kind ("Kensalt") still answers to the kind ("salt").
+- **Which one?** A word that fits several goods is answered like a shopkeeper would: the kinds,
+  cheapest first, with chips to tap. An everyday word lists only what the good is ("milk" is
+  Brookside Milk, not Body Milk Lotion); a brand lists every good of that brand. An amount said with
+  the question ("sukari kilo mbili") carries over to the answer; "the cheapest" takes the first.
+- **Not on the list.** A good the shop does not list is said in the market; only questions go to the
+  shop's people, because a guest cannot read the shop's chat from the market.
+- **Clean rows.** Rows without a real name ("500g", "(unidentified item…)") are left out, and generic
+  units ("unit", "pcs") read as "each".
+- **Honest copy.** With real shops the market never calls itself a demo: orders go to real shops and
+  nothing is charged in the market.
+- **Guests** use the engine's rules; the market model needs a session.
+
+`e2e/market-real-catalogue.spec.ts` keeps these working on a catalogue of the same shape.
+
 ## The runtime
 
 The engine asks its host for capabilities through `runtime.use(name)`, the same calls it makes on
 claude.ai, and works without any of them:
 
-| Capability  | Used for                                       | In Grogoni today            |
-| ----------- | ---------------------------------------------- | --------------------------- |
-| `dictation` | Live voice: words while speaking, then phrases | Browser speech recognition  |
-| `tts`       | Spoken replies                                 | Browser speech synthesis    |
-| `db`        | The shared market: stalls, shops, orders       | None: built-in, this device |
-| `preload`   | Grogoni's shops and goods (a property)         | Public storefront directory |
-| `order`     | One shop's storefront order (a function)       | Storefront session + order  |
-| `sell`      | Opening the seller side (a function)           | Goes to `/sell`             |
-| `user`      | Who is shopping or selling                     | None                        |
-| `sample`    | The market model and shop agents               | None: rules only            |
-| `mcp`       | Grogoni shops and catalogue search             | None                        |
+| Capability  | Used for                                       | In Grogoni today             |
+| ----------- | ---------------------------------------------- | ---------------------------- |
+| `dictation` | Live voice: words while speaking, then phrases | Browser, else server phrases |
+| `tts`       | Spoken replies                                 | Grogoni's speech player      |
+| `db`        | The shared market: stalls, shops, orders       | None: built-in, this device  |
+| `preload`   | Grogoni's shops and goods (a property)         | Public storefront directory  |
+| `order`     | One shop's storefront order (a function)       | Storefront session + order   |
+| `sell`      | Opening the seller side (a function)           | Seller panel (`/sell`)       |
+| `panel`     | Messages, orders and account (a function)      | Panel at the last place      |
+| `askShop`   | A question to one shop's agent (a function)    | Storefront messages          |
+| `user`      | Who is shopping or selling                     | None                         |
+| `sample`    | The market model                               | `POST /v1/market/generate`   |
+| `mcp`       | Grogoni shops and catalogue search             | None                         |
 
 `apps/web/src/market/market-runtime.ts` defines the interface and the browser runtime;
-`apps/web/src/market/grogoni-market.ts` adds Grogoni's shops, orders and the seller hand-off.
+`apps/web/src/market/grogoni-market.ts` adds Grogoni's shops, orders, the market model, shop
+agents and the seller hand-off, and `apps/web/src/market/market-voice.ts` the voice.
 
 ## Loading
 

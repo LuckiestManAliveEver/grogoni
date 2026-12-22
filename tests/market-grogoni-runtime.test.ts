@@ -105,6 +105,13 @@ describe("market orders", () => {
     created.sell();
     expect(sell).toHaveBeenCalled();
   });
+
+  it("opens Grogoni's panel only where the host has one", () => {
+    expect(runtime().created.panel).toBeUndefined();
+    const panel = vi.fn();
+    runtime({ panel }).created.panel?.();
+    expect(panel).toHaveBeenCalled();
+  });
 });
 
 describe("deliveryNote", () => {

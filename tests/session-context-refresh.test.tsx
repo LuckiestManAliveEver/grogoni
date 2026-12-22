@@ -179,7 +179,7 @@ describe("session context refresh (retry) versus restore (sign-in)", () => {
     expect(spies.setBusiness).not.toHaveBeenCalled();
   });
 
-  it("restore at the bare root brings the owner back to where they last worked", async () => {
+  it("restore at the bare root keeps the market and remembers where the owner last worked", async () => {
     await remountAt("/");
 
     await load("restore");
@@ -187,7 +187,8 @@ describe("session context refresh (retry) versus restore (sign-in)", () => {
     expect(spies.setBusiness).toHaveBeenCalledWith(expect.objectContaining({ id: "owned-shop" }));
     expect(spies.setMode).toHaveBeenCalledWith("seller");
     expect(spies.setActiveConversationId).toHaveBeenCalledWith("server-last-conversation");
-    expect(window.location.pathname).toBe("/workspace/conversations/server-last-conversation");
+    // The root is the 3D market: the last place is kept for when they open messages.
+    expect(window.location.pathname).toBe("/");
   });
 
   it("restores the explicit conversation instead of requesting the account's default thread", async () => {

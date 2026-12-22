@@ -485,18 +485,20 @@ for (const width of [360, 1280]) {
 }
 
 test("secondary modules preserve the conversation URL and browser history", async ({ page }) => {
-  // The bare root reopens an owner in the mode they last used; this test is about the buyer side.
+  // /chat reopens an owner in the mode they last used (the root is the 3D market); this test is
+  // about the buyer side.
   await page.addInitScript(() => localStorage.setItem("grogoni.chatFirst.mode", "marketplace"));
-  await page.goto("/");
-  const initialHistoryLength = await page.evaluate(() => history.length);
+  await page.goto("/chat");
 
+  // Browsing shops is the market, the app's home: a real step in history, and back returns here.
   await page.getByRole("button", { name: "Open menu", exact: true }).click();
   await page.getByRole("button", { name: "Browse marketplace", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Marketplace" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
-  await expect.poll(() => page.evaluate(() => history.length)).toBe(initialHistoryLength);
-  await page.getByRole("button", { name: "Close Marketplace" }).click();
-  await expect(page.getByRole("dialog", { name: "Marketplace" })).toHaveCount(0);
+  await expect(page.locator(".market-home")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".market-panel")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(page.getByRole("button", { name: "Back to the market" })).toBeVisible();
 
   await page.getByRole("button", { name: "Account and agent settings" }).click();
   const settingsDialog = page.getByRole("dialog", { name: "Account and agent settings" });
@@ -506,8 +508,7 @@ test("secondary modules preserve the conversation URL and browser history", asyn
     settingsDialog.getByLabel("Open-source agent catalogue", { exact: true })
   ).toBeVisible();
   await expect(settingsDialog.getByText("Retail Agent", { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
-  await expect.poll(() => page.evaluate(() => history.length)).toBe(initialHistoryLength);
+  await expect(page).toHaveURL(/\/chat$/);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toHaveCount(0);
 });
@@ -525,7 +526,7 @@ test("a stale agent-profile chunk reloads once and reopens settings instead of g
     await route.continue();
   });
 
-  await page.goto("/");
+  await page.goto("/chat");
   await openSettingsOnCanvas(page);
 
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible({
@@ -567,7 +568,7 @@ for (const nestedProfileChunk of [
       await route.continue();
     });
 
-    await page.goto("/");
+    await page.goto("/chat");
     await openSettingsOnCanvas(page);
 
     await expect.poll(() => rejectedNestedProfileChunk).toBe(true);
@@ -587,16 +588,22 @@ for (const nestedProfileChunk of [
   });
 }
 
-test("clicking a public shop opens its storefront instead of a blank screen", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("grogoni.chatFirst.mode", "marketplace"));
+test("the market stocks each public shop and finds its goods by name", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("soko-hello", "1"));
   await page.goto("/");
-  await page.getByRole("button", { name: "Open menu", exact: true }).click();
-  await page.getByRole("button", { name: "Browse marketplace", exact: true }).click();
+  // The shop is a place on the street, and its goods are on the plaza's matching stall too.
+  await expect(page.getByRole("button", { name: /Responsive Public Shop/u }).first()).toBeVisible({
+    timeout: 30_000
+  });
+  await page.locator("#cmd").fill("mangoes");
+  await page.locator("#cmd").press("Enter");
+  await expect(page.locator("#said")).toContainText("Fresh mangoes");
+  await expect(page.locator("#said")).toContainText("125");
+  await expect(page.locator("#said")).toContainText("Responsive Public Shop");
+});
 
-  const shopCard = page.getByRole("link", { name: /Responsive Public Shop/u });
-  await expect(shopCard).toBeVisible();
-  await shopCard.click();
-
+test("a public shop link opens its storefront instead of a blank screen", async ({ page }) => {
+  await page.goto("/agent/grogoni.responsive-public-shop");
   await expect(page).toHaveURL(/\/agent\/grogoni\.responsive-public-shop$/u);
   await expect(page.getByRole("main")).toBeVisible();
   await expect(page.getByText("Responsive Public Shop", { exact: true }).first()).toBeVisible();
@@ -629,7 +636,7 @@ test("the agent catalogue hides an unavailable agent instead of listing it disab
       : route.fallback()
   );
 
-  await page.goto("/");
+  await page.goto("/chat");
   await openSettingsOnCanvas(page);
   const settingsDialog = page.getByRole("dialog", { name: "Account and agent settings" });
   await openSettingsGroup(settingsDialog, "Agent behavior");
@@ -720,7 +727,7 @@ test("offers Gmail contacts as the first network source for a verified Gmail acc
     });
   });
 
-  await page.goto("/");
+  await page.goto("/chat");
   const card = page.locator(".identity-network-onboarding");
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
   await expect(card).toHaveCount(0);
@@ -1174,7 +1181,7 @@ test("messaging inbox and thread adapt across phone and desktop screens", async 
     { width: 1440, height: 900 }
   ]) {
     await page.setViewportSize(viewport);
-    await page.goto("/");
+    await page.goto("/chat");
     if (viewport.width < 760) {
       // A shop owner on a phone asks the canvas for their messages; the card opens the full list.
       await askCanvas(
@@ -1316,40 +1323,39 @@ for (const viewport of viewportMatrix) {
 }
 
 for (const viewport of viewportMatrix) {
-  test(`${viewport.name}: the customer marketplace home reflows without clipped controls`, async ({
-    page
-  }) => {
-    // "/" is the other primary entry point - the marketplace/customer-facing shell, structurally
-    // different chrome from "/sell" (no Buy/Messages pills; navigation lives behind the hamburger
-    // menu, see "the status notice never covers the customer home's header buttons" above). Same
-    // gap as the seller sweep above: only ever spot-checked at one width before this.
-    await page.addInitScript(() => localStorage.setItem("grogoni.chatFirst.mode", "marketplace"));
+  test(`${viewport.name}: the market home reflows without clipped controls`, async ({ page }) => {
+    // "/" is the 3D market (docs/frontend/market.md) for everyone; the conversation is a panel over
+    // it. Its controls must fit every screen, from a 280px phone to an ultrawide monitor.
+    await page.addInitScript(() => localStorage.setItem("soko-hello", "1"));
     await page.setViewportSize(viewport);
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Open menu", exact: true })).toBeVisible({
-      timeout: 15_000
-    });
+    await expect(page.locator("#menuBtn")).toBeVisible({ timeout: 30_000 });
     await expectNoViewportOverflow(page);
-    // .home-suggestion-chips (home-reference.css) is a deliberate single-row, swipeable chip strip
-    // - flex-wrap: nowrap + overflow-x: auto + a hidden scrollbar, the same pattern as a native
-    // mobile "stories" row - so its own buttons legitimately sit outside the initial viewport at
-    // narrow widths and are excluded from the page-wide clipping sweep below. Verified separately:
-    // scrollable by touch/mouse (its own scrollWidth exceeds clientWidth) and reachable by keyboard
-    // (a focused off-screen chip scrolls into view, standard browser behavior for overflow: auto).
-    await expectInteractiveControlsInsideViewport(page, page.locator("body"), [
-      ".home-suggestion-chips button"
-    ]);
-    const chipStrip = page.locator(".home-suggestion-chips");
-    if ((await chipStrip.count()) > 0) {
-      const overflowsRow = await chipStrip.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-      if (overflowsRow) {
-        const lastChip = chipStrip.getByRole("button").last();
-        await lastChip.focus();
-        await expect(lastChip).toBeInViewport();
-      }
-    }
+    await expectInteractiveControlsInsideViewport(page, page.locator(".soko-market"));
   });
 }
+
+test("the market home passes the WCAG 2.2 A/AA scan and keyboard focus starts on its controls", async ({
+  page
+}) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem("soko-hello", "1"));
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 1440, height: 900 }
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    await expect(page.locator("#menuBtn")).toBeVisible({ timeout: 30_000 });
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(results.violations, formatViolations(results.violations)).toEqual([]);
+  }
+  // Nothing hidden under the market takes focus: the first stop is the market's own Menu.
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#menuBtn")).toBeFocused();
+});
 
 test("WCAG 2.2 A/AA automated accessibility scan", async ({ page }) => {
   test.setTimeout(120_000);
@@ -1435,7 +1441,7 @@ test("the status notice never covers the customer home's header buttons", async 
   // in tests/grogoni-home-progressive-entry.test.ts).
   await page.addInitScript(() => localStorage.setItem("grogoni.chatFirst.mode", "marketplace"));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/chat");
   await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByRole("button", { name: "Message history" }).click();
   await page.getByRole("button", { name: "Notifications" }).click();
@@ -1520,10 +1526,10 @@ async function openAgentSettings(
   viewport: { width: number; height: number }
 ): Promise<void> {
   await page.setViewportSize(viewport);
-  await page.goto("/");
+  await page.goto("/chat");
   await openSettingsOnCanvas(page);
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/chat$/);
   await expect(page.getByRole("button", { name: "Open model library" })).toHaveCount(0);
   await expect(page.getByLabel("Agent and model", { exact: true })).toHaveCount(0);
 }
@@ -2189,7 +2195,7 @@ test("home onboarding finishes with role pointers, and marketplace ads link to t
       })
     })
   );
-  await page.goto("/");
+  await page.goto("/chat");
   const ads = page.getByRole("region", { name: "Marketplace ads from Grogoni Shop" });
   await expect(ads).toBeVisible({ timeout: 15_000 });
   await expect(ads.getByText("Maize flour")).toBeVisible();

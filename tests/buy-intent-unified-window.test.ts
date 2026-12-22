@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * Marketplace mode, the buy-intent card (MarketplaceModeCard, labeled "Buy" in the UI), and guest
- * browsing all live in one window now: the standard ChatSurface shell. Guests used to be diverted
+ * Marketplace mode and guest browsing all live in one window now (the buy-intent card was replaced
+ * by the 3D market, docs/frontend/market.md, which is the home every visitor gets): the standard ChatSurface shell. Guests used to be diverted
  * to a separate, stripped-down GuestMarketplaceChat screen the moment they had no session - that
  * duplicated the search UX and dropped storefront browsing, cart, and quick prompts. ChatSurface
  * keeps account-only affordances behind progressive authentication while allowing the composer to
@@ -14,7 +14,6 @@ describe("buy intent, marketplace, and guest browsing share one window", () => {
   const application = readFileSync("apps/web/src/GrogoniApplication.tsx", "utf8");
   const chatSurface = readFileSync("apps/web/src/ChatSurface.tsx", "utf8");
   const chatComposer = readFileSync("apps/web/src/ChatComposer.tsx", "utf8");
-  const marketplaceModeCard = readFileSync("apps/web/src/MarketplaceModeCard.tsx", "utf8");
   const statusResultCard = readFileSync("apps/web/src/StatusResultCard.tsx", "utf8");
 
   it("no longer diverts guest browsing to a separate screen", () => {
@@ -34,24 +33,14 @@ describe("buy intent, marketplace, and guest browsing share one window", () => {
     expect(isAuthScreenLine).not.toContain("isGuestBrowsing");
   });
 
-  it("renders the buy-intent card (MarketplaceModeCard) inside the same ChatSurface every visitor gets", () => {
-    expect(chatSurface).toContain("<DeferredPanels.MarketplaceModeCard");
-    expect(chatSurface).toContain("onSignUp={onSignUp}");
-  });
-
-  it("threads sign-up through the buy-intent card into every guest result, not just a banner", () => {
-    expect(marketplaceModeCard).toContain("onSignUp: () => void");
-    expect(marketplaceModeCard).toContain("onSignUp={onSignUp}");
-    const guestNoteBlock = marketplaceModeCard.slice(
-      marketplaceModeCard.indexOf('<div className="guest-browsing-note">'),
-      marketplaceModeCard.indexOf(
-        "</div>",
-        marketplaceModeCard.indexOf('<div className="guest-browsing-note">')
-      )
-    );
-    expect(guestNoteBlock).toContain("onClick={onSignUp}");
+  it("makes the 3D market the home every visitor gets, with the chat as a panel over it", () => {
+    expect(() => readFileSync("apps/web/src/MarketplaceModeCard.tsx", "utf8")).toThrow();
+    expect(chatSurface).not.toContain("MarketplaceModeCard");
+    const marketShell = readFileSync("apps/web/src/market/MarketShell.tsx", "utf8");
+    expect(application).toContain("<MarketLayer");
+    expect(application).toContain("<MarketPanel>{conversationPanel}</MarketPanel>");
+    expect(marketShell).toContain("<GrogoniMarket");
     expect(statusResultCard).toContain("props.onSignUp !== undefined");
-    expect(statusResultCard).toContain("onClick={props.onSignUp}");
   });
 
   it("keeps the shared composer available for progressive guest entry", () => {
