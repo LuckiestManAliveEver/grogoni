@@ -189,6 +189,30 @@ test("a shopkeeper's way in: Sell opens shop setup, not a demo stall", async ({ 
     timeout: 15_000
   });
   await expect(page.getByText("Take a ready stall")).toHaveCount(0);
+  // Backing out of setup returns to the same market, not an empty page: the market stays mounted
+  // under the setup and sign-in screens, so the engine keeps its world.
+  await page
+    .getByRole("button", {
+      name: /^(Not now|Continue as guest|Continue to marketplace as guest)$/u
+    })
+    .click();
+  await page.goto("/");
+  await expect(page.locator("#menuBtn")).toBeVisible({ timeout: 30_000 });
+  await say(page, "nataka kuuza");
+  await expect(
+    page.getByRole("heading", { name: /Your shop's name and your phone|Connect with your market/u })
+  ).toBeVisible({ timeout: 15_000 });
+  await page
+    .getByRole("button", {
+      name: /^(Not now|Continue as guest|Continue to marketplace as guest)$/u
+    })
+    .click();
+  // A guest's way out of sign-in opens the conversation panel over the market; its back button returns.
+  const back = page.getByRole("button", { name: /Back to the market/u });
+  if (await back.isVisible()) await back.click();
+  await expect(page.locator("#menuBtn")).toBeVisible({ timeout: 15_000 });
+  await say(page, "what do you sell");
+  await expect(page.locator("#said")).toContainText("Shops here:");
   await page.goto("/");
   await expect(page.locator("#menuBtn")).toBeVisible({ timeout: 30_000 });
   await say(page, "nataka kuuza");
