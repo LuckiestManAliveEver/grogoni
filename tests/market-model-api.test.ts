@@ -68,6 +68,20 @@ describe("POST /v1/market/generate", () => {
     await app.close();
   });
 
+  it("reads a shopkeeper's stock line under the stock clerk's own instructions", async () => {
+    const model = fakeModel('{"name":"Kabras Sugar","size":"2 kg","quantity":12,"price":340}');
+    const app = buildApi({
+      cp2: { store: createCp2Store({ runtimeModelProvider: model.provider }) }
+    });
+    const cookie = await signedIn(app, "254700009409");
+    const said = "You are the stock clerk of a shop. Nina Kabras sukari kumi na mbili";
+    const response = await generate(app, { purpose: "keeper", prompt: said }, cookie);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(model.prompts[0]).toMatchObject({ agentInstructions: marketInstructions.keeper });
+    expect(marketInstructions.keeper).toContain("anything they did not say is null");
+    await app.close();
+  });
+
   it("needs a signed-in caller, a known purpose and a bounded request", async () => {
     const model = fakeModel("{}");
     const app = buildApi({

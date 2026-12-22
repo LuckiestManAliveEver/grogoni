@@ -185,6 +185,9 @@ The seller's side of the market needs three things from the API (`tests/market-s
   draft and its goods stay in stock; payment is agreed with the customer in Grogoni's separate,
   confirmed flows.
 - **The shelf order** above.
+- **Reading a stock line.** The market model has a fourth purpose, `keeper` (the stock clerk): it
+  turns what a shopkeeper said they have into one good. Its instructions keep numbers, prices and
+  counts to the shopkeeper's own words; anything not said is null.
 - **What shoppers asked for that the shop does not list.** The market sends the shopper's words
   to `POST /public/storefronts/:agentId/wants` with its storefront session. One record per
   shopper, words and day (`cp2_public_storefront_wants`, migration 156), at most 30 a day per
