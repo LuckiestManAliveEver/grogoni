@@ -853,7 +853,8 @@ describe("CP2 auth and business creation", () => {
           unit: "2 kg bag",
           available: true,
           sellingPrice: 180,
-          image: null
+          image: null,
+          shelf: null
         }
       ]
     });
