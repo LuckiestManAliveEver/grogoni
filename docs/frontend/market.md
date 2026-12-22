@@ -46,15 +46,13 @@ the generated files by hand.
 builds the world, and hands it to the engine as `runtime.preload`. Only goods with a selling price
 come in.
 
-- **Category stalls.** The six plaza stalls become Vegetables (Mboga), Fruit (Matunda), Grains
-  (Nafaka), Crafts (Ufundi), Cloth (Vitambaa) and Kitchen (Jikoni). Each is stocked with every
-  shop's goods of that kind, matched by name in English and Swahili. A stall with nothing to sell
-  is left out, so the plaza never shows an empty stall. Each item names its shop ("From Wambui
-  Greens"), and the price is the shop's own: there is no haggling or market discount on a real
-  shop's goods.
+- **No categories.** The market does not sort real goods into kinds. With Grogoni's shops the plaza
+  holds no built-in stalls: each shop is a place on the street, its goods arranged as its
+  shopkeeper lists them, and each item names its shop ("From Wambui Greens"). The price is the
+  shop's own: there is no haggling or market discount on a real shop's goods.
 - **Walk-in shops.** Every shop with priced goods also gets its own walk-in shop on the market
   street, laid out from its catalogue. The street has eleven plots; the first eleven shops stand
-  there, and every shop's goods are still on the category stalls and in All goods.
+  there, and every shop's goods are still found by name and in All goods.
 - **Orders.** "Send my order" splits the basket by shop and places one storefront order per shop:
   `POST /public/storefronts/:agentId/sessions`, then `POST /public/storefronts/:agentId/orders`
   with the buyer's name and phone. That creates the shop's order and an unpaid invoice; no money
@@ -63,8 +61,8 @@ come in.
   If one shop refuses, the others still go through and that shop's goods stay in the basket.
 - **Selling.** "Sell" goes to Grogoni's seller side (`/sell`); the market's own stall-keeping is
   for the built-in market only.
-- If the directory cannot load, or no shop has goods that fit a stall, the market opens on its
-  built-in stalls.
+- If the directory cannot load, or no shop has priced goods, the market opens on its built-in
+  stalls.
 
 ## The market model, shop agents and voice
 
@@ -139,9 +137,10 @@ medicines) and one shop with no goods yet.
 - **Amounts are not names.** Counting and filler words (mbili, moja, kilo, nataka…) never name a good, so
   "sukari kilo mbili" is two of a sugar, not Simba Mbili Curry Powder. When one word of a longer request
   fits several goods, the market asks which one before adding anything.
-- **Stalls by what a good is.** A plaza stall takes a good by the end of its name and never a processed
-  good: Carrot Body Lotion, Tomato Sauce, Ground Black Pepper, a fruit knife or Juicy Fruit gum stay in
-  their shop, so a store without produce opens no produce stalls.
+- **No sorting.** Real goods are never sorted into the plaza's produce stalls. Each good stays in its
+  own shop, in the order and sections its shopkeeper gives it, and shoppers find it by name, by voice,
+  under a price ("under 100") or in All goods. The built-in stalls appear only when there are no real
+  shops.
 - **No 3D, no gaps.** Where 3D is unavailable there are no pictures, and cards and the welcome use the
   full width instead of keeping an empty picture column.
 - **Clean rows.** Rows without a real name ("500g", "(unidentified item…)") are left out, and generic
