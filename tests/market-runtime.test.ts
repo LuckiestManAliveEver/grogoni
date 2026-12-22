@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { browserDictation, browserSpeech, createBrowserMarketRuntime } from "../apps/web/src/market/market-runtime";
+import {
+  browserDictation,
+  browserSpeech,
+  createBrowserMarketRuntime
+} from "../apps/web/src/market/market-runtime";
 
 class FakeRecognition {
   static last: FakeRecognition | null = null;
