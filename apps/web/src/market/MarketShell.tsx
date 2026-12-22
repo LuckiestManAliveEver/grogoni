@@ -2,7 +2,11 @@ import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
 
 import { NativeLaunchScreen } from "../BuildIdentity";
 import type { SessionResponse } from "../grogoni-application-shared";
-import { navigateToMarketHome, subscribeToBrowserNavigation } from "../browser-navigation";
+import {
+  navigateToMarketHome,
+  navigateToOwnerRoute,
+  subscribeToBrowserNavigation
+} from "../browser-navigation";
 import { appRouteModuleKeys, loadLazyModuleWithRecovery } from "../lazy-module-recovery";
 import { LazyModuleErrorBoundary } from "../LazyModuleErrorBoundary";
 import { routes } from "../routes";
@@ -40,6 +44,12 @@ if (typeof window !== "undefined" && import.meta.env.MODE !== "test" && readAtMa
 /** True while the path is the market (`/`); follows back, forward and in-app navigation. */
 export function useAtMarket(): boolean {
   return useSyncExternalStore(subscribeToBrowserNavigation, readAtMarket);
+}
+
+/** Sell from the market: a newcomer opens a shop (the setup form); a shopkeeper goes to their seller conversation. */
+export function marketSell(hasShop: boolean, openShopSetup: () => void): void {
+  if (hasShop) navigateToOwnerRoute({ mode: "seller", view: "chat" });
+  else openShopSetup();
 }
 
 export function goToMarket(): void {

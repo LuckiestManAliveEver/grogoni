@@ -177,19 +177,26 @@ test("one shop: one arrow to it, and inside, the shopkeeper's own shelves in the
   expect(seen).toEqual(["Sukari na unga", "Breakfast", "Shamba tools", "More goods"]);
 });
 
-test("a shopkeeper's way in: Sell opens Grogoni's seller side, not a demo stall", async ({
-  page
-}) => {
+test("a shopkeeper's way in: Sell opens shop setup, not a demo stall", async ({ page }) => {
   await openMarket(page);
-  // Real shops: Sell goes straight to the seller conversation (/sell), with no "design or take a
-  // ready stall" question about the built-in demo market; typing "sell" does the same.
+  // Real shops: Sell never asks the built-in demo market's "design or take a ready stall". Someone
+  // without a shop goes straight to opening one: the shop's name and phone, or first an account when
+  // there is no session at all; a shopkeeper goes to their seller conversation (/sell).
   await page.locator("#chips").getByRole("button", { name: "Sell", exact: true }).click();
-  await expect(page).toHaveURL(/\/sell$/u);
-  await expect(page.getByRole("button", { name: "Back to the market" })).toBeVisible();
-  await page.getByRole("button", { name: "Back to the market" }).click();
-  await expect(page).toHaveURL(/\/$/u);
-  await say(page, "sell");
-  await expect(page).toHaveURL(/\/sell$/u);
+  await expect(
+    page.getByRole("heading", { name: /Your shop's name and your phone|Connect with your market/u })
+  ).toBeVisible({
+    timeout: 15_000
+  });
+  await expect(page.getByText("Take a ready stall")).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.locator("#menuBtn")).toBeVisible({ timeout: 30_000 });
+  await say(page, "nataka kuuza");
+  await expect(
+    page.getByRole("heading", { name: /Your shop's name and your phone|Connect with your market/u })
+  ).toBeVisible({
+    timeout: 15_000
+  });
 });
 
 test("typed shelf steps and what the plaza sells", async ({ page }) => {
