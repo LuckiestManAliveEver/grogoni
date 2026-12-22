@@ -136,6 +136,14 @@ medicines) and one shop with no goods yet.
   the question ("sukari kilo mbili") carries over to the answer; "the cheapest" takes the first.
 - **Not on the list.** A good the shop does not list is said in the market; only questions go to the
   shop's people, because a guest cannot read the shop's chat from the market.
+- **Amounts are not names.** Counting and filler words (mbili, moja, kilo, nataka…) never name a good, so
+  "sukari kilo mbili" is two of a sugar, not Simba Mbili Curry Powder. When one word of a longer request
+  fits several goods, the market asks which one before adding anything.
+- **Stalls by what a good is.** A plaza stall takes a good by the end of its name and never a processed
+  good: Carrot Body Lotion, Tomato Sauce, Ground Black Pepper, a fruit knife or Juicy Fruit gum stay in
+  their shop, so a store without produce opens no produce stalls.
+- **No 3D, no gaps.** Where 3D is unavailable there are no pictures, and cards and the welcome use the
+  full width instead of keeping an empty picture column.
 - **Clean rows.** Rows without a real name ("500g", "(unidentified item…)") are left out, and generic
   units ("unit", "pcs") read as "each".
 - **Honest copy.** With real shops the market never calls itself a demo: orders go to real shops and

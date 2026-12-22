@@ -29,6 +29,15 @@ const goods = [
   ["Colgate Herbal", 1110],
   ["Bread Kingsmill", 270],
   ["Jembe", 850],
+  // Live finds (grogoni.com, 22 Dec): a brand with a number word in it, processed goods named after
+  // produce, and a knife and chewing gum named after fruit.
+  ["Simba Mbili Curry Powder", 1190],
+  ["Gulf Sugar", 265],
+  ["Skala Carrot Body Lotion", 310],
+  ["Sunfresh Tomato Sauce", 325],
+  ["Madax Ground Black Pepper", 540],
+  ["Kiwi Fruit Knife", 200],
+  ["Wringleys Juicy Fruit", 50],
   ["500g", 790],
   ["(unidentified item from original list)", 930]
 ] as const;
@@ -84,9 +93,15 @@ test("shoppers find real goods by everyday and Swahili names, and pick among kin
   // A shop with no goods yet is not shown; nameless rows are not goods.
   await expect(page.getByRole("button", { name: /Kwa Jane Mitaboni/u })).toHaveCount(0);
 
+  // A produce stall only gets produce: no lotion, sauce, spice, knife or gum on Mboga or Matunda.
+  await expect(page.getByRole("button", { name: /Mboga/u })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Matunda/u })).toHaveCount(0);
+
+  // "Mbili" is the amount, not Simba Mbili Curry Powder.
   await say(page, "nataka sukari kilo mbili");
   await expect(said).toContainText("Kabras Sugar");
   await expect(said).toContainText("Ipi?");
+  await expect(said).not.toContainText("Curry");
   await say(page, "kabras");
   await expect(said).toContainText("2 kabras sugar");
 
@@ -101,7 +116,7 @@ test("shoppers find real goods by everyday and Swahili names, and pick among kin
   await say(page, "unga");
   await expect(said).toContainText("Hodari Maize Flour");
   await say(page, "the cheapest");
-  await expect(said).toContainText("Hodari Maize Flour: KSh 115");
+  await expect(said).toContainText("Hodari Maize Flour: KSh 115 each");
   await expect(said).toContainText("How many?");
 
   // "Salt" is the salt (Kensalt), not the detergent that sounds like it.
@@ -114,4 +129,5 @@ test("shoppers find real goods by everyday and Swahili names, and pick among kin
 
   await say(page, "basket");
   await expect(said).toContainText("2 kabras sugar");
+  await expect(said).not.toContainText("curry");
 });
