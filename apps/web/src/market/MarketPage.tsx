@@ -6,10 +6,12 @@ import { routes } from "../routes";
 import { readStorefrontVisitorId } from "../storefront-visitor";
 import "./market-host.css";
 import { MarketHome } from "./MarketHome";
-import { createBrowserMarketRuntime } from "./market-runtime";
+import { browserDictation, createBrowserMarketRuntime } from "./market-runtime";
+import { grogoniSpeech, serverDictation } from "./market-voice";
 import {
   createGrogoniMarketRuntime,
   loadMarketShops,
+  marketSample,
   type BuyerDetails,
   type GrogoniMarketRuntime
 } from "./grogoni-market";
@@ -17,7 +19,8 @@ import {
 /**
  * /market: the 3D market on Grogoni's public shops (docs/frontend/market.md). The shops load
  * before the world is built, so the plaza's category stalls and the street are stocked from the
- * start. If they cannot load, the market opens on its built-in stalls and says so.
+ * start. If they cannot load, the market opens on its built-in stalls. The market model, each
+ * shop's own agent and the voice go through Grogoni.
  */
 export function MarketPage() {
   const [runtime, setRuntime] = useState<GrogoniMarketRuntime | null>(null);
@@ -28,7 +31,12 @@ export function MarketPage() {
 
   useEffect(() => {
     let cancelled = false;
-    const base = createBrowserMarketRuntime();
+    const speech = grogoniSpeech();
+    const base = createBrowserMarketRuntime({
+      dictation: browserDictation() ?? serverDictation({ speaking: speech.speaking }),
+      speech
+    });
+    const post = <T,>(path: string, body: Record<string, unknown>) => postJson<T>(path, body);
     const start = (shops: Awaited<ReturnType<typeof loadMarketShops>>) => {
       if (cancelled) return;
       setRuntime(
@@ -38,8 +46,9 @@ export function MarketPage() {
           me: null,
           askDetails: (shopName) => new Promise((resolve) => setAsk({ shopName, resolve })),
           sell: () => navigateToBrowserUrl(routes.sell),
-          post: (path, body) => postJson(path, body),
-          visitorId: readStorefrontVisitorId
+          post,
+          visitorId: readStorefrontVisitorId,
+          sample: marketSample(post)
         })
       );
     };

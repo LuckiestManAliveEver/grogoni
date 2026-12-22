@@ -262,6 +262,8 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /v1/e2ee/devices",
   "POST /v1/guest/intent",
   "POST /v1/help",
+  // The 3D market's model: it answers with a design or a reply and changes nothing.
+  "POST /v1/market/generate",
   "POST /v1/marketplace-intro/complete",
   // Onboarding (domains/onboarding): own choices, own shop's agent; handover only removes access.
   "POST /v1/onboarding/handover",

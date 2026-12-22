@@ -320,6 +320,7 @@ const mutatingMethodNames = new Set([
   "confirmSourceFulfillment",
   "draftAgentSkill",
   "generateAgentSkill",
+  "generateMarketJson",
   "updateAgentSkill",
   "transitionAgentSkill",
   "publishAgentSkill",
