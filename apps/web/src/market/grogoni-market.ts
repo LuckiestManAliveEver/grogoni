@@ -52,6 +52,8 @@ export interface GrogoniMarketRuntime extends MarketRuntime {
   preload: MarketPreload;
   order: (request: MarketOrderRequest) => Promise<MarketOrderResult>;
   sell: () => void;
+  /** Opens Grogoni's own screens (messages, orders, account) as a panel over the market. */
+  panel?: () => void;
   /** A question to one shop's own agent (its storefront), answered on the shop's chosen model. */
   askShop: (shopId: string, text: string) => Promise<string | null>;
 }
@@ -139,6 +141,7 @@ export function createGrogoniMarketRuntime(options: {
   me: BuyerDetails | null;
   askDetails: (shopName: string) => Promise<BuyerDetails | null>;
   sell: () => void;
+  panel?: () => void;
   post: PostJson;
   visitorId: () => string;
   /** The market model; null keeps the engine on its rules (for example a signed-out visitor). */
@@ -175,6 +178,7 @@ export function createGrogoniMarketRuntime(options: {
     },
     preload: { shops: options.shops, me: options.me },
     sell: options.sell,
+    ...(options.panel === undefined ? {} : { panel: options.panel }),
     async order(request) {
       if (details === null) details = await options.askDetails(request.shopName);
       if (details === null) {

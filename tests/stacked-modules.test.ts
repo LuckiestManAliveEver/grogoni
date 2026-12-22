@@ -28,7 +28,8 @@ describe("stacked secondary modules", () => {
   it("keeps the conversation tree mounted behind every secondary surface", () => {
     expect(chatSurface).toContain("const showMessageThread = true;");
     expect(chatSurface).toContain('moduleId="owner-management"');
-    expect(chatSurface).toContain('moduleId="marketplace"');
+    // The marketplace is the 3D market (the app's home), not a sheet over the chat.
+    expect(chatSurface).not.toContain('moduleId="marketplace"');
     expect(chatSurface).toContain('moduleId="workspace"');
     expect(chatSurface.indexOf('<div className="message-list"')).toBeLessThan(
       chatSurface.indexOf('moduleId="owner-management"')

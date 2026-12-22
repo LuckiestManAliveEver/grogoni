@@ -2,7 +2,7 @@
 
 The market is a voice-first 3D open-air market seen at eye level. Shoppers walk between stalls and
 shops, ask prices, and fill a basket by speaking, tapping or typing. Shopkeepers run their stall or
-designed shop the same way. It is becoming Grogoni's home for both shoppers and shopkeepers. The
+designed shop the same way. It is Grogoni's home (`/`) for both shoppers and shopkeepers. The
 conversation (chats, the seller canvas, settings, stock, invoices, orders) opens as a panel over
 it.
 
@@ -11,10 +11,10 @@ This series of pull requests brings it in:
 1. **Engine**: the market at `/market`, on its own, with the browser's speech and the built-in
    stalls kept on the device.
 2. **Grogoni data**: real shops, their goods and orders through the Grogoni API.
-3. **Models and voice** (this PR): the market model and each shop's own agent through Grogoni,
+3. **Models and voice**: the market model and each shop's own agent through Grogoni,
    and speech through Grogoni's voice stack.
-4. **Home**: the market becomes `/` for shoppers and shopkeepers, the conversation becomes its
-   panel, and the buyer home is removed.
+4. **Home** (this PR): the market becomes `/` for shoppers and shopkeepers, the conversation
+   becomes its panel, and the buyer home and the in-chat Marketplace sheet are removed.
 
 No step moves money. Orders placed in the market are requests to the shop; payment stays in
 Grogoni's existing, separately confirmed flows.
@@ -92,6 +92,32 @@ answers with its own agent, on the model the shopkeeper chose for it.
   (`watchVoiceActivity`) and has `POST /v1/voice/transcribe` transcribe it. Those phrases arrive
   whole, so the market acts on each one but cannot turn towards a place mid-sentence.
 
+## The home and its panel
+
+`GrogoniApplication` keeps the market mounted under the shell for the life of the page and shows
+it whenever the path is `/`; the shell's header and footer are hidden there. Every other owner
+path (`/marketplace`, `/sell`, a conversation, a module) opens Grogoni's conversation as a panel
+over the market, with **Back to the market** at its top. Behind the panel the market is hidden and
+inert and its render loop pauses, so the world, the basket and a live voice session wait as they
+were.
+
+- The market's menu has **Messages, orders and account**, and saying "messages", "my orders" or
+  "account" does the same: it opens the panel where the person last was (their last mode, view and
+  conversation).
+- Sell opens the seller conversation (`/sell`), with its canvas and cards.
+- A signed-in person with a name and phone orders under them; anyone else is asked once per
+  visit.
+- A session restored at `/` remembers the last place for the panel and keeps the market on
+  screen (`session-restore-place.ts`); `/chat` still opens the last place.
+- "Browse shops" anywhere in the conversation goes back to the market.
+
+Removed with this step: the buyer home (`BuyerHome`), whose data helpers moved to
+`buyer-home-data.ts` for the public shop page and order details, and the Marketplace sheet
+(`MarketplaceModeCard`). Sign-in, account deletion, legal pages, public shop and pay links, and
+the install page are unchanged.
+
+`/market` still serves the market on its own, outside the shell, for anyone with the link.
+
 ## The runtime
 
 The engine asks its host for capabilities through `runtime.use(name)`, the same calls it makes on
@@ -104,7 +130,8 @@ claude.ai, and works without any of them:
 | `db`        | The shared market: stalls, shops, orders       | None: built-in, this device  |
 | `preload`   | Grogoni's shops and goods (a property)         | Public storefront directory  |
 | `order`     | One shop's storefront order (a function)       | Storefront session + order   |
-| `sell`      | Opening the seller side (a function)           | Goes to `/sell`              |
+| `sell`      | Opening the seller side (a function)           | Seller panel (`/sell`)       |
+| `panel`     | Messages, orders and account (a function)      | Panel at the last place      |
 | `askShop`   | A question to one shop's agent (a function)    | Storefront messages          |
 | `user`      | Who is shopping or selling                     | None                         |
 | `sample`    | The market model                               | `POST /v1/market/generate`   |

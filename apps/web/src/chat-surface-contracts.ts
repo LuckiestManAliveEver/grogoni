@@ -1,5 +1,4 @@
 import type { CallNavigation } from "./messaging/conversation-voice";
-import type { ShopDirectoryFilter } from "./shop-directory";
 import type { ChangeEvent, ReactNode } from "react";
 
 import type {
@@ -30,7 +29,6 @@ import type {
   ProductFieldDraft,
   ProductFormState,
   ProductSummary,
-  PublicStorefrontSummary,
   ShopPresenceStatus,
   SocialSignupProvider
 } from "./grogoni-application-shared";
@@ -52,8 +50,6 @@ export interface ChatSurfaceProps {
   isBrowserGenerating: boolean;
   securityLabel: string;
   replyToMessageId: string | null;
-  marketplaceIntroComplete: boolean;
-  marketplaceShortcutOpen: boolean;
   networkGraph: NetworkGraphSummary | null;
   networkDevicePhonebook: DevicePhonebookContact[];
   networkInvites: NetworkInviteSummary[];
@@ -62,10 +58,7 @@ export interface ChatSurfaceProps {
   pendingAttachments: ChatAttachment[];
   productForm: ProductFormState;
   productFields: ProductFieldDefinition[];
-  productCount: number;
   products: ProductSummary[];
-  publicStorefronts: PublicStorefrontSummary[];
-  publicStorefrontsLoading: boolean;
   shopPresenceStatus: ShopPresenceStatus;
   workspaceOpen: boolean;
   /** Kazi, the helpers' jobs module (docs/agents/agent-jobs.md); null while closed. */
@@ -105,7 +98,6 @@ export interface ChatSurfaceProps {
   onBackToChat: () => void;
   /** Screens a voice call can open on request ("open my customers"); none when omitted. */
   voiceNavigation?: CallNavigation;
-  onCloseMarketplace: () => void;
   onCloseWorkspace: () => void;
   onDraftChange: (draft: string) => void;
   onSelectConversation: (conversationId: string) => void;
@@ -119,11 +111,9 @@ export interface ChatSurfaceProps {
   onParticipantsUpdated?: (conversationId: string) => void;
   onRequireSignIn: () => void;
   onBrowseAsGuest: () => void;
-  onSignUp: () => void;
   onLogIn: () => void;
   recognizedDeviceLabel: string | null;
   /** Loads the shop directory, filtered by category and place when given. */
-  onRefreshPublicStorefronts: (filter?: ShopDirectoryFilter) => void;
   onConversationPreference: (
     conversationId: string,
     preference: "archive" | "mute" | "pin"
@@ -157,7 +147,6 @@ export interface ChatSurfaceProps {
   onOpenWorkspace: () => void;
   onModeChange: (mode: GrogoniMode) => void;
   onOpenAgentProfile: () => void;
-  onCompleteMarketplaceIntro: () => void;
   onProductEdit: (product: ProductSummary) => void;
   onProductFieldsSave: (fields: ProductFieldDraft[]) => void;
   onProductFormChange: (form: ProductFormState) => void;
