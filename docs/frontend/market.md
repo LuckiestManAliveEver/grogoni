@@ -59,8 +59,9 @@ come in.
   moves. The market asks for name and phone once per visit, only when an order needs them.
   Storefront orders take whole quantities, so the market asks before rounding a half kilo up.
   If one shop refuses, the others still go through and that shop's goods stay in the basket.
-- **Selling.** "Sell" goes to Grogoni's seller side (`/sell`); the market's own stall-keeping is
-  for the built-in market only.
+- **Selling.** "Sell" (the button, the menu, or saying "sell" / "nataka kuuza") goes straight to
+  Grogoni's seller side (`/sell`); the market's own "design a shop or take a ready stall" is for the
+  built-in market only.
 - If the directory cannot load, or no shop has priced goods, the market opens on its built-in
   stalls.
 
@@ -163,7 +164,8 @@ fills it in for their goods. The public storefront carries each good's `shelf`
 - goods without a shelf go on a general shelf ("More goods");
 - everything else waits in the back room, found by voice and in All goods.
 
-A shop whose goods have no shelf keeps the listing order on "Our goods" and "More goods".
+A shop whose goods have no shelf keeps the listing order on numbered shelves (Shelf 1, Shelf 2…,
+Rafu 1, Rafu 2…), so each can be named and reached. Product names keep up to 60 characters.
 
 The arrows step through those shelves. With a single place (or shelf) there is one arrow, not a
 "Previous" and a "Next" pointing at the same thing, and none back to where you already are.
