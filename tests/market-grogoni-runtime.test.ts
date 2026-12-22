@@ -15,7 +15,14 @@ const listing: StorefrontListing[] = [
     products: [
       { id: "p1", name: "Tomatoes", unit: "kg", available: true, sellingPrice: 110 },
       { id: "p2", name: "Mystery", unit: "each", available: true, sellingPrice: null },
-      { id: "p3", name: "Spinach", unit: "bunch", available: false, sellingPrice: 40 }
+      {
+        id: "p3",
+        name: "Spinach",
+        unit: "bunch",
+        available: false,
+        sellingPrice: 40,
+        shelf: " Greens "
+      }
     ]
   }
 ];
@@ -49,8 +56,15 @@ describe("loadMarketShops", () => {
         id: "agent-1",
         name: "Wambui Greens",
         products: [
-          { id: "p1", name: "Tomatoes", unit: "kg", price: 110, available: true },
-          { id: "p3", name: "Spinach", unit: "bunch", price: 40, available: false }
+          { id: "p1", name: "Tomatoes", unit: "kg", price: 110, available: true, shelf: null },
+          {
+            id: "p3",
+            name: "Spinach",
+            unit: "bunch",
+            price: 40,
+            available: false,
+            shelf: "Greens"
+          }
         ]
       }
     ]);

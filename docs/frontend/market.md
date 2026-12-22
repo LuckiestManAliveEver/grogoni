@@ -151,6 +151,23 @@ medicines) and one shop with no goods yet.
 
 `e2e/market-real-catalogue.spec.ts` keeps these working on a catalogue of the same shape.
 
+## Shelves
+
+The market never sorts a shop's goods itself. A shopkeeper who wants shelves adds a product field in
+their catalogue ("+ Add field") named **Shelf** (or Rafu, Section, Sehemu, Category, Aisle) and
+fills it in for their goods. The public storefront carries each good's `shelf`
+(`services/api/src/cp2/domains/market/shelf.ts`), and inside the shop:
+
+- the shelves are the names the shopkeeper gave, in the order their goods are listed, up to the six
+  a shop shows, with six goods each;
+- goods without a shelf go on a general shelf ("More goods");
+- everything else waits in the back room, found by voice and in All goods.
+
+A shop whose goods have no shelf keeps the listing order on "Our goods" and "More goods".
+
+The arrows step through those shelves. With a single place (or shelf) there is one arrow, not a
+"Previous" and a "Next" pointing at the same thing, and none back to where you already are.
+
 ## The runtime
 
 The engine asks its host for capabilities through `runtime.use(name)`, the same calls it makes on

@@ -7,6 +7,7 @@ import {
 } from "./domains/market/shared.js";
 import { briefingSince, buildMerchantBriefing } from "./domains/sales/briefing.js";
 import { buildContactHistory, contactHistorySince } from "./domains/sales/contact-history.js";
+import { productShelf, shelfFieldId } from "./domains/market/shelf.js";
 import { buildBuyerHome } from "./domains/commerce/buyer-home.js";
 import {
   darajaConfig,
@@ -728,6 +729,8 @@ export interface PublicStorefrontProductSummary {
   available: boolean;
   sellingPrice: number | null;
   image: string | null;
+  /** The shelf the shopkeeper put it on (their own "Shelf" field), or null. */
+  shelf: string | null;
 }
 
 export interface PublicStorefrontSummary {
@@ -17923,6 +17926,9 @@ export class Cp2Store {
 
   private publicStorefrontForBusiness(business: BusinessSummary): PublicStorefrontSummary {
     const presence = this.shopPresenceForBusiness(business.id);
+    const shelfField = shelfFieldId(
+      this.salesDomain.productFieldSchemasMap.get(business.id)?.fields
+    );
     return {
       agentId: business.grogoniId,
       grogoniId: business.grogoniId,
@@ -17950,7 +17956,8 @@ export class Cp2Store {
           unit: product.unit,
           available: true,
           sellingPrice: product.sellingPrice,
-          image: this.salesDomain.publicProductImage(product)
+          image: this.salesDomain.publicProductImage(product),
+          shelf: productShelf(product, shelfField)
         }))
     };
   }
@@ -20817,7 +20824,8 @@ function systemShopPlanStorefront(): PublicStorefrontSummary {
       unit: "unit",
       available: true,
       sellingPrice: product.sellingPrice,
-      image: null
+      image: null,
+      shelf: null
     }))
   };
 }

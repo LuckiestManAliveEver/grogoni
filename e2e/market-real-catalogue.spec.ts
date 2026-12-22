@@ -5,13 +5,23 @@ import { expect, test, type Page } from "@playwright/test";
  * one general store of brand-named goods sold by the unit, plus a shop with no goods yet. Shoppers
  * ask the way they would at a duka ("sukari", "unga", "maziwa"), not by full product names.
  */
+// The shopkeeper's own "Shelf" field, filled in for some goods (docs/frontend/market.md, "Shelves").
+const shelves: Record<string, string> = {
+  "Kabras Sugar": "Sukari na unga",
+  "Upishi Maize Flour": "Sukari na unga",
+  "Brookside Milk": "Breakfast",
+  "Bread Kingsmill": "Breakfast",
+  Jembe: "Shamba tools"
+};
+
 const product = (name: string, sellingPrice: number) => ({
   id: `real-${name.toLowerCase().replace(/[^a-z0-9]+/gu, "-")}`,
   name,
   unit: "unit",
   image: null,
   available: true,
-  sellingPrice
+  sellingPrice,
+  shelf: shelves[name] ?? null
 });
 
 const goods = [
@@ -68,6 +78,10 @@ const storefronts = {
     }
   ]
 };
+
+// The 3D view walks between places, and each request waits for the walk to finish, as a shopper's
+// would: these sessions take longer than the default 30 seconds.
+test.describe.configure({ timeout: 120_000 });
 
 async function openMarket(page: Page) {
   await page.addInitScript(() => localStorage.setItem("soko-hello", "1"));
@@ -141,4 +155,24 @@ test("shoppers find real goods by everyday and Swahili names, and pick among kin
   // Navigation words are not goods: "back" is not Black Pepper.
   await say(page, "back");
   await expect(said).not.toContainText("Pepper");
+});
+
+test("one shop: one arrow to it, and inside, the shopkeeper's own shelves in their order", async ({
+  page
+}) => {
+  await openMarket(page);
+  // A single place gets a single arrow, not "Previous" and "Next" both pointing at it.
+  await expect(page.locator("#prev")).toBeHidden();
+  await expect(page.locator("#next")).toHaveAccessibleName("Next: Grogoni Shop");
+
+  await say(page, "visit grogoni shop");
+  await expect(page.locator("#said")).toContainText("Grogoni Shop");
+  // The shelves are the names the shopkeeper gave, in the order their goods are listed, then the
+  // general shelf for goods without one; the arrow steps through them and round again.
+  const seen: string[] = [];
+  for (let step = 0; step < 4; step += 1) {
+    await page.locator("#next").click();
+    seen.push(((await page.locator("#said").textContent()) ?? "").split(":")[0]!.trim());
+  }
+  expect(seen).toEqual(["Sukari na unga", "Breakfast", "Shamba tools", "More goods"]);
 });
