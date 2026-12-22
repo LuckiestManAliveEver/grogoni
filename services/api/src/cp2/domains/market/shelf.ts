@@ -30,6 +30,18 @@ export function shelfFieldId(fields: readonly ProductFieldDefinition[] | undefin
   return field?.id ?? null;
 }
 
+/**
+ * The shelves in the shop's own order: the shelf field's options, when the shop set them (the
+ * market's "Rafu zangu"). Shoppers walk them in this order; shelves named only on goods follow.
+ */
+export function shelfOrder(fields: readonly ProductFieldDefinition[] | undefined): string[] {
+  const id = shelfFieldId(fields);
+  const field = (fields ?? []).find((candidate) => candidate.id === id);
+  return (field?.options ?? [])
+    .map((option) => option.replace(/\s+/gu, " ").trim().slice(0, shelfNameLimit))
+    .filter((option) => option.length > 0);
+}
+
 export function productShelf(product: ProductSummary, fieldId: string | null): string | null {
   if (fieldId === null) return null;
   const value = (product.fieldValues?.[fieldId] ?? "").replace(/\s+/gu, " ").trim();

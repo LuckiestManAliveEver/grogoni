@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type {
   AccountSummary,
   AuthenticatedActorView,
@@ -18,6 +18,8 @@ import type {
   ProductFieldSchemaSummary,
   ProductSummary,
   PublicCustomerCareRequestSummary,
+  PublicStorefrontWantRecord,
+  StorefrontWantSummary,
   PublicCustomerCareRequestType,
   PublicOrderSummary,
   PublicStorefrontMessageSummary,
@@ -145,6 +147,7 @@ export class SalesDomain {
   private readonly publicOrders = new Map<string, PublicOrderSummary>();
   private readonly publicStorefrontMessages = new Map<string, PublicStorefrontMessageSummary>();
   private readonly publicCustomerCareRequests = new Map<string, PublicCustomerCareRequestSummary>();
+  private readonly publicStorefrontWants = new Map<string, PublicStorefrontWantRecord>();
   private readonly nextInvoiceNumberByBusiness = new Map<string, number>();
 
   constructor(private readonly deps: SalesDomainDeps) {}
@@ -189,6 +192,10 @@ export class SalesDomain {
     return this.publicCustomerCareRequests;
   }
 
+  get publicStorefrontWantsMap(): Map<string, PublicStorefrontWantRecord> {
+    return this.publicStorefrontWants;
+  }
+
   clear(): void {
     this.products.clear();
     this.productMedia.clear();
@@ -200,6 +207,7 @@ export class SalesDomain {
     this.publicOrders.clear();
     this.publicStorefrontMessages.clear();
     this.publicCustomerCareRequests.clear();
+    this.publicStorefrontWants.clear();
     this.nextInvoiceNumberByBusiness.clear();
   }
 
@@ -243,6 +251,10 @@ export class SalesDomain {
 
     for (const request of snapshot.publicCustomerCareRequests ?? []) {
       this.publicCustomerCareRequests.set(request.id, request);
+    }
+
+    for (const want of snapshot.publicStorefrontWants ?? []) {
+      this.publicStorefrontWants.set(want.id, want);
     }
 
     for (const message of snapshot.publicStorefrontMessages ?? []) {
@@ -1426,6 +1438,117 @@ export class SalesDomain {
     return this.publicOrders.get(order.id) ?? order;
   }
 
+  /**
+   * An owner or manager answers a market order request (docs/frontend/market.md, "Selling"):
+   * accepted means the shop will prepare it, rejected that it will not. Only a request can be
+   * answered. Nothing is charged or confirmed here: the order's invoice stays a draft, and payment
+   * is agreed with the customer in Grogoni's separate, confirmed flows.
+   */
+  decidePublicOrder(input: {
+    sessionId: string | null;
+    businessId: string;
+    orderId: string;
+    status: "accepted" | "rejected";
+    now?: Date;
+  }): PublicOrderSummary {
+    const now = input.now ?? new Date();
+    const actor = this.deps.requireAuthorizedSession(
+      input.sessionId,
+      input.businessId,
+      "invoice:write",
+      now
+    );
+    const order = this.publicOrders.get(input.orderId);
+    if (order === undefined || order.businessId !== input.businessId) {
+      throw new Cp2Error(404, "public_order_not_found", "Order was not found.");
+    }
+    if (order.status !== "requested") {
+      throw new Cp2Error(409, "public_order_already_answered", "This order was already answered.");
+    }
+    const updated = this.setPublicOrderStatusForTrustedActor({
+      orderId: order.id,
+      status: input.status,
+      now
+    });
+    this.deps.recordAuditEvent({
+      type: input.status === "accepted" ? "storefront.order_accepted" : "storefront.order_rejected",
+      aggregateType: "invoice",
+      aggregateId: order.id,
+      actorId: actor.user.id,
+      occurredAt: now.toISOString(),
+      payload: { businessId: input.businessId, invoiceId: order.invoiceId }
+    });
+    return updated;
+  }
+
+  /**
+   * A shopper in the market asked this shop for something it does not list. Kept once per
+   * shopper, words and day, and at most 30 a day per shopper, so one visitor cannot fill a shop's
+   * list. The shop sees the words and how many shoppers asked, never who.
+   */
+  recordPublicStorefrontWant(input: {
+    agentId: string;
+    capabilityToken: string;
+    words: string;
+    now?: Date;
+  }): { recorded: boolean } {
+    const now = input.now ?? new Date();
+    const business = requirePublicStorefrontBusiness(
+      this.deps.businesses,
+      this.deps.quarantinedBusinessIds,
+      input.agentId
+    );
+    const principal = this.deps.requireCustomerCapability(input.capabilityToken, business.id, now);
+    const words = storefrontWantWords(input.words);
+    if (words === null) throw new Cp2Error(400, "want_words_invalid", "Say what was asked for.");
+    const day = now.toISOString().slice(0, 10);
+    const shopperKey = createHash("sha256")
+      .update(`${business.id}:${principal.platformIdentityId}:${day}`)
+      .digest("hex");
+    const todays = [...this.publicStorefrontWants.values()].filter(
+      (want) => want.businessId === business.id && want.shopperKey === shopperKey
+    );
+    if (todays.some((want) => want.words === words) || todays.length >= 30) {
+      return { recorded: false };
+    }
+    const want: PublicStorefrontWantRecord = {
+      id: randomUUID(),
+      businessId: business.id,
+      words,
+      shopperKey,
+      createdAt: now.toISOString()
+    };
+    this.publicStorefrontWants.set(want.id, want);
+    return { recorded: true };
+  }
+
+  /** What shoppers asked for over the last seven days, most asked first (at most 20). */
+  listStorefrontWants(input: {
+    sessionId: string | null;
+    businessId: string;
+    now?: Date;
+  }): StorefrontWantSummary[] {
+    const now = input.now ?? new Date();
+    this.deps.requireAuthorizedSession(input.sessionId, input.businessId, "business:read", now);
+    const since = now.getTime() - 7 * 24 * 60 * 60 * 1000;
+    const byWords = new Map<string, StorefrontWantSummary>();
+    for (const want of this.publicStorefrontWants.values()) {
+      if (want.businessId !== input.businessId || Date.parse(want.createdAt) < since) continue;
+      const seen = byWords.get(want.words);
+      byWords.set(want.words, {
+        words: want.words,
+        shoppers: (seen?.shoppers ?? 0) + 1,
+        lastAskedAt:
+          seen !== undefined && seen.lastAskedAt > want.createdAt
+            ? seen.lastAskedAt
+            : want.createdAt
+      });
+    }
+    return [...byWords.values()]
+      .sort((a, b) => b.shoppers - a.shoppers || b.lastAskedAt.localeCompare(a.lastAskedAt))
+      .slice(0, 20);
+  }
+
   listPublicOrders(input: {
     sessionId: string | null;
     businessId: string;
@@ -1753,4 +1876,16 @@ export class SalesDomain {
 
 function guestCustomerPlaceholder(provider: string, externalUserId: string): string {
   return `${provider} customer ${externalUserId.slice(-6)}`;
+}
+
+/** A shopper's words for a want: lower case, letters, digits and spaces, 2 to 60 characters. */
+export function storefrontWantWords(value: string): string | null {
+  const words = value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .slice(0, 60)
+    .trim();
+  return words.length >= 2 && /\p{L}/u.test(words) ? words : null;
 }
