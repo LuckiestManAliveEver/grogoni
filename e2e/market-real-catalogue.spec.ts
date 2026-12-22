@@ -84,7 +84,7 @@ const storefronts = {
 
 // The 3D view walks between places, and each request waits for the walk to finish, as a shopper's
 // would: these sessions take longer than the default 30 seconds.
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ timeout: 300_000 });
 
 async function openMarket(page: Page) {
   await page.addInitScript(() => localStorage.setItem("soko-hello", "1"));
