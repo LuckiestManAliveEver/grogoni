@@ -243,7 +243,13 @@ describe("changes from behind the counter", () => {
       unit: "each",
       shelf: "breakfast"
     });
-    await keeper(wired).addGood({ name: "Jembe", price: 650, quantity: 3, unit: "each", shelf: null });
+    await keeper(wired).addGood({
+      name: "Jembe",
+      price: 650,
+      quantity: 3,
+      unit: "each",
+      shelf: null
+    });
     const writes = wired.calls.filter(([method]) => method !== "GET");
     expect(writes.map(([method, path]) => `${method} ${path}`)).toEqual([
       "POST /businesses/b1/products",
