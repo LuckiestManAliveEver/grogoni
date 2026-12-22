@@ -589,6 +589,8 @@ for (const nestedProfileChunk of [
 }
 
 test("the market stocks each public shop and finds its goods by name", async ({ page }) => {
+  // The walk to the shop is animated, and a CI runner draws the 3D market in software.
+  test.setTimeout(90_000);
   await page.addInitScript(() => localStorage.setItem("soko-hello", "1"));
   await page.goto("/");
   // The shop is a place on the street, and its goods are found by name.
@@ -599,7 +601,7 @@ test("the market stocks each public shop and finds its goods by name", async ({ 
   await page.locator("#cmd").press("Enter");
   await expect(page.locator("#said")).toContainText("Fresh mangoes");
   await expect(page.locator("#said")).toContainText("125");
-  await expect(page.locator("#said")).toContainText("Responsive Public Shop");
+  await expect(page.locator("#said")).toContainText("Responsive Public Shop", { timeout: 30_000 });
 });
 
 test("a public shop link opens its storefront instead of a blank screen", async ({ page }) => {
@@ -1324,6 +1326,7 @@ for (const viewport of viewportMatrix) {
 
 for (const viewport of viewportMatrix) {
   test(`${viewport.name}: the market home reflows without clipped controls`, async ({ page }) => {
+    test.setTimeout(90_000);
     // "/" is the 3D market (docs/frontend/market.md) for everyone; the conversation is a panel over
     // it. Its controls must fit every screen, from a 280px phone to an ultrawide monitor.
     await page.addInitScript(() => localStorage.setItem("soko-hello", "1"));

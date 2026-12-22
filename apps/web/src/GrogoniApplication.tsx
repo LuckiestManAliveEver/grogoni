@@ -2149,6 +2149,12 @@ export function OwnerApp() {
           {!isAuthScreen && session?.account.primaryAuthChannel === "phone" ? (
             <TrustedDeviceApproval key={session.account.id} mode="prompt" />
           ) : null}
+          <MarketLayer
+            atMarket={atMarket && !isAuthScreen && !(isBusinessSetupOpen && business === null)}
+            session={session}
+            onSell={sellFromMarket}
+            onPanel={openMarketPanel}
+          />
           {authBootstrapPending ? (
             <NativeLaunchScreen
               message={bootstrapProgressMessage(
@@ -2218,12 +2224,6 @@ export function OwnerApp() {
                 accountId={session?.account.id}
                 businessId={business?.id}
                 shops={grogoniSessionContext?.shops}
-              />
-              <MarketLayer
-                atMarket={atMarket}
-                session={session}
-                onSell={sellFromMarket}
-                onPanel={openMarketPanel}
               />
               {atMarket ? null : <MarketPanel>{conversationPanel}</MarketPanel>}
             </main>
