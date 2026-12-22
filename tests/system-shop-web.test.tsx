@@ -8,7 +8,6 @@ import type {
   ShareableCatalogueProductSummary,
   ShareableCatalogueSummary
 } from "@grogoni/shared-types";
-import type { PublicStorefrontSummary } from "../apps/web/src/grogoni-application-shared";
 
 const getJson = vi.fn();
 const postJson = vi.fn();
@@ -18,7 +17,6 @@ vi.mock("../apps/web/src/api-helpers", () => ({
 }));
 
 const { default: CatalogueBrowsePanel } = await import("../apps/web/src/CatalogueBrowsePanel");
-const { MarketplaceModeCard } = await import("../apps/web/src/MarketplaceModeCard");
 
 const jane: ShareableCatalogueSummary = {
   businessId: "jane",
@@ -139,51 +137,5 @@ describe("Jane's Shop in the web app", () => {
     await flush();
     expect(onDuplicated).toHaveBeenCalledWith([{ id: "copied" }]);
     expect(host.textContent).toContain("Copy failed");
-  });
-
-  it("labels Jane's Shop as a pinned demo shop in the marketplace directory", () => {
-    const storefront: PublicStorefrontSummary = {
-      agentId: "grogoni.grogoni",
-      grogoniId: "grogoni.grogoni",
-      commerceAddress: "janes-shop@grogoni.com",
-      businessName: "Grogoni Shop",
-      pinned: true,
-      operatedBy: "marketplace_agent",
-      presence: { status: "online", updatedAt: new Date(0).toISOString() },
-      products: []
-    };
-    const noop = () => {};
-    act(() => {
-      root = createRoot(host);
-      root.render(
-        <MarketplaceModeCard
-          businessName=""
-          hasBusiness={false}
-          isAuthenticated={false}
-          isIntro={false}
-          isLoadingStorefronts={false}
-          productCount={0}
-          publicStorefronts={[storefront]}
-          grogoniId=""
-          buyFeed={null}
-          isSearchingBuyFeed={false}
-          buyCart={[]}
-          isCheckingOut={false}
-          onOpenStore={noop}
-          onCompleteIntro={noop}
-          onPrompt={noop}
-          onRefreshStorefronts={noop}
-          onSell={noop}
-          onSearchBuyFeed={noop}
-          onAddToCart={noop}
-          onRemoveFromCart={noop}
-          onCheckout={noop}
-          onSignUp={noop}
-        />
-      );
-    });
-    const card = host.querySelector(".public-shop-card.pinned-shop-card");
-    expect(card?.textContent).toContain("Pinned");
-    expect(card?.textContent).toContain("Demo shop run by the Marketplace Agent");
   });
 });

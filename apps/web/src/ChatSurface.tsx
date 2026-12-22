@@ -99,8 +99,6 @@ export function ChatSurface({
   isBrowserGenerating,
   securityLabel,
   replyToMessageId,
-  marketplaceIntroComplete,
-  marketplaceShortcutOpen,
   networkGraph,
   networkDevicePhonebook,
   networkInvites,
@@ -109,10 +107,7 @@ export function ChatSurface({
   pendingAttachments,
   productForm,
   productFields,
-  productCount,
   products,
-  publicStorefronts,
-  publicStorefrontsLoading,
   shopPresenceStatus,
   workspaceOpen,
   agentJobsView = null,
@@ -139,7 +134,6 @@ export function ChatSurface({
   onRefreshInvoices,
   onBackToChat,
   voiceNavigation,
-  onCloseMarketplace,
   onCloseWorkspace,
   onDraftChange,
   onSelectConversation,
@@ -147,10 +141,8 @@ export function ChatSurface({
   onCreateAgentSession,
   onParticipantsUpdated,
   onRequireSignIn,
-  onSignUp,
   onLogIn,
   recognizedDeviceLabel,
-  onRefreshPublicStorefronts,
   onConversationPreference,
   onRenameConversation,
   recycleBin,
@@ -175,7 +167,6 @@ export function ChatSurface({
   onOpenWorkspace,
   onModeChange,
   onOpenAgentProfile,
-  onCompleteMarketplaceIntro,
   onProductEdit,
   onProductFieldsSave,
   onProductFormChange,
@@ -410,7 +401,6 @@ export function ChatSurface({
     if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
     setParticipantsOpen(false);
     setAssistantDetailsId(null);
-    if (marketplaceSheetOpen) onCloseMarketplace();
     if (workspaceOpen) onCloseWorkspace();
     // On a phone the contact list covers the chat window.
     if (isCompactViewport) onInboxOpenChange(false);
@@ -514,8 +504,6 @@ export function ChatSurface({
     (message) => (!isHomeConversation && !isHumanConversation) || message.id !== "welcome"
   );
 
-  const marketplaceSheetOpen =
-    activeModuleView === null && mode === "marketplace" && marketplaceShortcutOpen;
   // Left opens the contact book, right opens the shop; only from the bare chat (see
   // swipe-navigation.ts and docs/frontend/frontend.md "Chat gestures").
   useSwipeNavigation(surfaceRef, {
@@ -524,7 +512,6 @@ export function ChatSurface({
       workspaceOpen,
       inboxCoversChat: isCompactViewport && showMessageThread && isInboxOpen,
       overlays: [
-        marketplaceSheetOpen,
         isRecycleBinOpen,
         isNewMessageOpen,
         isNewSessionOpen,
@@ -1075,45 +1062,6 @@ export function ChatSurface({
           onClose={onBackToChat}
         >
           {children}
-        </StackedModule>
-        <StackedModule
-          embedded={isCompactViewport}
-          moduleId="marketplace"
-          className="buy-module"
-          open={marketplaceSheetOpen}
-          title="Marketplace"
-          onClose={onCloseMarketplace}
-        >
-          {workspaceCardView === "storefrontPreview" ? (
-            storefrontPreview(onCloseMarketplace)
-          ) : (
-            <DeferredPanels.MarketplaceModeCard
-              businessId={businessId}
-              onProductsDuplicated={onProductsDuplicated}
-              businessName={businessName}
-              hasBusiness={hasBusiness}
-              isAuthenticated={isAuthenticated}
-              isIntro={!marketplaceIntroComplete}
-              isLoadingStorefronts={publicStorefrontsLoading}
-              productCount={productCount}
-              publicStorefronts={publicStorefronts}
-              grogoniId={grogoniId}
-              buyFeed={buyFeed}
-              isSearchingBuyFeed={isSearchingBuyFeed}
-              buyCart={buyCart}
-              isCheckingOut={isCheckingOut}
-              onCompleteIntro={onCompleteMarketplaceIntro}
-              onOpenStore={() => setWorkspaceCardView("storefrontPreview")}
-              onPrompt={commitDraft}
-              onRefreshStorefronts={onRefreshPublicStorefronts}
-              onSell={() => onModeChange("seller")}
-              onSearchBuyFeed={onSearchBuyFeed}
-              onAddToCart={onAddToCart}
-              onRemoveFromCart={onRemoveFromCart}
-              onCheckout={onCheckout}
-              onSignUp={onSignUp}
-            />
-          )}
         </StackedModule>
         <StackedModule
           embedded={isCompactViewport}
