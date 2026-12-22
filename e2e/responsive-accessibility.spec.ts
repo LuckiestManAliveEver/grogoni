@@ -591,7 +591,7 @@ for (const nestedProfileChunk of [
 test("the market stocks each public shop and finds its goods by name", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("soko-hello", "1"));
   await page.goto("/");
-  // The shop is a place on the street, and its goods are on the plaza's matching stall too.
+  // The shop is a place on the street, and its goods are found by name.
   await expect(page.getByRole("button", { name: /Responsive Public Shop/u }).first()).toBeVisible({
     timeout: 30_000
   });
