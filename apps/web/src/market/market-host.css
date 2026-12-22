@@ -91,6 +91,23 @@
   display: none;
 }
 
+/* Prompts that need an answer (a staff invitation from an invite link, connection requests, securing
+   a shop, approving a device) stay above the market at /, where invite links land. */
+.app-frame[data-market-home="on"]
+  > :is(
+    .staff-join-banner,
+    .staff-invitations-prompt,
+    .connection-requests-prompt,
+    .secure-shop-prompt,
+    .trusted-device-approval
+  ) {
+  position: relative;
+  z-index: 2;
+  margin: 12px;
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+}
+
 .market-layer[data-covered] {
   visibility: hidden;
 }
