@@ -67,6 +67,11 @@ const PublicPay = lazy(() =>
 );
 
 // A shop page's link (docs/commerce/shop-pages.md): loaded on its own, for anyone without the app.
+const MarketPage = lazy(() =>
+  loadLazyModuleWithRecovery(appRouteModuleKeys.market, () => import("./market/MarketPage")).then(
+    (module) => ({ default: module.MarketPage })
+  )
+);
 const PublicShopPage = lazy(() =>
   loadLazyModuleWithRecovery(
     appRouteModuleKeys.publicShopPage,
@@ -135,6 +140,11 @@ export function AppRouter() {
     );
   }
 
+  if (window.location.pathname === routes.market) {
+    return (
+      <LazyRoute moduleKey={appRouteModuleKeys.market} label="The market" page={<MarketPage />} />
+    );
+  }
   if (window.location.pathname === routes.install && !isNativeDeviceHost()) {
     return <InstallPage />;
   }

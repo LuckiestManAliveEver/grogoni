@@ -119,3 +119,9 @@ Copyright the Android SMS Gateway authors. Licensed under the Apache License, Ve
 not use their software except in compliance with the License. You may obtain a copy at
 <https://www.apache.org/licenses/LICENSE-2.0>. Their software is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+
+## 3D market
+
+The 3D market (`apps/web/src/market`) bundles this package (license from its package manifest):
+
+- three 0.128.0: MIT, Copyright 2010-2021 three.js authors.
