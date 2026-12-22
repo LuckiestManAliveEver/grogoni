@@ -40,6 +40,7 @@
 .soko-market #chips .main{background:#6b4bd1;color:#fff}.soko-market #chips .main:first-child:nth-last-child(odd){grid-column:1/-1}
 .soko-market #chips .more{background:var(--umber);color:var(--cream)}
 .soko-market #card{background:var(--cream);color:var(--ink);border-radius:18px;padding:10px 12px;display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:8px 12px;align-items:center}
+.soko-market #card:has(> img[hidden]){grid-template-columns:minmax(0,1fr) auto}
 .soko-market #card img{width:54px;height:54px;object-fit:contain}.soko-market #card b{display:block;font:600 19px/1.15 var(--disp)}.soko-market #card small{font-size:15px;color:#6d4b3b}
 .soko-market #card .step{display:flex;align-items:center;gap:4px}.soko-market #card .step button{width:46px;height:46px;font-size:24px;padding:0;background:var(--umber);color:var(--cream)}.soko-market #card output{min-width:32px;text-align:center;font-size:20px;font-weight:600}
 .soko-market #card .go{grid-column:1/-1;display:flex;gap:8px}.soko-market #card .go button{flex:1;min-height:50px;background:#6b4bd1;color:#fff;font-weight:600}.soko-market #card .go button+button{flex:0 1 auto;background:#e9d9c0;color:var(--ink)}
@@ -80,6 +81,7 @@
 .soko-market #hello{position:fixed;inset:0;z-index:5;display:grid;align-content:end;background:linear-gradient(#2c1a1400,#2c1a14cc 45%,#2c1a14);padding:20px 16px max(22px,env(safe-area-inset-bottom))}
 .soko-market #hello div{max-width:520px;width:100%;margin:auto}.soko-market #hello h2{font-size:clamp(32px,9vw,46px)}.soko-market #hello p{margin:8px 0 16px;font-size:18px}
 .soko-market #hello .big{width:100%;display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;text-align:start;background:var(--cream);color:var(--ink);border-radius:20px;padding:12px 16px;margin-bottom:10px;min-height:96px}
+.soko-market #hello .big:has(> img[hidden]){grid-template-columns:minmax(0,1fr)}
 .soko-market #hello .big b{display:block;font:800 27px/1.05 var(--disp)}.soko-market #hello .big span{font-size:16px}.soko-market #hello img{width:76px;height:76px;object-fit:contain}
 .soko-market #hello .lang{display:flex;gap:8px;margin-bottom:14px}.soko-market #hello .lang button{flex:1;background:#fff3dc33;color:var(--cream);font-weight:600}.soko-market #hello .lang .on{background:var(--cream);color:var(--ink)}
 .soko-market #hello small{font-size:14px;color:var(--dim)}
