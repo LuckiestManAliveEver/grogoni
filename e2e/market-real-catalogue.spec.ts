@@ -38,6 +38,11 @@ const goods = [
   ["Madax Ground Black Pepper", 540],
   ["Kiwi Fruit Knife", 200],
   ["Wringleys Juicy Fruit", 50],
+  ["Silky Care Carrot Glycerin", 150],
+  ["Cayenne Pepper", 90],
+  // Real produce from the same store: these open the vegetables stall, and only these.
+  ["Tomatoes", 60],
+  ["Coriander", 20],
   ["500g", 790],
   ["(unidentified item from original list)", 930]
 ] as const;
@@ -93,8 +98,7 @@ test("shoppers find real goods by everyday and Swahili names, and pick among kin
   // A shop with no goods yet is not shown; nameless rows are not goods.
   await expect(page.getByRole("button", { name: /Kwa Jane Mitaboni/u })).toHaveCount(0);
 
-  // A produce stall only gets produce: no lotion, sauce, spice, knife or gum on Mboga or Matunda.
-  await expect(page.getByRole("button", { name: /Mboga/u })).toHaveCount(0);
+  // A produce stall only gets produce: no lotion, glycerin, sauce, spice, knife or gum.
   await expect(page.getByRole("button", { name: /Matunda/u })).toHaveCount(0);
 
   // "Mbili" is the amount, not Simba Mbili Curry Powder.
@@ -130,4 +134,9 @@ test("shoppers find real goods by everyday and Swahili names, and pick among kin
   await say(page, "basket");
   await expect(said).toContainText("2 kabras sugar");
   await expect(said).not.toContainText("curry");
+
+  // The vegetables stall holds the store's real produce and nothing made from it.
+  await say(page, "mboga");
+  await expect(page.locator("#chips")).toContainText("Tomatoes");
+  await expect(page.locator("#chips")).not.toContainText(/Glycerin|Cayenne|Lotion|Sauce|Pepper/u);
 });
