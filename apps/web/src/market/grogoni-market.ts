@@ -12,6 +12,8 @@ export interface StorefrontProduct {
   unit: string;
   available: boolean;
   sellingPrice: number | null;
+  /** The shelf its shopkeeper put it on (their own "Shelf" product field); absent on older APIs. */
+  shelf?: string | null;
 }
 
 /** One shop as the public storefront directory lists it. */
@@ -26,7 +28,14 @@ export interface MarketPreload {
   shops: Array<{
     id: string;
     name: string;
-    products: Array<{ id: string; name: string; unit: string; price: number; available: boolean }>;
+    products: Array<{
+      id: string;
+      name: string;
+      unit: string;
+      price: number;
+      available: boolean;
+      shelf: string | null;
+    }>;
   }>;
   me: BuyerDetails | null;
 }
@@ -121,7 +130,9 @@ export async function loadMarketShops(get: GetJson): Promise<MarketPreload["shop
           name: product.name,
           unit: product.unit,
           price: product.sellingPrice as number,
-          available: product.available
+          available: product.available,
+          shelf:
+            typeof product.shelf === "string" && product.shelf.trim() ? product.shelf.trim() : null
         }))
     }));
 }
