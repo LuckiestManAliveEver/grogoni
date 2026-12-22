@@ -17,17 +17,44 @@ import {
 } from "./grogoni-market";
 
 /**
- * /market: the 3D market on Grogoni's public shops (docs/frontend/market.md). The shops load
- * before the world is built, so the plaza's category stalls and the street are stocked from the
- * start. If they cannot load, the market opens on its built-in stalls. The market model, each
- * shop's own agent and the voice go through Grogoni.
+ * /market: the 3D market for anyone with the link, outside the app shell. The app's own home (/)
+ * hosts the same market through GrogoniMarket with the signed-in person and Grogoni's panel.
  */
 export function MarketPage() {
+  return <GrogoniMarket me={null} onSell={() => navigateToBrowserUrl(routes.sell)} />;
+}
+
+/**
+ * The 3D market on Grogoni's public shops (docs/frontend/market.md). The shops load before the
+ * world is built, so the plaza's category stalls and the street are stocked from the start. If
+ * they cannot load, the market opens on its built-in stalls. The market model, each shop's own
+ * agent and the voice go through Grogoni. The runtime is made once: the engine keeps the world,
+ * the basket and any live voice session for the life of the page, so the callbacks are read
+ * through refs.
+ */
+export function GrogoniMarket({
+  me,
+  onSell,
+  onPanel,
+  hidden = false,
+  useModel = true
+}: {
+  /** The signed-in person; orders use their name and phone instead of asking. */
+  me: BuyerDetails | null;
+  onSell: () => void;
+  /** Opens Grogoni's messages, orders and account over the market. */
+  onPanel?: () => void;
+  hidden?: boolean;
+  /** False for a visitor without a session: the market model needs one, so the engine's rules answer. */
+  useModel?: boolean;
+}) {
   const [runtime, setRuntime] = useState<GrogoniMarketRuntime | null>(null);
   const [ask, setAsk] = useState<{
     shopName: string;
     resolve: (details: BuyerDetails | null) => void;
   } | null>(null);
+  const latest = useRef({ me, onSell, onPanel, useModel });
+  latest.current = { me, onSell, onPanel, useModel };
 
   useEffect(() => {
     let cancelled = false;
@@ -37,18 +64,20 @@ export function MarketPage() {
       speech
     });
     const post = <T,>(path: string, body: Record<string, unknown>) => postJson<T>(path, body);
+    const hasPanel = latest.current.onPanel !== undefined;
     const start = (shops: Awaited<ReturnType<typeof loadMarketShops>>) => {
       if (cancelled) return;
       setRuntime(
         createGrogoniMarketRuntime({
           base,
           shops,
-          me: null,
+          me: latest.current.me,
           askDetails: (shopName) => new Promise((resolve) => setAsk({ shopName, resolve })),
-          sell: () => navigateToBrowserUrl(routes.sell),
+          sell: () => latest.current.onSell(),
+          ...(hasPanel ? { panel: () => latest.current.onPanel?.() } : {}),
           post,
           visitorId: readStorefrontVisitorId,
-          sample: marketSample(post)
+          sample: latest.current.useModel ? marketSample(post) : null
         })
       );
     };
@@ -59,7 +88,7 @@ export function MarketPage() {
   }, []);
 
   if (runtime === null) {
-    return (
+    return hidden ? null : (
       <main className="market-loading" aria-busy="true">
         <p>Opening the market…</p>
       </main>
@@ -67,8 +96,8 @@ export function MarketPage() {
   }
   return (
     <>
-      <MarketHome runtime={runtime} hidden={ask !== null} />
-      {ask === null ? null : (
+      <MarketHome runtime={runtime} hidden={hidden || ask !== null} />
+      {ask === null || hidden ? null : (
         <BuyerDetailsDialog
           shopName={ask.shopName}
           onDone={(details) => {

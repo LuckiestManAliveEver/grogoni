@@ -52,7 +52,7 @@ import { ReadAloudButton } from "./ReadAloudButton";
 import { useInstallPrompt } from "./misc-browser-utils";
 
 import { ShopSign } from "./ShopSign";
-import { useBuyerHome } from "./BuyerHome";
+import { useBuyerHome } from "./buyer-home-data";
 import { buyerCopy } from "./buyer-copy";
 import { readCachedAuthSession } from "./auth-bootstrap";
 import { appRouteModuleKeys, loadLazyModuleWithRecovery } from "./lazy-module-recovery";

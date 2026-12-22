@@ -32,13 +32,19 @@ describe("readDeepLinkedPlace", () => {
 });
 
 describe("resolveRestoredPlace", () => {
-  it("restores and navigates to the last place without a deep link", () => {
+  it("keeps the market at the root and remembers the last place", () => {
     expect(resolveRestoredPlace({ deepLink: null, currentPath: "/", hasShop: true, last })).toEqual(
-      {
-        ...last,
-        navigateTo: { mode: "seller", view: "chat", conversationId: "last-conversation" }
-      }
+      { ...last, navigateTo: null }
     );
+  });
+
+  it("restores and navigates to the last place without a deep link", () => {
+    expect(
+      resolveRestoredPlace({ deepLink: null, currentPath: "/chat", hasShop: true, last })
+    ).toEqual({
+      ...last,
+      navigateTo: { mode: "seller", view: "chat", conversationId: "last-conversation" }
+    });
   });
 
   it("keeps the URL for a deep link the user is still on", () => {

@@ -2,7 +2,6 @@ import { lazy, Suspense, type ComponentProps, type ComponentType } from "react";
 import type { AssistantDetailsPanel as AssistantDetails } from "./AssistantDetailsPanel";
 import type { ChatParticipantsPanel as Participants } from "./ChatParticipantsPanel";
 import type { ChatRecycleBinPanel as RecycleBin } from "./ChatRecycleBinPanel";
-import type { MarketplaceModeCard as Marketplace } from "./MarketplaceModeCard";
 import type { NetworkSyncNestedCard as Network } from "./NetworkSyncNestedCard";
 import type { StorefrontPreviewCard as Storefront } from "./StorefrontPreviewCard";
 import type { VoiceCallPanel as VoiceCall } from "./VoiceCallPanel";
@@ -62,15 +61,6 @@ export const ChatRecycleBinPanel = deferred<ComponentProps<typeof RecycleBin>>(
   lazy(() =>
     loadLazyModuleWithRecovery("chat-recycle-bin", () =>
       import("./ChatRecycleBinPanel").then((module) => ({ default: module.ChatRecycleBinPanel }))
-    )
-  )
-);
-export const MarketplaceModeCard = deferred<ComponentProps<typeof Marketplace>>(
-  "marketplace-card",
-  "marketplace",
-  lazy(() =>
-    loadLazyModuleWithRecovery("marketplace-card", () =>
-      import("./MarketplaceModeCard").then((module) => ({ default: module.MarketplaceModeCard }))
     )
   )
 );

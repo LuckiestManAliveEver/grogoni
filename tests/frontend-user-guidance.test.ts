@@ -419,7 +419,7 @@ describe("frontend user guidance", () => {
     const application = readFileSync("apps/web/src/GrogoniApplication.tsx", "utf8");
     const navigationState = readFileSync("apps/web/src/hooks/useNavigationState.ts", "utf8");
     const marketplaceState = readFileSync("apps/web/src/hooks/useMarketplaceState.ts", "utf8");
-    const marketplaceModeCard = readFileSync("apps/web/src/MarketplaceModeCard.tsx", "utf8");
+    const market = readFileSync("apps/web/src/market/grogoni-market.ts", "utf8");
     const phoneFirst = readFileSync("apps/web/src/PhoneFirstAuthentication.tsx", "utf8");
     const apiRoutes = readFileSync("services/api/src/cp2/routes.ts", "utf8");
 
@@ -429,8 +429,9 @@ describe("frontend user guidance", () => {
     // storefrontSearchPath, tests/shop-directory-ui.test.tsx).
     expect(marketplaceState).toContain("getJson<PublicStorefrontListResponse>(");
     expect(marketplaceState).toContain("storefrontSearchPath(storefrontFilter.current)");
-    expect(marketplaceModeCard).toContain("routes.publicAgent(storefront.agentId)");
-    expect(application).toContain("marketplaceShortcutOpen={isMarketplaceShortcutOpen}");
+    // The 3D market, the home for guests too, is stocked from the public storefronts.
+    expect(market).toContain("/public/storefronts");
+    expect(application).toContain("<MarketLayer");
     expect(phoneFirst).toContain("Continue as guest");
     expect(apiRoutes).toContain('"/public/storefronts"');
   });

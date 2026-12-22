@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { BuyerOrderDetail, BuyResultSummary } from "@grogoni/shared-types";
 
 import { fetchFreshJson } from "./api-helpers";
-import { basketItemResult } from "./BuyerHome";
+import { basketItemResult } from "./buyer-home-data";
 import { buyerPayCopy } from "./buyer-pay-copy";
 import { BuyerPayPanel } from "./BuyerPayPanel";
 import { formatMoney } from "./formatters";

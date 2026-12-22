@@ -82,6 +82,23 @@ export function navigateToBrowserUrl(
   return true;
 }
 
+/**
+ * The 3D market (docs/frontend/market.md) lives at "/" itself: read as an owner route the root
+ * would be rewritten to /marketplace, which is the conversation panel, so it is pushed as is.
+ */
+export function navigateToMarketHome(): boolean {
+  if (currentRelativeUrl() === "/") return false;
+  saveCurrentScroll();
+  const existing = readGrogoniHistoryState(window.history.state);
+  const state = createHistoryState(
+    { mode: "marketplace", view: "chat" },
+    { depth: (existing?.depth ?? 0) + 1 }
+  );
+  window.history.pushState(state, "", "/");
+  dispatchNavigation();
+  return true;
+}
+
 export function readCurrentOwnerRoute(): OwnerRoute | null {
   return readOwnerRoute(window.location.pathname);
 }
