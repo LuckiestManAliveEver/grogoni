@@ -12,6 +12,7 @@ const listing: StorefrontListing[] = [
   {
     agentId: "agent-1",
     businessName: "Wambui Greens",
+    shelves: ["Greens", 7 as unknown as string, "Roots"],
     products: [
       { id: "p1", name: "Tomatoes", unit: "kg", available: true, sellingPrice: 110 },
       { id: "p2", name: "Mystery", unit: "each", available: true, sellingPrice: null },
@@ -65,7 +66,9 @@ describe("loadMarketShops", () => {
             available: false,
             shelf: "Greens"
           }
-        ]
+        ],
+        // The shop's own shelf order; anything but a name is dropped.
+        shelves: ["Greens", "Roots"]
       }
     ]);
   });

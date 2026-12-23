@@ -1,0 +1,253 @@
+import { expect as baseExpect, test, type Page } from "@playwright/test";
+
+/*
+ * The seller's side of the market (docs/frontend/market.md, "Selling"): a shopkeeper opens the app
+ * behind their own counter, answers a market order, adds stock by saying it, and steps out to shop.
+ * Every change is recorded here, so the test sees exactly what Grogoni was asked to do, and that
+ * nothing was asked before the shopkeeper said yes.
+ */
+const expect = baseExpect.configure({ timeout: 30_000 });
+test.describe.configure({ timeout: 300_000 });
+
+const shop = { id: "kwa-mama", grogoniId: "grogoni.kwa-mama", name: "Kwa Mama Wanjiru" };
+const now = new Date().toISOString();
+const product = (
+  id: string,
+  name: string,
+  quantity: number,
+  sellingPrice: number,
+  shelf: string | null = null
+) => ({
+  id,
+  businessId: shop.id,
+  name,
+  sku: null,
+  unit: "each",
+  quantity,
+  buyingPrice: null,
+  sellingPrice,
+  ...(shelf === null ? {} : { fieldValues: { rafu: shelf } }),
+  createdAt: now,
+  updatedAt: now
+});
+const products = [
+  product("p1", "Kabras Sugar", 4, 340, "Sukari na unga"),
+  product("p2", "Brookside Milk", 1, 70, "Breakfast"),
+  product("p3", "Jembe", 9, 650)
+];
+
+async function openAsShopkeeper(page: Page) {
+  const writes: Array<{ method: string; path: string; body: unknown }> = [];
+  page.on("pageerror", (error) => console.error(error.message));
+  await page.route("http://127.0.0.1:4000/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (method !== "GET" && path.startsWith(`/businesses/${shop.id}`)) {
+      writes.push({ method, path, body: request.postDataJSON() });
+      return json({});
+    }
+    if (method === "POST" && path === "/v1/messages") {
+      writes.push({ method, path, body: request.postDataJSON() });
+      return json({ id: "m1" });
+    }
+    if (path === "/session" || path === "/auth/bootstrap")
+      return json({
+        account: { id: "keeper-account" },
+        user: { id: "keeper-user", displayName: "Wanjiru", language: "en" },
+        session: { id: "keeper-session", expiresAt: "2099-01-01T00:00:00Z" }
+      });
+    if (path === "/roles/check") return json({ allowed: true });
+    if (path === "/auth/oauth/providers") return json({ providers: [] });
+    if (path === "/v1/marketplace-intro") return json({ completedAt: "2026-10-01T00:00:00Z" });
+    if (path === "/v1/conversations") return json({ conversations: [] });
+    // The market model needs more than this fixture gives: the engine reads stock by its rules.
+    if (path === "/v1/market/generate") return json({ code: "auth_required" }, 401);
+    if (path === "/public/storefronts")
+      return json({
+        storefronts: [
+          {
+            agentId: shop.grogoniId,
+            businessName: shop.name,
+            shelves: ["Breakfast", "Sukari na unga"],
+            products: products.map((p) => ({
+              id: p.id,
+              name: p.name,
+              unit: "unit",
+              available: true,
+              sellingPrice: p.sellingPrice,
+              shelf: p.id === "p1" ? "Sukari na unga" : p.id === "p2" ? "Breakfast" : null
+            }))
+          }
+        ]
+      });
+    const base = `/businesses/${shop.id}`;
+    if (path === `${base}/products`) return json(products);
+    if (path === `${base}/products/fields`)
+      return json({
+        businessId: shop.id,
+        fields: [
+          {
+            id: "rafu",
+            label: "Rafu",
+            inputType: "select",
+            required: false,
+            options: ["Breakfast", "Sukari na unga"]
+          }
+        ],
+        updatedAt: now
+      });
+    if (path === `${base}/invoices`)
+      return json([
+        {
+          id: "i1",
+          status: "confirmed",
+          confirmedAt: now,
+          total: 4250,
+          items: [{ productName: "Kabras Sugar", quantity: 8 }]
+        }
+      ]);
+    if (path === `${base}/storefront/orders`)
+      return json([
+        {
+          id: "o1",
+          businessId: shop.id,
+          conversationId: "order-chat",
+          customerName: "Akinyi Otieno",
+          status: "requested",
+          items: [
+            { productId: "p1", productName: "Kabras Sugar", unit: "each", quantity: 2 },
+            { productId: "p2", productName: "Brookside Milk", unit: "each", quantity: 2 }
+          ],
+          createdAt: now,
+          updatedAt: now
+        }
+      ]);
+    if (path === `${base}/storefront/live`) return json([]);
+    if (path === `${base}/storefront/wants`)
+      return json([{ words: "unga wa ngano", shoppers: 3, lastAskedAt: now }]);
+    if (path === `${base}/presence`) return json({ businessId: shop.id, status: "online" });
+    return json({ message: `The test does not provide ${method} ${path}.` }, 404);
+  });
+  await page.addInitScript((active) => {
+    localStorage.setItem("grogoni.marketplace-intro.completed.v1", "true");
+    localStorage.setItem("soko-hello", "1");
+    localStorage.setItem(
+      "grogoni.chatFirst.activeBusiness",
+      JSON.stringify({ ...active, language: "en", role: "owner" })
+    );
+  }, shop);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("#who")).toHaveText(/You · seller/u, { timeout: 60_000 });
+  return writes;
+}
+
+async function say(page: Page, words: string) {
+  const cmd = page.locator("#cmd");
+  if (!(await cmd.isVisible())) await page.keyboard.press("Escape");
+  await cmd.fill(words);
+  await cmd.press("Enter");
+}
+
+const chip = (page: Page, name: string | RegExp) =>
+  page.locator("#chips").getByRole("button", { name });
+
+test("a shopkeeper opens behind their counter and answers a market order", async ({ page }) => {
+  const writes = await openAsShopkeeper(page);
+  const said = page.locator("#said");
+  await expect(said).toContainText("1 order is waiting for you");
+  // The lowest first.
+  await expect(said).toContainText("Brookside Milk is running low: 1 left");
+  await expect(page.locator("#cartBtn")).toHaveText("Today KSh 4,250");
+
+  await chip(page, "Orders (1)").click();
+  await expect(said).toContainText("Order from Akinyi Otieno");
+  await expect(said).toContainText("You have only 1 Brookside Milk");
+  await expect(said).toContainText("Nothing is paid here");
+  await expect(page.locator("#card")).toContainText("only 1 left");
+  expect(writes).toEqual([]);
+
+  await chip(page, "Accept").click();
+  await expect(said).toContainText("Shall I tell Akinyi Otieno");
+  expect(writes).toEqual([
+    {
+      method: "PATCH",
+      path: `/businesses/${shop.id}/storefront/orders/o1`,
+      body: { status: "accepted" }
+    }
+  ]);
+  await chip(page, "Yes, send it").click();
+  await expect(said).toContainText("Sent to Akinyi Otieno");
+  expect(writes[1]).toMatchObject({
+    method: "POST",
+    path: "/v1/messages",
+    body: { conversationId: "order-chat", content: { type: "text" } }
+  });
+});
+
+test("a shopkeeper adds stock by saying it, and nothing is added before yes", async ({ page }) => {
+  const writes = await openAsShopkeeper(page);
+  const said = page.locator("#said");
+  await say(
+    page,
+    "nina Kabras sukari kilo mbili kumi na mbili mia tatu arobaini kila moja weka kwenye rafu ya sukari na unga"
+  );
+  await expect(said).toContainText("Shall I add it to your shop?");
+  const card = page.locator("#card");
+  await expect(card).toContainText("Kabras Sukari 2 kg");
+  await expect(card).toContainText("KSh 340 each");
+  await expect(card).toContainText("12");
+  await expect(card).toContainText("Sukari na unga");
+  expect(writes).toEqual([]);
+
+  await say(page, "bei ni mia tatu hamsini");
+  await expect(card).toContainText("KSh 350 each");
+  await chip(page, "Yes, add it").click();
+  await expect(said).toContainText("Added: Kabras Sukari 2 kg, KSh 350 each, 12 in stock");
+  // The shop already has the shelf, so only the good is written.
+  expect(writes).toEqual([
+    {
+      method: "POST",
+      path: `/businesses/${shop.id}/products`,
+      body: {
+        name: "Kabras Sukari 2 kg",
+        sku: null,
+        unit: "each",
+        quantity: 12,
+        sellingPrice: 350,
+        fieldValues: { rafu: "Sukari na unga" }
+      }
+    }
+  ]);
+
+  // A good with no price said is not added: the market asks for it.
+  await say(page, "nina Brookside maziwa kumi");
+  await expect(said).toContainText("Tell me its price");
+  await expect(chip(page, "Yes, add it")).toHaveCount(0);
+});
+
+test("today's count, shelves, and stepping out to shop", async ({ page }) => {
+  await openAsShopkeeper(page);
+  await page.locator("#cartBtn").click();
+  const sheet = page.locator("#duka");
+  await expect(sheet).toContainText("Today's count");
+  await expect(sheet).toContainText("KSh 4,250");
+  await expect(sheet).toContainText("unga wa ngano");
+  await expect(sheet).toContainText("Money taken outside Grogoni is not counted");
+  await page.keyboard.press("Escape");
+
+  await say(page, "rafu zangu");
+  await expect(sheet).toContainText("Breakfast");
+  await expect(sheet).toContainText("Sukari na unga");
+  await expect(sheet).toContainText("No shelf · 1");
+  await page.keyboard.press("Escape");
+
+  await say(page, "go shopping");
+  await expect(page.locator("#said")).toContainText('Say "my shop" to go back');
+  await expect(page.locator("#who")).not.toHaveText(/seller/u);
+  await say(page, "my shop");
+  await expect(page.locator("#who")).toHaveText(/You · seller/u);
+});

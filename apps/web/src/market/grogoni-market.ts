@@ -3,6 +3,7 @@
  * market's shops, and an order goes to each shop as a storefront order. A storefront order creates
  * the shop's order and an unpaid invoice; nothing here takes or moves money.
  */
+import type { KeeperRuntime } from "./market-keeper";
 import type { MarketRuntime } from "./market-runtime";
 
 /** One product as the public storefront directory lists it. */
@@ -20,6 +21,8 @@ export interface StorefrontProduct {
 export interface StorefrontListing {
   agentId: string;
   businessName: string;
+  /** The shop's shelves in its own order; absent when it set none (or on older APIs). */
+  shelves?: string[];
   products: StorefrontProduct[];
 }
 
@@ -36,6 +39,8 @@ export interface MarketPreload {
       available: boolean;
       shelf: string | null;
     }>;
+    /** The order the shopkeeper walks their shelves in ("Rafu zangu"). */
+    shelves: string[];
   }>;
   me: BuyerDetails | null;
 }
@@ -65,9 +70,13 @@ export interface GrogoniMarketRuntime extends MarketRuntime {
   panel?: () => void;
   /** A question to one shop's own agent (its storefront), answered on the shop's chosen model. */
   askShop: (shopId: string, text: string) => Promise<string | null>;
+  /** Tells a shop what a shopper asked for that it does not list (a count for the shop). */
+  want: (shopId: string, words: string) => Promise<void>;
+  /** The signed-in person's own shop, when they have one: they stand behind its counter. */
+  keeper?: KeeperRuntime;
 }
 
-export type MarketPurpose = "world" | "shop" | "host";
+export type MarketPurpose = "world" | "shop" | "host" | "keeper";
 
 /**
  * Which of the market model's jobs a request is. The engine words each request itself (it was
@@ -77,6 +86,7 @@ export type MarketPurpose = "world" | "shop" | "host";
 export function marketPurpose(prompt: string): MarketPurpose {
   if (/^You are the world model\b/u.test(prompt)) return "world";
   if (/^You are the shop designer\b/u.test(prompt)) return "shop";
+  if (/^You are the stock clerk\b/u.test(prompt)) return "keeper";
   return "host";
 }
 
@@ -133,7 +143,10 @@ export async function loadMarketShops(get: GetJson): Promise<MarketPreload["shop
           available: product.available,
           shelf:
             typeof product.shelf === "string" && product.shelf.trim() ? product.shelf.trim() : null
-        }))
+        })),
+      shelves: Array.isArray(shop.shelves)
+        ? shop.shelves.filter((name): name is string => typeof name === "string")
+        : []
     }));
 }
 
@@ -157,6 +170,7 @@ export function createGrogoniMarketRuntime(options: {
   visitorId: () => string;
   /** The market model; null keeps the engine on its rules (for example a signed-out visitor). */
   sample?: ReturnType<typeof marketSample> | null;
+  keeper?: KeeperRuntime | null;
 }): GrogoniMarketRuntime {
   let details: BuyerDetails | null = options.me;
   const sessions = new Map<string, Promise<string>>();
@@ -187,8 +201,16 @@ export function createGrogoniMarketRuntime(options: {
       );
       return result.agentReply?.body ?? null;
     },
+    async want(shopId, words) {
+      const capabilityToken = await storefrontSession(shopId);
+      await options.post(`/public/storefronts/${encodeURIComponent(shopId)}/wants`, {
+        capabilityToken,
+        words
+      });
+    },
     preload: { shops: options.shops, me: options.me },
     sell: options.sell,
+    ...(options.keeper ? { keeper: options.keeper } : {}),
     ...(options.panel === undefined ? {} : { panel: options.panel }),
     async order(request) {
       if (details === null) details = await options.askDetails(request.shopName);

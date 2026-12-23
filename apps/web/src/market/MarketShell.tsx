@@ -1,17 +1,14 @@
-import { lazy, Suspense, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { NativeLaunchScreen } from "../BuildIdentity";
 import type { SessionResponse } from "../grogoni-application-shared";
-import {
-  navigateToMarketHome,
-  navigateToOwnerRoute,
-  subscribeToBrowserNavigation
-} from "../browser-navigation";
+import { navigateToMarketHome, subscribeToBrowserNavigation } from "../browser-navigation";
 import { appRouteModuleKeys, loadLazyModuleWithRecovery } from "../lazy-module-recovery";
 import { LazyModuleErrorBoundary } from "../LazyModuleErrorBoundary";
 import { routes } from "../routes";
 import { normalizeRestorePath } from "../session-restore-place";
 import type { BuyerDetails } from "./grogoni-market";
+import type { MarketShop } from "./MarketPage";
 
 /*
  * The app's home is the 3D market (docs/frontend/market.md, "The home and its panel"). The shell
@@ -46,10 +43,27 @@ export function useAtMarket(): boolean {
   return useSyncExternalStore(subscribeToBrowserNavigation, readAtMarket);
 }
 
-/** Sell from the market: a newcomer opens a shop (the setup form); a shopkeeper goes to their seller conversation. */
-export function marketSell(hasShop: boolean, openShopSetup: () => void): void {
-  if (hasShop) navigateToOwnerRoute({ mode: "seller", view: "chat" });
+/**
+ * Sell from the market when it is not already behind a counter: a newcomer opens a shop (the setup
+ * form). A shopkeeper whose shop was opened after the market started reloads the home once, so the
+ * market starts behind their counter ("Selling").
+ */
+export function marketSell(
+  hasShop: boolean,
+  openShopSetup: () => void,
+  reloadHome: () => void = () => window.location.assign(routes.home)
+): void {
+  if (hasShop) reloadHome();
   else openShopSetup();
+}
+
+/** The signed-in person's own shop, for the market's seller side; staff of a shop count too. */
+export function marketShop(
+  business: { id: string; grogoniId: string; name: string } | null
+): MarketShop | null {
+  return business === null
+    ? null
+    : { businessId: business.id, shopId: business.grogoniId, name: business.name };
 }
 
 export function goToMarket(): void {
@@ -68,26 +82,39 @@ export function marketBuyer(session: SessionResponse | null): BuyerDetails | nul
 export function MarketLayer({
   atMarket,
   session,
+  shop,
+  ready,
   onSell,
   onPanel
 }: {
   atMarket: boolean;
   /** Orders use a signed-in person's name and phone; the market model needs any session. */
   session: SessionResponse | null;
+  /** Their own shop, when they have one: the market opens behind its counter. */
+  shop: MarketShop | null;
+  /** Sign-in has settled: the market starts once, knowing who is there and whether they keep a shop. */
+  ready: boolean;
   onSell: () => void;
   onPanel: () => void;
 }) {
+  // Started once, it stays: sign-in can be pending again later (continuing as a guest makes a
+  // device account), and unmounting would leave the engine's world behind (docs/frontend/market.md).
+  const started = useRef(false);
+  if (ready) started.current = true;
   return (
     <div className="market-layer" data-covered={atMarket ? undefined : "true"}>
       <LazyModuleErrorBoundary moduleKey={appRouteModuleKeys.market} label="The market">
         <Suspense fallback={atMarket ? <NativeLaunchScreen message="Opening the market…" /> : null}>
-          <GrogoniMarket
-            me={marketBuyer(session)}
-            hidden={!atMarket}
-            useModel={session !== null}
-            onSell={onSell}
-            onPanel={onPanel}
-          />
+          {started.current ? (
+            <GrogoniMarket
+              me={marketBuyer(session)}
+              hidden={!atMarket}
+              useModel={session !== null}
+              shop={shop}
+              onSell={onSell}
+              onPanel={onPanel}
+            />
+          ) : null}
         </Suspense>
       </LazyModuleErrorBoundary>
     </div>

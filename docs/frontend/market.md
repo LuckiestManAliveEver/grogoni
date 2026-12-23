@@ -177,6 +177,42 @@ listing order.
 
 ## Selling
 
+A shopkeeper opens the app behind their own counter: when the signed-in person has a shop, the
+market starts once sign-in settles, walks them into their shop and speaks as "You · seller"
+(`apps/web/src/market/market-keeper.ts`, the engine's "shopkeeper's side"; tests:
+`tests/market-keeper.test.ts`, `e2e/market-seller.spec.ts`). The same rules as the shopper's side:
+the shop lives in the market, talking comes first and every chip is the same thing said, the
+shelves and words are the shopkeeper's own, and nothing changes until they say yes.
+
+- **Home.** One line of what needs them: orders waiting, shoppers at the stall, what is running
+  low, and whether the shop is closed. The basket button shows today's takings and opens
+  "Today's count". Chips: Orders, at your stall, Add goods, My shelves, Today's count, Go shopping.
+- **Orders** are market order requests. The card shows what was asked at today's prices and what
+  is short. Accept or Decline politely answers it (no money moves, the invoice stays a draft);
+  the market then offers a message to the customer ("Shall I tell Akinyi…"), sent only on yes.
+- **Add goods** by saying it: "nina Kabras sukari kilo mbili, kumi na mbili, mia tatu arobaini kila
+  moja, weka kwenye rafu ya sukari na unga". The stock clerk model reads it when the owner is
+  signed in; the engine's rules (Swahili and English numbers, sizes, shelves) read it otherwise.
+  A number the model gives that was not said is dropped. A receipt card shows it back; a missing
+  price or count is asked for, and the good is added only on yes.
+- **My shelves** lists the shop's shelves in its order, with ▲▼ to reorder and the strip shoppers
+  see. "Move Blueband to Breakfast" names the goods first and moves them on yes (each product is
+  sent back whole, so nothing else changes); "put Breakfast first" reorders; "+ New shelf" makes
+  one. A shop without a shelf field gets one ("Shelf", or "Rafu" in Swahili) the first time.
+- **At your stall**: a shopper chatting with the shop now, what they asked and what the helper
+  said. "Talk to them" takes over (the helper goes quiet) and what the owner says or types goes to
+  the shopper; "Let the helper answer" hands back.
+- **Today's count**: sales confirmed in Grogoni today, orders answered, what sold most, what is
+  running low and what shoppers asked for that the shop does not list (with "Add it"), then
+  Listen and "Close the shop for today" (or Open). Money taken outside Grogoni is not counted.
+- **Go shopping** turns them into a shopper; "my shop" (or Sell) goes back behind the counter.
+
+On the shopper's side, a good a shop does not list is said in the market as before, and its words
+are also sent to the shop as a want (below). Leo in the seller's bar now goes to the stall; the
+chat's Leo card keeps what the market does not show (the briefing, waiting jobs, unconfirmed
+orders, pay-later requests). A shopkeeper who opens a shop after the market started gets their
+counter on the next load (Sell from the market reloads the home).
+
 The seller's side of the market needs three things from the API (`tests/market-seller-api.test.ts`):
 
 - **Answering a market order.** `PATCH /businesses/:businessId/storefront/orders/:orderId` with

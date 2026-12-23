@@ -20,7 +20,7 @@ import {
   readOwnerRoute
 } from "./routes";
 import { initialModeForPath } from "./session-restore-place";
-import { goToMarket, MarketLayer, MarketPanel, marketSell } from "./market/MarketShell";
+import { goToMarket, MarketLayer, MarketPanel, marketSell, marketShop } from "./market/MarketShell";
 import { readAtMarket, useAtMarket } from "./market/MarketShell";
 import {
   initializeOwnerHistory,
@@ -270,8 +270,6 @@ export function OwnerApp() {
   // like the Shop Hub's, opened by asking on the seller canvas (selectMerchantTab).
   const [agentJobsView, setAgentJobsView] = useState<"list" | "hire" | null>(null);
   const [agentJobsRevision, setAgentJobsRevision] = useState(0);
-  const [leoDashboard, setLeoDashboard] = useState(false);
-  const [todayTaps, setTodayTaps] = useState(0);
   const [agentProfileInitialSection, setAgentProfileInitialSection] = useState<
     "business" | "agent" | "security" | null
   >(null);
@@ -1672,10 +1670,10 @@ export function OwnerApp() {
       openAgentProfile();
       return;
     }
+    // Leo (today) is the shop's own stall in the market, where its day is (docs/frontend/market.md).
+    if (tab === "leo") return goToMarket();
     if (view !== "chat" && view !== "home") returnToChat();
-    if (tab === "leo") setTodayTaps((taps) => taps + 1);
-    if (tab === "leo") setLeoDashboard(true);
-    else if (tab === "kazi") setAgentJobsView("list");
+    if (tab === "kazi") setAgentJobsView("list");
     else openShopHub();
   }
 
@@ -1738,7 +1736,6 @@ export function OwnerApp() {
       workspaceOpen={isWorkspacePanelOpen}
       agentJobsView={agentJobsView}
       waitingJobs={waitingJobs}
-      {...{ todayTaps, leoDashboard: showsMerchantTabs && leoDashboard }}
       canvas={sellerCanvas}
       agentJobs={agentJobs}
       sellerSettings={
@@ -1772,10 +1769,7 @@ export function OwnerApp() {
       onConfirm={(token) => void runAction("runtime-confirm", () => confirmRuntimeAction(token))}
       onReject={(token) => void runAction("runtime-confirm", () => rejectRuntimeAction(token))}
       onDraftChange={(draft) => void signalTyping(draft)}
-      onSelectConversation={(conversationId) => {
-        setLeoDashboard(false);
-        void selectConversation(conversationId);
-      }}
+      onSelectConversation={(conversationId) => void selectConversation(conversationId)}
       onCreateConversation={createDirectConversation}
       onCreateAgentSession={(title) =>
         void runAction("agent-session-create", () => createAgentSession(title))
@@ -1877,7 +1871,6 @@ export function OwnerApp() {
       onStatusChange={updateShopPresenceStatus}
       onOpenAgentProfile={() => openAgentProfile()}
       onSend={(draft, provider, subject, invoiceId, options) => {
-        setLeoDashboard(false);
         const send = () =>
           void runAction("chat-send", () =>
             sendChatDraft(draft, provider, subject, invoiceId, options)
@@ -2152,6 +2145,8 @@ export function OwnerApp() {
           <MarketLayer
             atMarket={atMarket && !isAuthScreen && !(isBusinessSetupOpen && business === null)}
             session={session}
+            shop={marketShop(business)}
+            ready={!authBootstrapPending}
             onSell={sellFromMarket}
             onPanel={openMarketPanel}
           />

@@ -65,8 +65,6 @@ export interface ChatSurfaceProps {
   agentJobsView?: "list" | "hire" | null;
   /** Jobs waiting for the owner's Allow/Refuse, for the seller home. */
   waitingJobs?: number;
-  /** Leo was chosen from the bottom bar: show today's screen even over an existing chat. */
-  leoDashboard?: boolean;
   /** Changes each time Today is tapped in the bottom bar. */
   todayTaps?: number;
   /**
