@@ -82,6 +82,144 @@ describe("runtime capability execution", () => {
       await app.close();
     }
   });
+  it("edits the record the owner approved by id, never a similarly named one, and undoes that one", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    try {
+      const { businessId, cookie } = await createOwnerBusiness(app);
+      const sessionId = cookie.slice(cookie.indexOf("=") + 1);
+      const actor = { sessionId, businessId };
+      const sugar = store.createProduct({
+        ...actor,
+        product: { name: "Sugar", unit: "kg", quantity: 5, sellingPrice: 120 }
+      });
+      const brown = store.createProduct({
+        ...actor,
+        product: { name: "Brown Sugar", unit: "kg", quantity: 3, sellingPrice: 140 }
+      });
+      const mary = store.createCustomer({
+        ...actor,
+        customer: { name: "Mary", phone: "0700000000", email: null, notes: "old" }
+      });
+      const task = compileBusinessTask({
+        taskId: "records-edit-task",
+        businessId,
+        actorId: "test-actor",
+        objective: "Fix prices and contacts",
+        manifest: businessRecordsEnvironment,
+        authorizedCapabilities: [...businessRecordsEnvironment.capabilities],
+        executionMode: "LIVE",
+        constraints: { budgetMinor: null, currency: null, horizonDays: null },
+        steps: [
+          {
+            id: "price",
+            capability: "product.update",
+            // "Sugar" matches both products by name; the id says which one the owner approved.
+            input: { productId: brown.id, productName: "Sugar", sellingPrice: 99 },
+            dependencies: [],
+            expectedOutput: "Change product Brown Sugar: selling price 99"
+          },
+          {
+            id: "contact",
+            capability: "customer.update",
+            input: {
+              customerId: mary.id,
+              customerName: "Mary",
+              name: "Mary Wanjiku",
+              email: "Mary@Example.com",
+              notes: ""
+            },
+            dependencies: [],
+            expectedOutput: "Change customer Mary"
+          }
+        ],
+        now: new Date()
+      });
+      expect(task.plan.every((step) => step.requiresApproval && step.ownerApproval)).toBe(true);
+
+      const approve = async (step: (typeof task.plan)[number]) => {
+        const proposed = await store.createRuntimeTurn({
+          ...actor,
+          message: task.objective,
+          plannedStep: step
+        });
+        expect(proposed.turn.status).toBe("needs_confirmation");
+        return store.createRuntimeTurn({
+          ...actor,
+          runtimeSessionId: proposed.session.id,
+          message: "confirm",
+          confirmationToken: proposed.turn.plan.confirmationToken!
+        });
+      };
+      const priced = await approve(task.plan[0]!);
+      expect(priced.turn.status).toBe("completed");
+      const products = store.listProducts(actor);
+      expect(products.find((product) => product.id === brown.id)?.sellingPrice).toBe(99);
+      expect(products.find((product) => product.id === sugar.id)?.sellingPrice).toBe(120);
+      // The undo receipt describes the product that changed, so undo cannot touch Sugar.
+      expect(priced.turn.receipt?.changes).toEqual([
+        {
+          entity: "product",
+          entityId: brown.id,
+          label: "Brown Sugar",
+          field: "sellingPrice",
+          before: 140,
+          after: 99
+        }
+      ]);
+
+      const contacted = await approve(task.plan[1]!);
+      expect(contacted.turn.status).toBe("completed");
+      expect(store.listCustomers(actor).find((customer) => customer.id === mary.id)).toMatchObject({
+        name: "Mary Wanjiku",
+        phone: "0700000000",
+        email: "mary@example.com",
+        notes: null
+      });
+    } finally {
+      await app.close();
+    }
+  });
+  it("clarifies before approval when an edit's record id is not one of the shop's records", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    try {
+      const { businessId, cookie } = await createOwnerBusiness(app);
+      const sessionId = cookie.slice(cookie.indexOf("=") + 1);
+      store.createProduct({ sessionId, businessId, product: { name: "Sugar", unit: "kg" } });
+      const task = compileBusinessTask({
+        taskId: "records-missing-edit",
+        businessId,
+        actorId: "test-actor",
+        objective: "Change a removed product",
+        manifest: businessRecordsEnvironment,
+        authorizedCapabilities: [...businessRecordsEnvironment.capabilities],
+        executionMode: "LIVE",
+        constraints: { budgetMinor: null, currency: null, horizonDays: null },
+        steps: [
+          {
+            id: "price",
+            capability: "product.update",
+            input: { productId: "gone", productName: "Sugar", sellingPrice: 99 },
+            dependencies: [],
+            expectedOutput: "Change product Sugar"
+          }
+        ],
+        now: new Date()
+      });
+      const proposed = await store.createRuntimeTurn({
+        sessionId,
+        businessId,
+        message: task.objective,
+        plannedStep: task.plan[0]
+      });
+      expect(proposed.turn.status).not.toBe("needs_confirmation");
+      expect(proposed.turn.plan.confirmationToken).toBeNull();
+      expect(proposed.turn.response).toContain("couldn't find that product");
+    } finally {
+      await app.close();
+    }
+  });
   it("holds an owner-approval environment step for the owner, even for a tool that never asks", async () => {
     const store = createCp2Store();
     const app = buildApi({ cp2: { store } });

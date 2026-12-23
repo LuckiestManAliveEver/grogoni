@@ -11,7 +11,7 @@ import type {
 
 import { Cp2Error } from "../../cp2-error.js";
 import { executeRuntimeCapability } from "./capabilities.js";
-import { findRuntimeCustomerByName, findRuntimeProductByName } from "./runtime-entity-lookup.js";
+import { findRuntimeProductByName, findRuntimeUpdateTarget } from "./runtime-entity-lookup.js";
 import type { AgentRuntimeDomainDeps } from "./store.js";
 
 /**
@@ -92,13 +92,24 @@ function captureBefore(
   action: RuntimePlannedAction
 ): BeforeState {
   const input = action.input;
+  // The same record execution changes (findRuntimeUpdateTarget), so undo restores that record.
+  if (action.toolName === "product.update") {
+    const product = findRuntimeUpdateTarget(deps, businessId, action.toolName, input);
+    return {
+      product: product === null ? null : { ...(product as ProductSummary) },
+      customer: null
+    };
+  }
   if (action.toolName.startsWith("product.") && action.toolName !== "product.create") {
     const product = findRuntimeProductByName(deps, businessId, String(input.productName ?? ""));
     return { product: product === null ? null : { ...product }, customer: null };
   }
   if (action.toolName === "customer.update") {
-    const customer = findRuntimeCustomerByName(deps, businessId, String(input.customerName ?? ""));
-    return { product: null, customer: customer === null ? null : { ...customer } };
+    const customer = findRuntimeUpdateTarget(deps, businessId, action.toolName, input);
+    return {
+      product: null,
+      customer: customer === null ? null : { ...(customer as CustomerSummary) }
+    };
   }
   return { product: null, customer: null };
 }

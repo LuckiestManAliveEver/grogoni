@@ -180,4 +180,124 @@ describe("drafting a Business Records task from a chat message", () => {
       message: expect.stringContaining("more than 20")
     });
   });
+
+  it.each([
+    "Change customer Ann's phone to 0712345678 and supplier Mama Njeri's email to njeri@example.com",
+    "Update products Rice and Sugar to sell at 150",
+    "Rename product Rice to Pishori rice and add customer Bob",
+    "Badilisha bidhaa Mchele na mteja Ann"
+  ])("plans a request to edit several records: %s", (text) => {
+    expect(looksLikeBusinessRecordsRequest(text)).toBe(true);
+  });
+
+  it.each([
+    "Change the price of rice to 150",
+    "Update product Rice",
+    "Reduce sugar and rice stock by 5",
+    "What did I change for customers and suppliers?"
+  ])("leaves a single edit or an ambiguous request to ordinary chat: %s", (text) => {
+    expect(looksLikeBusinessRecordsRequest(text)).toBe(false);
+  });
+
+  it("plans edits of existing records by id, named for the owner as the shop has them", () => {
+    const result = parseBusinessRecordsPlan(
+      plan([
+        {
+          id: "price",
+          capability: "product.update",
+          input: { productId: "p-rice", productName: "rice", sellingPrice: 150, unit: "bag" }
+        },
+        {
+          id: "phone",
+          capability: "customer.update",
+          input: { customerId: "c-ann", phone: "0712345678", notes: "" }
+        },
+        {
+          id: "email",
+          capability: "supplier.update",
+          input: { supplierId: "s-njeri", email: "njeri@example.com" }
+        }
+      ]),
+      records
+    );
+    expect(result).toEqual({
+      kind: "PLAN",
+      steps: [
+        {
+          id: "price",
+          capability: "product.update",
+          input: { productId: "p-rice", productName: "Rice", sellingPrice: 150, unit: "bag" },
+          dependencies: [],
+          expectedOutput: "Change product Rice: unit bag, selling price 150"
+        },
+        {
+          id: "phone",
+          capability: "customer.update",
+          input: { customerId: "c-ann", customerName: "Ann", phone: "0712345678", notes: "" },
+          dependencies: [],
+          expectedOutput: "Change customer Ann: phone 0712345678, clear notes"
+        },
+        {
+          id: "email",
+          capability: "supplier.update",
+          input: { supplierId: "s-njeri", supplierName: "Mama Njeri", email: "njeri@example.com" },
+          dependencies: [],
+          expectedOutput: "Change supplier Mama Njeri: email njeri@example.com"
+        }
+      ],
+      summary: [
+        "Change product Rice: unit bag, selling price 150",
+        "Change customer Ann: phone 0712345678, clear notes",
+        "Change supplier Mama Njeri: email njeri@example.com"
+      ]
+    });
+  });
+
+  it("never guesses which record to edit", () => {
+    for (const input of [
+      { productName: "Rice", sellingPrice: 150 },
+      { productId: "p-made-up", productName: "Rice", sellingPrice: 150 },
+      { productId: "c-ann", sellingPrice: 150 },
+      { productId: "@step:new-rice", sellingPrice: 150 }
+    ])
+      expect(
+        parseBusinessRecordsPlan(plan([{ capability: "product.update", input }]), records)
+      ).toEqual({
+        kind: "CLARIFY",
+        message:
+          "I couldn't tell which product to change. Tell me its name as it appears in your shop."
+      });
+  });
+
+  it("asks what to change when an edit changes nothing or breaks the shop's rules", () => {
+    for (const [capability, input] of [
+      ["customer.update", { customerId: "c-ann" }],
+      ["customer.update", { customerId: "c-ann", email: "not-an-email" }],
+      ["customer.update", { customerId: "c-ann", name: " " }],
+      ["supplier.update", { supplierId: "s-njeri", phone: 712345678 }],
+      ["product.update", { productId: "p-rice", sellingPrice: -1 }],
+      ["product.update", { productId: "p-rice", name: "R" }],
+      ["product.update", { productId: "p-rice", unit: " " }]
+    ] as const)
+      expect(parseBusinessRecordsPlan(plan([{ capability, input }]), records)).toMatchObject({
+        kind: "CLARIFY",
+        message: expect.stringMatching(/^What should I change about (Ann|Mama Njeri|Rice)\?/u)
+      });
+    expect(
+      parseBusinessRecordsPlan(
+        plan([{ capability: "customer.update", input: { customerId: "c-ann", balance: 5 } }]),
+        records
+      )
+    ).toEqual({
+      kind: "CLARIFY",
+      message: "I can only change a customer's name, phone, email, notes."
+    });
+  });
+
+  it("tells the planner how to edit, and that history cannot be rewritten", () => {
+    const instructions = businessRecordsPlannerInstructions();
+    expect(instructions).toContain("product.update");
+    expect(instructions).toContain("Invoices, sales and purchases cannot be edited");
+    expect(instructions).not.toContain("product.delete");
+  });
 });

@@ -30,7 +30,15 @@ export const customersRuntimeTools = {
       type: "object",
       properties: {
         customerName: { type: "string", required: true, description: "Customer to update." },
-        phone: { type: "string", description: "New phone number, if changing." }
+        customerId: {
+          type: "string",
+          description:
+            "Id of the customer to update, when known. Takes precedence over customerName."
+        },
+        name: { type: "string", description: "New name, if renaming." },
+        phone: { type: "string", description: "New phone number, if changing." },
+        email: { type: "string", description: "New email address, if changing." },
+        notes: { type: "string", description: "New notes, if changing." }
       }
     },
     mcpExposable: false

@@ -110,8 +110,14 @@ export const productsRuntimeTools = {
       type: "object",
       properties: {
         productName: { type: "string", required: true, description: "Product to update." },
+        productId: {
+          type: "string",
+          description: "Id of the product to update, when known. Takes precedence over productName."
+        },
+        name: { type: "string", description: "New product name, if renaming." },
         unit: { type: "string", description: "New stock-keeping unit, if changing." },
         quantity: { type: "number", description: "New quantity, if changing." },
+        buyingPrice: { type: "number", description: "New buying price, if changing." },
         sellingPrice: { type: "number", description: "New selling price, if changing." }
       }
     },
