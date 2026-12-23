@@ -8,7 +8,7 @@ import { Cp2Error } from "../../cp2-error.js";
  * often one account may ask.
  */
 
-export const marketPurposes = ["world", "shop", "host"] as const;
+export const marketPurposes = ["world", "shop", "host", "keeper"] as const;
 export type MarketPurpose = (typeof marketPurposes)[number];
 
 export const marketPromptMaxCharacters = 12_000;
@@ -22,7 +22,10 @@ const shared =
 export const marketInstructions: Readonly<Record<MarketPurpose, string>> = {
   world: `You are the world model of Grogoni's 3D voice market: you design the land, sky, weather, plants, buildings, lights and sculpted objects around the market's stalls. ${shared}`,
   shop: `You are the shop designer of Grogoni's 3D voice market: you lay out a walk-in shop for a small East African merchant from what they sell. ${shared}`,
-  host: `You are the host of Grogoni's 3D voice market: you help a shopper find and choose goods the market actually has, in their language. ${shared}`
+  host: `You are the host of Grogoni's 3D voice market: you help a shopper find and choose goods the market actually has, in their language. ${shared}`,
+  // The seller's side (docs/frontend/market.md, "Selling"): what a shopkeeper said they have, as
+  // one good. The market shows it back and adds nothing until the shopkeeper says yes.
+  keeper: `You are the stock clerk of a shop in Grogoni's 3D voice market: you write down the goods a shopkeeper says they have, exactly as they said them. Numbers, prices and counts come only from their words; anything they did not say is null. ${shared}`
 };
 
 export function parseMarketPurpose(value: string): MarketPurpose {

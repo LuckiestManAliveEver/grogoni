@@ -7,7 +7,7 @@ import {
 } from "./domains/market/shared.js";
 import { briefingSince, buildMerchantBriefing } from "./domains/sales/briefing.js";
 import { buildContactHistory, contactHistorySince } from "./domains/sales/contact-history.js";
-import { productShelf, shelfFieldId } from "./domains/market/shelf.js";
+import { productShelf, shelfFieldId, shelfOrder } from "./domains/market/shelf.js";
 import { buildBuyerHome } from "./domains/commerce/buyer-home.js";
 import {
   darajaConfig,
@@ -495,6 +495,7 @@ import type {
   PublicCustomerCareRequestSummary,
   PublicOrderSummary,
   PublicStorefrontMessageSummary,
+  PublicStorefrontWantRecord,
   PublicShopPresenceSummary,
   PurchaseReceiptSummary,
   PushSubscriptionSummary,
@@ -749,6 +750,8 @@ export interface PublicStorefrontSummary {
   place?: string;
   /** What the shop let its agent do, as booleans (docs/marketplace/agent-mandates.md). */
   agentMandate: PublicAgentMandate;
+  /** The shop's shelves in its own order (docs/frontend/market.md, "Shelves"); absent when unset. */
+  shelves?: string[];
   products: PublicStorefrontProductSummary[];
 }
 
@@ -1059,6 +1062,7 @@ export interface Cp2Snapshot
   staffInvitations?: StaffInvitationSummary[];
   publicCustomerCareRequests?: PublicCustomerCareRequestSummary[];
   publicStorefrontMessages?: PublicStorefrontMessageSummary[];
+  publicStorefrontWants?: PublicStorefrontWantRecord[];
   publicOrders?: PublicOrderSummary[];
   verificationTiers: VerificationTierSummary[];
   taxConfigs: CountryTaxConfigSummary[];
@@ -10240,6 +10244,21 @@ export class Cp2Store {
   ): ReturnType<SalesDomain["listPublicCustomerCareRequests"]> {
     return this.salesDomain.listPublicCustomerCareRequests(...args);
   }
+  decidePublicOrder(
+    ...args: Parameters<SalesDomain["decidePublicOrder"]>
+  ): ReturnType<SalesDomain["decidePublicOrder"]> {
+    return this.salesDomain.decidePublicOrder(...args);
+  }
+  recordPublicStorefrontWant(
+    ...args: Parameters<SalesDomain["recordPublicStorefrontWant"]>
+  ): ReturnType<SalesDomain["recordPublicStorefrontWant"]> {
+    return this.salesDomain.recordPublicStorefrontWant(...args);
+  }
+  listStorefrontWants(
+    ...args: Parameters<SalesDomain["listStorefrontWants"]>
+  ): ReturnType<SalesDomain["listStorefrontWants"]> {
+    return this.salesDomain.listStorefrontWants(...args);
+  }
   findVoiceGuestCapability(token: string, now?: Date): string | null {
     return this.messagingDomain.findVoiceGuestCapability(token, now);
   }
@@ -14790,6 +14809,7 @@ export class Cp2Store {
       staffInvitations: this.staffDomain.snapshot(),
       publicCustomerCareRequests: [...this.salesDomain.publicCustomerCareRequestsMap.values()],
       publicStorefrontMessages: [...this.salesDomain.publicStorefrontMessagesMap.values()],
+      publicStorefrontWants: [...this.salesDomain.publicStorefrontWantsMap.values()],
       publicOrders: [...this.salesDomain.publicOrdersMap.values()],
       verificationTiers: [...this.compliance.verificationTiersMap.values()],
       taxConfigs: [...this.compliance.taxConfigsMap.values()],
@@ -17926,9 +17946,9 @@ export class Cp2Store {
 
   private publicStorefrontForBusiness(business: BusinessSummary): PublicStorefrontSummary {
     const presence = this.shopPresenceForBusiness(business.id);
-    const shelfField = shelfFieldId(
-      this.salesDomain.productFieldSchemasMap.get(business.id)?.fields
-    );
+    const fields = this.salesDomain.productFieldSchemasMap.get(business.id)?.fields;
+    const shelfField = shelfFieldId(fields);
+    const shelves = shelfOrder(fields);
     return {
       agentId: business.grogoniId,
       grogoniId: business.grogoniId,
@@ -17947,6 +17967,7 @@ export class Cp2Store {
           defaultAgentInstructions(),
         { staffed: !isSystemShopBusinessId(business.id) }
       ),
+      ...(shelves.length > 0 ? { shelves } : {}),
       products: this.salesDomain
         .productsForBusiness(business.id)
         .filter((product) => product.quantity > 0)
@@ -19240,6 +19261,9 @@ export class Cp2Store {
       if (message.businessId === businessId)
         this.salesDomain.publicStorefrontMessagesMap.delete(id);
     }
+    for (const [id, want] of this.salesDomain.publicStorefrontWantsMap.entries()) {
+      if (want.businessId === businessId) this.salesDomain.publicStorefrontWantsMap.delete(id);
+    }
     for (const [id, order] of this.salesDomain.publicOrdersMap.entries()) {
       if (order.businessId === businessId) this.salesDomain.publicOrdersMap.delete(id);
     }
@@ -19520,6 +19544,10 @@ export class Cp2Store {
         scope
       );
       deletedRecordCount += deleteScopedMapRecords(this.salesDomain.publicOrdersMap, scope);
+      deletedRecordCount += deleteScopedMapRecords(
+        this.salesDomain.publicStorefrontWantsMap,
+        scope
+      );
       deletedRecordCount += deleteScopedMapRecords(this.compliance.verificationTiersMap, scope);
       deletedRecordCount += deleteScopedMapRecords(this.compliance.taxConfigsMap, scope);
       deletedRecordCount += deleteScopedMapRecords(this.compliance.deviceTrustMap, scope);

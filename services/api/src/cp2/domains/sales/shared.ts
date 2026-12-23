@@ -131,7 +131,9 @@ export function normalizeProductFieldDefinitions(
       id,
       label,
       inputType: field.inputType,
-      required: field.required === true
+      required: field.required === true,
+      // The shop's own values in its order (the market's shelves); the route has checked them.
+      ...(Array.isArray(field.options) ? { options: field.options.slice(0, 40) } : {})
     };
   });
 }

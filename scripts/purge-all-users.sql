@@ -138,6 +138,7 @@ INSERT INTO purge_table_plan (table_name, classification, delete_order, reason) 
   ('cp2_public_customer_care_requests', 'DELETE', 11, 'Business customer-care requests'),
   ('cp2_public_storefront_messages', 'DELETE', 11, 'Legacy public message records'),
   ('cp2_public_orders', 'DELETE', 11, 'Legacy public order request records'),
+  ('cp2_public_storefront_wants', 'DELETE', 11, 'Market shoppers'' asks a shop does not list'),
   ('cp2_verification_tiers', 'DELETE', 11, 'Business verification state'),
   ('cp2_tax_configs', 'DELETE', 11, 'Business tax settings'),
   ('cp2_device_trust', 'DELETE', 11, 'User/business device trust'),

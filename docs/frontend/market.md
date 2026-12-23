@@ -170,6 +170,31 @@ Rafu 1, Rafu 2…), so each can be named and reached. Product names keep up to 6
 The arrows step through those shelves. With a single place (or shelf) there is one arrow, not a
 "Previous" and a "Next" pointing at the same thing, and none back to where you already are.
 
+A shop can also fix the order its shelves are walked in: the shelf field's `options`, saved with
+the catalogue's fields (`POST /businesses/:businessId/products/fields`, at most 40 names of up to 34
+characters). The storefront carries them as `shelves`; shelves named only on goods follow, in
+listing order.
+
+## Selling
+
+The seller's side of the market needs three things from the API (`tests/market-seller-api.test.ts`):
+
+- **Answering a market order.** `PATCH /businesses/:businessId/storefront/orders/:orderId` with
+  `{"status":"accepted"}` or `{"status":"rejected"}`, by anyone with `invoice:write`. Only a
+  request can be answered, once. Nothing is confirmed or charged: the order's invoice stays a
+  draft and its goods stay in stock; payment is agreed with the customer in Grogoni's separate,
+  confirmed flows.
+- **The shelf order** above.
+- **Reading a stock line.** The market model has a fourth purpose, `keeper` (the stock clerk): it
+  turns what a shopkeeper said they have into one good. Its instructions keep numbers, prices and
+  counts to the shopkeeper's own words; anything not said is null.
+- **What shoppers asked for that the shop does not list.** The market sends the shopper's words
+  to `POST /public/storefronts/:agentId/wants` with its storefront session. One record per
+  shopper, words and day (`cp2_public_storefront_wants`, migration 156), at most 30 a day per
+  shopper. The shopper is kept only as a hash of the visitor and the day.
+  `GET /businesses/:businessId/storefront/wants` gives the shop the last seven days, most asked
+  first (at most 20): the words, how many shoppers, and when last, never who.
+
 ## The runtime
 
 The engine asks its host for capabilities through `runtime.use(name)`, the same calls it makes on
