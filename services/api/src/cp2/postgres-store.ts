@@ -316,6 +316,7 @@ const mutatingMethodNames = new Set([
   "saveOwnModelKey",
   "setShopIntelligencePolicy",
   "createShopIntelligenceTaskDraft",
+  "requestShopTeacherRecommendations",
   "setStorefrontTakeover",
   "recordStorefrontCall",
   "removeOwnModelKey",

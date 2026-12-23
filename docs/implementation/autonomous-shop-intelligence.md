@@ -6,7 +6,7 @@ Last updated: 2026-12-22. Branch `feat/autonomous-shop-intelligence`; reconcilin
 | --- | --- | --- |
 | 0 — reconciliation and Grad compatibility | TESTED | Source-level audit and baseline checks recorded below. Deployed Grad isolation, deletion and connectivity remain mandatory phase 6 gates. |
 | 1 — persistent foundation | TESTED | Configuration, inert versioned drafts, provenance and metadata storage are implemented and locally tested. Training, task activation, reference verification and deployment behavior belong to later phases and remain disabled. Production migration and rollout are phase 19. |
-| 2 — shared teacher | NOT_STARTED | Scoped context, validated recommendations and owner-selected models. |
+| 2 — shared teacher | IN_PROGRESS | Local-only opt-in advisory path in development; verified observations, durable recommendation records and full acceptance checks remain outstanding. |
 | 3 — task registry | NOT_STARTED | Versioned tasks, validation and safe classification. |
 | 4 — verified collection | NOT_STARTED | Async verified, consented, filtered and deduplicated observations. |
 | 5 — readiness | NOT_STARTED | Per-task data and authorization readiness, honest UI. |
@@ -32,7 +32,7 @@ Last updated: 2026-12-22. Branch `feat/autonomous-shop-intelligence`; reconcilin
 - Expanded baseline: 6 test files, 65 tests passed (model-template flywheel and panels, business-records environment, system shop).
 - `pnpm lint` and `pnpm typecheck`: passed. `pnpm build:production` passed with `VITE_API_BASE_URL=http://127.0.0.1:4000`; the first attempt without an API URL failed at the documented build configuration check.
 - `/tmp` was full during setup; the isolated checkout and temporary files use `/home/kiariejane/.local/tmp` instead.
-- Phase 1 migrations were originally numbered 156–158 during disposable testing. Main subsequently added its own migration 156; the intelligence migrations were renumbered to 157–159 during reconciliation and require a fresh combined migration test. No intelligence migration has been applied to production. A separate test-only Grad CPU run is documented below. No production model benchmark, production deployment or PR has been made. Production costs and readiness are unknown.
+- Phase 1 migrations were originally numbered 156–158 during disposable testing. Main subsequently added its own migration 156; the intelligence migrations were renumbered to 157–159 during reconciliation. A fresh disposable PostgreSQL 16 instance applied all combined migrations through 159 successfully. No intelligence migration has been applied to production. A separate test-only Grad CPU run is documented below. No production model benchmark, production deployment or PR has been made. Production costs and readiness are unknown.
 
 ## Phase 0 acceptance evidence
 
@@ -64,12 +64,19 @@ Last updated: 2026-12-22. Branch `feat/autonomous-shop-intelligence`; reconcilin
 - Migration 158 and shared types add append-only, bounded metadata records for readiness, jobs, learning-curve measurements, teacher assignments, deployments, model health and maintenance. PostgreSQL checks current owner membership and scopes records by shop; the owner-only read endpoint is feature-gated. There is no public write endpoint and no lifecycle is activated by a metadata record. Future producers must verify every referenced resource, data eligibility, policy and transition before using this repository. A fresh disposable PostgreSQL migration and seven integration tests passed, including restart, cross-shop denial, stale-instance denial, immutable records and account purge. Targeted policy, draft, flywheel and write-route tests passed. No production database was changed.
 - A new shop's profile selects the repository's shared default model; the existing runtime test completed a first turn through a mocked provider (12 tests passed, no paid calls). Policy tests confirm changes leave agent profiles and runtime bindings unchanged. API route coverage, API typecheck, targeted lint and the configured production build passed.
 
+## Phase 2 progress
+
+- Added a disabled-by-default, owner-only advisory endpoint. Each request requires explicit permission to share bounded task-draft metadata with a model served on loopback; descriptions, schemas and customer data are excluded. Results must follow a strict bounded JSON contract, refer only to the current shop's supplied task keys, and require human review. No recommendation changes a model, budget, permission or training state.
+- Focused tests verify two-shop isolation, permission and opt-in checks, model and policy preservation, malformed output rejection, local-only transport, concurrency limits and rechecking authorization after inference. Four teacher tests and four persistence-registration tests passed; a separate fresh PostgreSQL run passed eight shop-intelligence integration tests and five existing market tests. Audit metadata and a recommendation digest persisted across a store restart; recommendation text is not stored as a durable review record. API typecheck and targeted lint passed.
+- The installed Ollama server lacked its inference runner. A separately downloaded official llama.cpp CPU runner was checked against the release SHA-256 and ran the existing local Qwen 0.5B model successfully on a synthetic READY prompt. This is an infrastructure smoke test only: the advisory endpoint has not yet been demonstrated end-to-end with a real model, and the Ollama integration has not been repaired. No paid service was used.
+- Remaining acceptance work includes a verified activity and correction source, durable reviewable recommendations, genuine end-to-end teacher evaluation, and integration with the existing shared-model runtime while preserving owner selections. The current metadata-only suggestions cannot establish actual recurring behavior or verified training examples.
+
 ## Outstanding requirement groups
 
 Each entry remains incomplete unless individually evidenced; a tested subcomponent does not complete its phase.
 
 - Phase 1: **TESTED** — zero-default policy, inert task drafts, declared artifact provenance and scoped metadata persistence. Actual learning, task activation, trusted reference verification and deployment operations remain later-phase work. Production rollout remains phase 19.
-- Phase 2: **NOT_STARTED** — shared-model teacher, scoped context, structured recommendations, marketplace separation and owner overrides.
+- Phase 2: **IN_PROGRESS** — local-only advisory teacher using owner-authorized draft metadata; **NOT_STARTED** — verified activity and correction inputs, durable recommendation lifecycle, broader shared-model integration and complete acceptance checks.
 - Phase 3: **NOT_STARTED** — versioned task contracts, initial commerce tasks, discovery, validation and fallback compatibility.
 - Phase 4: **NOT_STARTED** — asynchronous verified collection, privacy filtering, deduplication, consent, retention and deletion.
 - Phase 5: **NOT_STARTED** — independent data and policy readiness, empirical curves, initial/retraining states and owner meters.

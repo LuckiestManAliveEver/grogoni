@@ -14,6 +14,60 @@ const describePostgres = databaseUrl === undefined ? describe.skip : describe;
 
 describePostgres("shop intelligence policy PostgreSQL persistence", () => {
   afterEach(() => vi.unstubAllEnvs());
+  it("persists a teacher recommendation audit across a restart", async () => {
+    vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "true");
+    vi.stubEnv("SHOP_INTELLIGENCE_TEACHER_ENABLED", "true");
+    let store = await createPostgresCp2Store({
+      databaseUrl: databaseUrl ?? "",
+      shopIntelligenceTeacherGenerator: {
+        modelId: "test-local",
+        provider: "LOCAL_TEST",
+        async generate() {
+          return JSON.stringify({
+            recommendations: [
+              {
+                taskKey: null,
+                suggestion: "Review a workflow.",
+                rationale: "Unverified hypothesis."
+              }
+            ]
+          });
+        }
+      }
+    });
+    let app = buildApi({ cp2: { store }, mutationPersistenceFlush: () => store.flush() });
+    const owner = await createOwner(app, "Teacher audit shop");
+    try {
+      const result = await ok<{ id: string }>(
+        app,
+        "POST",
+        `/businesses/${owner.businessId}/shop-intelligence/teacher/recommendations`,
+        owner.cookie,
+        { focus: "MAINTENANCE", shareTaskMetadata: true }
+      );
+      await app.close();
+      await store.close();
+      store = await createPostgresCp2Store({ databaseUrl: databaseUrl ?? "" });
+      app = buildApi({ cp2: { store }, mutationPersistenceFlush: () => store.flush() });
+      const audit = store
+        .snapshot()
+        .auditEvents.filter(
+          (event) =>
+            event.type === "shop_intelligence.teacher_recommendations_created" &&
+            event.aggregateId === owner.businessId
+        );
+      expect(audit).toHaveLength(1);
+      expect(audit[0]?.payload).toMatchObject({
+        recommendationId: result.id,
+        focus: "MAINTENANCE",
+        recommendationCount: 1
+      });
+      expect(JSON.stringify(audit)).not.toContain("Review a workflow");
+    } finally {
+      await app.close();
+      await store.close();
+    }
+  }, 60_000);
   it("persists owner-scoped foundation metadata without activating a lifecycle", async () => {
     vi.stubEnv("SHOP_INTELLIGENCE_ENABLED", "true");
     const pool = new Pool({ connectionString: databaseUrl });

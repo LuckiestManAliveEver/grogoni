@@ -3,6 +3,10 @@ import type { BusinessPermission } from "@grogoni/business-core";
 import { Cp2Error } from "../../cp2-error.js";
 import { createShopTaskDraft, isShopTaskDraft, type ShopTaskDraft } from "./task-registry.js";
 import type { ShopIntelligenceFoundationRepository } from "./foundation-records.js";
+import { createHash, randomUUID } from "node:crypto";
+import { buildTeacherContext } from "./teacher-context.js";
+import { parseTeacherFocus, parseTeacherRecommendations } from "./teacher-policy.js";
+import { localShopTeacherFromEnvironment, type ShopTeacherGenerator } from "./teacher-service.js";
 
 /** Owner policy alone does not authorize individual data subjects' information or bypass other gates. */
 export interface ShopIntelligencePolicy {
@@ -19,6 +23,7 @@ export interface ShopIntelligencePolicy {
 
 interface Dependencies {
   foundationRecords?: ShopIntelligenceFoundationRepository;
+  teacherGenerator?: ShopTeacherGenerator;
   requireAuthorizedSession: (
     sessionId: string | null,
     businessId: string,
@@ -39,6 +44,7 @@ interface Dependencies {
 export class ShopIntelligenceDomain {
   readonly policies = new Map<string, ShopIntelligencePolicy>();
   readonly taskDrafts = new Map<string, ShopTaskDraft>();
+  private readonly teacherInFlight = new Set<string>();
   constructor(private readonly deps: Dependencies) {}
 
   ensureDefault(businessId: string): void {
@@ -183,6 +189,78 @@ export class ShopIntelligenceDomain {
         "Shop intelligence record storage is unavailable."
       );
     return this.deps.foundationRecords.list(input.businessId, actorId);
+  }
+
+  async requestTeacherRecommendations(input: {
+    sessionId: string | null;
+    businessId: string;
+    focus: unknown;
+    shareTaskMetadata: unknown;
+  }) {
+    const actorId = this.owner(input.sessionId, input.businessId, new Date());
+    await this.deps.foundationRecords?.assertOwner(input.businessId, actorId);
+    if (input.shareTaskMetadata !== true)
+      throw new Cp2Error(
+        400,
+        "SHOP_TEACHER_CONSENT_REQUIRED",
+        "Confirm sharing task metadata with the local teacher for this request."
+      );
+    const focus = parseTeacherFocus(input.focus);
+    const context = buildTeacherContext(input.businessId, [...this.taskDrafts.values()]);
+    const generator = this.deps.teacherGenerator ?? localShopTeacherFromEnvironment();
+    if (this.teacherInFlight.has(input.businessId) || this.teacherInFlight.size >= 2)
+      throw new Cp2Error(429, "SHOP_TEACHER_BUSY", "The local teacher is busy. Try again shortly.");
+    this.teacherInFlight.add(input.businessId);
+    let raw: string;
+    try {
+      raw = await generator.generate({ focus, context });
+    } catch {
+      throw new Cp2Error(503, "SHOP_TEACHER_UNAVAILABLE", "The local teacher is unavailable.");
+    } finally {
+      this.teacherInFlight.delete(input.businessId);
+    }
+    if (typeof raw !== "string")
+      throw new Cp2Error(
+        502,
+        "SHOP_TEACHER_INVALID_OUTPUT",
+        "The teacher returned an invalid recommendation."
+      );
+    const recommendations = parseTeacherRecommendations(raw, context);
+    // Recheck the session and current database membership after the asynchronous model call.
+    const currentActor = this.owner(input.sessionId, input.businessId, new Date());
+    if (currentActor !== actorId)
+      throw new Cp2Error(403, "SHOP_TEACHER_OWNER_CHANGED", "Shop owner access changed.");
+    await this.deps.foundationRecords?.assertOwner(input.businessId, actorId);
+    const id = randomUUID();
+    const generatedAt = new Date().toISOString();
+    const digest = createHash("sha256")
+      .update(JSON.stringify({ focus, recommendations }))
+      .digest("hex");
+    this.deps.recordAuditEvent({
+      type: "shop_intelligence.teacher_recommendations_created",
+      aggregateType: "business",
+      aggregateId: input.businessId,
+      actorId,
+      occurredAt: generatedAt,
+      payload: {
+        recommendationId: id,
+        focus,
+        modelId: generator.modelId,
+        provider: generator.provider,
+        recommendationCount: recommendations.length,
+        sha256: digest
+      }
+    });
+    return {
+      id,
+      generatedAt,
+      focus,
+      model: { id: generator.modelId, provider: generator.provider },
+      evidence: "DRAFT_METADATA_ONLY" as const,
+      advisoryOnly: true as const,
+      requiresReview: true as const,
+      recommendations
+    };
   }
 
   createTaskDraft(input: {
