@@ -1,0 +1,134 @@
+/* Grogoni's own pieces over the 3D market (docs/frontend/market.md): loading and the order dialog.
+   They use the app's palette variables, so they follow the light and dark themes. */
+.market-loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+}
+
+.market-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: end center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--grogoni-paper) 55%, transparent);
+}
+
+.market-dialog form {
+  width: min(440px, 100%);
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--grogoni-paper-dim);
+  color: var(--grogoni-ink);
+  border: 1px solid var(--grogoni-line);
+}
+
+.market-dialog h2 {
+  margin: 0;
+  font-family: Fraunces, Georgia, serif;
+}
+
+.market-dialog p {
+  margin: 0;
+  color: var(--grogoni-ink-soft);
+}
+
+.market-dialog label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.market-dialog input {
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--grogoni-line-strong);
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+  font: inherit;
+}
+
+.market-dialog-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.market-dialog-actions button {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  background: var(--grogoni-line);
+  color: var(--grogoni-ink);
+}
+
+.market-dialog-actions button[type="submit"] {
+  background: var(--grogoni-accent);
+  color: var(--grogoni-accent-ink);
+}
+
+.market-dialog-actions button:disabled {
+  opacity: 0.5;
+}
+
+/* In the app (/), the market is the home and Grogoni's own screens open as a panel over it. */
+/* The shell's header, sign-in buttons and footer sit under the market there: hidden, so keyboard and
+   screen-reader users do not land on controls they cannot see. Sign-in is in the panel (menu, Messages). */
+.app-frame[data-market-home="on"] > .top-bar,
+.app-frame[data-market-home="on"] > .customer-auth-actions,
+.app-frame[data-market-home="on"] > .app-credits {
+  display: none;
+}
+
+/* Prompts that need an answer (a staff invitation from an invite link, connection requests, securing
+   a shop, approving a device) stay above the market at /, where invite links land. */
+.app-frame[data-market-home="on"]
+  > :is(
+    .staff-join-banner,
+    .staff-invitations-prompt,
+    .connection-requests-prompt,
+    .secure-shop-prompt,
+    .trusted-device-approval
+  ) {
+  position: relative;
+  z-index: 2;
+  margin: 12px;
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+}
+
+.market-layer[data-covered] {
+  visibility: hidden;
+}
+
+.market-panel {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+}
+
+.market-panel-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 12px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--grogoni-line);
+  background: var(--grogoni-paper-dim);
+  color: var(--grogoni-ink);
+  font: inherit;
+}

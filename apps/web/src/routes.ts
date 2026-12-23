@@ -12,6 +12,8 @@ export const routes = {
   home: "/",
   chat: "/chat",
   install: "/install",
+  /** The 3D voice market (docs/frontend/market.md). */
+  market: "/market",
   marketplace: "/marketplace",
   sell: "/sell",
   // The owner's Shop Hub. Deliberately under /sell: /shop/:id is a public storefront alias

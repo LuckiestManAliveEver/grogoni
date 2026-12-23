@@ -1915,6 +1915,12 @@ export interface ProductFieldDefinition {
   label: string;
   inputType: ProductFieldInputType;
   required: boolean;
+  /**
+   * The values this field offers, in the shop's own order. For the shelf field (a field the shop
+   * names "Shelf", "Rafu"...) this is the order shoppers walk the shelves in the market
+   * (docs/frontend/market.md, "Shelves"). Absent for a free field.
+   */
+  options?: string[];
 }
 
 export interface ProductFieldSchemaSummary {
@@ -3635,6 +3641,29 @@ export interface PublicCustomerCareRequestSummary {
   message: string | null;
   status: "new" | "acknowledged" | "closed";
   createdAt: string;
+}
+
+/**
+ * Something a shopper asked a shop for in the market that the shop does not list
+ * (docs/frontend/market.md, "Selling"). One record per shopper, words and day: the shop sees how
+ * many shoppers wanted it, never who.
+ */
+export interface PublicStorefrontWantRecord {
+  id: string;
+  businessId: string;
+  /** The shopper's words, lower case, at most 60 characters ("unga wa ngano"). */
+  words: string;
+  /** sha256 of the storefront visitor and the day; never the visitor id itself. */
+  shopperKey: string;
+  createdAt: string;
+}
+
+/** What shoppers asked for that the shop does not list, over the last seven days. */
+export interface StorefrontWantSummary {
+  words: string;
+  /** Different shoppers who asked, counted once a day each. */
+  shoppers: number;
+  lastAskedAt: string;
 }
 
 export interface PublicStorefrontMessageSummary {

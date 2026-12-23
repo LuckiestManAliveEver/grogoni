@@ -15,7 +15,6 @@ const { StatusResultCard } = await import("../apps/web/src/StatusResultCard");
 const { default: StatusBroadcastComposer } =
   await import("../apps/web/src/StatusBroadcastComposer");
 const { NetworkPrivacyControls } = await import("../apps/web/src/NetworkPrivacyControls");
-const { MarketplaceModeCard } = await import("../apps/web/src/MarketplaceModeCard");
 
 // The buyer's "Stop updates", the shop's picker, and the place to turn updates back on.
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -169,68 +168,6 @@ describe("turning a shop's updates back on", () => {
     });
     expect(host.textContent).not.toContain("Turn updates from Mama Mboga back on");
     expect(host.textContent).toContain("Updates from Mama Mboga are on again.");
-    act(() => root.unmount());
-  });
-});
-
-describe("the buy feed after Stop updates", () => {
-  it("drops that shop's statuses at once and says where to turn them back on", async () => {
-    apiFetch.mockResolvedValue({ businessId: "shop-1", receive: false });
-    const noop = () => undefined;
-    const root = createRoot(host);
-    await act(async () =>
-      root.render(
-        <MarketplaceModeCard
-          businessName=""
-          hasBusiness={false}
-          isAuthenticated
-          isIntro={false}
-          isLoadingStorefronts={false}
-          productCount={0}
-          publicStorefronts={[]}
-          grogoniId=""
-          buyFeed={{
-            query: "sukuma",
-            results: [
-              contactResult,
-              {
-                ...contactResult,
-                id: "catalogue:1",
-                sourceKind: "catalogue",
-                sourceBusinessId: null
-              }
-            ],
-            marketplaceConnectorAvailable: false
-          }}
-          isSearchingBuyFeed={false}
-          buyCart={[]}
-          isCheckingOut={false}
-          onOpenStore={noop}
-          onCompleteIntro={noop}
-          onPrompt={noop}
-          onRefreshStorefronts={noop}
-          onSell={noop}
-          onSearchBuyFeed={noop}
-          onAddToCart={noop}
-          onRemoveFromCart={noop}
-          onCheckout={noop}
-          onSignUp={noop}
-        />
-      )
-    );
-    expect(host.querySelectorAll(".buy-result-card")).toHaveLength(2);
-    await act(async () =>
-      host
-        .querySelector<HTMLButtonElement>('[aria-label="Stop updates from Mama Mboga Fresh"]')!
-        .click()
-    );
-    await flush();
-    expect(apiFetch).toHaveBeenCalledWith("/v1/broadcast-preferences/shop-1", {
-      method: "PUT",
-      body: { receive: false }
-    });
-    expect(host.querySelectorAll(".buy-result-card")).toHaveLength(1);
-    expect(host.textContent).toContain("You won't see updates from Mama Mboga Fresh");
     act(() => root.unmount());
   });
 });

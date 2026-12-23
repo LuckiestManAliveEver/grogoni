@@ -118,7 +118,7 @@ describe("merchant shell", () => {
         : label.test(item.textContent ?? "")
     )!;
 
-  it("opens Leo on today's numbers and what waits for the owner", async () => {
+  it("opens Leo on what waits for the owner; today's numbers are at the market stall", async () => {
     const onOpenJobs = vi.fn();
     const onOpenChats = vi.fn();
     const onOpenInvoices = vi.fn();
@@ -140,19 +140,11 @@ describe("merchant shell", () => {
               { id: "i2", status: "draft", total: 300, createdAt: now.toISOString(), items: [] }
             ] as never
           }
-          products={
-            [
-              { id: "p1", quantity: 1 },
-              { id: "p2", quantity: 30 }
-            ] as never
-          }
           waitingJobs={1}
           waitingChats={2}
           onOpenChats={onOpenChats}
           onOpenJobs={onOpenJobs}
           onOpenInvoices={onOpenInvoices}
-          onOpenCatalogue={vi.fn()}
-          onOpenReports={vi.fn()}
           onSell={onSell}
           onProductPhoto={vi.fn()}
           now={now}
@@ -161,12 +153,13 @@ describe("merchant shell", () => {
       )
     );
     expect(host.textContent).toContain("Mama Wanjiru Duka");
-    expect(host.querySelector(".seller-today-numbers dd")?.textContent).toMatch(/1,200/u);
-    expect(host.textContent).toContain("4 things are waiting for you");
+    // Today's sales and what is running low moved to the shop's stall in the market.
+    expect(host.querySelector(".seller-today-numbers")).toBeNull();
+    expect(host.textContent).not.toContain("running out");
+    expect(host.textContent).toContain("3 things are waiting for you");
     expect(host.textContent).toContain("2 customers are waiting for a reply");
     expect(host.textContent).toContain("Your helper is asking you");
     expect(host.textContent).toContain("1 order is not confirmed");
-    expect(host.textContent).toContain("1 product is running out");
     await act(async () => button(/^Your helper is asking you/u).click());
     expect(onOpenJobs).toHaveBeenCalled();
     await act(async () => button(/order is not confirmed/u).click());
@@ -200,12 +193,9 @@ describe("merchant shell", () => {
           businessName="Mama Wanjiru Duka"
           businessId="shop-a"
           invoices={[]}
-          products={[]}
           waitingJobs={0}
           onOpenJobs={vi.fn()}
           onOpenInvoices={vi.fn()}
-          onOpenCatalogue={vi.fn()}
-          onOpenReports={vi.fn()}
           onSell={vi.fn()}
           onProductPhoto={vi.fn()}
           now={now}
@@ -259,12 +249,9 @@ describe("merchant shell", () => {
           businessName="Mama Wanjiru Duka"
           businessId="shop-a"
           invoices={[]}
-          products={[]}
           waitingJobs={0}
           onOpenJobs={vi.fn()}
           onOpenInvoices={vi.fn()}
-          onOpenCatalogue={vi.fn()}
-          onOpenReports={vi.fn()}
           onSell={vi.fn()}
           onProductPhoto={vi.fn()}
           now={now}

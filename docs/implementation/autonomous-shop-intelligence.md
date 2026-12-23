@@ -1,6 +1,6 @@
 # Autonomous shop intelligence implementation tracker
 
-Last updated: 2026-12-19. Branch `feat/autonomous-shop-intelligence`, based on Grogoni main `f7877d0a`. Resume by verifying the branch and current main before continuing. Status values: NOT_STARTED, IN_PROGRESS, IMPLEMENTED, TESTED, DEPLOYED, BLOCKED. A phase is not complete until every acceptance criterion has evidence.
+Last updated: 2026-12-22. Branch `feat/autonomous-shop-intelligence`; reconciling with Grogoni main `f2526fb6`. Resume by verifying the branch and current main before continuing. Status values: NOT_STARTED, IN_PROGRESS, IMPLEMENTED, TESTED, DEPLOYED, BLOCKED. A phase is not complete until every acceptance criterion has evidence.
 
 | Phase | Status | Evidence and remaining work |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Last updated: 2026-12-19. Branch `feat/autonomous-shop-intelligence`, based on G
 - Expanded baseline: 6 test files, 65 tests passed (model-template flywheel and panels, business-records environment, system shop).
 - `pnpm lint` and `pnpm typecheck`: passed. `pnpm build:production` passed with `VITE_API_BASE_URL=http://127.0.0.1:4000`; the first attempt without an API URL failed at the documented build configuration check.
 - `/tmp` was full during setup; the isolated checkout and temporary files use `/home/kiariejane/.local/tmp` instead.
-- Migration 156 and application changes exist on the implementation branch; the migration has been tested only in disposable PostgreSQL, not applied to production. A separate test-only Grad CPU run is documented below. No production model benchmark, production deployment or PR has been made. Production costs and readiness are unknown.
+- Phase 1 migrations were originally numbered 156–158 during disposable testing. Main subsequently added its own migration 156; the intelligence migrations were renumbered to 157–159 during reconciliation and require a fresh combined migration test. No intelligence migration has been applied to production. A separate test-only Grad CPU run is documented below. No production model benchmark, production deployment or PR has been made. Production costs and readiness are unknown.
 
 ## Phase 0 acceptance evidence
 

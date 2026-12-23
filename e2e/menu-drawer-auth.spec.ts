@@ -51,7 +51,7 @@ for (const sessionState of ["none", "device"] as const) {
     page
   }) => {
     await mockApi(page, sessionState);
-    await page.goto("/");
+    await page.goto("/chat");
 
     let menu = await openMenu(page);
     await expect(menu.getByRole("button")).toContainText(["Log in", "Sign up"]);
@@ -60,7 +60,7 @@ for (const sessionState of ["none", "device"] as const) {
     await expect(page.getByRole("dialog", { name: "Menu" })).toHaveCount(0);
     await expect(page.locator("#auth-onboarding-title")).toBeVisible();
 
-    await page.goto("/");
+    await page.goto("/chat");
     menu = await openMenu(page);
     await menu.getByRole("button", { name: "Sign up", exact: true }).click();
     await expect(page).toHaveURL(/\/signup$/u);
@@ -70,7 +70,7 @@ for (const sessionState of ["none", "device"] as const) {
 
 test("a signed-in account sees no Log in / Sign up in the menu", async ({ page }) => {
   await mockApi(page, "account");
-  await page.goto("/");
+  await page.goto("/chat");
   const menu = await openMenu(page);
   await expect(menu.getByRole("button", { name: "Message history", exact: true })).toBeVisible();
   await expect(menu.getByRole("button", { name: "Log in", exact: true })).toHaveCount(0);
@@ -91,7 +91,7 @@ test("a device session on a device that remembers a phone login gets the recogni
 }) => {
   await mockApi(page, "device");
   await rememberPhoneLogin(page);
-  await page.goto("/");
+  await page.goto("/chat");
   await expect(page.locator(".recognized-device-pill")).toBeVisible();
 });
 
@@ -110,7 +110,7 @@ test("a device account that owns a shop gets no Log in / Sign up anywhere", asyn
       })
     );
   });
-  await page.goto("/");
+  await page.goto("/chat");
   const menu = await openMenu(page);
   await expect(menu.getByRole("button", { name: "Go to my shop", exact: true })).toBeVisible();
   await expect(page.locator(".recognized-device-pill")).toHaveCount(0);
@@ -172,7 +172,7 @@ test("a stale stored shop from a failed ownership check clears on reconnect and 
       })
     );
   });
-  await page.goto("/");
+  await page.goto("/chat");
 
   let menu = await openMenu(page);
   await expect(menu.getByRole("button", { name: "Go to my shop", exact: true })).toBeVisible();
@@ -187,5 +187,5 @@ test("a stale stored shop from a failed ownership check clears on reconnect and 
   menu = await openMenu(page);
   await expect(menu.getByRole("button", { name: "Log in", exact: true })).toBeVisible();
   await expect(menu.getByRole("button", { name: "Set up your shop", exact: true })).toBeVisible();
-  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/$/u);
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/chat$/u);
 });

@@ -13,6 +13,8 @@ export default [
       "apps/android/app/build/**",
       "apps/android/app/src/main/assets/web/**",
       "apps/android/app/src/main/assets/web-bundle.json",
+      // Generated from the Soko la Sauti prototype (docs/frontend/market.md).
+      "apps/web/src/market/engine/market-engine.js",
       "dist/**",
       "documentation/**",
       "MORE/**",

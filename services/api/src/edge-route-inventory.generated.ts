@@ -234,6 +234,7 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
   { method: "POST", path: "/v1/skills/:skillId/lifecycle", websocket: false },
   { method: "GET", path: "/v1/skills/:skillId/export", websocket: false },
   { method: "HEAD", path: "/v1/skills/:skillId/export", websocket: false },
+  { method: "POST", path: "/v1/market/generate", websocket: false },
   { method: "GET", path: "/v1/oss-agents/installed", websocket: false },
   { method: "HEAD", path: "/v1/oss-agents/installed", websocket: false },
   { method: "POST", path: "/v1/oss-agents/installed", websocket: false },
@@ -825,6 +826,10 @@ export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
     websocket: false
   },
   { method: "POST", path: "/public/storefronts/:agentId/customer-care", websocket: false },
+  { method: "POST", path: "/public/storefronts/:agentId/wants", websocket: false },
+  { method: "GET", path: "/businesses/:businessId/storefront/wants", websocket: false },
+  { method: "HEAD", path: "/businesses/:businessId/storefront/wants", websocket: false },
+  { method: "PATCH", path: "/businesses/:businessId/storefront/orders/:orderId", websocket: false },
   { method: "POST", path: "/public/storefronts/:agentId/orders", websocket: false },
   { method: "GET", path: "/public/product-media/:mediaId", websocket: false },
   { method: "HEAD", path: "/public/product-media/:mediaId", websocket: false },

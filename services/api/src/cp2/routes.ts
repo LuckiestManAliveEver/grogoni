@@ -2,6 +2,7 @@ import { marketplaceAgentDescriptor } from "./domains/system-shop/marketplace-ag
 import { randomUUID } from "node:crypto";
 import { registerCommerceSourceRoutes } from "./domains/commerce-sources/routes.js";
 import { registerAgentSkillsRoutes } from "./domains/agent-skills/routes.js";
+import { registerMarketRoutes } from "./domains/market/routes.js";
 import { registerOfflineRuntimeRoutes } from "./offline-runtime-routes.js";
 import { registerChatImageRoutes } from "./chat-image-routes.js";
 import { registerGuestVoiceRoutes, registerVoiceRoutes } from "./voice/voice-routes.js";
@@ -1897,6 +1898,7 @@ export function registerCp2Routes(app: FastifyInstance, options: Cp2RouteOptions
   });
 
   registerAgentSkillsRoutes(app, store);
+  registerMarketRoutes(app, store);
   registerAgentRuntimeRoutes(app, store);
   registerBusinessTaskRoutes(
     app,

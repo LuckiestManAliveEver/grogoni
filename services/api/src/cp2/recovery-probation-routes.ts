@@ -29,6 +29,11 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   // It changes no money, stock or access; replying itself goes through /v1/messages as before.
   "PUT /businesses/:businessId/storefront/conversations/:conversationId/takeover",
   "DELETE /businesses/:businessId/storefront/conversations/:conversationId/takeover",
+  // Answering a market order request (docs/frontend/market.md, "Selling"): the shop will or will
+  // not prepare it. Nothing is charged; the order's invoice stays a draft.
+  "PATCH /businesses/:businessId/storefront/orders/:orderId",
+  // A market shopper's ask that the shop does not list: public, no session, a count for the shop.
+  "POST /public/storefronts/:agentId/wants",
   // Removing the owner's own model key only returns the shop to the platform's model.
   "DELETE /businesses/:businessId/own-model-key",
   // A shop page's open count: public, no session, changes nothing but the count.
@@ -262,6 +267,8 @@ export const probationAllowedWrites: ReadonlySet<string> = new Set([
   "POST /v1/e2ee/devices",
   "POST /v1/guest/intent",
   "POST /v1/help",
+  // The 3D market's model: it answers with a design or a reply and changes nothing.
+  "POST /v1/market/generate",
   "POST /v1/marketplace-intro/complete",
   // Onboarding (domains/onboarding): own choices, own shop's agent; handover only removes access.
   "POST /v1/onboarding/handover",

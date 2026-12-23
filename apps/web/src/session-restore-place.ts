@@ -4,7 +4,8 @@ import { readOwnerRoute, routes, type OwnerRoute } from "./routes";
 /**
  * Where a session context restore leaves the owner (docs/frontend/frontend.md, "Deep links on
  * restore"). A cold load of a URL that names a place (/sell/shop, a conversation, a module) keeps
- * that place; the bare root restores the account's last place. Pure, so it is tested directly.
+ * that place; the bare root (the market) keeps the market on screen and remembers the account's last
+ * place for when the person opens messages; /chat opens that place. Pure, so it is tested directly.
  */
 export interface DeepLinkedPlace {
   /** The normalized path the app was opened at. */
@@ -45,6 +46,16 @@ export function resolveRestoredPlace(input: {
   const { deepLink, last } = input;
   // No deep link, or the user already left it (an auth screen, a tap): the last place wins.
   if (deepLink === null || normalizeRestorePath(input.currentPath) !== deepLink.path) {
+    // The root is the 3D market (docs/frontend/market.md): the last place is remembered for when
+    // the person opens messages, but the market stays on screen.
+    if (normalizeRestorePath(input.currentPath) === routes.home) {
+      return {
+        mode: last.mode,
+        view: last.view,
+        conversationId: last.conversationId,
+        navigateTo: null
+      };
+    }
     return {
       mode: last.mode,
       view: last.view,

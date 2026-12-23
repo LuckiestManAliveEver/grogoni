@@ -1124,11 +1124,11 @@ differently from the one Phase 6 removed:
 
 What each tab is:
 
-- **Leo** (`SellerToday.tsx`): a shop owner's empty chat home shows today's sales and orders,
-  what waits for them (the helper's questions, unconfirmed orders, products running out) and two
-  big actions (Sell now, Photograph a product). The composer stays: typing starts the
-  conversation. Choosing Leo from the bar shows it again over an existing chat until the next
-  send. It replaces the seller suggestion chips; buyers keep theirs. Every number is derived from
+- **Leo** (`SellerToday.tsx`): a shop owner's empty chat home shows what waits for them (the
+  helper's questions, unconfirmed orders, pay-later requests) and two big actions (Sell now,
+  Photograph a product). The composer stays: typing starts the conversation. Today's sales and what
+  is running low moved to the shop's own stall in the market (docs/frontend/market.md,
+  "Selling"), and choosing Leo from the bar (or saying "today") goes back there. It replaces the seller suggestion chips; buyers keep theirs. Every number is derived from
   records already loaded (`merchant-workspace-dashboard.ts`), and the invoices reload each time
   Leo opens. Leo replaced the older "Today's dashboard" (`MerchantWorkspaceDashboard.tsx`, audit
   A27), which the Shop Hub's Orders module used to open; that screen was removed on 2026-12-09.

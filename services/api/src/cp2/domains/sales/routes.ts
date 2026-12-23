@@ -61,6 +61,15 @@ interface PublicCustomerCareBody {
   message?: string | null;
 }
 
+interface PublicOrderDecisionBody {
+  status?: unknown;
+}
+
+interface PublicStorefrontWantBody {
+  capabilityToken?: unknown;
+  words?: unknown;
+}
+
 interface PublicOrderBody {
   capabilityToken?: string;
   customerName?: string;
@@ -168,6 +177,65 @@ export function registerSalesRoutes(app: FastifyInstance, store: Cp2Store): void
           customerName: parseNullableString(request.body.customerName),
           phone: parseNullableString(request.body.phone),
           message: parseNullableString(request.body.message)
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.post(
+    "/public/storefronts/:agentId/wants",
+    async (
+      request: FastifyRequest<{ Params: StorefrontParams; Body: PublicStorefrontWantBody }>,
+      reply
+    ) => {
+      try {
+        return store.recordPublicStorefrontWant({
+          agentId: parseString(request.params.agentId, "agentId"),
+          capabilityToken: parseString(request.body?.capabilityToken, "capabilityToken"),
+          words: parseString(request.body?.words, "words")
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.get(
+    "/businesses/:businessId/storefront/wants",
+    async (request: FastifyRequest<{ Params: BusinessParams }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return store.listStorefrontWants({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId
+        });
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
+  app.patch(
+    "/businesses/:businessId/storefront/orders/:orderId",
+    async (
+      request: FastifyRequest<{
+        Params: BusinessParams & { orderId: string };
+        Body: PublicOrderDecisionBody;
+      }>,
+      reply
+    ) => {
+      try {
+        const status = request.body?.status;
+        if (status !== "accepted" && status !== "rejected") {
+          throw new Cp2Error(400, "order_status_invalid", "Status must be accepted or rejected.");
+        }
+        return store.decidePublicOrder({
+          sessionId: readSessionCookie(request.headers.cookie),
+          businessId: request.params.businessId,
+          orderId: parseString(request.params.orderId, "orderId"),
+          status
         });
       } catch (error) {
         return sendCp2Error(reply, error);
@@ -855,9 +923,35 @@ function parseProductFieldDefinitions(value: unknown): ProductFieldDefinition[] 
       id: parseString(record.id, `fields[${index}].id`),
       label: parseString(record.label, `fields[${index}].label`),
       inputType,
-      required: parseBoolean(record.required, `fields[${index}].required`)
+      required: parseBoolean(record.required, `fields[${index}].required`),
+      ...parseProductFieldOptions(record.options, index)
     };
   });
+}
+
+/** A field's own list of values, in the shop's order: at most 40, each 1-34 characters, once. */
+function parseProductFieldOptions(value: unknown, index: number): { options?: string[] } {
+  if (value === undefined || value === null) return {};
+  if (!Array.isArray(value) || value.length > 40) {
+    throw new Cp2Error(
+      400,
+      "product_field_options_invalid",
+      `Field ${index + 1} options must be a list of at most 40 values.`
+    );
+  }
+  const options: string[] = [];
+  for (const option of value) {
+    const text = typeof option === "string" ? option.replace(/\s+/gu, " ").trim() : "";
+    if (text.length < 1 || text.length > 34) {
+      throw new Cp2Error(
+        400,
+        "product_field_options_invalid",
+        `Field ${index + 1} options must each be 1 to 34 characters.`
+      );
+    }
+    if (!options.some((seen) => seen.toLowerCase() === text.toLowerCase())) options.push(text);
+  }
+  return { options };
 }
 
 function isProductFieldInputType(value: string): value is ProductFieldInputType {
