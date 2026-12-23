@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Soko la Sauti</title>
+<title>Grogoni</title>
 <meta name="claude:search" content="A voice-first 3D open-air market you shop by speaking or typing in English, Swahili or a mix. Seen at eye level, as if you were there. Walk between six stalls under jacaranda trees, ask prices, haggle with shopkeepers, fill a giant woven basket and place a demo order. Switch sides to run a stall by voice: record sales, credit, stock and prices, and bargain with customers. People with access share one live market: one runs a stall while others order from it. Describe a business and it designs a walk-in 3D shop, such as a small supermarket, that joins the market street. Three helpers keep the book, the customers and the stock, and shared lorries fill up road by road. The land, sky, weather, plants, buildings and sculpted objects are generated from a description and can be changed by asking. A virtual e-commerce world, 3D store or metaverse shop prototype.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600&display=swap">
@@ -45,7 +45,7 @@ header button{background:var(--umber);white-space:nowrap;font-weight:600}
 @media(max-width:480px){h1{font-size:18px;padding:4px 10px;max-width:92px}header{gap:6px;padding:10px 12px}header button{padding:0 10px;font-size:14px}}
 </style>
 <canvas id="view" aria-label="3D market. Every item is also in the All goods list."></canvas>
-<header><button id="back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span></button><h1>Soko la Sauti</h1>
+<header><button id="back" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Back</span></button><h1>Grogoni</h1>
 <button id="menuBtn">Menu</button><button id="cartBtn" aria-label="Open basket">Basket</button><claude-share></claude-share></header>
 <button class="arrow" id="prev" hidden><b>‹</b><span></span></button><button class="arrow" id="next" hidden><b>›</b><span></span></button>
 <div id="live" aria-live="polite"></div><div id="hold" role="alert" hidden><b></b><button type="button">Cancel</button></div><div id="pin" aria-hidden="true"><i></i><span></span></div><div id="dots"></div>
@@ -858,7 +858,7 @@ function sides(){if(wdraft||opened||selling||waiting||whichCor||tour)return null
  if(draft||scene0==='cart')return null;const L=ALL(),i=L.findIndex(x=>x.id===at),n=L.length;if(!n||n===1&&i===0)return null;return i<0?[[L[n-1].name,()=>visit(L[n-1].id)],[L[0].name,()=>visit(L[0].id)]]:[[L[(i-1+n)%n].name,()=>visit(L[(i-1+n)%n].id)],[L[(i+1)%n].name,()=>visit(L[(i+1)%n].id)]]}
 let tipped=false;try{tipped=!!localStorage.getItem('soko-tip')}catch(e){}
 function tip(){if(tipped||!at||selling||draft||!matchMedia('(pointer:coarse)').matches)return;tipped=true;try{localStorage.setItem('soko-tip','1')}catch(e){}note(T('Spread two fingers to look closer. Pinch to go back.','Tanua vidole viwili kutazama karibu. Bana kurudi.'));setTimeout(()=>note(),7000)}
-function where(){tip();const t=selling?stall(K.stall).name:draft?T('Your new shop','Duka lako jipya'):yard?COR[yard].name:at?stall(at).name:waiting||scene0==='cart'?T('Basket','Kikapu'):'Soko la Sauti';document.querySelector('h1').textContent=t;const away=wdraft||opened||selling||draft||yard||at||waiting||whichCor||choosing||tour||scene0==='cart'||W.lost();$('back').hidden=!away;document.body.classList.toggle('away',!!away);$('back').lastElementChild.textContent=selling&&!job&&!guest&&!sellItem&&!payq?T('Leave','Toka'):T('Back','Rudi');
+function where(){tip();const t=selling?stall(K.stall).name:draft?T('Your new shop','Duka lako jipya'):yard?COR[yard].name:at?stall(at).name:waiting||scene0==='cart'?T('Basket','Kikapu'):'Grogoni';document.querySelector('h1').textContent=t;const away=wdraft||opened||selling||draft||yard||at||waiting||whichCor||choosing||tour||scene0==='cart'||W.lost();$('back').hidden=!away;document.body.classList.toggle('away',!!away);$('back').lastElementChild.textContent=selling&&!job&&!guest&&!sellItem&&!payq?T('Leave','Toka'):T('Back','Rudi');
  let sd=sides();if(sd&&sd[0]&&sd[1]&&sd[0][0]===sd[1][0])sd=[null,sd[1]];['prev','next'].forEach((k,i)=>{const b=$(k),x=sd&&sd[i];b.hidden=!x;if(x){b.lastElementChild.textContent=x[0];b.setAttribute('aria-label',(i?T('Next: ','Inayofuata: '):T('Previous: ','Iliyopita: '))+x[0]);b.onclick=()=>press(x[1])}});$('menuBtn').textContent=T('Menu','Menyu');W.marks()}
 function back(){const open=['duka','cart','list','nav'].some(i=>!$(i).hidden);if(open){closeSheets();return chips()}if(kp)return kpHome();if(wdraft)return putBack();if(tour){endTour();return chips()}if(W.lost()){W.again();return where()}
  if(selling){if(payq){if(payq.who){payq.who=false;return askPay()}payq=null;return chips()}if(sellItem){sellItem=null;return chips()}if(job){job=null;return chips()}return sell(false)}
@@ -1065,7 +1065,7 @@ async function keeperThink(q){const id=at,s=stall(id),ag=agentOf(id),mine=ITEMS.
  if(ag.k==='rules')return say(T(`I only know my own goods. Tap one, or ask the market host: say "host" then your question.`,`Najua bidhaa zangu tu. Gusa moja, au uliza mwenyeji: sema "mwenyeji" kisha swali lako.`));
  if(busy)return;busy=true;const small=ag.k==='small',h=chats[id]=(chats[id]||[]).slice(-6);say(T('Let me see…','Ngoja nione…'));
  const cat=mine.map(p=>[p.id,nm(p),cost(p.id),p.unit,Math.max(0,K.stock[p.id]-(S.cart[p.id]||0)),offerOf(p.id)?'on offer':''].join(', ')).join('; ');
- try{const a=await ask.json(`You are ${s.keeper}, the keeper of ${s.name} (${s.en||s.spec&&s.spec.tagline||'a shop'}) in Soko la Sauti, a Kenyan voice-first market. You speak for this shop only.
+ try{const a=await ask.json(`You are ${s.keeper}, the keeper of ${s.name} (${s.en||s.spec&&s.spec.tagline||'a shop'}) in Grogoni, a Kenyan voice-first market. You speak for this shop only.
 Your goods (id, name, KSh price, unit, how many left, offer): ${cat}
 Shopper's basket from you: ${JSON.stringify(Object.fromEntries(mine.filter(p=>S.cart[p.id]).map(p=>[p.id,S.cart[p.id]])))}
 Recent talk: ${JSON.stringify(h)}
