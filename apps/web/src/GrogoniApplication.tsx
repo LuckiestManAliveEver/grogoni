@@ -137,6 +137,11 @@ import { MenuDrawer } from "./MenuDrawer";
 
 import { ChatSurface } from "./ChatSurface";
 import { LazyOwnerWorkspace, type OwnerWorkspaceBindings } from "./LazyOwnerWorkspace";
+import {
+  useSetupWizardTurn,
+  useFirstProductTurn,
+  useFirstProductSuccessTurn
+} from "./seller-setup-turn";
 
 import { BuildIdentity, NativeLaunchScreen } from "./BuildIdentity";
 import { OwnerCoreProvider, type OwnerCoreState } from "./hooks/OwnerCoreContext";
@@ -1026,6 +1031,29 @@ export function OwnerApp() {
     session?.account.primaryAuthDestination,
     session?.user.phoneNumberE164
   ]);
+
+  // Post seller onboarding turns when appropriate
+  // Note: Turn hooks will access the conversation view from ChatSurface context
+  // These are called here but execute their effects only when conversation view is available
+  useSetupWizardTurn({
+    enabled: initialBusiness === null && business !== null,
+    shopId: business?.id ?? null,
+    view: null
+  });
+
+  useFirstProductTurn({
+    enabled: business !== null,
+    shopId: business?.id ?? null,
+    view: null,
+    productCount: products.length
+  });
+
+  useFirstProductSuccessTurn({
+    enabled: business !== null,
+    shopId: business?.id ?? null,
+    view: null,
+    productCount: products.length
+  });
 
   useEffect(() => {
     const initialRoute = readCurrentOwnerRoute();

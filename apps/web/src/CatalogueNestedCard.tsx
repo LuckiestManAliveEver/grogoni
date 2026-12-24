@@ -141,10 +141,7 @@ export function CatalogueNestedCard({
           <div className="catalogue-empty-state">
             <div className="catalogue-empty-icon" aria-hidden="true" />
             <h3>No products yet</h3>
-            <p>Add the first product to start stock records.</p>
-            <button type="button" onClick={onOpenAdd}>
-              Add product
-            </button>
+            <p>Your first product will appear as a turn in the conversation.</p>
           </div>
         ) : (
           <div className="nested-product-list">

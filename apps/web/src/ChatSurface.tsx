@@ -54,7 +54,7 @@ import { ReadAloudButton } from "./ReadAloudButton";
 import { AgentTitleRow } from "./AgentTitleRow";
 import { VoiceCallSlot, VoiceCallTitle } from "./ChatVoiceCall";
 import { useConversationWakeLock } from "./wake-lock/screen-wake-lock";
-import { SellerWaitingStrip } from "./SellerWaitingStrip";
+import { SellerWaitingStrip, waitingChatCount } from "./SellerWaitingStrip";
 import { SellerToday } from "./SellerToday";
 import { HomeWelcome, TodayInbox } from "./TodayInbox";
 import { ChatOrderSuggestion } from "./ChatOrderSuggestion";
@@ -686,6 +686,8 @@ export function ChatSurface({
                 invoices={invoices}
                 products={products}
                 waitingJobs={waitingJobs}
+                waitingChats={waitingChatCount(conversations)}
+                onOpenChats={() => onInboxOpenChange(true)}
                 onOpenJobs={() => onOpenAgentJobs?.("list")}
                 onOpenInvoices={() => onNavigate("invoices")}
                 onOpenCatalogue={() => {
@@ -787,7 +789,13 @@ export function ChatSurface({
                   ) : null}
                   {renderGeneratedSurface(message.content, {
                     businessId,
-                    onStatusBroadcastPosted
+                    onStatusBroadcastPosted,
+                    storefrontUrl: "",
+                    onAddProduct: () => setWorkspaceCardView("addProduct"),
+                    onPreviewStorefront: () => setWorkspaceCardView("storefrontPreview"),
+                    onBrowseCatalogues: () => setWorkspaceCardView("catalogue"),
+                    onInviteStaff: () => setWorkspaceCardView("cards"),
+                    onOpenSettings: () => setWorkspaceCardView("cards")
                   })}
                   {message.attachments !== undefined && message.attachments.length > 0 ? (
                     <div className="message-attachments" aria-label="Message attachments">

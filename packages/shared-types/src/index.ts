@@ -637,7 +637,10 @@ export type ConversationMessageContent =
   | { type: "invoice-management"; businessId: string; customerName?: string }
   | { type: "payment-management"; businessId: string; customerName?: string }
   | { type: "import-management"; businessId: string; importJobId?: string }
-  | { type: "logistics-management"; businessId: string; customerName?: string };
+  | { type: "logistics-management"; businessId: string; customerName?: string }
+  | { type: "seller-setup-wizard"; shopId: string }
+  | { type: "seller-first-product"; shopId: string }
+  | { type: "seller-first-product-success"; shopId: string };
 
 export interface SupplierOfferReview {
   id: string;

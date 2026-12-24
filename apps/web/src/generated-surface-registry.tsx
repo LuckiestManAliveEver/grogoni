@@ -20,6 +20,7 @@ import {
   StatusBroadcastCard,
   SupplierManagementCard
 } from "./grogoni-application-shared";
+import { renderSetupTurn } from "./seller-setup-turns-render";
 
 /**
  * The generated-surface registry: one renderer per ConversationMessageContent variant, looked up
@@ -35,6 +36,12 @@ import {
 export interface GeneratedSurfaceContext {
   businessId: string | null;
   onStatusBroadcastPosted: (statusBroadcastId: string) => void;
+  storefrontUrl?: string;
+  onAddProduct?: () => void;
+  onPreviewStorefront?: () => void;
+  onBrowseCatalogues?: () => void;
+  onInviteStaff?: () => void;
+  onOpenSettings?: () => void;
 }
 
 type GeneratedSurfaceRenderer = (
@@ -171,6 +178,42 @@ const generatedSurfaceRegistry: Partial<
         />
       </Suspense>
     );
+  },
+  "seller-setup-wizard": (content, context) => {
+    if (content.type !== "seller-setup-wizard") return null;
+    return renderSetupTurn({
+      content,
+      storefrontUrl: context.storefrontUrl ?? "",
+      onAddProduct: context.onAddProduct ?? (() => {}),
+      onBrowseCatalogues: context.onBrowseCatalogues ?? (() => {}),
+      onInviteStaff: context.onInviteStaff ?? (() => {}),
+      onOpenSettings: context.onOpenSettings ?? (() => {}),
+      onPreviewStorefront: context.onPreviewStorefront ?? (() => {})
+    });
+  },
+  "seller-first-product": (content, context) => {
+    if (content.type !== "seller-first-product") return null;
+    return renderSetupTurn({
+      content,
+      storefrontUrl: context.storefrontUrl ?? "",
+      onAddProduct: context.onAddProduct ?? (() => {}),
+      onBrowseCatalogues: context.onBrowseCatalogues ?? (() => {}),
+      onInviteStaff: context.onInviteStaff ?? (() => {}),
+      onOpenSettings: context.onOpenSettings ?? (() => {}),
+      onPreviewStorefront: context.onPreviewStorefront ?? (() => {})
+    });
+  },
+  "seller-first-product-success": (content, context) => {
+    if (content.type !== "seller-first-product-success") return null;
+    return renderSetupTurn({
+      content,
+      storefrontUrl: context.storefrontUrl ?? "",
+      onAddProduct: context.onAddProduct ?? (() => {}),
+      onBrowseCatalogues: context.onBrowseCatalogues ?? (() => {}),
+      onInviteStaff: context.onInviteStaff ?? (() => {}),
+      onOpenSettings: context.onOpenSettings ?? (() => {}),
+      onPreviewStorefront: context.onPreviewStorefront ?? (() => {})
+    });
   }
 };
 

@@ -1,0 +1,73 @@
+.seller-turn-wrapper {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--surface-1);
+  border: 0.5px solid var(--border);
+  border-radius: 12px;
+}
+
+.setup-wizard-turn .turn-content {
+  display: grid;
+  gap: 1rem;
+}
+
+.setup-wizard-turn h3 {
+  margin: 0 0 0.5rem;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.wizard-quick-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.action-button {
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 0.5px solid var(--border);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 150ms;
+  text-align: left;
+}
+
+.action-button:hover {
+  background: var(--fill-ghost-hover);
+  border-color: var(--border-strong);
+}
+
+.action-button.primary {
+  background: var(--fill-accent);
+  color: var(--gc-ffffff);
+  border-color: var(--fill-accent);
+}
+
+.action-button.primary:hover {
+  opacity: 0.9;
+}
+
+.first-product-turn,
+.first-product-success-turn {
+  background: var(--surface-2);
+}
+
+@media (max-width: 600px) {
+  .seller-turn-wrapper {
+    margin: 0.75rem 0;
+    padding: 0.75rem;
+  }
+
+  .wizard-quick-actions {
+    gap: 8px;
+  }
+
+  .action-button {
+    padding: 0.625rem 0.875rem;
+    font-size: 13px;
+  }
+}
