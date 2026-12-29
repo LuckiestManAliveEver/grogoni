@@ -30,6 +30,7 @@ import {
   reloadMarketHome
 } from "./market/MarketShell";
 import { readAtMarket, useAtMarket } from "./market/MarketShell";
+import { isNewHere } from "./market/market-start";
 import {
   initializeOwnerHistory,
   navigateToOwnerRoute,
@@ -846,6 +847,9 @@ export function OwnerApp() {
   const setupComplete = business !== null && !shouldShowAuth && !authBootstrapPending;
   const isAuthScreen = authBootstrapPending || shouldShowAuth || isAccountRestorationOpen;
   const atMarket = useAtMarket();
+  // Someone new meets the market while sign-in settles behind it (market/market-start.ts).
+  const [newHere] = useState(() => business === null && isNewHere());
+  const marketFirst = newHere && atMarket && authBootstrapPending;
   // Keep the screen awake through signed-in foreground use, touch or no touch (docs/frontend/
   // screen-wake-lock.md). Sign-out, expiry and revocation clear `session`, which releases it, so the
   // sign-in screen and every authentication prompt keep the phone's normal screen timeout.
@@ -1696,11 +1700,21 @@ export function OwnerApp() {
         ? { conversationId: activeConversationId }
         : {})
     });
-  const sellFromMarket = () =>
+  const [sellWhenSettled, setSellWhenSettled] = useState(false);
+  const sellFromMarket = () => {
+    // Tapped before sign-in settled: opening a shop needs to know who is there.
+    if (authBootstrapPending) return setSellWhenSettled(true);
     marketSell(business !== null, () => {
       setupFromMarket.current = true;
       switchMode("seller");
     });
+  };
+  useEffect(() => {
+    if (!sellWhenSettled || authBootstrapPending) return;
+    setSellWhenSettled(false);
+    if (atMarket) sellFromMarket();
+    // Only sign-in settling finishes the waiting tap.
+  }, [sellWhenSettled, authBootstrapPending]);
 
   // Grogoni's conversation, shown as a panel over the market (market/MarketShell.tsx).
   const conversationPanel = (
@@ -1974,7 +1988,7 @@ export function OwnerApp() {
           data-commerce-mode={mode === "seller" ? "sell" : "buy"}
           data-shell-view={view}
           data-seller-canvas={sellerCanvas ? "on" : undefined}
-          data-market-home={!isAuthScreen && atMarket ? "on" : undefined}
+          data-market-home={(!isAuthScreen || marketFirst) && atMarket ? "on" : undefined}
         >
           <header className={isAuthScreen ? "top-bar auth-top-bar" : "top-bar"}>
             {!isAuthScreen && !merchantShell ? (
@@ -2158,14 +2172,18 @@ export function OwnerApp() {
             <TrustedDeviceApproval key={session.account.id} mode="prompt" />
           ) : null}
           <MarketLayer
-            atMarket={atMarket && !isAuthScreen && !(isBusinessSetupOpen && business === null)}
+            atMarket={
+              marketFirst ||
+              (atMarket && !isAuthScreen && !(isBusinessSetupOpen && business === null))
+            }
             session={session}
             shop={marketShop(business)}
-            ready={!authBootstrapPending}
+            ready={marketFirst || !authBootstrapPending}
+            settled={!authBootstrapPending}
             onSell={sellFromMarket}
             onPanel={openMarketPanel}
           />
-          {authBootstrapPending ? (
+          {marketFirst ? null : authBootstrapPending ? (
             <NativeLaunchScreen
               message={bootstrapProgressMessage(
                 authBootstrapState,

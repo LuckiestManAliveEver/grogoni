@@ -1,14 +1,5 @@
-/* Grogoni's own pieces over the 3D market (docs/frontend/market.md): loading and the order dialog.
+/* Grogoni's own pieces over the 3D market (docs/frontend/market.md): the order dialog.
    They use the app's palette variables, so they follow the light and dark themes. */
-.market-loading {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: var(--grogoni-paper);
-  color: var(--grogoni-ink);
-}
-
 .market-dialog {
   position: fixed;
   inset: 0;
@@ -113,6 +104,13 @@
   position: fixed;
   top: calc(7.75rem + env(safe-area-inset-top, 0px));
   margin: 0 auto;
+}
+
+/* The app-update offer keeps clear of what people type and tap at the bottom, in the market and in the
+   chat over it. */
+body:has(.market-layer) .android-update-notice {
+  top: calc(7.75rem + env(safe-area-inset-top, 0px));
+  bottom: auto;
 }
 
 .market-layer[data-covered] {

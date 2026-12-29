@@ -26,18 +26,6 @@ export function readAtMarket(): boolean {
   return normalizeRestorePath(window.location.pathname) === routes.home;
 }
 
-// Opened at the market: fetch it and its 3D engine alongside the app instead of after it, which saves
-// seconds on a slow connection. Each import happens once; MarketHome then finds the engine ready.
-if (typeof window !== "undefined" && import.meta.env.MODE !== "test" && readAtMarket()) {
-  void loadLazyModuleWithRecovery(appRouteModuleKeys.market, () => import("./MarketPage")).catch(
-    () => undefined
-  );
-  void loadLazyModuleWithRecovery(
-    appRouteModuleKeys.marketEngine,
-    () => import("./engine/market-engine.js")
-  ).catch(() => undefined);
-}
-
 /** True while the path is the market (`/`); follows back, forward and in-app navigation. */
 export function useAtMarket(): boolean {
   return useSyncExternalStore(subscribeToBrowserNavigation, readAtMarket);
@@ -89,6 +77,7 @@ export function MarketLayer({
   session,
   shop,
   ready,
+  settled,
   onSell,
   onPanel
 }: {
@@ -97,8 +86,10 @@ export function MarketLayer({
   session: SessionResponse | null;
   /** Their own shop, when they have one: the market opens behind its counter. */
   shop: MarketShop | null;
-  /** Sign-in has settled: the market starts once, knowing who is there and whether they keep a shop. */
+  /** Known who is there and whether they keep a shop, or nobody signed in here before. */
   ready: boolean;
+  /** Sign-in has settled. A newcomer's market is up by then; its model waits for this. */
+  settled: boolean;
   onSell: () => void;
   onPanel: () => void;
 }) {
@@ -117,6 +108,7 @@ export function MarketLayer({
               me={marketBuyer(session)}
               hidden={!atMarket}
               useModel={session !== null}
+              settled={settled}
               shop={shop}
               onSell={onSell}
               onPanel={onPanel}

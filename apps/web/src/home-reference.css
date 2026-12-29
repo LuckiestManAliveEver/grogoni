@@ -227,6 +227,7 @@
   background: var(--grogoni-paper);
   color: var(--grogoni-ink);
 }
+/* The market's own button, so the way back looks like where it goes. */
 .market-panel-back {
   display: inline-flex;
   flex-shrink: 0;
@@ -236,11 +237,12 @@
   min-height: 44px;
   margin: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px;
   padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--grogoni-line);
-  background: var(--grogoni-paper-dim);
-  color: var(--grogoni-ink);
+  border-radius: 12px;
+  border: 0;
+  background: var(--grogoni-ink);
+  color: var(--grogoni-paper);
   font: inherit;
+  font-weight: 600;
 }
 .app-frame[data-commerce-mode] .market-panel > .chat-surface {
   flex: 1;

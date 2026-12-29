@@ -184,7 +184,8 @@ export function createGrogoniMarketRuntime(options: {
   getAsGuest: GetAsGuest;
   visitorId: () => string;
   /** The market model; null keeps the engine on its rules (for example a signed-out visitor). */
-  sample?: ReturnType<typeof marketSample> | null;
+  /** The market's model, or null without one; a promise when that waits for sign-in. */
+  sample?: ReturnType<typeof marketSample> | null | Promise<ReturnType<typeof marketSample> | null>;
   keeper?: KeeperRuntime | null;
 }): GrogoniMarketRuntime {
   let details: BuyerDetails | null = options.me;

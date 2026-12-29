@@ -41,21 +41,25 @@ Only someone with the production accounts can do these.
 
 Walked as a buyer on the live site and as a seller and buyer on a local stack, then fixed in phases.
 
-| What people met                                                                   | Now                                                                    |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Grogoni Shop's made-up prices, and boda and lorry fees no shop set, shown as real | Left out of the market and of product search; the buyer agrees the fee |
-| Tapping the "Sugar" answer asked the same question again, for ever                | The tap picks that good                                                |
-| A buyer's orders vanished once sent                                               | Kept on the device, with the shop's answer and what it wrote           |
-| A seller could accept an order without knowing how to reach the buyer or deliver  | The order shows the phone number and pickup, boda or lorry             |
-| After "Added 2" the card still said "1, Add to basket", so a tap ordered three    | The card shows and changes what is in the basket                       |
-| 700 goods in one list, each named twice, with nothing to search by                | A search box, one name each, in the language chosen                    |
-| "Which sugar?" without sizes or shops; English buttons in Kiswahili               | Size and shop shown; the market's own words follow the language        |
-| Unchosen delivery options looked chosen                                           | They look empty                                                        |
-| Opening a shop from the market ended on a chat card                               | It ends behind the new shop's counter                                  |
-| The first order came with a log-in form over a third of the screen                | One line; the form opens on a tap                                      |
-| Accepting told the buyer "It is ready for you"                                    | It says the order is accepted and what is left to agree                |
-| Answered orders still counted as unconfirmed in the chat                          | They stop counting; accepted ones show as "to hand over"               |
-| A seller speaking Kiswahili was answered in English                               | Answered in the language they speak                                    |
+| What people met                                                                   | Now                                                                                   |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Grogoni Shop's made-up prices, and boda and lorry fees no shop set, shown as real | Left out of the market and of product search; the buyer agrees the fee                |
+| Tapping the "Sugar" answer asked the same question again, for ever                | The tap picks that good                                                               |
+| A buyer's orders vanished once sent                                               | Kept on the device, with the shop's answer and what it wrote                          |
+| A seller could accept an order without knowing how to reach the buyer or deliver  | The order shows the phone number and pickup, boda or lorry                            |
+| After "Added 2" the card still said "1, Add to basket", so a tap ordered three    | The card shows and changes what is in the basket                                      |
+| 700 goods in one list, each named twice, with nothing to search by                | A search box, one name each, in the language chosen                                   |
+| "Which sugar?" without sizes or shops; English buttons in Kiswahili               | Size and shop shown; the market's own words follow the language                       |
+| Unchosen delivery options looked chosen                                           | They look empty                                                                       |
+| Opening a shop from the market ended on a chat card                               | It ends behind the new shop's counter                                                 |
+| The first order came with a log-in form over a third of the screen                | One line; the form opens on a tap                                                     |
+| Accepting told the buyer "It is ready for you"                                    | It says the order is accepted and what is left to agree                               |
+| Answered orders still counted as unconfirmed in the chat                          | They stop counting; accepted ones show as "to hand over"                              |
+| A seller speaking Kiswahili was answered in English                               | Answered in the language they speak                                                   |
+| A near-blank screen until the welcome, about 7 s on a slow network, 14 s live     | A picture at once, the welcome at about 4.6 s in the same test; live not yet measured |
+| The counter of a shop with no goods took 5 s or more to open for nothing          | It opens as soon as the shop's day is read                                            |
+| The Android update box covered the talk bar                                       | Smaller, near the top, clear of the controls                                          |
+| The market was purple and the chat green, like two apps                           | One green, one way back                                                               |
 
 ## Evidence
 

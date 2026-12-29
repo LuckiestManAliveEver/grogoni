@@ -31,9 +31,62 @@
     <meta name="twitter:title" content="grogoni - the market at your fingertips" />
     <meta name="twitter:description" content="grogoni - the market at your fingertips" />
     <meta name="twitter:image" content="https://grogoni.com/icons/grogoni-icon-512.png" />
+    <!-- The first screen, painted before any script: React draws the same one (NativeLaunchScreen)
+         until the app is ready. At / it wears the market's dusk, so opening is one scene. -->
+    <style>
+      .native-launch-screen {
+        position: fixed;
+        z-index: 3;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 0.75rem;
+        padding: 2rem;
+        text-align: center;
+        font:
+          1.05rem/1.45 Inter,
+          system-ui,
+          sans-serif;
+        background: #fbf7ee;
+        color: #2b1d14;
+      }
+      .native-launch-screen img {
+        width: 4.5rem;
+        height: 4.5rem;
+        border: 0;
+        border-radius: 1.1rem;
+      }
+      .native-launch-screen h1 {
+        margin: 0;
+        font:
+          800 2.4rem/1.05 Fraunces,
+          Georgia,
+          serif;
+        letter-spacing: 0;
+      }
+      .native-launch-screen p {
+        margin: 0;
+        opacity: 0.85;
+      }
+      html[data-theme="dark"] .native-launch-screen {
+        background: #1c1512;
+        color: #fff3dc;
+      }
+      html[data-launch="market"] .native-launch-screen {
+        background: linear-gradient(#e9a27a, #a9614c 48%, #2c1a14);
+        color: #fff3dc;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="native-launch-screen" aria-busy="true">
+        <img src="/icons/grogoni-icon.svg" alt="" aria-hidden="true" />
+        <h1>Grogoni</h1>
+        <p>Karibu…</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
