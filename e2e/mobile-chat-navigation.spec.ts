@@ -120,11 +120,16 @@ for (const mode of ["buyer", "seller"] as const) {
     await expect(textbox).toHaveValue("Keep this draft");
     await textbox.fill("Draft after My Network");
     await textbox.blur();
-    // Right opens the shop: the Shop Hub for an owner, the marketplace of shops for a buyer.
+    // Right opens the shop: the Shop Hub for an owner, the market for a buyer.
     await swipe(page, "right");
+    if (mode === "buyer") {
+      await expect(page).toHaveURL(/:5173\/$/u);
+      await expect(page.locator(".market-panel")).toHaveCount(0);
+      return;
+    }
     const panel = page.locator(".mobile-chat-panel");
     await expect(panel).toBeVisible();
-    await expect(panel).toContainText(mode === "seller" ? "Your shop" : "Marketplace");
+    await expect(panel).toContainText("Your shop");
     await expect(textbox).toHaveValue("Draft after My Network");
     const box = await textbox.boundingBox();
     const panelBox = await panel.boundingBox();
@@ -136,19 +141,40 @@ for (const mode of ["buyer", "seller"] as const) {
   });
 }
 
-test("a shop owner reaches shop-link chats, all messages and the contact book from Today", async ({
-  page
-}) => {
+// A direct link to a chat: the way back, the thread and the composer share the screen exactly. The
+// panel is styled without the market's lazy stylesheet, and the hidden market does not load.
+for (const mode of ["buyer", "seller"] as const) {
+  test(`a direct link to the ${mode} chat fills the phone and leaves the market unloaded`, async ({
+    page
+  }) => {
+    const requested: string[] = [];
+    page.on("request", (request) => requested.push(request.url()));
+    await openChat(page, mode);
+    await expect(page.locator(".composer textarea")).toBeVisible({ timeout: 25_000 });
+    await expect
+      .poll(async () => {
+        const box = await page.locator(".composer").boundingBox();
+        return Math.round(box!.y + box!.height);
+      })
+      .toBe(page.viewportSize()!.height);
+    const back = (await page.getByRole("button", { name: "Back to the market" }).boundingBox())!;
+    const thread = (await page.locator(".messenger-thread").boundingBox())!;
+    expect(back.height).toBeGreaterThanOrEqual(44);
+    expect(thread.y).toBeGreaterThanOrEqual(back.y + back.height);
+    expect(thread.y + thread.height).toBeLessThanOrEqual(page.viewportSize()!.height + 1);
+    await page.waitForTimeout(1_000);
+    expect(requested.filter((url) => url.includes("market-engine"))).toEqual([]);
+  });
+}
+
+test("a shop owner reaches all messages by asking", async ({ page }) => {
   await openChat(page, "seller");
-  await expect(page.locator(".composer textarea")).toBeVisible({ timeout: 25_000 });
-  await expect(page.locator('.today-row[data-conversation-id="shop-link-chat"]')).toContainText(
-    "Una sukari?"
-  );
-  await page.getByRole("button", { name: "All messages" }).click();
-  const messages = page.getByRole("region", { name: "Messages" });
-  await expect(messages).toBeVisible();
-  await page.getByRole("button", { name: "Close Messages", exact: true }).click();
-  await page.locator(".today-messages-heading").getByRole("button", { name: "Contacts" }).click();
-  await expect(page.getByRole("dialog", { name: "My Network" })).toBeVisible();
-  await page.screenshot({ path: "/tmp/grogoni-mobile-seller-today.png", fullPage: true });
+  const composer = page.locator(".composer textarea");
+  await expect(composer).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator(".app-frame")).toHaveAttribute("data-seller-canvas", "on");
+  // The canvas has no menu (docs/frontend/frontend.md, "Seller canvas"): the owner asks.
+  await composer.fill("open messages");
+  await composer.press("Enter");
+  await expect(page.getByRole("region", { name: "Messages", exact: true })).toBeVisible();
+  await expect(page.getByText("Mama Njeri").first()).toBeVisible();
 });

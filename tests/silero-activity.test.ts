@@ -22,7 +22,9 @@ const flush = async () => {
 };
 const ok = vi.fn(async () => new Response("ok"));
 
+// jsdom reports the machine's own cores, and two or fewer mean a phone too small for Silero.
 beforeEach(() => {
+  Object.defineProperty(navigator, "hardwareConcurrency", { value: 8, configurable: true });
   loud.watch.mockReset().mockImplementation((_stream, emit) => {
     loud.emit = emit;
     return loud.stop;

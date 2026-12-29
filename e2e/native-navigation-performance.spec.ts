@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
         name: "Performance Shop",
         language: "en",
         role: "owner",
-        grogoniId: "254P12345678"
+        grogoniId: "grogoni.performance-shop"
       })
     );
     localStorage.setItem("grogoni.chatFirst.mode", "seller");
@@ -22,6 +22,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("primary navigation remains local while data refreshes slowly", async ({ page }) => {
+  // Every unmocked read takes 750 ms here, and the browser opens only six connections at a time.
+  test.setTimeout(120_000);
   await page.goto("/sell");
   // On the seller canvas the owner asks for the shop (docs/frontend/frontend.md, "Seller canvas").
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible({
@@ -42,7 +44,7 @@ test("primary navigation remains local while data refreshes slowly", async ({ pa
     const hub = page.getByRole("dialog", { name: "Your shop" });
     await expect(hub).toBeVisible();
     // Registry modules sit under "More tools" (docs/frontend/frontend.md, "Merchant bottom bar").
-    await hub.locator(".shop-hub-more > summary").click();
+    await openMoreTools(hub);
     await hub.locator(`.shop-hub-tile[data-module-id="${destination.module}"]`).click();
     const duration = await clickToSecondPaint(page, destination.surface);
     timings[destination.dialogTitle] = Math.round(duration * 10) / 10;
@@ -56,7 +58,7 @@ test("primary navigation remains local while data refreshes slowly", async ({ pa
   // "Your shop") rather than its own dialog - apps/web/src/workspace-panel-title.ts.
   await openShopOnCanvas(page);
   await expect(page.getByRole("dialog", { name: "Your shop" })).toBeVisible();
-  await page.locator(".shop-hub-more > summary").click();
+  await openMoreTools(page.getByRole("dialog", { name: "Your shop" }));
   await page.locator('.shop-hub-tile[data-module-id="catalog"]').click();
   const catalogueDuration = await clickToSecondPaint(page, "Open catalogue");
   timings.catalogue = Math.round(catalogueDuration * 10) / 10;
@@ -95,7 +97,9 @@ test("the seller canvas has no header and lands on today's summary", async ({ pa
   await expect(page.locator(".app-frame")).toHaveAttribute("data-seller-canvas", "on");
   await expect(page.locator(".top-bar")).toBeHidden();
   await expect(page.getByRole("button", { name: "Grogoni home, Performance Shop" })).toBeHidden();
-  await expect(page.locator(".seller-today-numbers")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Today" }).getByRole("heading", { name: "Performance Shop" })
+  ).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Account and agent settings" })).toHaveCount(0);
   await expect(page).toHaveURL(/\/sell$/);
 });
@@ -114,6 +118,15 @@ async function askCanvas(page: Page, phrase: string, cardButton: string, opened:
     .getByRole("button", { name: cardButton, exact: true });
   await expect(button.or(opened).first()).toBeVisible({ timeout: 15_000 });
   if (await button.isVisible()) await button.click();
+}
+
+/** "More tools" stays open once opened, so a second visit must not close it. */
+async function openMoreTools(hub: Locator) {
+  const more = hub.locator(".shop-hub-more");
+  // The panel's read passes the startup reads still queued (lib/cloud-request-queue.ts): behind them
+  // it took over 20 seconds here.
+  await expect(more).toBeVisible({ timeout: 5_000 });
+  if ((await more.getAttribute("open")) === null) await more.locator("> summary").click();
 }
 
 const openShopOnCanvas = (page: Page) =>
@@ -189,7 +202,7 @@ async function installDelayedApi(page: Page): Promise<void> {
               id: "performance-shop",
               name: "Performance Shop",
               language: "en",
-              grogoniId: "254P12345678"
+              grogoniId: "grogoni.performance-shop"
             },
             membership: {
               id: "performance-membership",

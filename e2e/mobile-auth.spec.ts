@@ -53,6 +53,7 @@ test("signs up and later logs in from the menu in mobile view", async ({ page })
         transactionId: "signup-transaction",
         displayName: "Jane Trader",
         email: "jane@example.com",
+        credentialType: "password",
         password,
         passwordConfirmation: password,
         termsAccepted: true,
@@ -141,7 +142,7 @@ test("signs up and later logs in from the menu in mobile view", async ({ page })
   await page.getByLabel(/I acknowledge the Privacy Policy/u).check();
   await page.getByRole("button", { name: "Create account", exact: true }).click();
 
-  await expect(page.getByRole("heading", { name: "Secure your account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your passkey" })).toBeVisible();
   await expectNoHorizontalOverflow();
   await page.getByRole("button", { name: "Do this later" }).click();
   await expectSignedIn();

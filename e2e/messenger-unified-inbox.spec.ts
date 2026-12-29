@@ -252,7 +252,7 @@ for (const width of [1280, 390])
     await expect(details).toBeVisible();
     await expect(details).toContainText(assistantId);
     const agent = details.getByLabel("Agent");
-    const model = details.getByLabel("Model");
+    const model = details.getByLabel("Model", { exact: true });
     await expect(agent).toHaveValue("grogoni");
     await expect(model).toHaveValue("gpt-6-luna");
     await agent.selectOption("pi");
@@ -281,25 +281,7 @@ for (const width of [1280, 390])
       }
     ];
     await page.reload();
-    if (width < 760) {
-      await page.locator(".messenger-thread").waitFor();
-      await page.locator(".messenger-thread").evaluate((thread) => {
-        const target = thread.querySelector(".message-list") ?? thread;
-        target.dispatchEvent(
-          new TouchEvent("touchstart", {
-            bubbles: true,
-            touches: [new Touch({ identifier: 1, target, clientX: 80, clientY: 250 })]
-          })
-        );
-        target.dispatchEvent(
-          new TouchEvent("touchend", {
-            bubbles: true,
-            touches: [],
-            changedTouches: [new Touch({ identifier: 1, target, clientX: 310, clientY: 255 })]
-          })
-        );
-      });
-    }
+    if (width < 760) await openInboxFromMenu(page);
     await item.locator(".conversation-select").click();
     // Agent chats share the home shell (no thread header): the author name opens the details.
     await expect(page.locator(".messenger-thread-header")).toHaveCount(0);
