@@ -214,11 +214,40 @@
   display: flex;
   flex-direction: column;
 }
-.app-frame[data-commerce-mode] .chat-workspace-shell > .chat-surface {
+/* The conversation over the market (market/MarketShell.tsx MarketPanel): the way back, then the chat
+   in all the height that is left. Styled here, not in the market's lazy stylesheet, because a direct
+   link to /sell or a chat shows the panel without ever loading the market. */
+.app-frame[data-commerce-mode] .market-panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--grogoni-paper);
+  color: var(--grogoni-ink);
+}
+.market-panel-back {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  margin: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--grogoni-line);
+  background: var(--grogoni-paper-dim);
+  color: var(--grogoni-ink);
+  font: inherit;
+}
+.app-frame[data-commerce-mode] .market-panel > .chat-surface {
   flex: 1;
   height: auto;
 }
-.app-frame[data-commerce-mode] .chat-workspace-shell > :not(.chat-surface) {
+.app-frame[data-commerce-mode] .chat-workspace-shell > :not(.market-panel),
+.app-frame[data-commerce-mode] .market-panel > :not(.chat-surface, .market-panel-back) {
   flex-shrink: 0;
   max-height: 40%;
   overflow-y: auto;

@@ -240,7 +240,7 @@ const en = {
     photos: "Reads photos and receipts",
     languages: "Kiswahili, English and more",
     everyday: "Everyday replies",
-    included: "Included with Soko",
+    included: "Included with Grogoni",
     youPay: "You pay for this one",
     needsInternet: "Needs internet",
     shopComputer: "Runs on your shop's computer",
@@ -248,7 +248,7 @@ const en = {
     saving: "Checking the brain…",
     saved: (name: string) => `Your helper now uses ${name}.`,
     payNote: "This brain is paid by your shop. Saving it means you accept that cost.",
-    none: "No other brains are set up on this Soko yet."
+    none: "No other brains are set up on Grogoni yet."
   },
   helperCard: {
     role: "Your shop helper",
@@ -262,8 +262,8 @@ const en = {
   modelKey: {
     title: "Your own model key",
     intro:
-      "Your helpers use Soko's model. If you have an OpenRouter account, you can add your own key so your shop's chats run on your account instead. You pay OpenRouter for them.",
-    off: "Off · your shop uses Soko's model",
+      "Your helpers use Grogoni's model. If you have an OpenRouter account, you can add your own key so your shop's chats run on your account instead. You pay OpenRouter for them.",
+    off: "Off · your shop uses Grogoni's model",
     on: (hint: string) => `On · chats run on your OpenRouter key (…${hint})`,
     saved: (hint: string) => `Key saved (…${hint}), not in use`,
     label: "OpenRouter key",
@@ -274,12 +274,12 @@ const en = {
     remove: "Remove key",
     locked: "The key is locked on our server and never shown again, not even to you.",
     savedNote: "Saved.",
-    removedNote: "Key removed. Your shop uses Soko's model.",
+    removedNote: "Key removed. Your shop uses Grogoni's model.",
     paused: {
       rejected:
-        "Paused · OpenRouter refused the key. Chats run on Soko's model until you save it again.",
+        "Paused · OpenRouter refused the key. Chats run on Grogoni's model until you save it again.",
       out_of_credit:
-        "Paused · the key ran out of credit or hit its limit. Chats run on Soko's model until you save it again."
+        "Paused · the key ran out of credit or hit its limit. Chats run on Grogoni's model until you save it again."
     },
     checking: "Checking the key with OpenRouter…",
     spend: (used: string, limit: string | null, reset: string | null) =>
@@ -777,7 +777,7 @@ const sw: typeof en = {
     photos: "Husoma picha na risiti",
     languages: "Kiswahili, Kiingereza na zaidi",
     everyday: "Majibu ya kila siku",
-    included: "Imo ndani ya Soko",
+    included: "Imo ndani ya Grogoni",
     youPay: "Unalipia hii",
     needsInternet: "Inahitaji intaneti",
     shopComputer: "Inaendeshwa kwenye kompyuta ya duka lako",
@@ -785,7 +785,7 @@ const sw: typeof en = {
     saving: "Tunakagua akili…",
     saved: (name: string) => `Msaidizi wako sasa anatumia ${name}.`,
     payNote: "Akili hii inalipiwa na duka lako. Ukihifadhi, unakubali gharama hiyo.",
-    none: "Hakuna akili nyingine iliyowekwa kwenye Soko hii bado."
+    none: "Hakuna akili nyingine iliyowekwa kwenye Grogoni bado."
   },
   helperCard: {
     role: "Msaidizi wa duka lako",
@@ -799,8 +799,8 @@ const sw: typeof en = {
   modelKey: {
     title: "Ufunguo wako wa akili",
     intro:
-      "Wasaidizi wako wanatumia akili ya Soko. Ukiwa na akaunti ya OpenRouter, unaweza kuweka ufunguo wako ili mazungumzo ya duka lako yatumie akaunti yako. Utailipa OpenRouter.",
-    off: "Imezimwa · duka lako linatumia akili ya Soko",
+      "Wasaidizi wako wanatumia akili ya Grogoni. Ukiwa na akaunti ya OpenRouter, unaweza kuweka ufunguo wako ili mazungumzo ya duka lako yatumie akaunti yako. Utailipa OpenRouter.",
+    off: "Imezimwa · duka lako linatumia akili ya Grogoni",
     on: (hint: string) => `Imewashwa · mazungumzo yanatumia ufunguo wako (…${hint})`,
     saved: (hint: string) => `Ufunguo umehifadhiwa (…${hint}), hautumiki`,
     label: "Ufunguo wa OpenRouter",
@@ -811,12 +811,12 @@ const sw: typeof en = {
     remove: "Ondoa ufunguo",
     locked: "Ufunguo unafungiwa kwenye seva yetu na hauonyeshwi tena, hata kwako.",
     savedNote: "Imehifadhiwa.",
-    removedNote: "Ufunguo umeondolewa. Duka lako linatumia akili ya Soko.",
+    removedNote: "Ufunguo umeondolewa. Duka lako linatumia akili ya Grogoni.",
     paused: {
       rejected:
-        "Imesimamishwa · OpenRouter imekataa ufunguo. Mazungumzo yanatumia akili ya Soko hadi uuhifadhi tena.",
+        "Imesimamishwa · OpenRouter imekataa ufunguo. Mazungumzo yanatumia akili ya Grogoni hadi uuhifadhi tena.",
       out_of_credit:
-        "Imesimamishwa · ufunguo umeishiwa au umefika kikomo. Mazungumzo yanatumia akili ya Soko hadi uuhifadhi tena."
+        "Imesimamishwa · ufunguo umeishiwa au umefika kikomo. Mazungumzo yanatumia akili ya Grogoni hadi uuhifadhi tena."
     },
     checking: "Tunakagua ufunguo na OpenRouter…",
     spend: (used: string, limit: string | null, reset: string | null) =>

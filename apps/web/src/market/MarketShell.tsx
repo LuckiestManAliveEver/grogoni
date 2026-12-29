@@ -97,10 +97,12 @@ export function MarketLayer({
   onSell: () => void;
   onPanel: () => void;
 }) {
-  // Started once, it stays: sign-in can be pending again later (continuing as a guest makes a
-  // device account), and unmounting would leave the engine's world behind (docs/frontend/market.md).
+  // Starts on the first visit to `/`, not behind a direct link to a chat: hidden there, it would
+  // download the 3D engine and speak over the conversation. Started once, it stays: sign-in can be
+  // pending again later (continuing as a guest makes a device account), and unmounting would leave
+  // the engine's world behind (docs/frontend/market.md).
   const started = useRef(false);
-  if (ready) started.current = true;
+  if (ready && atMarket) started.current = true;
   return (
     <div className="market-layer" data-covered={atMarket ? undefined : "true"}>
       <LazyModuleErrorBoundary moduleKey={appRouteModuleKeys.market} label="The market">
