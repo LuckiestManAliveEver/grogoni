@@ -50,10 +50,22 @@ async function openMarket(page: Page, storefronts: unknown[]) {
   return broken;
 }
 
+/** The engine reads the graphics chip's name to tell whether there is one. */
+const nameTheChip = (page: Page, chip: string) =>
+  page.addInitScript((name) => {
+    for (const type of [WebGLRenderingContext, WebGL2RenderingContext]) {
+      const read = type.prototype.getParameter;
+      type.prototype.getParameter = function (parameter: number) {
+        // UNMASKED_RENDERER_WEBGL
+        return parameter === 0x9246 ? name : read.call(this, parameter);
+      };
+    }
+  }, chip);
+
 const look = (page: Page) =>
   page.evaluate(() => (window as unknown as MarketWindow).market?.W.look?.() ?? null);
 
-test.describe.configure({ timeout: 180_000 });
+test.describe.configure({ timeout: 240_000 });
 
 for (const [name, storefronts] of [
   // No real shop: the plaza's own stalls.
@@ -69,21 +81,31 @@ for (const [name, storefronts] of [
   });
 }
 
+test("without a graphics chip the market starts plain, and is still lit", async ({ page }) => {
+  await nameTheChip(page, "Google SwiftShader");
+  const broken = await openMarket(page, [shop]);
+  expect(await look(page)).toEqual({ px: 1, detail: -1, lit: true });
+  expect(broken).toEqual([]);
+});
+
 for (const [name, density, floor] of [
   ["a laptop screen", 1, 0.85],
   ["a phone screen", 2, 1.6]
 ] as const) {
   test.describe(name, () => {
-    test.use({ deviceScaleFactor: density });
-    test("a slow device gives up fine relief first, then only a little sharpness", async ({
-      page
-    }) => {
+    // A small window: the test machine may have to draw every dot without a graphics chip.
+    test.use({
+      deviceScaleFactor: density,
+      viewport: { width: 480 / density, height: 400 / density }
+    });
+    test("a slow device gives up relief, a little sharpness, then patterns", async ({ page }) => {
+      await nameTheChip(page, "Some Weak Chip");
       // Hold every frame back, as a weak device would, and note each quality the market settles on.
       await page.addInitScript(() => {
         const frame = window.requestAnimationFrame.bind(window);
         window.requestAnimationFrame = (callback) =>
           frame((time) => {
-            const until = performance.now() + 45;
+            const until = performance.now() + 70;
             while (performance.now() < until);
             callback(time);
           });
@@ -96,15 +118,12 @@ for (const [name, density, floor] of [
             const now = await look(page);
             const step = `${now?.detail}@${now?.px}`;
             if (now && seen.at(-1) !== step) seen.push(step);
-            return now?.px;
+            return step;
           },
-          { timeout: 120_000, intervals: [200] }
+          { timeout: 150_000, intervals: [200] }
         )
-        .toBe(floor);
-      expect(seen).toEqual(expect.arrayContaining([`0@${density}`, `0@${floor}`]));
-      // Prices are painted in the world: however slow the device, it stops here.
-      await page.waitForTimeout(8_000);
-      expect(await look(page)).toMatchObject({ detail: 0, px: floor });
+        .toBe(`-1@${floor}`);
+      expect(seen.slice(-3)).toEqual([`0@${density}`, `0@${floor}`, `-1@${floor}`]);
       // Inside a shop the price cards are small: the screen gets every dot back.
       await page.evaluate(() =>
         (window as unknown as { market: { command(text: string): void } }).market.command(

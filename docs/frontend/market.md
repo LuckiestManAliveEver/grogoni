@@ -56,7 +56,9 @@ People, animals and goods are modelled shapes, not photographs.
 - **Foliage** is cards of leaves laid over simple solids (kind `crown`).
 - **Packs in a shop** are printed with the good's own name (`sheet`, `label`).
 - **Slow devices.** The engine averages real frame times and steps down (`steps`): fine relief first, then
-  one small cut in sharpness: 0.85 on a plain screen, 0.8 of a dense one but not below 1.5. It stops there. Inside a
+  one small cut in sharpness: 0.85 on a plain screen, 0.8 of a dense one but not below 1.5. Only when
+  pictures still take over 40 ms do the surface patterns go too. A machine with no graphics chip (`SOFT`) starts
+  that way, without smoothed edges or reflections: drawn in full, one picture took it six seconds. Inside a
   shop, where price cards are small and seen at a slant, the screen keeps every dot it has. `market.W.look()` tells the current step.
 
 A world that throws while it is built falls back to no 3D without failing anything else, so
