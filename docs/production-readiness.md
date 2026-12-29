@@ -47,6 +47,10 @@ Walked as a buyer on the live site and as a seller and buyer on a local stack, t
 | Tapping the "Sugar" answer asked the same question again, for ever                | The tap picks that good                                                |
 | A buyer's orders vanished once sent                                               | Kept on the device, with the shop's answer and what it wrote           |
 | A seller could accept an order without knowing how to reach the buyer or deliver  | The order shows the phone number and pickup, boda or lorry             |
+| After "Added 2" the card still said "1, Add to basket", so a tap ordered three    | The card shows and changes what is in the basket                       |
+| 700 goods in one list, each named twice, with nothing to search by                | A search box, one name each, in the language chosen                    |
+| "Which sugar?" without sizes or shops; English buttons in Kiswahili               | Size and shop shown; the market's own words follow the language        |
+| Unchosen delivery options looked chosen                                           | They look empty                                                        |
 
 ## Evidence
 
