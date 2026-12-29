@@ -261,6 +261,28 @@ export function registerSalesRoutes(app: FastifyInstance, store: Cp2Store): void
     }
   );
 
+  // A guest's own orders at this shop, so the market can say the shop accepted one. As with the
+  // guest's conversation, the capability token travels in a header, never in the URL.
+  app.get(
+    "/public/storefronts/:agentId/orders",
+    async (request: FastifyRequest<{ Params: StorefrontParams }>, reply) => {
+      try {
+        reply.header("cache-control", "no-store");
+        return {
+          orders: store.listPublicVisitorOrders({
+            agentId: parseString(request.params.agentId, "agentId"),
+            capabilityToken: parseString(
+              request.headers["x-grogoni-storefront-capability"],
+              "capabilityToken"
+            )
+          })
+        };
+      } catch (error) {
+        return sendCp2Error(reply, error);
+      }
+    }
+  );
+
   app.get(
     "/public/product-media/:mediaId",
     async (request: FastifyRequest<{ Params: { mediaId: string } }>, reply) => {

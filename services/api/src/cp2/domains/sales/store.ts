@@ -25,7 +25,8 @@ import type {
   PublicStorefrontMessageSummary,
   MessageChannel,
   OrderSource,
-  CommerceOfferOrderSnapshot
+  CommerceOfferOrderSnapshot,
+  PublicVisitorOrderStatus
 } from "@grogoni/shared-types";
 import {
   createInvoicePaymentSummary,
@@ -1561,6 +1562,28 @@ export class SalesDomain {
       input.now
     );
     return [...this.publicOrders.values()].filter((order) => order.businessId === input.businessId);
+  }
+
+  /** A guest's own orders at one shop, newest first: only where each stands, never who or what. */
+  listPublicVisitorOrders(input: {
+    agentId: string;
+    capabilityToken: string;
+    now?: Date;
+  }): PublicVisitorOrderStatus[] {
+    const now = input.now ?? new Date();
+    const business = requirePublicStorefrontBusiness(
+      this.deps.businesses,
+      this.deps.quarantinedBusinessIds,
+      input.agentId
+    );
+    const principal = this.deps.requireCustomerCapability(input.capabilityToken, business.id, now);
+    const visitorId = this.deps.findPlatformIdentity(principal.platformIdentityId)?.externalUserId;
+    if (visitorId === undefined) return [];
+    return [...this.publicOrders.values()]
+      .filter((order) => order.businessId === business.id && order.visitorId === visitorId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 20)
+      .map(({ id, status, updatedAt }) => ({ id, status, updatedAt }));
   }
 
   requireProduct(businessId: string, productId: string): ProductSummary {

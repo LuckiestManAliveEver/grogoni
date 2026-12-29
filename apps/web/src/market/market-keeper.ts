@@ -1,3 +1,4 @@
+import { orderDelivery } from "./market-orders";
 import type {
   InvoiceSummary,
   ProductFieldDefinition,
@@ -24,6 +25,10 @@ export interface KeeperOrder {
   items: Array<{ name: string; quantity: number; price: number | null; left: number }>;
   /** Today's prices for what was asked; null when a good has no price any more. */
   total: number | null;
+  /** The number they gave with the order, to call about paying and collecting. */
+  phone: string | null;
+  /** "pickup", "boda" or the lorry's road; null when the order does not say. */
+  delivery: string | null;
   at: string;
 }
 
@@ -222,6 +227,8 @@ export function keeperToday(input: {
           total: items.every((item) => item.price !== null)
             ? items.reduce((sum, item) => sum + (item.price ?? 0) * item.quantity, 0)
             : null,
+          phone: order.phone?.trim() || null,
+          delivery: orderDelivery(order.note),
           at: order.createdAt
         };
       }),

@@ -1,6 +1,6 @@
 """Turns the Soko la Sauti prototype (one HTML file for claude.ai) into a module grogoni can host:
 scoped CSS, markup, and the engine script as startMarket(root, runtime)."""
-import re,sys,json
+import re,sys,json,subprocess
 src=open(sys.argv[1]).read();out=sys.argv[2]
 head,body=src.split('<body',1);body='<body'+body
 css=[m.group(1) for m in re.finditer(r'<style>(.*?)</style>',head+body,re.S)]
@@ -66,6 +66,9 @@ js=("/* eslint-disable */\n// @generated from the Soko la Sauti prototype by scr
 "let started=null;\n"
 "export function startMarket(ROOT,claude){if(started)return started;ROOT.classList.add('soko-market');ROOT.innerHTML=MARKUP;\n"
 +script+"\nstarted=window.market;return started}\n")
+# A typo in the prototype would only show as "The market could not load": refuse to write it.
+check=subprocess.run(['node','--input-type=module','--check'],input=js,text=True,capture_output=True)
+if check.returncode:sys.exit(check.stderr[:2000])
 open(out+'/market-engine.js','w').write(js)
 open(out+'/market.css','w').write("/* @generated from the Soko la Sauti prototype; every rule is scoped under .soko-market. */\n"+allcss+"\n/* Hosted in grogoni: the market fills the screen under any panel. */\n.soko-market{position:fixed;inset:0;z-index:0}\n")
 print(len(js),len(allcss),markup.count('id="'))

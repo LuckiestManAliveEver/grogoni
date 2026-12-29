@@ -1,12 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createGrogoniMarketRuntime,
-  deliveryNote,
   loadMarketShops,
   type StorefrontListing
 } from "../apps/web/src/market/grogoni-market";
+import {
+  deliveryNote,
+  orderDelivery,
+  readMarketOrders
+} from "../apps/web/src/market/market-orders";
 import { createBrowserMarketRuntime } from "../apps/web/src/market/market-runtime";
+import { withoutShowcase } from "../apps/web/src/hooks/useBuyCartState";
 
 const listing: StorefrontListing[] = [
   {
@@ -41,13 +47,28 @@ function runtime(overrides: Partial<Parameters<typeof createGrogoniMarketRuntime
     askDetails,
     sell,
     post: post as never,
+    getAsGuest: (async () => ({ orders: [], messages: [] })) as never,
     visitorId: () => "visitor-1",
     ...overrides
   });
   return { created, post, sell, askDetails };
 }
 
+beforeEach(() => localStorage.clear());
+
 describe("loadMarketShops", () => {
+  it("leaves out Grogoni Shop, whose prices are made up", async () => {
+    const showcase = {
+      ...listing[0]!,
+      agentId: "grogoni.grogoni",
+      operatedBy: "marketplace_agent"
+    };
+    const shops = await loadMarketShops((async () => ({
+      storefronts: [showcase, listing[0]]
+    })) as never);
+    expect(shops.map((shop) => shop.id)).toEqual(["agent-1"]);
+  });
+
   it("lists every public storefront with only the goods that have a price", async () => {
     const get = vi.fn(async () => ({ storefronts: listing }));
     const shops = await loadMarketShops(get as never);
@@ -131,12 +152,90 @@ describe("market orders", () => {
   });
 });
 
-describe("deliveryNote", () => {
-  it("tells the shop how the buyer wants the goods", () => {
+describe("a shopper's own orders", () => {
+  const shops = [
+    {
+      id: "agent-1",
+      name: "Wambui Greens",
+      products: [
+        { id: "p1", name: "Tomatoes", unit: "kg", price: 110, available: true, shelf: null }
+      ],
+      shelves: []
+    }
+  ];
+
+  it("stay on this device after they are sent, without the buyer's phone", async () => {
+    const { created } = runtime({ shops });
+    await created.order({
+      shopId: "agent-1",
+      shopName: "Wambui Greens",
+      items: [{ productId: "p1", quantity: 3 }],
+      delivery: "boda"
+    });
+    expect(created.orders()).toEqual([
+      expect.objectContaining({
+        id: "abcdef123456",
+        number: "#ABCDEF",
+        items: [{ name: "Tomatoes", quantity: 3 }],
+        total: 330,
+        delivery: "boda",
+        status: "requested",
+        reply: null
+      })
+    ]);
+    expect(JSON.stringify(localStorage)).not.toContain("+254700000001");
+  });
+
+  it("show the shop's answer and what a person there wrote, and keep them if a read fails", async () => {
+    let online = true;
+    const getAsGuest = vi.fn(async (path: string, token: string) => {
+      expect(token).toBe("token-1");
+      if (!online) throw new Error("offline");
+      return path.endsWith("/orders")
+        ? { orders: [{ id: "abcdef123456", status: "accepted", updatedAt: "2099-01-01" }] }
+        : {
+            messages: [
+              { author: "shop", body: "Before the order", createdAt: "2000-01-01T00:00:00Z" },
+              { author: "agent", body: "The helper", createdAt: "2099-01-01T00:00:01Z" },
+              { author: "shop", body: "Come at four.", createdAt: "2099-01-01T00:00:02Z" }
+            ]
+          };
+    });
+    const { created } = runtime({ shops, getAsGuest: getAsGuest as never });
+    await created.order({ shopId: "agent-1", shopName: "Wambui Greens", items: [] });
+    await created.refreshOrders();
+    expect(readMarketOrders()[0]).toMatchObject({ status: "accepted", reply: "Come at four." });
+    online = false;
+    await created.refreshOrders();
+    expect(readMarketOrders()[0]).toMatchObject({ status: "accepted", reply: "Come at four." });
+  });
+});
+
+describe("how the buyer wants the goods", () => {
+  it("reaches the shop in words, and reads back for the shopkeeper's card", () => {
     expect(deliveryNote(undefined)).toBe("Ordered in the market. Pickup.");
-    expect(deliveryNote("pickup")).toBe("Ordered in the market. Pickup.");
-    expect(deliveryNote("thika")).toBe(
-      "Ordered in the market. Delivery by the shared lorry (thika)."
-    );
+    for (const [choice, read] of [
+      ["pickup", "pickup"],
+      ["boda", "boda"],
+      ["lorry:thika", "Thika Road"]
+    ] as const)
+      expect(orderDelivery(deliveryNote(choice))).toBe(read);
+    // Orders sent before the roads had names, and orders that did not come from the market.
+    expect(
+      orderDelivery("Ordered in the market. Delivery by the shared lorry (lorry:thika).")
+    ).toBe("Thika Road");
+    expect(orderDelivery("Pickup please")).toBeNull();
+    expect(orderDelivery(null)).toBeNull();
+  });
+});
+
+describe("a buyer's product search", () => {
+  it("never puts Grogoni Shop's made-up prices beside real ones", () => {
+    const feed = {
+      query: "sugar",
+      marketplaceConnectorAvailable: false,
+      results: [{ sourceId: "grogoni.grogoni" }, { sourceId: "grogoni.wambui" }]
+    };
+    expect(withoutShowcase(feed as never).results).toEqual([{ sourceId: "grogoni.wambui" }]);
   });
 });

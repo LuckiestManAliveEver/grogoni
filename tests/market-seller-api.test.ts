@@ -63,6 +63,28 @@ describe("answering a market order", () => {
     const stranger = await createOwnerBusiness(app, "254700000812", "Another Shop", "1812");
     expect([403, 404]).toContain((await answer(second.id, "accepted", stranger.cookie)).statusCode);
 
+    // The guest who ordered reads where each order stands, and only that; nobody else can.
+    const readOrders = (token: string) =>
+      app.inject({
+        method: "GET",
+        url: `/public/storefronts/${shop}/orders`,
+        headers: { "x-grogoni-storefront-capability": token }
+      });
+    const own = (await readOrders(guest.capabilityToken)).json<{ orders: object[] }>().orders;
+    expect(own).toHaveLength(2);
+    expect(own).toContainEqual({
+      id: first.id,
+      status: "accepted",
+      updatedAt: expect.any(String)
+    });
+    const neighbour = await post<{ capabilityToken: string }>(
+      app,
+      `/public/storefronts/${shop}/sessions`,
+      { visitorId: "market-visitor-812", displayName: null }
+    );
+    expect((await readOrders(neighbour.capabilityToken)).json()).toEqual({ orders: [] });
+    expect((await readOrders("not-a-token")).statusCode).toBe(401);
+
     const declined = await answer(second.id, "rejected");
     expect(declined.json<{ status: string }>().status).toBe("rejected");
 

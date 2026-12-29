@@ -37,6 +37,17 @@ Only someone with the production accounts can do these.
 | Unit tests failing on small machines                                                       | They read the computer's own core count                                                                    |
 | A deployment guide whose settings stop the API or break passkeys                           | It described retired hosting                                                                               |
 
+## Fixed after the UX review
+
+Walked as a buyer on the live site and as a seller and buyer on a local stack, then fixed in phases.
+
+| What people met                                                                   | Now                                                                    |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Grogoni Shop's made-up prices, and boda and lorry fees no shop set, shown as real | Left out of the market and of product search; the buyer agrees the fee |
+| Tapping the "Sugar" answer asked the same question again, for ever                | The tap picks that good                                                |
+| A buyer's orders vanished once sent                                               | Kept on the device, with the shop's answer and what it wrote           |
+| A seller could accept an order without knowing how to reach the buyer or deliver  | The order shows the phone number and pickup, boda or lorry             |
+
 ## Evidence
 
 - Unit suite, static checks, bundle budgets: `pnpm run ci`.

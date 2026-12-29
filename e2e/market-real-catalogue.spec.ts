@@ -170,6 +170,63 @@ test("shoppers find real goods by everyday and Swahili names, and pick among kin
   await expect(said).not.toContainText("Pepper");
 });
 
+test("a good with a plain name can be bought, and its order stays to be followed", async ({
+  page
+}) => {
+  await openMarket(page);
+  const shopPath = "**/public/storefronts/grogoni.grogoni";
+  let answered = false;
+  await page.route(`${shopPath}/sessions`, (route) =>
+    route.fulfill({ json: { capabilityToken: "guest-token" } })
+  );
+  await page.route(`${shopPath}/orders`, (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ json: { id: "abc123def456" } })
+      : route.fulfill({
+          json: { orders: answered ? [{ id: "abc123def456", status: "accepted" }] : [] }
+        })
+  );
+  await page.route(`${shopPath}/conversation`, (route) =>
+    route.fulfill({
+      json: {
+        messages: answered
+          ? [{ author: "shop", body: "Come at four.", createdAt: "2099-01-01T00:00:00Z" }]
+          : []
+      }
+    })
+  );
+  const said = page.locator("#said");
+  // "Sugar" is one good's whole name and also every sugar: tapping it takes that one, with the amount.
+  await say(page, "sugar two");
+  await expect(said).toContainText("Which one?");
+  const kinds = page.locator("#chips");
+  if (await kinds.getByRole("button", { name: "More" }).isVisible())
+    await kinds.getByRole("button", { name: "More" }).click();
+  await kinds.getByRole("button", { name: "Sugar KSh 530", exact: true }).click();
+  await expect(said).toContainText("Added 2 sugar. Basket is KSh 1,060.");
+
+  await page.locator("#cartBtn").click();
+  const basket = page.locator("#cart");
+  // No fee that no shop set.
+  await expect(basket).toContainText("Boda, you agree the fee with the shop");
+  await expect(basket).not.toContainText("KSh 150");
+  await basket.getByRole("button", { name: "Send my order" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Asha");
+  await page.getByRole("textbox", { name: "Phone" }).fill("0700000001");
+  await page.getByRole("dialog").getByRole("button", { name: "Send my order" }).click();
+  await expect(basket).toContainText("Grogoni Shop #ABC123");
+  await expect(basket).toContainText("2 × Sugar");
+  await expect(basket).toContainText("Waiting for the shop");
+
+  // Still there after closing the app, now with the shop's answer.
+  answered = true;
+  await page.reload();
+  await expect(page.locator("#menuBtn")).toBeVisible({ timeout: 30_000 });
+  await say(page, "my orders");
+  await expect(basket).toContainText("The shop accepted it");
+  await expect(basket).toContainText("Come at four.");
+});
+
 test("one shop: one arrow to it, and inside, the shopkeeper's own shelves in their order", async ({
   page
 }) => {

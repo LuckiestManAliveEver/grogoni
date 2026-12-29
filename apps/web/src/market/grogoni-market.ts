@@ -4,7 +4,17 @@
  * the shop's order and an unpaid invoice; nothing here takes or moves money.
  */
 import type { KeeperRuntime } from "./market-keeper";
+import {
+  deliveryNote,
+  readMarketOrders,
+  writeMarketOrders,
+  type MarketOrderRecord
+} from "./market-orders";
 import type { MarketRuntime } from "./market-runtime";
+import type {
+  PublicStorefrontMessageSummary,
+  PublicVisitorOrderStatus
+} from "@grogoni/shared-types";
 
 /** One product as the public storefront directory lists it. */
 export interface StorefrontProduct {
@@ -21,6 +31,8 @@ export interface StorefrontProduct {
 export interface StorefrontListing {
   agentId: string;
   businessName: string;
+  /** Grogoni's own showcase shop, whose prices are made up. */
+  operatedBy?: string;
   /** The shop's shelves in its own order; absent when it set none (or on older APIs). */
   shelves?: string[];
   products: StorefrontProduct[];
@@ -65,6 +77,10 @@ export interface MarketOrderResult {
 export interface GrogoniMarketRuntime extends MarketRuntime {
   preload: MarketPreload;
   order: (request: MarketOrderRequest) => Promise<MarketOrderResult>;
+  /** The orders sent from this device, newest first, with the shops' answers as last read. */
+  orders: () => MarketOrderRecord[];
+  /** Reads each shop's answers again; a shop that cannot be reached keeps its last one. */
+  refreshOrders: () => Promise<void>;
   sell: () => void;
   /** Opens Grogoni's own screens (messages, orders, account) as a panel over the market. */
   panel?: () => void;
@@ -121,15 +137,22 @@ export function marketSample(post: PostJson) {
 }
 
 type GetJson = <T>(path: string) => Promise<T>;
+/** A read as a storefront guest: the capability token goes in a header, never in the URL. */
+type GetAsGuest = <T>(path: string, capabilityToken: string) => Promise<T>;
 type PostJson = <T>(path: string, body: Record<string, unknown>) => Promise<T>;
 
-/** Shops for the market: up to 50 public storefronts, keeping only goods that have a price. */
+/**
+ * Shops for the market: up to 50 public storefronts, keeping only goods that have a price. Grogoni
+ * Shop is left out: its prices are made up (services/api/src/cp2/domains/system-shop), and the market
+ * tells shoppers that orders go to real shops.
+ */
 export async function loadMarketShops(get: GetJson): Promise<MarketPreload["shops"]> {
   const { storefronts } = await get<{ storefronts: StorefrontListing[] }>(
     "/public/storefronts?limit=50"
   );
   return storefronts
     .filter((shop) => typeof shop.agentId === "string" && shop.businessName)
+    .filter((shop) => shop.operatedBy !== "marketplace_agent")
     .map((shop) => ({
       id: shop.agentId,
       name: shop.businessName,
@@ -150,15 +173,6 @@ export async function loadMarketShops(get: GetJson): Promise<MarketPreload["shop
     }));
 }
 
-/** The delivery choice the engine keeps, as words the shop reads on the order. */
-export function deliveryNote(delivery: string | undefined): string {
-  if (delivery === undefined || delivery === "" || delivery === "pickup") {
-    return "Ordered in the market. Pickup.";
-  }
-  if (delivery === "boda") return "Ordered in the market. Boda delivery.";
-  return `Ordered in the market. Delivery by the shared lorry (${delivery}).`;
-}
-
 export function createGrogoniMarketRuntime(options: {
   base: MarketRuntime;
   shops: MarketPreload["shops"];
@@ -167,6 +181,7 @@ export function createGrogoniMarketRuntime(options: {
   sell: () => void;
   panel?: () => void;
   post: PostJson;
+  getAsGuest: GetAsGuest;
   visitorId: () => string;
   /** The market model; null keeps the engine on its rules (for example a signed-out visitor). */
   sample?: ReturnType<typeof marketSample> | null;
@@ -229,7 +244,69 @@ export function createGrogoniMarketRuntime(options: {
         note: deliveryNote(request.delivery),
         items: request.items
       });
-      return { number: `#${order.id.slice(0, 6).toUpperCase()}` };
+      const number = `#${order.id.slice(0, 6).toUpperCase()}`;
+      const goods = options.shops.find((shop) => shop.id === request.shopId)?.products ?? [];
+      const items = request.items.map((item) => {
+        const good = goods.find((candidate) => candidate.id === item.productId);
+        return { name: good?.name ?? "", quantity: item.quantity, price: good?.price ?? 0 };
+      });
+      writeMarketOrders([
+        {
+          id: order.id,
+          number,
+          shopId: request.shopId,
+          shopName: request.shopName,
+          items: items.map(({ name, quantity }) => ({ name, quantity })),
+          total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+          delivery: request.delivery ?? "pickup",
+          at: new Date().toISOString(),
+          status: "requested",
+          reply: null
+        },
+        ...readMarketOrders()
+      ]);
+      return { number };
+    },
+    orders: () => readMarketOrders(),
+    async refreshOrders() {
+      const shopIds = [...new Set(readMarketOrders().map((order) => order.shopId))];
+      await Promise.all(
+        shopIds.map(async (shopId) => {
+          const path = `/public/storefronts/${encodeURIComponent(shopId)}`;
+          const token = await storefrontSession(shopId).catch(() => null);
+          if (token === null) return;
+          const [statuses, messages] = await Promise.all([
+            options
+              .getAsGuest<{ orders: PublicVisitorOrderStatus[] }>(`${path}/orders`, token)
+              .then((answer) => answer.orders)
+              .catch(() => []),
+            options
+              .getAsGuest<{ messages: PublicStorefrontMessageSummary[] }>(
+                `${path}/conversation`,
+                token
+              )
+              .then((answer) => answer.messages)
+              .catch(() => [])
+          ]);
+          // Read again here: another shop's answers may have been written meanwhile.
+          const orders = readMarketOrders();
+          const newest = orders.find((order) => order.shopId === shopId)?.id;
+          writeMarketOrders(
+            orders.map((order) => {
+              if (order.shopId !== shopId) return order;
+              const said = messages.filter(
+                (message) => message.author === "shop" && message.createdAt > order.at
+              );
+              return {
+                ...order,
+                status: statuses.find((status) => status.id === order.id)?.status ?? order.status,
+                // One chat per shop: what they last wrote belongs to the newest order.
+                reply: order.id === newest ? (said.at(-1)?.body ?? order.reply) : order.reply
+              };
+            })
+          );
+        })
+      );
     }
   };
 }

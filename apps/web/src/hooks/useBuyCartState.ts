@@ -19,6 +19,15 @@ interface UseBuyCartStateDeps {
   setChatMessages: (messages: ChatMessage[] | ((current: ChatMessage[]) => ChatMessage[])) => void;
 }
 
+/**
+ * Grogoni Shop's prices are made up (services/api/src/cp2/domains/system-shop), so its goods never
+ * stand beside real shops' prices in a buyer's search.
+ */
+const showcaseShopId = "grogoni.grogoni";
+export function withoutShowcase(feed: BuyFeedSummary): BuyFeedSummary {
+  return { ...feed, results: feed.results.filter((good) => good.sourceId !== showcaseShopId) };
+}
+
 export function useBuyCartState(deps: UseBuyCartStateDeps) {
   const { runAction, setStatusMessage, buyCart, setBuyCart, setBuyFeed, setChatMessages } = deps;
 
@@ -29,9 +38,10 @@ export function useBuyCartState(deps: UseBuyCartStateDeps) {
   async function handleSearchBuyFeed(query: string): Promise<BuyFeedSummary | null> {
     const search = async (): Promise<BuyFeedSummary | null> => {
       try {
-        const result = await getJson<BuyFeedSummary>(
+        const found = await getJson<BuyFeedSummary>(
           `/buy/search?query=${encodeURIComponent(query)}`
         );
+        const result = withoutShowcase(found);
         setBuyFeed(result);
         return result;
       } catch (error) {

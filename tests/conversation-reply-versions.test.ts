@@ -604,7 +604,7 @@ describe("regenerating an agent reply (API)", () => {
     ]);
     // Wording the person edited away is kept nowhere on the reply.
     const stored = JSON.stringify((await t.thread()).find((m) => m.id === first.agentMessage.id));
-    expect(stored).not.toContain("4471");
+    expect(stored).not.toContain("PIN is 4471"); // The digits alone can turn up in a random id.
     expect(stored).not.toContain("Mondays");
     expect(stored).not.toContain("Fridays");
 

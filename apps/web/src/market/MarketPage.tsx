@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { deleteJson, fetchFreshJson, getJson, patchJson, postJson, putJson } from "../api-helpers";
 import { navigateToBrowserUrl } from "../browser-navigation";
+import { apiFetch } from "../lib/api";
 import { routes } from "../routes";
 import { readStorefrontVisitorId } from "../storefront-visitor";
 import "./market-host.css";
@@ -80,6 +81,11 @@ export function GrogoniMarket({
           sell: () => latest.current.onSell(),
           ...(hasPanel ? { panel: () => latest.current.onPanel?.() } : {}),
           post,
+          getAsGuest: (path, capabilityToken) =>
+            apiFetch(path, {
+              headers: { "X-Grogoni-Storefront-Capability": capabilityToken },
+              priority: true
+            }),
           visitorId: readStorefrontVisitorId,
           sample: latest.current.useModel ? marketSample(post) : null,
           keeper: keeperFor(latest.current.shop)

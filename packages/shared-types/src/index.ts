@@ -3738,6 +3738,9 @@ export interface PublicOrderSummary {
   updatedAt: string;
 }
 
+/** Where one of a guest's own orders stands (GET /public/storefronts/:agentId/orders). */
+export type PublicVisitorOrderStatus = Pick<PublicOrderSummary, "id" | "status" | "updatedAt">;
+
 export type VerificationTier = "unverified" | "owner_verified" | "business_verified";
 
 export interface VerificationTierSummary {
