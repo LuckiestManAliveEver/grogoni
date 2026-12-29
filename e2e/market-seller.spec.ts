@@ -116,6 +116,8 @@ async function openAsShopkeeper(page: Page) {
           businessId: shop.id,
           conversationId: "order-chat",
           customerName: "Akinyi Otieno",
+          phone: "+254700811811",
+          note: "Ordered in the market. Boda delivery.",
           status: "requested",
           items: [
             { productId: "p1", productName: "Kabras Sugar", unit: "each", quantity: 2 },
@@ -168,6 +170,12 @@ test("a shopkeeper opens behind their counter and answers a market order", async
   await expect(said).toContainText("You have only 1 Brookside Milk");
   await expect(said).toContainText("Nothing is paid here");
   await expect(page.locator("#card")).toContainText("only 1 left");
+  // How they get it, and whom to call.
+  await expect(page.locator("#card")).toContainText("Boda; agree the fee");
+  await expect(page.locator("#card").getByRole("link", { name: "+254700811811" })).toHaveAttribute(
+    "href",
+    "tel:+254700811811"
+  );
   expect(writes).toEqual([]);
 
   await chip(page, "Accept").click();

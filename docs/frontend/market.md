@@ -62,8 +62,18 @@ come in.
 - **Selling.** "Sell" (the button, the menu, or saying "sell" / "nataka kuuza") goes straight to
   Grogoni's seller side (`/sell`); the market's own "design a shop or take a ready stall" is for the
   built-in market only.
+- **Grogoni Shop is left out.** Its prices are made up (`domains/system-shop`), and the market tells
+  shoppers their orders go to real shops. `loadMarketShops` drops it, and a buyer's product search
+  does too (`withoutShowcase`). It stays reachable where it is labelled as a demo.
+- **Your orders.** A guest has no account to look an order up under, so the market keeps what this
+  device ordered (`market-orders.ts`, the last 20, never the phone number) and shows it under the
+  basket, in "My basket and orders" and when asked for "my orders". Opening it reads each shop's
+  answer again: `GET /public/storefronts/:agentId/orders` gives where the guest's own orders stand,
+  and the storefront conversation what a person at the shop wrote. Signing out clears the list.
+- **No fees a shop did not set.** With real shops, boda and lorry carry no price: the buyer agrees
+  the fee with the shop. The built-in demo market keeps its demo fees and lorry loads.
 - If the directory cannot load, or no shop has priced goods, the market opens on its built-in
-  stalls.
+  stalls, which say they are a demo.
 
 ## The market model, shop agents and voice
 
@@ -190,7 +200,8 @@ shelves and words are the shopkeeper's own, and nothing changes until they say y
   low, and whether the shop is closed. The basket button shows today's takings and opens
   "Today's count". Chips: Orders, at your stall, Add goods, My shelves, Today's count, Go shopping.
 - **Orders** are market order requests. The card shows what was asked at today's prices and what
-  is short. Accept or Decline politely answers it (no money moves, the invoice stays a draft);
+  is short, how the buyer wants it (pickup, boda or which lorry) and their phone number to tap. Accept
+  or Decline politely answers it (no money moves, the invoice stays a draft);
   the market then offers a message to the customer ("Shall I tell Akinyi…"), sent only on yes.
 - **Add goods** by saying it: "nina Kabras sukari kilo mbili, kumi na mbili, mia tatu arobaini kila
   moja, weka kwenye rafu ya sukari na unga". The stock clerk model reads it when the owner is

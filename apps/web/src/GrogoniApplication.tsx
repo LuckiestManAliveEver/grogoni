@@ -20,6 +20,7 @@ import {
   readOwnerRoute
 } from "./routes";
 import { initialModeForPath } from "./session-restore-place";
+import { marketOrdersStore } from "./market/market-orders";
 import { goToMarket, MarketLayer, MarketPanel, marketSell, marketShop } from "./market/MarketShell";
 import { readAtMarket, useAtMarket } from "./market/MarketShell";
 import {
@@ -1394,6 +1395,7 @@ export function OwnerApp() {
     localStorage.removeItem(activeModeStorageKey);
     localStorage.removeItem(ownerAuthStorageKey);
     localStorage.removeItem(setupDraftStorageKey);
+    localStorage.removeItem(marketOrdersStore);
     sessionStorage.removeItem(pendingOAuthStorageKey);
     sessionStorage.removeItem(guestBrowsingStorageKey);
     setSession(null);

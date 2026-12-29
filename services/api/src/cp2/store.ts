@@ -10239,6 +10239,11 @@ export class Cp2Store {
   ): ReturnType<SalesDomain["createPublicOrder"]> {
     return this.salesDomain.createPublicOrder(...args);
   }
+  listPublicVisitorOrders(
+    ...args: Parameters<SalesDomain["listPublicVisitorOrders"]>
+  ): ReturnType<SalesDomain["listPublicVisitorOrders"]> {
+    return this.salesDomain.listPublicVisitorOrders(...args);
+  }
   listPublicCustomerCareRequests(
     ...args: Parameters<SalesDomain["listPublicCustomerCareRequests"]>
   ): ReturnType<SalesDomain["listPublicCustomerCareRequests"]> {

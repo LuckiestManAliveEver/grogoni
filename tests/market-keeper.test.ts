@@ -67,6 +67,8 @@ describe("today behind the counter", () => {
           id: "o1",
           conversationId: "c1",
           customerName: "Akinyi Otieno",
+          phone: "+254700811811",
+          note: "Ordered in the market. Pickup.",
           status: "requested",
           items: [
             { productId: "p1", productName: "Kabras Sugar", unit: "each", quantity: 2 },
@@ -120,6 +122,8 @@ describe("today behind the counter", () => {
           { name: "Brookside Milk", quantity: 2, price: 70, left: 1 }
         ],
         total: 820,
+        phone: "+254700811811",
+        delivery: "pickup",
         at: now.toISOString()
       }
     ]);
@@ -347,6 +351,7 @@ describe("the market's side of selling", () => {
       askDetails: async () => null,
       sell: vi.fn(),
       post: post as never,
+      getAsGuest: (async () => ({ orders: [], messages: [] })) as never,
       visitorId: () => "visitor-1"
     });
     await created.want("agent-1", "unga wa ngano");
