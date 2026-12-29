@@ -21,15 +21,8 @@ import {
 } from "./routes";
 import { initialModeForPath } from "./session-restore-place";
 import { marketOrdersStore } from "./market/market-orders";
-import {
-  goToMarket,
-  MarketLayer,
-  MarketPanel,
-  marketSell,
-  marketShop,
-  reloadMarketHome
-} from "./market/MarketShell";
-import { readAtMarket, useAtMarket } from "./market/MarketShell";
+import { goToMarket, MarketLayer, MarketPanel, marketShop } from "./market/MarketShell";
+import { readAtMarket, useAtMarket, useMarketSell } from "./market/MarketShell";
 import {
   initializeOwnerHistory,
   navigateToOwnerRoute,
@@ -856,7 +849,7 @@ export function OwnerApp() {
   const showsMerchantTabs = setupComplete && !isAuthScreen && mode === "seller";
   const agentJobs = useAgentJobs(business?.id ?? null, showsMerchantTabs, agentJobsRevision);
   const waitingJobs = waitingJobCount(agentJobs);
-  const setupFromMarket = useRef(false);
+  const marketSale = useMarketSell();
   const {
     businessName,
     setBusinessName,
@@ -887,7 +880,7 @@ export function OwnerApp() {
     setStatusMessage,
     initialSetupDraft,
     initialCountryCode,
-    openCounter: () => (setupFromMarket.current ? reloadMarketHome : null),
+    openCounter: marketSale.openCounter,
     registerReset: domainResetRegistry.registerReset
   });
 
@@ -1696,11 +1689,7 @@ export function OwnerApp() {
         ? { conversationId: activeConversationId }
         : {})
     });
-  const sellFromMarket = () =>
-    marketSell(business !== null, () => {
-      setupFromMarket.current = true;
-      switchMode("seller");
-    });
+  const sellFromMarket = () => marketSale.sell(business !== null, () => switchMode("seller"));
 
   // Grogoni's conversation, shown as a panel over the market (market/MarketShell.tsx).
   const conversationPanel = (
@@ -2217,7 +2206,6 @@ export function OwnerApp() {
                   onPhoneCountryCodeChange={setShopPhoneCountryCode}
                   onPhoneNumberChange={setShopPhoneNumber}
                   onCancel={() => {
-                    setupFromMarket.current = false;
                     setIsBusinessSetupOpen(false);
                     setStatusMessage(
                       "Business setup cancelled. You can keep browsing the marketplace."

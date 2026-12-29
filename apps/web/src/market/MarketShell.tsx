@@ -62,6 +62,19 @@ export function marketSell(
   else openShopSetup();
 }
 
+/** Selling from the market, remembering that shop setup began there: the new shop opens at its counter. */
+export function useMarketSell() {
+  const began = useRef(false);
+  return {
+    openCounter: () => (began.current ? reloadMarketHome : null),
+    sell: (hasShop: boolean, openShopSetup: () => void) =>
+      marketSell(hasShop, () => {
+        began.current = true;
+        openShopSetup();
+      })
+  };
+}
+
 /** The signed-in person's own shop, for the market's seller side; staff of a shop count too. */
 export function marketShop(
   business: { id: string; grogoniId: string; name: string } | null
