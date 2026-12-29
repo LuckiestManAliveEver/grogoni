@@ -204,6 +204,18 @@ test("a good with a plain name can be bought, and its order stays to be followed
     await kinds.getByRole("button", { name: "More" }).click();
   await kinds.getByRole("button", { name: "Sugar KSh 530", exact: true }).click();
   await expect(said).toContainText("Added 2 sugar. Basket is KSh 1,060.");
+  // Two is what the basket holds: nothing here still says "1, Add to basket".
+  const card = page.locator("#card");
+  await page.locator("#chips").getByRole("button", { name: "Keep shopping" }).click();
+  await say(page, "hodari");
+  await expect(card.getByRole("button", { name: "Add to basket" })).toBeVisible();
+  await say(page, "two");
+  await expect(card).toContainText("In your basket: KSh 230");
+  await expect(card.locator("output")).toHaveText("2");
+  await expect(card.getByRole("button", { name: "Add to basket" })).toBeHidden();
+  await card.getByRole("button", { name: "Less" }).click();
+  await card.getByRole("button", { name: "Less" }).click();
+  await expect(card.getByRole("button", { name: "Add to basket" })).toBeVisible();
 
   await page.locator("#cartBtn").click();
   const basket = page.locator("#cart");
@@ -225,6 +237,28 @@ test("a good with a plain name can be bought, and its order stays to be followed
   await say(page, "my orders");
   await expect(basket).toContainText("The shop accepted it");
   await expect(basket).toContainText("Come at four.");
+});
+
+test("everything for sale can be searched, named once, in the language chosen", async ({
+  page
+}) => {
+  await openMarket(page);
+  await page.locator("#menuBtn").click();
+  await page.locator("#nav").getByRole("button", { name: "Kiswahili" }).click();
+  await expect(page.locator("#menuBtn")).toHaveText("Menyu");
+  await expect(page.locator("#send")).toHaveText("Tuma");
+  await expect(page.locator("#who")).toHaveText("Mwenyeji");
+  await expect(page.locator("#said")).toContainText("Niambie unachotaka");
+  await page.locator("#nav").getByRole("button", { name: "Bidhaa zote" }).click();
+  const list = page.locator("#list");
+  await expect(list.getByRole("button", { name: "Ingia dukani" }).first()).toBeVisible();
+  await list.getByRole("searchbox").fill("kabras");
+  await expect(list.locator(".row:visible")).toHaveCount(1);
+  await expect(list.locator(".row:visible")).toHaveText("Kabras SugarKSh 340 / mojaWeka");
+  await list.getByRole("button", { name: "Weka Kabras Sugar" }).click();
+  await expect(list.locator(".row:visible")).toContainText("1 kikapuni");
+  await list.getByRole("searchbox").fill("no such thing");
+  await expect(list).toContainText("Hakuna bidhaa kwa jina hilo.");
 });
 
 test("one shop: one arrow to it, and inside, the shopkeeper's own shelves in their order", async ({

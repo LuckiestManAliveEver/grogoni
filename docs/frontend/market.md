@@ -70,6 +70,11 @@ come in.
   basket, in "My basket and orders" and when asked for "my orders". Opening it reads each shop's
   answer again: `GET /public/storefronts/:agentId/orders` gives where the guest's own orders stand,
   and the storefront conversation what a person at the shop wrote. Signing out clears the list.
+- **One count.** Once a good is in the basket its card shows and changes that number, with "See my
+  basket"; "Add to basket" only shows for a good that is not in it. Chips that ask "which one?" give
+  the price, the pack size when it is not in the name, and the shop when two would read the same.
+- **Everything for sale** has a search box (goods and shops) and one name for each good, in the
+  language chosen.
 - **No fees a shop did not set.** With real shops, boda and lorry carry no price: the buyer agrees
   the fee with the shop. The built-in demo market keeps its demo fees and lorry loads.
 - If the directory cannot load, or no shop has priced goods, the market opens on its built-in
