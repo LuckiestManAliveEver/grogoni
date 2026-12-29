@@ -45,3 +45,8 @@ a1ba9213d4906c2fd52aa30e52884d521ce93373:apps/web/src/SokoApplication.tsx:generi
 3fde344a13983dc40e4658235fb19aefca0412d6:services/api/src/cp2/domains/sales/payments.test.ts:generic-api-key:19
 3fde344a13983dc40e4658235fb19aefca0412d6:services/api/src/cp2/domains/sales/payments.test.ts:generic-api-key:155
 3fde344a13983dc40e4658235fb19aefca0412d6:tests/buyer-pay.test.tsx:generic-api-key:193
+
+# Made-up OpenRouter-shaped keys in the own-model-key tests (reviewed 2026-12-29)
+d4d40ca49a0c4e4f8d9add26fba1c01c48730f6e:tests/own-model-key-web.test.tsx:generic-api-key:85
+d4d40ca49a0c4e4f8d9add26fba1c01c48730f6e:tests/own-model-key.test.ts:generic-api-key:11
+d4d40ca49a0c4e4f8d9add26fba1c01c48730f6e:tests/own-model-key-edge-postgres.test.ts:generic-api-key:52

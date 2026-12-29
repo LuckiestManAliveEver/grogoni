@@ -60,7 +60,7 @@
     "fastify": "^5.12.2",
     "ioredis": "^6.0.0",
     "libphonenumber-js": "^1.13.9",
-    "mammoth": "^1.12.0",
+    "mammoth": "^1.13.1",
     "pdf-parse": "^2.4.5",
     "pg": "^8.22.0",
     "standardwebhooks": "^1.1.1",

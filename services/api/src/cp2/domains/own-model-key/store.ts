@@ -226,7 +226,7 @@ export class OwnModelKeyDomain {
         (reason === "rejected"
           ? "OpenRouter refused your key. "
           : "Your OpenRouter key ran out of credit or hit its spending limit. ") +
-        "Your shop's chats are running on Soko's model for now. Save your key again in Models when it is fixed.",
+        "Your shop's chats are running on Grogoni's model for now. Save your key again in Models when it is fixed.",
       now
     });
   }

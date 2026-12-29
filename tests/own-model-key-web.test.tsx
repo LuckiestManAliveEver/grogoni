@@ -91,7 +91,7 @@ describe("OwnModelKeyCard", () => {
       await flush();
     });
     const card = host.querySelector(".soko-model-key")!;
-    expect(card.textContent).toContain("Off · your shop uses Soko's model");
+    expect(card.textContent).toContain("Off · your shop uses Grogoni's model");
     const [keyInput, useBox] = [...card.querySelectorAll<HTMLInputElement>("input")];
     expect(keyInput!.type).toBe("password");
     expect(useBox!.disabled).toBe(true);

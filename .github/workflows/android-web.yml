@@ -72,7 +72,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.commit.outputs.current == 'true'
         with:
-          node-version: 22.19.0
+          node-version: 22.24.0
 
       - name: Build the web application as the Android app runs it
         if: steps.commit.outputs.current == 'true'

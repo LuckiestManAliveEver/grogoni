@@ -26,13 +26,13 @@ test("messaging is locked until the visitor chooses signup or login", async ({ p
   });
   // Zero-form entry (docs/authentication/progressive-identity.md): a non-deliberate cold boot at
   // /marketplace lands straight on the chat shell, not behind a "choose guest/signup/login"
-  // screen. The home has no auth buttons in the header or welcome; signing in starts from the
-  // shop icon (a shop needs an account) or the hamburger menu.
+  // screen. Signing in is offered in the header, from the shop icon (a shop needs an account) and in
+  // the hamburger menu, and never forced.
   await page.goto("/marketplace");
 
   const homeWelcome = page.getByTestId("home-welcome");
   await expect(homeWelcome).toBeVisible();
-  await expect(page.getByTestId("header-login-button")).toHaveCount(0);
+  await expect(page.getByTestId("header-login-button")).toBeVisible();
 
   await page.getByTestId("shop-entry-button").click();
   await expect(page).toHaveURL(/\/signup$/u);

@@ -90,9 +90,13 @@ export function ShopHub({
 
   useEffect(() => {
     let cancelled = false;
-    getJson<ShopCapabilitiesSummary>(path, (fresh) => {
-      if (!cancelled) setHub(fresh);
-    })
+    getJson<ShopCapabilitiesSummary>(
+      path,
+      (fresh) => {
+        if (!cancelled) setHub(fresh);
+      },
+      { opened: true }
+    )
       .then((loaded) => {
         if (cancelled) return;
         setHub(loaded);

@@ -138,6 +138,9 @@ test("browsing with an existing session does not prompt for credentials", async 
   await page.goto("http://localhost:5173/");
   await expect(page.getByRole("region", { name: "Set up account passkey" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Create your passkey" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Open menu", exact: true })).toBeVisible();
+  // The home is the market, whose menu is its own.
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible({
+    timeout: 20_000
+  });
   expect(credentialRequests).toEqual([]);
 });

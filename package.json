@@ -18,7 +18,9 @@
       "brace-expansion@>=4.0.0 <5.0.11": "^5.0.11",
       "ip-address": "^10.7.4",
       "ws@>=8.0.0 <8.23.0": "^8.23.1",
-      "minimatch@>=11.0.0 <11.0.8": "^11.0.10"
+      "minimatch@>=11.0.0 <11.0.8": "^11.0.10",
+      "protobufjs@>=7.0.0 <7.6.6": "^7.6.6",
+      "semver@>=7.0.0 <7.8.6": "^7.8.6"
     }
   },
   "scripts": {
@@ -118,7 +120,7 @@
     "test:postgres": "node scripts/run-postgres-tests.mjs",
     "test:mcp:openai": "node scripts/test-openai-grogoni-mcp.mjs",
     "test:live-model-runtime": "RUN_LIVE_MODEL_RUNTIME_TEST=true vitest run tests/live-render-model-runtime.test.ts",
-    "test:ui-cert": "playwright test e2e/responsive-accessibility.spec.ts e2e/market-real-catalogue.spec.ts e2e/market-seller.spec.ts e2e/instant-messaging.spec.ts e2e/instant-messaging-certification.spec.ts",
+    "test:ui-cert": "playwright test",
     "test:messaging-cert": "playwright test e2e/instant-messaging.spec.ts e2e/instant-messaging-certification.spec.ts --project=chromium-desktop",
     "typecheck": "pnpm -r --filter \"./packages/**\" --if-present build && pnpm -r --if-present typecheck",
     "verify:production-runtime": "node --env-file-if-exists=.env scripts/verify-production-runtime.mjs",

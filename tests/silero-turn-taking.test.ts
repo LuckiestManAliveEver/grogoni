@@ -40,6 +40,8 @@ async function startSilero() {
 }
 
 beforeEach(async () => {
+  // jsdom reports the machine's own cores, and two or fewer mean a phone too small for Silero.
+  Object.defineProperty(navigator, "hardwareConcurrency", { value: 8, configurable: true });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   vi.stubGlobal("AudioContext", FakeAudioContext);
   vi.stubGlobal("requestAnimationFrame", () => 0);

@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import { databasePoolConfig, readDatabaseUrl } from "./database-connection.mjs";
+import { requireCurrentSchema } from "./pending-migrations.mjs";
 
 const databaseUrl = readDatabaseUrl();
 
@@ -35,6 +36,8 @@ try {
   `);
   const latencyMs = Date.now() - startedAt;
   const latestMigration = result.rows[0]?.latest_migration ?? null;
+  // Reachable is not healthy: a release whose migrations were never applied breaks its features.
+  await requireCurrentSchema(pool);
 
   await pool.query(
     `

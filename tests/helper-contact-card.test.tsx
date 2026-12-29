@@ -75,7 +75,7 @@ describe("Akili: the helper's brain in plain words", () => {
     expect(options.map((option) => option.id)).toEqual(["luna", "small", "big"]);
     expect(options[0]).toMatchObject({
       line: "Thinks things through · Reads photos and receipts · Kiswahili, English and more",
-      cost: "Included with Soko",
+      cost: "Included with Grogoni",
       where: "Needs internet",
       merchantPays: false
     });

@@ -12,7 +12,7 @@ export interface BrainOption {
   name: string;
   /** What it is good at, from its capabilities. */
   line: string;
-  /** Included with Soko, or paid by the shop. */
+  /** Included with Grogoni, or paid by the shop. */
   cost: string;
   merchantPays: boolean;
   /** Needs internet, or runs on the shop's own computer. */

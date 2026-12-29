@@ -111,24 +111,3 @@
 .market-layer[data-covered] {
   visibility: hidden;
 }
-
-.market-panel {
-  position: relative;
-  z-index: 1;
-  min-height: 100dvh;
-  background: var(--grogoni-paper);
-  color: var(--grogoni-ink);
-}
-
-.market-panel-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 8px 12px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--grogoni-line);
-  background: var(--grogoni-paper-dim);
-  color: var(--grogoni-ink);
-  font: inherit;
-}

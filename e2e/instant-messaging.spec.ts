@@ -805,6 +805,10 @@ test.describe("Silero speech detection in a call", () => {
     page
   }) => {
     test.setTimeout(120_000);
+    // A capable phone, whatever this machine has: two cores or fewer never load Silero.
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "hardwareConcurrency", { value: 8, configurable: true })
+    );
     const mic = await scriptedMicrophone(page);
     const transcriptions: number[] = [];
     page.on("request", (request) => {

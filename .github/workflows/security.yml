@@ -45,7 +45,7 @@ jobs:
           version: 10.28.2
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.19.0
+          node-version: 22.24.0
           cache: pnpm
       - name: Install without executing dependency scripts
         run: pnpm install --frozen-lockfile --ignore-scripts

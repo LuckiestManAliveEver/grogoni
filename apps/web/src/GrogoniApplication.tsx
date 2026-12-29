@@ -1979,7 +1979,7 @@ export function OwnerApp() {
                   <AppIcon className="auth-header-icon" />
                 ) : (
                   <span className="home-brand-mark" aria-hidden="true">
-                    S
+                    G
                   </span>
                 )}
                 <span>Grogoni</span>
@@ -1992,7 +1992,7 @@ export function OwnerApp() {
                 onClick={() => selectMerchantTab("leo")}
               >
                 <span className="home-brand-mark" aria-hidden="true">
-                  S
+                  G
                 </span>
                 <span>
                   <strong>Grogoni</strong>

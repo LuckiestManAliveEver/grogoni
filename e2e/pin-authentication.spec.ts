@@ -53,6 +53,7 @@ test("signs up with a profile and later logs in from the menu", async ({ page })
         transactionId: "signup-transaction",
         displayName: "Jane Trader",
         email: "jane@example.com",
+        credentialType: "password",
         password,
         passwordConfirmation: password,
         termsAccepted: true,
@@ -142,7 +143,7 @@ test("signs up with a profile and later logs in from the menu", async ({ page })
   await page.getByRole("button", { name: "Create account", exact: true }).click();
 
   await expect.poll(() => signupCompleteCount).toBe(1);
-  await expect(page.getByRole("heading", { name: "Secure your account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Create your passkey" })).toBeVisible();
   await page.getByRole("button", { name: "Do this later" }).click();
   await expectSignedIn();
 
