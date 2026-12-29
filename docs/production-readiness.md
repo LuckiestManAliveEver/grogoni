@@ -53,7 +53,11 @@ Only someone with the production accounts can do these.
 3. **Receipts to several accounts.** Reading a receipt into one's own shop works; posting it to the
    supplier's books too does not ([checklist](audits/receipt-to-commerce-checklist-2026-11-16.md)).
 4. **Voice without a network.** Not built.
-5. **Two moderate advisories** in `glob`, through `@fastify/static` 10. Version 11 fixes them; it is a
+5. **A resend that starts too early.** A message left unsent by a closed page goes again when its chat
+   opens. When the chat loaded ahead of the startup reads, that resend did not arrive in half of test runs
+   (`e2e/instant-messaging-certification.spec.ts`, "a page left before the send…"). Chats therefore keep
+   their old place in the request queue. Make the resend wait for sign-in to settle before speeding them up.
+6. **Two moderate advisories** in `glob`, through `@fastify/static` 10. Version 11 fixes them; it is a
    major upgrade that needs its own change.
 
 Money movement in the market stays out on purpose until everything above is settled.

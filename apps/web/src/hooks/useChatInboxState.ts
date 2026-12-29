@@ -280,14 +280,10 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
     const path = `/v1/conversations/${conversationId}${cursor ? `?since=${encodeURIComponent(cursor)}` : ""}`;
     const response = cursor
       ? await fetchFreshJson<ConversationView>(path)
-      : await getJson<ConversationView>(
-          path,
-          () => {
-            if (activeConversationIdRef.current === conversationId)
-              void loadConversationThread(conversationId).catch(() => undefined);
-          },
-          { opened: true }
-        );
+      : await getJson<ConversationView>(path, () => {
+          if (activeConversationIdRef.current === conversationId)
+            void loadConversationThread(conversationId).catch(() => undefined);
+        });
     const merged = new Map(
       (response.isDelta && cached ? cached.messages : []).map((message) => [message.id, message])
     );
