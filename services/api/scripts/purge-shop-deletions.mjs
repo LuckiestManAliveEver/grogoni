@@ -1,5 +1,7 @@
 import { createPostgresCp2Store } from "../dist/cp2/postgres-store.js";
-import { readDatabaseUrl } from "./database-connection.mjs";
+import { Pool } from "pg";
+import { databasePoolConfig, readDatabaseUrl } from "./database-connection.mjs";
+import { requireCurrentSchema } from "./pending-migrations.mjs";
 import { attachSmsErasure } from "./sms-erasure.mjs";
 
 const databaseUrl = readDatabaseUrl();
@@ -7,6 +9,18 @@ const databaseUrl = readDatabaseUrl();
 if (databaseUrl === null) {
   console.error("DATABASE_URL or DIRECT_DATABASE_URL is required to purge expired shops.");
   process.exit(1);
+}
+
+const preflight = new Pool(
+  databasePoolConfig(databaseUrl, { applicationName: "grogoni-purge-preflight", max: 1 })
+);
+try {
+  await requireCurrentSchema(preflight);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+} finally {
+  await preflight.end();
 }
 
 const store = await createPostgresCp2Store({ databaseUrl });

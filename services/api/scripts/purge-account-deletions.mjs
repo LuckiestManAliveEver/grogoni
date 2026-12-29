@@ -1,6 +1,8 @@
 import { readAccountDeletionProcessors } from "../dist/cp2/account-deletion-processors.js";
 import { createPostgresCp2Store } from "../dist/cp2/postgres-store.js";
-import { readDatabaseUrl } from "./database-connection.mjs";
+import { Pool } from "pg";
+import { databasePoolConfig, readDatabaseUrl } from "./database-connection.mjs";
+import { requireCurrentSchema } from "./pending-migrations.mjs";
 import { attachSmsErasure } from "./sms-erasure.mjs";
 
 const databaseUrl = readDatabaseUrl();
@@ -14,6 +16,18 @@ const processors = readAccountDeletionProcessors();
 if (processors.length === 0) {
   console.error("At least one account-deletion processor is required before account purge.");
   process.exit(1);
+}
+
+const preflight = new Pool(
+  databasePoolConfig(databaseUrl, { applicationName: "grogoni-purge-preflight", max: 1 })
+);
+try {
+  await requireCurrentSchema(preflight);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+} finally {
+  await preflight.end();
 }
 
 const store = await createPostgresCp2Store({
