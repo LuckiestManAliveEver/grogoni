@@ -38,6 +38,8 @@ describe("creating a shop when the account already owns one", () => {
   };
   let setup: Setup | null = null;
 
+  let openCounter: (() => void) | null = null;
+
   function Harness() {
     setup = useBusinessSetupState({
       ...deps,
@@ -45,6 +47,7 @@ describe("creating a shop when the account already owns one", () => {
       session: { account: { id: "account-1" } } as never,
       initialSetupDraft: { businessName: "Mama Mboga", language: "en" },
       initialCountryCode: "KE" as never,
+      openCounter: () => openCounter,
       registerReset: () => undefined
     });
     return null;
@@ -100,6 +103,31 @@ describe("creating a shop when the account already owns one", () => {
     expect(postJson).toHaveBeenCalledTimes(1);
     expect(JSON.parse(localStorage.getItem(activeBusinessStorageKey) ?? "null")).toMatchObject({
       id: "biz-1"
+    });
+  });
+
+  it("opens a new shop at its market counter when setup began in the market", async () => {
+    const counter = vi.fn();
+    openCounter = counter;
+    vi.mocked(getJson).mockResolvedValue({ conversations: [{ id: "c1", kind: "personal" }] });
+    vi.mocked(postJson).mockImplementation(async (path) =>
+      path === "/businesses"
+        ? {
+            business: { id: "biz-2", name: "Mama Mboga", language: "en", grogoniId: "grogoni.m2" },
+            membership: { role: "owner" }
+          }
+        : {}
+    );
+    await act(async () => setup!.createBusiness());
+    openCounter = null;
+
+    expect(counter).toHaveBeenCalledTimes(1);
+    // The chat is never opened on the way; the shop is there after the reload.
+    expect(deps.setMode).not.toHaveBeenCalled();
+    expect(deps.setActiveConversationId).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(activeBusinessStorageKey) ?? "null")).toMatchObject({
+      id: "biz-2",
+      role: "owner"
     });
   });
 

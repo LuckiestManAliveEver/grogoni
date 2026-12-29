@@ -20,6 +20,9 @@ const en = {
     orders: "Orders",
     draftOrders: (count: number) =>
       count === 1 ? "1 order is not confirmed" : `${count} orders are not confirmed`,
+    acceptedOrders: (count: number) =>
+      count === 1 ? "1 accepted order to hand over" : `${count} accepted orders to hand over`,
+    acceptedOrdersHint: "Confirm the sale once it is paid and collected.",
     lowStock: (count: number) =>
       count === 1 ? "1 product is running out" : `${count} products are running out`,
     confirm: "Confirm",
@@ -556,6 +559,9 @@ const sw: typeof en = {
     orders: "Oda",
     draftOrders: (count: number) =>
       count === 1 ? "Oda 1 haijathibitishwa" : `Oda ${count} hazijathibitishwa`,
+    acceptedOrders: (count: number) =>
+      count === 1 ? "Oda 1 uliyokubali haijakabidhiwa" : `Oda ${count} ulizokubali hazijakabidhiwa`,
+    acceptedOrdersHint: "Thibitisha mauzo ikishalipwa na kuchukuliwa.",
     lowStock: (count: number) =>
       count === 1 ? "Bidhaa 1 inakaribia kuisha" : `Bidhaa ${count} zinakaribia kuisha`,
     confirm: "Thibitisha",

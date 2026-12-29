@@ -2860,6 +2860,8 @@ export interface InvoiceSummary extends InvoiceTotals {
   sourceMessageChannel?: MessageChannel | null;
   /** The business member who created the order; null for buyer- or guest-created orders. */
   createdByUserId?: string | null;
+  /** On lists: the shop's answer to the market request behind this order, once it gave one. */
+  requestAnswer?: "accepted" | "rejected";
 }
 
 export interface InvoicePreview extends InvoiceTotals {

@@ -78,8 +78,13 @@ describe("asking a new shop owner to add a PIN", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(firstOrderCheckMs);
     });
+    // One line first: it must not cover the order it came with.
     expect(host.textContent).toContain("Keep Mwangaza Cereals safe");
+    expect(host.querySelector("input")).toBeNull();
+    const add = [...host.querySelectorAll("button")].find((b) => b.textContent === "Add a log-in")!;
+    await act(async () => add.click());
     expect(host.textContent).toContain("first order");
+    expect(host.querySelector("input[type=password]")).not.toBeNull();
   });
 
   it("remembers Not now on this device, and asks again after a few days", async () => {

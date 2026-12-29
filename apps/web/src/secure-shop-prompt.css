@@ -15,3 +15,21 @@
   color: var(--grogoni-ink);
   box-shadow: 0 8px 32px var(--gc-000000-a20);
 }
+
+.secure-shop-prompt[data-compact] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.secure-shop-prompt[data-compact] strong {
+  flex: 1 1 100%;
+  font-size: 0.95rem;
+}
+
+.secure-shop-prompt[data-compact] button {
+  flex: 1;
+  min-height: 2.75rem;
+}

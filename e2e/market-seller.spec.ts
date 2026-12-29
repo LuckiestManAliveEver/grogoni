@@ -180,6 +180,9 @@ test("a shopkeeper opens behind their counter and answers a market order", async
 
   await chip(page, "Accept").click();
   await expect(said).toContainText("Shall I tell Akinyi Otieno");
+  // Accepted, not promised as ready: only the shop knows when it is packed.
+  await expect(said).toContainText("Let us agree the delivery fee, the time and how you pay.");
+  await expect(said).not.toContainText("ready");
   expect(writes).toEqual([
     {
       method: "PATCH",
@@ -203,18 +206,19 @@ test("a shopkeeper adds stock by saying it, and nothing is added before yes", as
     page,
     "nina Kabras sukari kilo mbili kumi na mbili mia tatu arobaini kila moja weka kwenye rafu ya sukari na unga"
   );
-  await expect(said).toContainText("Shall I add it to your shop?");
+  // Asked in Kiswahili, answered in Kiswahili.
+  await expect(said).toContainText("Niongeze kwenye duka lako?");
   const card = page.locator("#card");
   await expect(card).toContainText("Kabras Sukari 2 kg");
-  await expect(card).toContainText("KSh 340 each");
+  await expect(card).toContainText("KSh 340 kila moja");
   await expect(card).toContainText("12");
   await expect(card).toContainText("Sukari na unga");
   expect(writes).toEqual([]);
 
   await say(page, "bei ni mia tatu hamsini");
-  await expect(card).toContainText("KSh 350 each");
-  await chip(page, "Yes, add it").click();
-  await expect(said).toContainText("Added: Kabras Sukari 2 kg, KSh 350 each, 12 in stock");
+  await expect(card).toContainText("KSh 350 kila moja");
+  await chip(page, "Ndiyo, ongeza").click();
+  await expect(said).toContainText("Nimeongeza: Kabras Sukari 2 kg, KSh 350 kila moja, 12 stoo");
   // The shop already has the shelf, so only the good is written.
   expect(writes).toEqual([
     {
@@ -232,7 +236,7 @@ test("a shopkeeper adds stock by saying it, and nothing is added before yes", as
   ]);
 
   // A good with no price said is not added: the market asks for it.
-  await say(page, "nina Brookside maziwa kumi");
+  await say(page, "I have 10 Brookside milk");
   await expect(said).toContainText("Tell me its price");
   await expect(chip(page, "Yes, add it")).toHaveCount(0);
 });
@@ -250,7 +254,7 @@ test("today's count, shelves, and stepping out to shop", async ({ page }) => {
   await say(page, "rafu zangu");
   await expect(sheet).toContainText("Breakfast");
   await expect(sheet).toContainText("Sukari na unga");
-  await expect(sheet).toContainText("No shelf · 1");
+  await expect(sheet).toContainText("Bila rafu · 1");
   await page.keyboard.press("Escape");
 
   await say(page, "go shopping");

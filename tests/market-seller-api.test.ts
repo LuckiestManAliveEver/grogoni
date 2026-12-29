@@ -89,12 +89,23 @@ describe("answering a market order", () => {
     expect(declined.json<{ status: string }>().status).toBe("rejected");
 
     // Nothing was confirmed: the invoice is still a draft and the stock is untouched.
-    const invoices = await get<Array<{ id: string; status: string }>>(
+    const invoices = await get<Array<{ id: string; status: string; requestAnswer?: string }>>(
       app,
       `/businesses/${owner.business.id}/invoices`,
       owner.cookie
     );
     expect(invoices.find((invoice) => invoice.id === first.invoiceId)?.status).toBe("draft");
+    // Both requests were answered, so neither is an order waiting for the shop.
+    expect(invoices.map((invoice) => invoice.requestAnswer).sort()).toEqual([
+      "accepted",
+      "rejected"
+    ]);
+    const briefing = await get<{ newOrders: number; unconfirmedOrders: number }>(
+      app,
+      `/businesses/${owner.business.id}/briefing`,
+      owner.cookie
+    );
+    expect(briefing).toMatchObject({ newOrders: 2, unconfirmedOrders: 0 });
     const products = await get<Array<{ id: string; quantity: number }>>(
       app,
       `/businesses/${owner.business.id}/products`,

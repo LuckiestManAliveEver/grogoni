@@ -5,6 +5,7 @@ import {
   catalogueStockStatus,
   isSameLocalDay,
   ordersToday,
+  acceptedOrderCount,
   pendingOrderCount,
   revenueToday
 } from "../apps/web/src/merchant-workspace-dashboard";
@@ -109,6 +110,18 @@ describe("pendingOrderCount (audit A27)", () => {
       invoice({ id: "3", status: "confirmed" })
     ];
     expect(pendingOrderCount(invoices)).toBe(2);
+  });
+
+  it("stops counting a market request once the shop has answered it", () => {
+    const invoices = [
+      invoice({ id: "1", status: "draft" }),
+      invoice({ id: "2", status: "draft", requestAnswer: "accepted" }),
+      invoice({ id: "3", status: "draft", requestAnswer: "rejected" }),
+      invoice({ id: "4", status: "confirmed", requestAnswer: "accepted" })
+    ];
+    expect(pendingOrderCount(invoices)).toBe(1);
+    // Accepted, but not yet sold: still to hand over.
+    expect(acceptedOrderCount(invoices)).toBe(1);
   });
 });
 

@@ -207,7 +207,9 @@ shelves and words are the shopkeeper's own, and nothing changes until they say y
 - **Orders** are market order requests. The card shows what was asked at today's prices and what
   is short, how the buyer wants it (pickup, boda or which lorry) and their phone number to tap. Accept
   or Decline politely answers it (no money moves, the invoice stays a draft);
-  the market then offers a message to the customer ("Shall I tell Akinyi…"), sent only on yes.
+  the market then offers a message to the customer ("Shall I tell Akinyi…"), sent only on yes. It says
+  the order is accepted and what is left to agree, never that it is ready: only the shop knows that.
+- **Language.** The counter answers in the language spoken to it. Goods' names alone do not change it.
 - **Add goods** by saying it: "nina Kabras sukari kilo mbili, kumi na mbili, mia tatu arobaini kila
   moja, weka kwenye rafu ya sukari na unga". The stock clerk model reads it when the owner is
   signed in; the engine's rules (Swahili and English numbers, sizes, shelves) read it otherwise.
@@ -228,8 +230,14 @@ shelves and words are the shopkeeper's own, and nothing changes until they say y
 On the shopper's side, a good a shop does not list is said in the market as before, and its words
 are also sent to the shop as a want (below). Leo in the seller's bar now goes to the stall; the
 chat's Leo card keeps what the market does not show (the briefing, waiting jobs, unconfirmed
-orders, pay-later requests). A shopkeeper who opens a shop after the market started gets their
-counter on the next load (Sell from the market reloads the home).
+orders, pay-later requests). Opening a shop from the market ends behind its new
+counter: the form stays, busy, while the shop is set up, then the home loads again (`openCounter` in
+`useBusinessSetupState.ts`). A shop opened elsewhere during the visit gets its counter when Sell is
+tapped, which loads the home again.
+
+A request the shop answered is not an "unconfirmed order" in the chat, though its invoice stays a draft:
+invoices are listed with `requestAnswer`, and an accepted one shows as "to hand over" until its sale is
+confirmed.
 
 The seller's side of the market needs three things from the API (`tests/market-seller-api.test.ts`):
 
