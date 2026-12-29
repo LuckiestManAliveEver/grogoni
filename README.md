@@ -29,7 +29,7 @@ Phone or browser ── Vercel (web app) ── /api ── Supabase Edge functi
 
 ## Run it
 
-Needs Node 22.19 or later (22.x) and pnpm 10.28.2. No database, keys or accounts:
+Needs Node 22.24.0 (see `.nvmrc`) and pnpm 10.28.2. No database, keys or accounts:
 
 ```bash
 pnpm install
