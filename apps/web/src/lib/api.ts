@@ -1,4 +1,4 @@
-import { isSnapshotRequest, queueCloudRequest } from "./cloud-request-queue";
+import { isSnapshotRequest, queueCloudRequest, requestPriority } from "./cloud-request-queue";
 import { isExplicitOfflineMode, routeOfflineRequest } from "../offline-runtime";
 import { getResponseErrorMessage } from "../user-facing-error";
 import { recordApiRequest } from "../performance";
@@ -164,6 +164,8 @@ export async function apiFetch<T>(
     skipAuthRefresh?: boolean;
     timeoutMs?: number;
     priority?: boolean;
+    /** The person opened this and is waiting: ahead of background reads, behind mutations. */
+    opened?: boolean;
     /** Skips the one-at-a-time cloud queue. Only for a message the user just sent. */
     urgent?: boolean;
   }
@@ -191,6 +193,8 @@ export async function apiCloudFetch<T>(
     skipAuthRefresh?: boolean;
     timeoutMs?: number;
     priority?: boolean;
+    /** The person opened this and is waiting: ahead of background reads, behind mutations. */
+    opened?: boolean;
     /** Skips the one-at-a-time cloud queue. Only for a message the user just sent. */
     urgent?: boolean;
     /**
@@ -303,6 +307,8 @@ async function performFetch(
     signal?: AbortSignal;
     timeoutMs?: number;
     priority?: boolean;
+    /** The person opened this and is waiting: ahead of background reads, behind mutations. */
+    opened?: boolean;
     urgent?: boolean;
   }
 ): Promise<Response> {
@@ -313,7 +319,13 @@ async function performFetch(
   return isSnapshotRequest(url) && !options?.urgent
     ? queueCloudRequest(
         run,
-        options?.priority || (method !== "GET" && method !== "HEAD"),
+        method !== "GET" && method !== "HEAD"
+          ? requestPriority.action
+          : options?.opened
+            ? requestPriority.opened
+            : options?.priority
+              ? requestPriority.fresh
+              : requestPriority.background,
         options?.signal
       )
     : run();

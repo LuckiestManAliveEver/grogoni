@@ -93,7 +93,9 @@ describe("ShopHub", () => {
     getJson.mockResolvedValue(hub);
     await render();
 
-    expect(getJson).toHaveBeenCalledWith("/businesses/shop-a/capabilities", expect.any(Function));
+    expect(getJson).toHaveBeenCalledWith("/businesses/shop-a/capabilities", expect.any(Function), {
+      opened: true
+    });
     const sections = Array.from(host.querySelectorAll(".shop-hub-section h4")).map(
       (heading) => heading.textContent
     );

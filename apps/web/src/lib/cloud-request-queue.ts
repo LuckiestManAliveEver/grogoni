@@ -1,11 +1,16 @@
 /** Snapshot-backed domain requests take an actor/store lock on the Edge API. Sending a shop's
  * entire startup burst together makes requests time out waiting for each other. Keep one in
- * flight per tab and let user mutations pass background reads already waiting in the queue.
+ * flight per tab. What waits is served in this order, first come first served within each: user
+ * mutations, reads of a screen the person opened (`opened` in getJson), reads that must be fresh
+ * (fetchFreshJson, which polling uses too), other background reads.
  * Authentication, daemon leases and preview streams use independent paths and bypass this queue,
  * as do the requests of a message the user just sent (`urgent` in apiFetch/postJson).
  */
+export const requestPriority = { background: 0, fresh: 1, opened: 2, action: 3 } as const;
+export type RequestPriority = (typeof requestPriority)[keyof typeof requestPriority];
+
 export function createCloudRequestQueue() {
-  const waiting: Array<{ priority: boolean; start: () => void }> = [];
+  const waiting: Array<{ priority: RequestPriority; start: () => void }> = [];
   let active = false;
   function drain() {
     if (active) return;
@@ -16,7 +21,7 @@ export function createCloudRequestQueue() {
   }
   return function run<T>(
     action: () => Promise<T>,
-    priority = false,
+    priority: RequestPriority = requestPriority.background,
     signal?: AbortSignal
   ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
@@ -45,9 +50,9 @@ export function createCloudRequestQueue() {
         }
       };
       signal?.addEventListener("abort", abort, { once: true });
-      const firstRead = priority ? waiting.findIndex((item) => !item.priority) : -1;
-      if (firstRead === -1) waiting.push(entry);
-      else waiting.splice(firstRead, 0, entry);
+      const firstLower = waiting.findIndex((item) => item.priority < priority);
+      if (firstLower === -1) waiting.push(entry);
+      else waiting.splice(firstLower, 0, entry);
       drain();
     });
   };

@@ -31,6 +31,7 @@ export interface CachedGetOptions<T = unknown> {
   force?: boolean;
   onBackgroundUpdate?: (value: T) => void;
   staleTimeMs?: number;
+  opened?: boolean;
 }
 
 export async function getCachedJson<TResponse>(
@@ -66,7 +67,13 @@ export async function getCachedJson<TResponse>(
     }
 
     recordApiCache(path, "stale");
-    existing.inFlight = refresh<TResponse>(path, existing, options.onBackgroundUpdate);
+    existing.inFlight = refresh<TResponse>(
+      path,
+      existing,
+      options.onBackgroundUpdate,
+      undefined,
+      options.opened
+    );
     void existing.inFlight.catch(() => undefined);
     return existing.value as TResponse;
   }
@@ -82,7 +89,12 @@ export async function getCachedJson<TResponse>(
     updatedAt: 0,
     inFlight: null
   };
-  entry.inFlight = hydrateOrRefresh<TResponse>(path, entry, options.onBackgroundUpdate);
+  entry.inFlight = hydrateOrRefresh<TResponse>(
+    path,
+    entry,
+    options.onBackgroundUpdate,
+    options.opened
+  );
   responseCache.set(cacheKey, entry);
   return entry.inFlight as Promise<TResponse>;
 }
@@ -180,7 +192,8 @@ export async function clearPersistentApiRequestCache(): Promise<void> {
 async function hydrateOrRefresh<TResponse>(
   path: string,
   entry: CacheEntry,
-  onBackgroundUpdate?: (value: TResponse) => void
+  onBackgroundUpdate?: (value: TResponse) => void,
+  opened = false
 ): Promise<TResponse> {
   const persistent = persistentRepository<TResponse>(path);
   if (persistent !== null) {
@@ -189,22 +202,23 @@ async function hydrateOrRefresh<TResponse>(
     if (cached.value !== null) {
       entry.value = cached.value;
       entry.updatedAt = cached.updatedAt ?? Date.now();
-      entry.inFlight = refresh(path, entry, onBackgroundUpdate, persistent);
+      entry.inFlight = refresh(path, entry, onBackgroundUpdate, persistent, opened);
       void entry.inFlight.catch(() => undefined);
       recordApiCache(path, "stale");
       return cached.value;
     }
   }
-  return refresh(path, entry, onBackgroundUpdate, persistent);
+  return refresh(path, entry, onBackgroundUpdate, persistent, opened);
 }
 
 function refresh<TResponse>(
   path: string,
   entry: CacheEntry,
   onBackgroundUpdate?: (value: TResponse) => void,
-  persistent = persistentRepository<TResponse>(path)
+  persistent = persistentRepository<TResponse>(path),
+  opened = false
 ): Promise<TResponse> {
-  return apiFetch<TResponse>(path)
+  return apiFetch<TResponse>(path, opened ? { opened: true } : undefined)
     .then(async (value) => {
       requireCurrentCacheScope(entry);
       entry.value = value;

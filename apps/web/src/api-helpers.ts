@@ -54,12 +54,17 @@ export async function deleteJson<TResponse>(
 export async function getJson<TResponse>(
   path: string,
   onBackgroundUpdate?: (value: TResponse) => void,
-  options: { force?: boolean } = {}
+  options: {
+    force?: boolean;
+    /** For a screen the person opened: read before the background reads already waiting. */
+    opened?: boolean;
+  } = {}
 ): Promise<TResponse> {
   if (isExplicitOfflineMode()) return apiFetch<TResponse>(path);
   return getCachedJson<TResponse>(path, {
     ...(onBackgroundUpdate === undefined ? {} : { onBackgroundUpdate }),
-    ...(options.force === true ? { force: true } : {})
+    ...(options.force === true ? { force: true } : {}),
+    ...(options.opened === true ? { opened: true } : {})
   });
 }
 
