@@ -10,7 +10,7 @@ import {
   merchantLanguage,
   type MerchantLanguage
 } from "./merchant-copy";
-import { pendingOrderCount } from "./merchant-workspace-dashboard";
+import { acceptedOrderCount, pendingOrderCount } from "./merchant-workspace-dashboard";
 import { briefingHasNews, useMerchantBriefing } from "./merchant-briefing";
 import { creditRecordLine, creditTitle, usePendingCreditRequests } from "./credit-requests";
 import "./merchant-shell.css";
@@ -60,6 +60,7 @@ export function SellerToday({
   const [creditError, setCreditError] = useState("");
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const drafts = pendingOrderCount(invoices);
+  const accepted = acceptedOrderCount(invoices);
   const waiting = [
     waitingJobs > 0
       ? {
@@ -88,6 +89,16 @@ export function SellerToday({
           title: copy.leo.draftOrders(drafts),
           hint: null,
           action: copy.leo.confirm,
+          onClick: onOpenInvoices
+        }
+      : null,
+    accepted > 0
+      ? {
+          key: "accepted",
+          tone: "ask",
+          title: copy.leo.acceptedOrders(accepted),
+          hint: copy.leo.acceptedOrdersHint,
+          action: copy.leo.review,
           onClick: onOpenInvoices
         }
       : null

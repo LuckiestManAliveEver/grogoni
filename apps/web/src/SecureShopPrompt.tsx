@@ -76,6 +76,8 @@ export function SecureShopPrompt({
   const hasOrder = useHasFirstOrder(businessId);
   // "Not now" is remembered on this device, so the prompt does not return on every reload.
   const [dismissed, setDismissed] = useState(() => isSnoozed(businessId));
+  // One line until tapped: it arrives with the first order, which must not be covered.
+  const [open, setOpen] = useState(false);
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -100,6 +102,23 @@ export function SecureShopPrompt({
   }
 
   const pending = busy || enrollment.busy;
+  const notNow = () => {
+    snooze(businessId);
+    setDismissed(true);
+  };
+  if (!open) {
+    return (
+      <section className="secure-shop-prompt" data-compact aria-label="Secure your shop">
+        <strong>Keep {shopName} safe if this phone is lost</strong>
+        <button type="button" onClick={() => setOpen(true)}>
+          Add a log-in
+        </button>
+        <button type="button" className="secondary" onClick={notNow}>
+          Not now
+        </button>
+      </section>
+    );
+  }
   return (
     <section className="record-form secure-shop-prompt" aria-label="Secure your shop">
       <strong>Keep {shopName} safe</strong>
@@ -128,15 +147,7 @@ export function SecureShopPrompt({
           {busy ? "Saving…" : "Create PIN"}
         </button>
       </form>
-      <button
-        type="button"
-        className="secondary"
-        disabled={pending}
-        onClick={() => {
-          snooze(businessId);
-          setDismissed(true);
-        }}
-      >
+      <button type="button" className="secondary" disabled={pending} onClick={notNow}>
         Not now
       </button>
       {enrollment.stepUpForm}

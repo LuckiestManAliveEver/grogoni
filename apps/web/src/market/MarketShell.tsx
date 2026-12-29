@@ -43,6 +43,11 @@ export function useAtMarket(): boolean {
   return useSyncExternalStore(subscribeToBrowserNavigation, readAtMarket);
 }
 
+/** Starts the market again, which puts a shopkeeper behind their own counter. */
+export function reloadMarketHome(): void {
+  window.location.assign(routes.home);
+}
+
 /**
  * Sell from the market when it is not already behind a counter: a newcomer opens a shop (the setup
  * form). A shopkeeper whose shop was opened after the market started reloads the home once, so the
@@ -51,10 +56,23 @@ export function useAtMarket(): boolean {
 export function marketSell(
   hasShop: boolean,
   openShopSetup: () => void,
-  reloadHome: () => void = () => window.location.assign(routes.home)
+  reloadHome: () => void = reloadMarketHome
 ): void {
   if (hasShop) reloadHome();
   else openShopSetup();
+}
+
+/** Selling from the market, remembering that shop setup began there: the new shop opens at its counter. */
+export function useMarketSell() {
+  const began = useRef(false);
+  return {
+    openCounter: () => (began.current ? reloadMarketHome : null),
+    sell: (hasShop: boolean, openShopSetup: () => void) =>
+      marketSell(hasShop, () => {
+        began.current = true;
+        openShopSetup();
+      })
+  };
 }
 
 /** The signed-in person's own shop, for the market's seller side; staff of a shop count too. */

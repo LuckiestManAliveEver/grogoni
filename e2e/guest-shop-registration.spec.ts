@@ -141,6 +141,9 @@ test("a guest shop owner is asked to add a way back in once an order arrives", a
   await page.getByRole("button", { name: "Open my shop" }).click();
   const prompt = page.getByRole("region", { name: "Secure your shop" });
   await expect(prompt).toBeVisible();
+  // One line, so the first order it came with is not covered; the form opens on a tap.
+  expect((await prompt.boundingBox())!.height).toBeLessThan(130);
+  await prompt.getByRole("button", { name: "Add a log-in" }).click();
   await prompt.getByLabel("Or create a 4-digit PIN").fill("4826");
   await prompt.getByRole("button", { name: "Create PIN", exact: true }).click();
   await expect.poll(() => pins).toEqual([{ pin: "4826", pinConfirmation: "4826" }]);

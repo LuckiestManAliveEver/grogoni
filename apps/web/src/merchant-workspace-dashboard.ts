@@ -32,9 +32,17 @@ export function revenueToday(invoices: InvoiceSummary[], now: Date = new Date())
 
 /** "Pending" here means not yet confirmed - the one order state this app's InvoiceStatus
  * ("draft" | "confirmed") can actually distinguish, without needing separate payment-status data
- * the dashboard doesn't otherwise fetch. */
+ * the dashboard doesn't otherwise fetch. A market request the shop already answered is not waiting
+ * for an answer, though its invoice stays a draft until the sale is confirmed. */
 export function pendingOrderCount(invoices: InvoiceSummary[]): number {
-  return invoices.filter((invoice) => invoice.status === "draft").length;
+  return invoices.filter((invoice) => invoice.status === "draft" && !invoice.requestAnswer).length;
+}
+
+/** Market requests the shop accepted whose sale is not confirmed yet: goods still to hand over. */
+export function acceptedOrderCount(invoices: InvoiceSummary[]): number {
+  return invoices.filter(
+    (invoice) => invoice.status === "draft" && invoice.requestAnswer === "accepted"
+  ).length;
 }
 
 export type CatalogueStockStatus = "out-of-stock" | "low-stock" | "available";

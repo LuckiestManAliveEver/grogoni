@@ -205,10 +205,12 @@ const kpLines=o=>o.items.map(i=>`${i.quantity} ${i.name}`).join(', ');
 function kpOrder(k){const o=kp.d.orders[k||0];if(!o){kp.card=null;return kpSay(T('No orders are waiting.','Hakuna oda inayosubiri.'))}const short=o.items.filter(i=>i.left<i.quantity);kp.card={kind:'order',o,k:k||0,short:short.length?short:null};
  const sh=short.map(i=>T(`only ${i.left} ${i.name}`,`${i.name} ${i.left} tu`)).join(', ');
  kpSay(T(`Order from ${o.customer}: ${kpLines(o)}${o.total!=null?`, ${ksh(o.total)}`:''}.${o.delivery?` ${kpWay(o)}.`:''}${sh?` You have ${sh}.`:''} Nothing is paid here.`,`Oda ya ${o.customer}: ${kpLines(o)}${o.total!=null?`, ${ksh(o.total)}`:''}.${o.delivery?` ${kpWay(o)}.`:''}${sh?` Una ${sh}.`:''} Hakuna pesa iliyolipwa hapa.`))}
+/* Accepting says the order is taken, not that it is packed: only the shop knows when it is. */
+const kpNext=o=>o.delivery&&o.delivery!=='pickup'?T('Let us agree the delivery fee, the time and how you pay.','Tukubaliane bei ya usafiri, saa na jinsi ya kulipa.'):T('Let us agree when you collect it and how you pay.','Tukubaliane utachukua lini na jinsi ya kulipa.');
 async function kpDecide(status){const c=kp.card;if(!c||c.kind!=='order')return;const o=c.o;
  try{await kpBusy(()=>KP.decide(o.id,status))}catch(e){return kpFail()}
  kp.d.orders=kp.d.orders.filter(x=>x.id!==o.id);if(status==='accepted')kp.d.accepted++;else kp.d.declined++;
- const text=status==='accepted'?T(`Thank you for your order! It is ready for you. Let us agree how you pay and collect.`,`Asante kwa oda! Iko tayari. Tukubaliane jinsi ya kulipa na kuchukua.`):T(`Sorry, we cannot take this order today.`,`Samahani, hatuwezi kuchukua oda hii leo.`);
+ const text=status==='accepted'?T(`Thank you for your order! We have accepted it. ${kpNext(o)}`,`Asante kwa oda! Tumeikubali. ${kpNext(o)}`):T(`Sorry, we cannot take this order today.`,`Samahani, hatuwezi kuchukua oda hii leo.`);
  kp.card={kind:'tell',to:o.customer,conv:o.conversationId,text,back:()=>kpOrder(0)};
  kpSay((status==='accepted'?T(`Accepted. `,`Umekubali. `):T(`Declined. `,`Umekataa. `))+T(`Shall I tell ${o.customer}: "${text}"`,`Nimwambie ${o.customer}: "${text}"`))}
 function kpShort(){const c=kp.card;if(!c||!c.short)return;const o=c.o,sh=c.short.map(i=>T(`${i.left} ${i.name}`,`${i.name} ${i.left}`)).join(', ');const text=T(`Sorry, we have only ${sh}. Shall we keep the rest of your order?`,`Samahani, tuna ${sh} tu. Tukuwekee zilizobaki za oda yako?`);
@@ -299,7 +301,10 @@ function kpDayView(){const b=$('duka'),d=kp&&kp.d;b.replaceChildren(top_(T("Toda
 async function kpOpen(open){try{await kpBusy(()=>KP.setOpen(open))}catch(e){return kpFail()}kp.d.open=open;kpSay(open?T('Your shop is open to shoppers.','Duka lako liko wazi kwa wateja.'):T('Closed for today. Your shop shows as closed until you open it again.','Umefunga kwa leo. Duka lako litaonekana limefungwa hadi utakapolifungua.'))}
 
 /* What the shopkeeper says or types, while behind the counter. */
+const KEN=/ (i|the|my|have|go|open|close|orders|each|price|add|show|move|put|what|how|order|yes|to|on|at|today|shelf|shelves) /;
 function kpRun(raw){const n=' '+norm(raw)+' ',c=kp.card;
+ // They are answered in the language they speak; goods' names alone ("Kabras sugar 2 kg") do not change it.
+ if(!(c&&c.kind==='shopper'&&c.v.taken)){if(KSW.test(n)||n.split(' ').some(x=>SW.has(x)&&x!=='kilo'))setLang('sw');else if(KEN.test(n))setLang('en');badge()}
  if(/ (go shopping|nenda ununue|nataka kununua|be a shopper|shop as a customer) /.test(n))return kpLeave(),true;
  if(kp.busy)return true;
  if(c&&c.kind==='shopper'&&c.v.taken){if(/ (let the helper|helper answer|msaidizi ajibu|nimemaliza|stop talking) /.test(n))return kpTake(false),true;if(/^ (back|rudi) $/.test(n))return kpHome(),true;return kpReply(raw),true}

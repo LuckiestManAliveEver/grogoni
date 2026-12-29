@@ -776,6 +776,8 @@ export interface InvoiceSummary extends InvoicePreview {
   confirmedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** The shop's answer to the market request behind it, once given (shared-types InvoiceSummary). */
+  requestAnswer?: "accepted" | "rejected";
 }
 
 export interface ConfirmInvoiceResponse {

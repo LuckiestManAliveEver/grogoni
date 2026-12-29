@@ -51,6 +51,11 @@ Walked as a buyer on the live site and as a seller and buyer on a local stack, t
 | 700 goods in one list, each named twice, with nothing to search by                | A search box, one name each, in the language chosen                    |
 | "Which sugar?" without sizes or shops; English buttons in Kiswahili               | Size and shop shown; the market's own words follow the language        |
 | Unchosen delivery options looked chosen                                           | They look empty                                                        |
+| Opening a shop from the market ended on a chat card                               | It ends behind the new shop's counter                                  |
+| The first order came with a log-in form over a third of the screen                | One line; the form opens on a tap                                      |
+| Accepting told the buyer "It is ready for you"                                    | It says the order is accepted and what is left to agree                |
+| Answered orders still counted as unconfirmed in the chat                          | They stop counting; accepted ones show as "to hand over"               |
+| A seller speaking Kiswahili was answered in English                               | Answered in the language they speak                                    |
 
 ## Evidence
 
@@ -61,18 +66,16 @@ Walked as a buyer on the live site and as a seller and buyer on a local stack, t
 
 ## Known gaps, in the order worth doing
 
-1. **Shop opened mid-visit.** The market shows the new counter only after a reload
-   ([Selling](frontend/market.md#selling)).
-2. **Reply speed.** About 0.2 s of each request is query planning; the fix is a design decision
+1. **Reply speed.** About 0.2 s of each request is query planning; the fix is a design decision
    ([details](audits/instant-messaging-remaining-2026-11-19.md)).
-3. **Receipts to several accounts.** Reading a receipt into one's own shop works; posting it to the
+2. **Receipts to several accounts.** Reading a receipt into one's own shop works; posting it to the
    supplier's books too does not ([checklist](audits/receipt-to-commerce-checklist-2026-11-16.md)).
-4. **Voice without a network.** Not built.
-5. **A resend that starts too early.** A message left unsent by a closed page goes again when its chat
+3. **Voice without a network.** Not built.
+4. **A resend that starts too early.** A message left unsent by a closed page goes again when its chat
    opens. When the chat loaded ahead of the startup reads, that resend did not arrive in half of test runs
    (`e2e/instant-messaging-certification.spec.ts`, "a page left before the send…"). Chats therefore keep
    their old place in the request queue. Make the resend wait for sign-in to settle before speeding them up.
-6. **Two moderate advisories** in `glob`, through `@fastify/static` 10. Version 11 fixes them; it is a
+5. **Two moderate advisories** in `glob`, through `@fastify/static` 10. Version 11 fixes them; it is a
    major upgrade that needs its own change.
 
 Money movement in the market stays out on purpose until everything above is settled.

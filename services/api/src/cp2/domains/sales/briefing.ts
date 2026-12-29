@@ -59,7 +59,7 @@ export function buildMerchantBriefing(input: {
   for (const invoice of input.invoices) {
     if (invoice.businessId !== input.businessId || !within(invoice.createdAt)) continue;
     newOrders += 1;
-    if (invoice.status === "draft") unconfirmedOrders += 1;
+    if (invoice.status === "draft" && !invoice.requestAnswer) unconfirmedOrders += 1;
   }
 
   let paidAmount = 0;

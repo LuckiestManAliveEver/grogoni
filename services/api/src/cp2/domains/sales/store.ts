@@ -755,7 +755,24 @@ export class SalesDomain {
       "invoice:read",
       input.now
     );
-    return [...this.invoices.values()].filter((invoice) => invoice.businessId === input.businessId);
+    return this.withRequestAnswers(input.businessId);
+  }
+
+  /** A shop's invoices, with what it answered to the market requests behind them. */
+  private withRequestAnswers(businessId: string): InvoiceSummary[] {
+    const answers = new Map<string, "accepted" | "rejected">();
+    for (const order of this.publicOrders.values())
+      if (
+        order.businessId === businessId &&
+        (order.status === "accepted" || order.status === "rejected")
+      )
+        answers.set(order.invoiceId, order.status);
+    return [...this.invoices.values()]
+      .filter((invoice) => invoice.businessId === businessId)
+      .map((invoice) => {
+        const requestAnswer = answers.get(invoice.id);
+        return requestAnswer === undefined ? invoice : { ...invoice, requestAnswer };
+      });
   }
 
   createInvoice(input: {
@@ -1684,7 +1701,7 @@ export class SalesDomain {
   }
 
   invoicesForBusiness(businessId: string): InvoiceSummary[] {
-    return [...this.invoices.values()].filter((invoice) => invoice.businessId === businessId);
+    return this.withRequestAnswers(businessId);
   }
 
   paymentsForBusiness(businessId: string): PaymentSummary[] {

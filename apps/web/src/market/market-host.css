@@ -108,6 +108,13 @@
   color: var(--grogoni-ink);
 }
 
+/* Below the market's own top buttons and shelf arrow, inside the screen's edges. */
+.app-frame[data-market-home="on"] > .secure-shop-prompt {
+  position: fixed;
+  top: calc(7.75rem + env(safe-area-inset-top, 0px));
+  margin: 0 auto;
+}
+
 .market-layer[data-covered] {
   visibility: hidden;
 }

@@ -49,6 +49,8 @@ interface UseBusinessSetupStateDeps {
     phoneNumber?: string;
   } | null;
   initialCountryCode: CountryDialCode;
+  /** Set when setup began in the market: a new shop then opens at its own counter there. */
+  openCounter?: () => (() => void) | null;
   registerReset: (domainKey: string, fn: () => void) => void;
 }
 
@@ -99,7 +101,7 @@ export function useBusinessSetupState(deps: UseBusinessSetupStateDeps) {
     }
   }
 
-  async function createInitialOwnerControlsMessage(shopId: string) {
+  async function createInitialOwnerControlsMessage(shopId: string, show = true) {
     try {
       let response = await getJson<{ conversations: ConversationInboxItem[] }>("/v1/conversations");
       let conversationId =
@@ -129,6 +131,7 @@ export function useBusinessSetupState(deps: UseBusinessSetupStateDeps) {
         content: { type: "owner-controls", shopId },
         clientTimestamp: new Date().toISOString()
       });
+      if (!show) return;
       deps.setActiveConversationId(conversationId);
       navigateToOwnerRoute({ mode: "seller", view: "chat", conversationId }, { replace: true });
       await deps.loadConversationThread(conversationId);
@@ -243,15 +246,25 @@ export function useBusinessSetupState(deps: UseBusinessSetupStateDeps) {
 
   async function openCreatedBusiness(nextBusiness: ActiveBusiness, isNew: boolean) {
     const nextAgent = createDefaultAgent(nextBusiness);
+    localStorage.setItem(activeBusinessStorageKey, JSON.stringify(nextBusiness));
+    localStorage.removeItem(legacyActiveBusinessStorageKey);
+    localStorage.setItem(activeAgentStorageKey, JSON.stringify(nextAgent));
+    localStorage.removeItem(setupDraftStorageKey);
+    const openCounter = deps.openCounter?.() ?? null;
+    if (openCounter !== null) {
+      // The form stays up, busy, until the counter is there: no chat screen in between.
+      if (isNew) {
+        await handOverToShopAssistant();
+        await createInitialOwnerControlsMessage(nextBusiness.id, false);
+      }
+      openCounter();
+      return;
+    }
     deps.setBusiness(nextBusiness);
     deps.setAgentSettings(nextAgent);
     setIsBusinessSetupOpen(false);
     deps.setMode("seller");
     navigateToOwnerRoute({ mode: "seller", view: "chat" }, { replace: true });
-    localStorage.setItem(activeBusinessStorageKey, JSON.stringify(nextBusiness));
-    localStorage.removeItem(legacyActiveBusinessStorageKey);
-    localStorage.setItem(activeAgentStorageKey, JSON.stringify(nextAgent));
-    localStorage.removeItem(setupDraftStorageKey);
     await deps.refreshSession();
     if (isNew) {
       await handOverToShopAssistant();
