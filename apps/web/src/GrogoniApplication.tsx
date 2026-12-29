@@ -21,16 +21,8 @@ import {
 } from "./routes";
 import { initialModeForPath } from "./session-restore-place";
 import { marketOrdersStore } from "./market/market-orders";
-import {
-  goToMarket,
-  MarketLayer,
-  MarketPanel,
-  marketSell,
-  marketShop,
-  reloadMarketHome
-} from "./market/MarketShell";
-import { readAtMarket, useAtMarket } from "./market/MarketShell";
-import { isNewHere } from "./market/market-start";
+import { goToMarket, MarketLayer, MarketPanel, marketShop } from "./market/MarketShell";
+import { readAtMarket, useAtMarket, useMarketFirst, useMarketSell } from "./market/MarketShell";
 import {
   initializeOwnerHistory,
   navigateToOwnerRoute,
@@ -847,9 +839,7 @@ export function OwnerApp() {
   const setupComplete = business !== null && !shouldShowAuth && !authBootstrapPending;
   const isAuthScreen = authBootstrapPending || shouldShowAuth || isAccountRestorationOpen;
   const atMarket = useAtMarket();
-  // Someone new meets the market while sign-in settles behind it (market/market-start.ts).
-  const [newHere] = useState(() => business === null && isNewHere());
-  const marketFirst = newHere && atMarket && authBootstrapPending;
+  const marketFirst = useMarketFirst(atMarket && authBootstrapPending, business !== null);
   // Keep the screen awake through signed-in foreground use, touch or no touch (docs/frontend/
   // screen-wake-lock.md). Sign-out, expiry and revocation clear `session`, which releases it, so the
   // sign-in screen and every authentication prompt keep the phone's normal screen timeout.
@@ -860,7 +850,7 @@ export function OwnerApp() {
   const showsMerchantTabs = setupComplete && !isAuthScreen && mode === "seller";
   const agentJobs = useAgentJobs(business?.id ?? null, showsMerchantTabs, agentJobsRevision);
   const waitingJobs = waitingJobCount(agentJobs);
-  const setupFromMarket = useRef(false);
+  const marketSale = useMarketSell();
   const {
     businessName,
     setBusinessName,
@@ -891,7 +881,7 @@ export function OwnerApp() {
     setStatusMessage,
     initialSetupDraft,
     initialCountryCode,
-    openCounter: () => (setupFromMarket.current ? reloadMarketHome : null),
+    openCounter: marketSale.openCounter,
     registerReset: domainResetRegistry.registerReset
   });
 
@@ -1700,21 +1690,7 @@ export function OwnerApp() {
         ? { conversationId: activeConversationId }
         : {})
     });
-  const [sellWhenSettled, setSellWhenSettled] = useState(false);
-  const sellFromMarket = () => {
-    // Tapped before sign-in settled: opening a shop needs to know who is there.
-    if (authBootstrapPending) return setSellWhenSettled(true);
-    marketSell(business !== null, () => {
-      setupFromMarket.current = true;
-      switchMode("seller");
-    });
-  };
-  useEffect(() => {
-    if (!sellWhenSettled || authBootstrapPending) return;
-    setSellWhenSettled(false);
-    if (atMarket) sellFromMarket();
-    // Only sign-in settling finishes the waiting tap.
-  }, [sellWhenSettled, authBootstrapPending]);
+  const sellFromMarket = () => marketSale.sell(business !== null, () => switchMode("seller"));
 
   // Grogoni's conversation, shown as a panel over the market (market/MarketShell.tsx).
   const conversationPanel = (
@@ -1988,7 +1964,7 @@ export function OwnerApp() {
           data-commerce-mode={mode === "seller" ? "sell" : "buy"}
           data-shell-view={view}
           data-seller-canvas={sellerCanvas ? "on" : undefined}
-          data-market-home={(!isAuthScreen || marketFirst) && atMarket ? "on" : undefined}
+          data-market-home={marketFirst || (!isAuthScreen && atMarket) ? "on" : undefined}
         >
           <header className={isAuthScreen ? "top-bar auth-top-bar" : "top-bar"}>
             {!isAuthScreen && !merchantShell ? (
@@ -2172,13 +2148,10 @@ export function OwnerApp() {
             <TrustedDeviceApproval key={session.account.id} mode="prompt" />
           ) : null}
           <MarketLayer
-            atMarket={
-              marketFirst ||
-              (atMarket && !isAuthScreen && !(isBusinessSetupOpen && business === null))
-            }
+            atMarket={atMarket && !isAuthScreen && !(isBusinessSetupOpen && business === null)}
             session={session}
             shop={marketShop(business)}
-            ready={marketFirst || !authBootstrapPending}
+            first={marketFirst}
             settled={!authBootstrapPending}
             onSell={sellFromMarket}
             onPanel={openMarketPanel}
@@ -2235,7 +2208,6 @@ export function OwnerApp() {
                   onPhoneCountryCodeChange={setShopPhoneCountryCode}
                   onPhoneNumberChange={setShopPhoneNumber}
                   onCancel={() => {
-                    setupFromMarket.current = false;
                     setIsBusinessSetupOpen(false);
                     setStatusMessage(
                       "Business setup cancelled. You can keep browsing the marketplace."
