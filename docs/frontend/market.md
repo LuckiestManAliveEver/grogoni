@@ -93,12 +93,14 @@ answers with its own agent, on the model the shopkeeper chose for it.
 
 ## The home and its panel
 
-`GrogoniApplication` keeps the market mounted under the shell for the life of the page and shows
-it whenever the path is `/`; the shell's header and footer are hidden there. Every other owner
+`GrogoniApplication` starts the market on the first visit to `/`, then keeps it mounted under the
+shell for the life of the page and shows it whenever the path is `/`. A direct link to a chat or `/sell`
+never downloads the 3D engine, and the hidden market never speaks over the conversation. At `/` the shell's header and footer are hidden. Every other owner
 path (`/marketplace`, `/sell`, a conversation, a module) opens Grogoni's conversation as a panel
 over the market, with **Back to the market** at its top. Behind the panel the market is hidden and
 inert and its render loop pauses, so the world, the basket and a live voice session wait as they
-were.
+were. The panel's own styles are in `home-reference.css`, which always loads: the way back takes its
+height, and the chat fills exactly the rest (`e2e/mobile-chat-navigation.spec.ts`).
 
 - The market's menu has **Messages, orders and account**, and saying "messages", "my orders" or
   "account" does the same: it opens the panel where the person last was (their last mode, view and

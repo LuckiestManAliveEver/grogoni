@@ -1,0 +1,59 @@
+# Production readiness
+
+The one current answer to "is it ready, and what is left?". Reviewed 2026-12-29 at `e0d2ac3` plus the
+fixes below. Older checklists are evidence of their own date, not of today.
+
+## The product, in one line
+
+One market, by voice, for shoppers and shopkeepers; everything else opens inside it
+([market](frontend/market.md)). New work should make that better or wait.
+
+## Must happen before inviting real shops
+
+Only someone with the production accounts can do these.
+
+1. **Bring production up to date.** Migration `156_storefront_wants.sql` is not applied, while the web app
+   that uses it has been live since 2026-12-23. The shop and account purges have failed since then. Whether
+   the matching API is deployed could not be checked from the review. Follow
+   [Release order](../deployment.md#release-order), then run both purges by hand from the Actions tab.
+2. **Turn on automatic API deployment** (same page), so this cannot recur.
+3. **Stock a real shop.** The public directory lists Grogoni Shop and one shop with no goods.
+4. **Approve the legal pages.** The privacy policy and terms are drafts without a legal entity or contacts.
+   `pnpm android:legal:gate` lists every missing field. Google Play also needs `pnpm android:identity:gate`.
+5. **Try it on a cheap Android phone on Safaricom and Airtel.** Speed and voice have never been measured
+   from Kenya.
+
+## Fixed in this review
+
+| What people met                                                                            | Cause                                                                                                      |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| A direct link to a chat used 40% of the screen, or ran 54 px off the bottom of a phone     | The market's panel broke the layout; its styles loaded with the 3D                                         |
+| A direct link to a chat downloaded the 3D engine, and the hidden market could speak        | The market started behind every page                                                                       |
+| Opening the shop right after launch waited behind about 25 background reads (24 s in test) | One request runs at a time and polling ranked with saves; now saves, then what the person opened, go first |
+| "Soko" in shopkeepers' settings in both languages, an "S" as Grogoni's mark                | Left from the rename                                                                                       |
+| Production fell behind for days while its health check said "ok"                           | The check never compared migrations; now it and both purges do                                             |
+| Security scans red on every push                                                           | A vulnerable document reader (updated); three made-up test keys                                            |
+| Ten browser tests broken unseen, sign-up among them                                        | CI ran five named files; now it runs them all                                                              |
+| Unit tests failing on small machines                                                       | They read the computer's own core count                                                                    |
+| A deployment guide whose settings stop the API or break passkeys                           | It described retired hosting                                                                               |
+
+## Evidence
+
+- Unit suite, static checks, bundle budgets: `pnpm run ci`.
+- PostgreSQL 16, freshly migrated: 72 files, 565 tests, all passing.
+- Browser specs: every file in `e2e/`.
+- Not checked here: the live site in a browser, production settings, Android builds, live models and voice.
+
+## Known gaps, in the order worth doing
+
+1. **Shop opened mid-visit.** The market shows the new counter only after a reload
+   ([Selling](frontend/market.md#selling)).
+2. **Reply speed.** About 0.2 s of each request is query planning; the fix is a design decision
+   ([details](audits/instant-messaging-remaining-2026-11-19.md)).
+3. **Receipts to several accounts.** Reading a receipt into one's own shop works; posting it to the
+   supplier's books too does not ([checklist](audits/receipt-to-commerce-checklist-2026-11-16.md)).
+4. **Voice without a network.** Not built.
+5. **Two moderate advisories** in `glob`, through `@fastify/static` 10. Version 11 fixes them; it is a
+   major upgrade that needs its own change.
+
+Money movement in the market stays out on purpose until everything above is settled.

@@ -5,6 +5,9 @@ Certification date: **July 15, 2026**
 Browser engine: **Google Chrome 143 / Chromium**  
 Command: `pnpm test:ui-cert`
 
+Since December 29, 2026 the command runs every spec in `e2e/`. Before, it named five files, and ten tests
+outside them (sign-up, sign-in, phone navigation) had gone stale without CI noticing.
+
 This automated certification exercises the agent profile and Android AI model library, one of the
 widest and most interactive authenticated frontend surfaces. API responses and long merchant/model
 names are deterministic so layout regressions are reproducible.

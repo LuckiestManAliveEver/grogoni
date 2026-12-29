@@ -1,185 +1,79 @@
-# Grogoni Deployment
+# Deploying Grogoni
 
-Grogoni now targets a split deployment:
+| Part     | Runs on                                             | Released by                                              |
+| -------- | --------------------------------------------------- | -------------------------------------------------------- |
+| Web app  | Vercel, static build of `apps/web`                  | Every push to `main`, automatically                      |
+| API      | Supabase Edge function `api`                        | `deploy-api.yml` when enabled, else by hand              |
+| Database | Neon PostgreSQL, Ohio (`us-east-2`)                 | `pnpm db:migrate`, first step of an API release          |
+| Jobs     | Supabase Cron; purge, health and backups on Actions | `pnpm jobs:schedule:supabase --apply`; workflow switches |
 
-- Frontend: Vercel static Vite app from `apps/web`.
-- API: Supabase Edge function `api`, sharing the route registrars from `services/api`.
-- Database: existing Neon Postgres in Ohio (`us-east-2`).
-- Inference: the existing Vercel inference service in `services/ai-runtime`.
+Vercel forwards `/api` to the function, so cookies stay first-party. The full API reference is
+[Supabase Edge API](docs/deployment/supabase-edge-api.md). Render, Railway and the separate inference
+service are retired.
 
-See [Supabase Edge deployment](docs/deployment/supabase-edge-api.md) for the active deployment.
-The Node service and Supabase Postgres instructions below are alternative deployment options,
-not the current production topology. PostgreSQL providers are configurable through `DATABASE_URL`.
+## Release order
 
-## Frontend on Vercel
+**Database, then API, then web app.** The web app publishes itself on merge, so the API must not lag.
 
-Deploy this repository to Vercel from the repo root. The root `vercel.json` is configured for the
-web app:
+### Automatic (recommended)
 
-```text
-installCommand: pnpm install --frozen-lockfile
-buildCommand: pnpm -r --filter @grogoni/web... --if-present build
-outputDirectory: apps/web/dist
+`.github/workflows/deploy-api.yml` runs after CI passes on `main`: it migrates, deploys a candidate, runs
+a live business test against it, and only then replaces production. It is **off** until configured, and
+while off every run shows as "skipped". In the repository's `production` environment set:
+
+| Kind     | Name                      | Value                                    |
+| -------- | ------------------------- | ---------------------------------------- |
+| Secret   | `SUPABASE_ACCESS_TOKEN`   | Supabase personal access token           |
+| Secret   | `DATABASE_URL`            | Neon pooled address                      |
+| Secret   | `DIRECT_DATABASE_URL`     | Neon direct address; migrations need it  |
+| Variable | `VOICE_CALL_ROLLOUT`      | `off`, `on` or a percentage such as `5%` |
+| Variable | `API_AUTO_DEPLOY_ENABLED` | `true`, set last                         |
+
+Then run **Deploy API** by hand from the Actions tab once. Type secrets into GitHub's own settings; never
+put them in a chat, a commit or a `VITE_*` variable, which every visitor can read.
+
+### By hand
+
+With the same values in the ignored `.env.local`, Docker running and the Supabase CLI installed:
+
+```bash
+pnpm db:migrate
+pnpm deploy:api:supabase --slug=api-candidate
+pnpm test:business:supabase        # against the candidate
+pnpm deploy:api:supabase
+pnpm health:connected              # the live site, API and database together
 ```
 
-Set these Vercel environment variables for the frontend project:
+## Web app on Vercel
+
+Root directory: the repository root. `vercel.json` holds the build, headers and rewrites; clear any
+dashboard override of the build command. Environment variables:
 
 ```text
 VITE_API_BASE_URL=/api
 VITE_API_URL=/api
 VITE_DEPLOYMENT_ENV=production
-VITE_INFERENCE_OWNER_NODE_ENABLED=false
-VITE_INFERENCE_MAX_FALLBACKS=3
 ```
 
-If the API is served from a different hostname, use that hostname for both `VITE_API_*` variables.
-The SPA fallback is handled by the Vercel rewrite in `vercel.json`. Existing static files take
-precedence over this rewrite, so assets, icons, manifests, and the service worker remain files.
+The build fails without an API address rather than guess one. Keep database and provider secrets out of
+this project.
 
-The recursive build selects only `@grogoni/web` and its transitive workspace dependencies:
-`business-core`, `event-core`, `offline-runtime`, `shared-types`, `sync-core`, `tool-core`, and `ui`.
-It does not build or start the API, computer runtime, sync service, or inference service, and
-does not run database migrations. Only `apps/web/dist` is deployed; no Vercel Functions are needed.
+## Knowing production is behind
 
-In Vercel Project Settings, use the repository root as Root Directory (not `apps/web`), Vite as
-the framework, Node.js 22.x, and the install/build/output values above. Clear any dashboard
-build-command override that invokes an obsolete frontend script. Keep database credentials,
-authentication secrets, and inference service tokens out of this frontend project's environment.
-All `VITE_*` values are public browser configuration. `/api` selects the first-party Vercel proxy,
-which invokes Supabase in `us-east-1`, near Neon. A configured absolute API URL is used as supplied.
-Production builds reject a missing API address instead of silently using the frontend origin.
+**Scheduled Database Maintenance** compares production with the migrations on `main`. If any was never
+applied, the health, shop-purge and account-purge jobs fail and name it. Follow the release order; do not
+silence the job. The account purge carries out people's deletion requests, so treat its failure as urgent.
 
-This frontend configuration does not determine where the backend or database is hosted. The
-backend sections below describe separate deployment options; no backend deployment commands
-belong in the Vercel frontend project.
+## Going back
 
-## Supabase Postgres
+- Web app: promote the previous deployment in Vercel.
+- API: redeploy from the previous commit.
+- Database: each migration has a matching file in `infra/db/rollbacks`. Take a backup first
+  ([backups](docs/deployment/neon-supabase-backups.md)).
 
-Create a Supabase project and copy both database URLs:
+## Hosting the API elsewhere
 
-- `DATABASE_URL`: direct connection or Supavisor session pooler (port 5432) for the persistent API.
-- `DIRECT_DATABASE_URL`: direct connection or Supavisor session pooler (port 5432) for migrations and schema checks. Do not use the transaction pooler on port 6543 for migrations: the migration runner uses session-level advisory locks.
-
-Use the session pooler when the deployment environment cannot reach the direct database's IPv6
-address. Copy the exact connection strings from the project's Connect dialog; do not infer the
-pooler region or hostname. Keep database passwords and these connection strings in server-only
-environment variables, never in `VITE_*` variables.
-
-Before migrating, decide whether to copy the remaining Neon data or initialize a fresh application
-schema. Deleting accounts does not mean every application table is empty. For a data-preserving
-move, use PostgreSQL dump/restore for the application tables and their migration ledger, excluding
-Supabase-managed schemas, then run the repository migration and schema checks. For a fresh start,
-run the repository migrations against the new database without restoring Neon data.
-
-Since the application already implements authentication and authorization in its API, disable
-Supabase's public Data API for this project unless access policies have been explicitly configured
-for the application tables. Changing the PostgreSQL connection does not migrate authentication to
-Supabase Auth.
-
-Use `sslmode=require` on both URLs. Keep `CP2_STORE=postgres`.
-
-Run migrations against Supabase before sending production traffic:
-
-```bash
-DIRECT_DATABASE_URL="postgresql://..." DATABASE_URL="postgresql://..." pnpm db:migrate
-DIRECT_DATABASE_URL="postgresql://..." DATABASE_URL="postgresql://..." pnpm db:verify-schema
-```
-
-## API Service
-
-Run the existing API as a Node service with:
-
-```bash
-pnpm install --frozen-lockfile
-pnpm --filter @grogoni/api build
-pnpm --filter @grogoni/api start
-```
-
-Required production environment:
-
-```text
-NODE_ENV=production
-API_HOST=0.0.0.0
-PORT=4000
-APP_URL=https://grogoni.com
-WEB_PUBLIC_URL=https://grogoni.com
-WEB_ORIGINS=https://grogoni.com,https://www.grogoni.com
-AUTH_BASE_URL=https://api.grogoni.com
-AUTH_ALLOWED_REDIRECT_ORIGINS=https://grogoni.com,https://www.grogoni.com
-WEBAUTHN_RP_ID=grogoni
-WEBAUTHN_EXPECTED_ORIGINS=https://grogoni.com,https://www.grogoni.com
-COOKIE_SECURE=true
-COOKIE_SAME_SITE=lax
-CP2_STORE=postgres
-DATABASE_URL=<supabase pooled url>
-DIRECT_DATABASE_URL=<supabase direct url>
-REDIS_URL=<managed redis url>
-```
-
-Preserve all authentication and encryption secrets from the old deployment if users or production
-data already exist:
-
-```text
-OTP_HMAC_SECRET
-PASSWORD_HASH_SECRET
-AUTH_AUDIT_HMAC_SECRET
-PIN_HASH_SECRET
-AUTH_TOKEN_ENCRYPTION_KEY
-AUTH_SECRET
-AUTH_SESSION_SECRET
-GROGONI_INFERENCE_SERVICE_TOKEN
-INFERENCE_CREDENTIAL_KEYS
-VAPID_PUBLIC_KEY
-VAPID_PRIVATE_KEY
-```
-
-`REDIS_URL` is required in production by the current API. Use a managed Redis provider if Supabase
-is only providing Postgres.
-
-## Inference
-
-The repo already has a separate Vercel deployment config at `services/ai-runtime/vercel.json`.
-Deploy that service separately and set the API variables:
-
-```text
-VERCEL_INFERENCE_URL=https://<ai-runtime-project>.vercel.app
-GROGONI_INFERENCE_SERVICE_TOKEN=<same value in API and ai-runtime>
-VERCEL_INFERENCE_TIMEOUT_MS=300000
-```
-
-If hosted inference is not ready during the first web/API cutover, leave `INFERENCE_REQUIRED=false`
-so the API can boot while model calls report unconfigured runtime errors.
-
-## DNS
-
-Point the production hostnames at the new services:
-
-```text
-grogoni      -> Vercel frontend
-www.grogoni.com  -> Vercel frontend
-api.grogoni.com  -> Node API service
-```
-
-Keep the API hostname stable once published because installed clients and service workers can cache
-the compiled `VITE_API_BASE_URL`.
-
-## Verification
-
-After DNS is attached:
-
-```bash
-curl --fail https://api.grogoni.com/health/live
-curl --fail https://api.grogoni.com/health/ready
-curl --fail https://api.grogoni.com/health/db
-curl --fail https://api.grogoni.com/api
-curl --fail --header 'Accept: text/html' https://grogoni.com/
-```
-
-Then verify in a browser:
-
-1. `https://grogoni.com` loads the application and a nested client route survives refresh.
-2. Sign-in and sign-out work with cross-origin secure cookies.
-3. API calls target `https://api.grogoni.com`.
-4. Passkey registration and authentication use RP ID `grogoni`.
-5. Push notifications still work with the preserved VAPID keys.
-6. The service worker, manifest, icons, and hashed assets return successfully from Vercel.
+The same API also runs as an ordinary Node service (`pnpm --filter @grogoni/api build`, then `start`)
+against any PostgreSQL. Production does not use this. Keep the existing authentication and encryption
+secrets, or people are signed out and saved connections cannot be read. Passkeys need
+`WEBAUTHN_RP_ID=grogoni.com`, the real domain; any other value makes existing passkeys unusable.
