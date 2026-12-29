@@ -10,6 +10,7 @@ import { recordReadiness, startPerformanceMonitoring } from "./performance";
 import { registerAppServiceWorker } from "./service-worker";
 import { browserTimingEnvironment, startClientTimings } from "./messaging/client-timings";
 import { readApiBaseUrl } from "./lib/api";
+import { startMarketEarly } from "./market/market-start";
 import { captureJoinLink } from "./staff-join-link";
 import { applyTheme, followSystemTheme } from "./theme";
 import "./theme-tokens.css";
@@ -52,6 +53,7 @@ function App() {
 // A staff invitation link (/?staffInvite=…&t=…) is remembered before any routing reads the URL,
 // and its secret is removed from the address bar (staff-join-link.ts).
 captureJoinLink(window.location, window.localStorage, window.history);
+startMarketEarly();
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("Root element not found.");

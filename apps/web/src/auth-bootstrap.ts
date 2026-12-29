@@ -51,7 +51,7 @@ export function bootstrapProgressMessage(
   hasBusiness: boolean,
   hasAgent: boolean
 ): string {
-  if (state === "initializing") return "Opening your shop…";
+  if (state === "initializing") return hasBusiness ? "Opening your shop…" : "Opening Grogoni…";
   if (state === "restoring-session") return "Restoring your session…";
   if (state === "refreshing-session") return "Refreshing your secure session…";
   if (hasBusiness && !hasAgent) return "Starting your agent…";

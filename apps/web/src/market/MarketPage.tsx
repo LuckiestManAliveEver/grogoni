@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { NativeLaunchScreen } from "../BuildIdentity";
 import { deleteJson, fetchFreshJson, getJson, patchJson, postJson, putJson } from "../api-helpers";
 import { navigateToBrowserUrl } from "../browser-navigation";
 import { apiFetch } from "../lib/api";
@@ -10,6 +11,7 @@ import { MarketHome } from "./MarketHome";
 import { createKeeperRuntime } from "./market-keeper";
 import { browserDictation, createBrowserMarketRuntime } from "./market-runtime";
 import { grogoniSpeech, serverDictation } from "./market-voice";
+import { earlyDirectory } from "./market-start";
 import {
   createGrogoniMarketRuntime,
   loadMarketShops,
@@ -40,6 +42,7 @@ export function GrogoniMarket({
   onPanel,
   hidden = false,
   useModel = true,
+  settled = true,
   shop = null
 }: {
   /** The signed-in person; orders use their name and phone instead of asking. */
@@ -50,6 +53,8 @@ export function GrogoniMarket({
   hidden?: boolean;
   /** False for a visitor without a session: the market model needs one, so the engine's rules answer. */
   useModel?: boolean;
+  /** False while sign-in is still settling: the model is offered, or not, once it has. */
+  settled?: boolean;
   /** The signed-in person's own shop: they open the market behind its counter ("Selling"). */
   shop?: MarketShop | null;
 }) {
@@ -60,6 +65,15 @@ export function GrogoniMarket({
   } | null>(null);
   const latest = useRef({ me, onSell, onPanel, useModel, shop });
   latest.current = { me, onSell, onPanel, useModel, shop };
+  const whenSettled = useRef<{ promise: Promise<void>; resolve: () => void } | null>(null);
+  if (whenSettled.current === null) {
+    let resolve = () => {};
+    const promise = new Promise<void>((done) => (resolve = done));
+    whenSettled.current = { promise, resolve };
+  }
+  useEffect(() => {
+    if (settled) whenSettled.current?.resolve();
+  }, [settled]);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,7 +91,11 @@ export function GrogoniMarket({
           base,
           shops,
           me: latest.current.me,
-          askDetails: (shopName) => new Promise((resolve) => setAsk({ shopName, resolve })),
+          // Signed in by now, after a market that did not wait for it: no need to ask.
+          askDetails: (shopName) =>
+            latest.current.me !== null
+              ? Promise.resolve(latest.current.me)
+              : new Promise((resolve) => setAsk({ shopName, resolve })),
           sell: () => latest.current.onSell(),
           ...(hasPanel ? { panel: () => latest.current.onPanel?.() } : {}),
           post,
@@ -87,23 +105,21 @@ export function GrogoniMarket({
               priority: true
             }),
           visitorId: readStorefrontVisitorId,
-          sample: latest.current.useModel ? marketSample(post) : null,
+          sample: whenSettled.current!.promise.then(() =>
+            latest.current.useModel ? marketSample(post) : null
+          ),
           keeper: keeperFor(latest.current.shop)
         })
       );
     };
-    loadMarketShops((path) => getJson(path)).then(start, () => start([]));
+    loadMarketShops((path) => earlyDirectory(() => getJson(path))).then(start, () => start([]));
     return () => {
       cancelled = true;
     };
   }, []);
 
   if (runtime === null) {
-    return hidden ? null : (
-      <main className="market-loading" aria-busy="true">
-        <p>Opening the market…</p>
-      </main>
-    );
+    return hidden ? null : <NativeLaunchScreen message="Opening the market…" />;
   }
   return (
     <>
@@ -131,7 +147,7 @@ export interface MarketShop {
 /** The shopkeeper's side, on Grogoni's own routes with the owner's session. */
 function keeperFor(shop: MarketShop | null) {
   if (shop === null) return null;
-  return createKeeperRuntime({
+  const keeper = createKeeperRuntime({
     ...shop,
     language: () => {
       try {
@@ -148,6 +164,17 @@ function keeperFor(shop: MarketShop | null) {
       del: (path) => deleteJson(path)
     }
   });
+  // Read the day while the 3D engine loads and builds, so the counter opens with it.
+  let early: ReturnType<typeof keeper.today> | null = keeper.today();
+  early.catch(() => undefined);
+  return {
+    ...keeper,
+    today: () => {
+      const first = early;
+      early = null;
+      return first === null ? keeper.today() : first.catch(() => keeper.today());
+    }
+  };
 }
 
 /** Name and phone for the shop, asked once per visit and only when an order needs them. */

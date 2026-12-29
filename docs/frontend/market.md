@@ -117,6 +117,8 @@ inert and its render loop pauses, so the world, the basket and a live voice sess
 were. The panel's own styles are in `home-reference.css`, which always loads: the way back takes its
 height, and the chat fills exactly the rest (`e2e/mobile-chat-navigation.spec.ts`).
 
+- **One look.** The market's buttons use the app's own green (light accent in `theme-tokens.css`), both use
+  the same two typefaces, and the way back is the market's own button.
 - The market's menu has **Messages, orders and account**, and saying "messages", "my orders" or
   "account" does the same: it opens the panel where the person last was (their last mode, view and
   conversation).
@@ -195,7 +197,7 @@ listing order.
 ## Selling
 
 A shopkeeper opens the app behind their own counter: when the signed-in person has a shop, the
-market starts once sign-in settles, walks them into their shop and speaks as "You · seller"
+market starts once sign-in settles (see [Starting](#starting)), walks them into their shop and speaks as "You · seller"
 (`apps/web/src/market/market-keeper.ts`, the engine's "shopkeeper's side"; tests:
 `tests/market-keeper.test.ts`, `e2e/market-seller.spec.ts`). The same rules as the shopper's side:
 the shop lives in the market, talking comes first and every chip is the same thing said, the
@@ -279,6 +281,26 @@ claude.ai, and works without any of them:
 `apps/web/src/market/market-runtime.ts` defines the interface and the browser runtime;
 `apps/web/src/market/grogoni-market.ts` adds Grogoni's shops, orders, the market model, shop
 agents and the seller hand-off, and `apps/web/src/market/market-voice.ts` the voice.
+
+## Starting
+
+Opening `/` used to show a mostly blank screen while requests followed one another: the app, sign-in
+(four requests), the shops, then the 3D. Now (`market-start.ts`, `tests/market-start.test.ts`):
+
+- **`index.html` paints the first screen** before any script, in the market's dusk colours at `/`
+  (`theme-boot.js` sets `data-launch`). `NativeLaunchScreen` is the same picture, so it does not jump.
+- **Everything is asked for at once**, from the entry bundle: the engine, the market's code and the
+  public list of shops, which needs no session.
+- **Someone new does not wait for sign-in.** Nobody has signed in on the device, so nobody there keeps
+  a shop: the market opens on the shopper's side and the market model joins once sign-in settles. Sell,
+  tapped before that, waits for it. Anyone else waits for sign-in, to open on the right side of the counter.
+- **Words before the world.** The welcome is drawn before the 3D is built.
+- **A shopkeeper's day is read while the 3D loads.** The counter waits for their stall only when the
+  shop has goods; without any there is no stall.
+
+On a slow phone network (1.6 Mbit/s, 150 ms, 600 ms a request) the first picture went from 1.2 s to
+about 0.5 s and the welcome from 7.3 s to 4.6 s. What is left is mostly the 3D engine's download
+(273 kB compressed).
 
 ## Loading
 

@@ -5929,26 +5929,6 @@ details.nested-form-section summary {
     min-height: 34px;
   }
 }
-.native-launch-screen {
-  min-height: calc(100dvh - 4.5rem);
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 0.75rem;
-  padding: 2rem;
-  text-align: center;
-  background: var(--surface, var(--gc-242424));
-}
-
-.native-launch-screen .route-brand-icon {
-  width: 4.5rem;
-  height: 4.5rem;
-}
-
-.native-launch-screen h1,
-.native-launch-screen p {
-  margin: 0;
-}
 .performance-panel {
   position: fixed;
   right: max(8px, env(safe-area-inset-right));

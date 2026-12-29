@@ -239,6 +239,27 @@ test("a good with a plain name can be bought, and its order stays to be followed
   await expect(basket).toContainText("Come at four.");
 });
 
+test("someone new meets the market while sign-in is still settling", async ({ page }) => {
+  let settle = () => {};
+  const settled = new Promise<void>((resolve) => (settle = resolve));
+  await page.route(/127\.0\.0\.1:4000|\/api\//u, async (route) => {
+    if (new URL(route.request().url()).pathname.endsWith("/public/storefronts"))
+      return route.fulfill({ json: storefronts });
+    await settled;
+    return route.fulfill({ status: 401, json: { code: "auth_required" } });
+  });
+  await page.goto("/");
+  const welcome = page.locator("#hello");
+  await expect(welcome).toContainText("Welcome to the market", { timeout: 30_000 });
+  // Sell needs to know who is there: the tap waits for sign-in and is then carried out.
+  await welcome.getByRole("button", { name: /^Sell/u }).click();
+  await expect(page.locator("#menuBtn")).toBeVisible();
+  settle();
+  await expect(
+    page.getByRole("heading", { name: /Your shop's name and your phone|Connect with your market/u })
+  ).toBeVisible({ timeout: 30_000 });
+});
+
 test("everything for sale can be searched, named once, in the language chosen", async ({
   page
 }) => {

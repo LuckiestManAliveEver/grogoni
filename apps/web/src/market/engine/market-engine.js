@@ -55,7 +55,8 @@ const kpBusy=async(f,wait)=>{kp.busy=true;if(wait)kpSay(wait);else chips();try{r
 const kpFail=()=>{if(kp){kp.busy=false;kpSay(T('That did not go through. Check your connection and try again.','Haikufaulu. Angalia mtandao kisha jaribu tena.'))}};
 async function kpStart(){if(!KP)return;closeSheets();endTour();kp={card:null,d:null,busy:false,shelves:null};const load=kpLoad(T('Opening your shop…','Nafungua duka lako…'));
  // The market lists its shops a moment after it starts; the shopkeeper walks in once theirs is there.
- let s=kpStall();for(let k=0;!s&&k<40;k++){await new Promise(r=>setTimeout(r,125));if(!kp)return;s=kpStall()}const k0=kp;if(s&&!k0.asked)visit(s.id,true);else if(!s&&!k0.asked)home(true);await load;
+ // A shop with no goods has no stall, so there is nothing to wait for.
+ const listed=!PRE||PRE.shops.some(x=>x.id===KP.shopId&&x.products.length),until=Date.now()+5000;let s=kpStall();while(!s&&listed&&Date.now()<until){await new Promise(r=>setTimeout(r,125));if(!kp)return;s=kpStall()}const k0=kp;if(s&&!k0.asked)visit(s.id,true);else if(!s&&!k0.asked)home(true);await load;
  // Someone who has already asked for something while the shop loaded keeps the answer they got.
  if(kp&&kp===k0&&!kp.asked)kpHome();else chips()}
 async function kpLoad(wait){try{const d=await kpBusy(()=>KP.today(),wait);if(kp)kp.d=d}catch(e){if(kp)kp.d=kp.d||null}}
@@ -1443,9 +1444,14 @@ if(hosted){setShops([]);connect()}else{localShops();note()}
 
 chips();badge();
 try{lang=localStorage.getItem('soko-lang')||'en'}catch(e){}
-try{world()}catch(e){console.error(e);$('said').textContent='3D is not available on this device, but the shop still works: speak, type, or open All goods.'}
+let met=true;try{met=!!localStorage.getItem('soko-hello')}catch(e){}
+/* Words before the world: building it holds a cheap phone still for a second or more, and the welcome
+   does not need it. The welcome is drawn again after, with its pictures, if nobody has answered it. */
+badge();if(!KP&&!met)hello();
+setTimeout(()=>{
+try{world()}catch(e){console.error(e);$('said').textContent=T('3D is not available on this device, but the shop still works: speak, type, or open All goods.','Kifaa hiki hakina 3D, lakini duka linafanya kazi: ongea, andika, au fungua Bidhaa zote.')}
 if(lang!=='en'){badge();say('Karibu sokoni! Unahitaji nini?',null)}else chips();
-let met=true;try{met=!!localStorage.getItem('soko-hello')}catch(e){}if(KP)kpStart();else if(!met)hello();
+if(KP)kpStart();else if(!met&&!$('hello').hidden)hello()},40);
 window.market={live,command,livePartial,get zoom(){return W.zoom()},mode:()=>sell(!selling),back,run,get S(){return S},get K(){return K},get net(){return net},get owner(){return owner},get W(){return W}};
 const hot=claude&&claude.hot;if(hot&&hot.snapshot){hot.snapshot(()=>({v:$('cmd').value}));if(hot.ready)hot.ready(d=>{if(d&&d.v)$('cmd').value=d.v})}
 

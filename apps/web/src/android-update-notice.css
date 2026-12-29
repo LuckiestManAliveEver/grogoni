@@ -8,7 +8,7 @@
   max-height: 45dvh;
   overflow: auto;
   margin-inline: auto;
-  padding: 1rem;
+  padding: 0.6rem 0.9rem;
   border: 1px solid var(--gc-117a4f);
   border-radius: 1rem;
   background: var(--gc-ffffff);
@@ -17,7 +17,8 @@
 }
 
 .android-update-notice p {
-  margin: 0.5rem 0 1rem;
+  margin: 0.15rem 0 0.5rem;
+  font-size: 0.95rem;
 }
 
 .android-update-actions {

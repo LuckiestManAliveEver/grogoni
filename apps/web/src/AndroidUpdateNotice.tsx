@@ -74,16 +74,16 @@ export function AndroidUpdateNotice() {
       <div>
         <strong id="android-update-heading">Already have Grogoni for Android?</strong>
         <p>
-          Get the latest Android update (version {release.versionName}, build {release.versionCode}
-          ). Install it over your existing app to keep your account and data.
+          Version {release.versionName} (build {release.versionCode}) is out. Install it over your
+          app; your account and data stay.
         </p>
       </div>
       <div className="android-update-actions">
         <a className="install-primary-action" href={release.downloadUrl}>
-          Download Android update
+          Update
         </a>
         <button type="button" className="secondary" onClick={dismiss}>
-          Dismiss
+          Not now
         </button>
       </div>
     </aside>

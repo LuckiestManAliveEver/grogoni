@@ -1,5 +1,6 @@
 import { lazy, Profiler, Suspense, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { AppIcon } from "./AppIcon";
+import { NativeLaunchScreen } from "./BuildIdentity";
 import {
   browserLocationSnapshot,
   installBrowserLinkInterceptor,
@@ -215,16 +216,7 @@ function LazyRoute({
       }}
     >
       <LazyModuleErrorBoundary moduleKey={moduleKey} label={label}>
-        <Suspense
-          fallback={
-            <main className="legal-placeholder" aria-busy="true">
-              <AppIcon className="route-brand-icon" />
-              <p>Loading Grogoni…</p>
-            </main>
-          }
-        >
-          {page}
-        </Suspense>
+        <Suspense fallback={<NativeLaunchScreen message="Karibu…" />}>{page}</Suspense>
       </LazyModuleErrorBoundary>
     </Profiler>
   );

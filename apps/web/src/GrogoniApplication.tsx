@@ -22,7 +22,7 @@ import {
 import { initialModeForPath } from "./session-restore-place";
 import { marketOrdersStore } from "./market/market-orders";
 import { goToMarket, MarketLayer, MarketPanel, marketShop } from "./market/MarketShell";
-import { readAtMarket, useAtMarket, useMarketSell } from "./market/MarketShell";
+import { readAtMarket, useAtMarket, useMarketFirst, useMarketSell } from "./market/MarketShell";
 import {
   initializeOwnerHistory,
   navigateToOwnerRoute,
@@ -839,6 +839,7 @@ export function OwnerApp() {
   const setupComplete = business !== null && !shouldShowAuth && !authBootstrapPending;
   const isAuthScreen = authBootstrapPending || shouldShowAuth || isAccountRestorationOpen;
   const atMarket = useAtMarket();
+  const marketFirst = useMarketFirst(atMarket && authBootstrapPending, business !== null);
   // Keep the screen awake through signed-in foreground use, touch or no touch (docs/frontend/
   // screen-wake-lock.md). Sign-out, expiry and revocation clear `session`, which releases it, so the
   // sign-in screen and every authentication prompt keep the phone's normal screen timeout.
@@ -1963,7 +1964,7 @@ export function OwnerApp() {
           data-commerce-mode={mode === "seller" ? "sell" : "buy"}
           data-shell-view={view}
           data-seller-canvas={sellerCanvas ? "on" : undefined}
-          data-market-home={!isAuthScreen && atMarket ? "on" : undefined}
+          data-market-home={marketFirst || (!isAuthScreen && atMarket) ? "on" : undefined}
         >
           <header className={isAuthScreen ? "top-bar auth-top-bar" : "top-bar"}>
             {!isAuthScreen && !merchantShell ? (
@@ -2150,11 +2151,12 @@ export function OwnerApp() {
             atMarket={atMarket && !isAuthScreen && !(isBusinessSetupOpen && business === null)}
             session={session}
             shop={marketShop(business)}
-            ready={!authBootstrapPending}
+            first={marketFirst}
+            settled={!authBootstrapPending}
             onSell={sellFromMarket}
             onPanel={openMarketPanel}
           />
-          {authBootstrapPending ? (
+          {marketFirst ? null : authBootstrapPending ? (
             <NativeLaunchScreen
               message={bootstrapProgressMessage(
                 authBootstrapState,

@@ -1,4 +1,12 @@
-import { lazy, Suspense, useRef, useSyncExternalStore, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode
+} from "react";
 
 import { NativeLaunchScreen } from "../BuildIdentity";
 import type { SessionResponse } from "../grogoni-application-shared";
@@ -8,6 +16,7 @@ import { LazyModuleErrorBoundary } from "../LazyModuleErrorBoundary";
 import { routes } from "../routes";
 import { normalizeRestorePath } from "../session-restore-place";
 import type { BuyerDetails } from "./grogoni-market";
+import { isNewHere } from "./market-start";
 import type { MarketShop } from "./MarketPage";
 
 /*
@@ -24,18 +33,6 @@ const GrogoniMarket = lazy(() =>
 
 export function readAtMarket(): boolean {
   return normalizeRestorePath(window.location.pathname) === routes.home;
-}
-
-// Opened at the market: fetch it and its 3D engine alongside the app instead of after it, which saves
-// seconds on a slow connection. Each import happens once; MarketHome then finds the engine ready.
-if (typeof window !== "undefined" && import.meta.env.MODE !== "test" && readAtMarket()) {
-  void loadLazyModuleWithRecovery(appRouteModuleKeys.market, () => import("./MarketPage")).catch(
-    () => undefined
-  );
-  void loadLazyModuleWithRecovery(
-    appRouteModuleKeys.marketEngine,
-    () => import("./engine/market-engine.js")
-  ).catch(() => undefined);
 }
 
 /** True while the path is the market (`/`); follows back, forward and in-app navigation. */
@@ -60,6 +57,15 @@ export function marketSell(
 ): void {
   if (hasShop) reloadHome();
   else openShopSetup();
+}
+
+/**
+ * Whether to show the market before sign-in has settled: to someone who never signed in on this
+ * device, so keeps no shop here (market-start.ts). `pending` is being at the market, still settling.
+ */
+export function useMarketFirst(pending: boolean, hasShop: boolean): boolean {
+  const [newHere] = useState(() => !hasShop && isNewHere());
+  return newHere && pending;
 }
 
 /** Selling from the market, remembering that shop setup began there: the new shop opens at its counter. */
@@ -98,10 +104,11 @@ export function marketBuyer(session: SessionResponse | null): BuyerDetails | nul
 
 /** The market under the shell: shown at `/`, hidden and inert (its loop paused) under the panel. */
 export function MarketLayer({
-  atMarket,
+  atMarket: open,
   session,
   shop,
-  ready,
+  first,
+  settled,
   onSell,
   onPanel
 }: {
@@ -110,8 +117,10 @@ export function MarketLayer({
   session: SessionResponse | null;
   /** Their own shop, when they have one: the market opens behind its counter. */
   shop: MarketShop | null;
-  /** Sign-in has settled: the market starts once, knowing who is there and whether they keep a shop. */
-  ready: boolean;
+  /** Someone new: shown before sign-in settles (`useMarketFirst`). */
+  first: boolean;
+  /** Sign-in has settled: known who is there, and whether they keep a shop. */
+  settled: boolean;
   onSell: () => void;
   onPanel: () => void;
 }) {
@@ -120,7 +129,15 @@ export function MarketLayer({
   // pending again later (continuing as a guest makes a device account), and unmounting would leave
   // the engine's world behind (docs/frontend/market.md).
   const started = useRef(false);
-  if (ready && atMarket) started.current = true;
+  const atMarket = first || open;
+  if (atMarket && (first || settled)) started.current = true;
+  // Sell, tapped before sign-in settled, waits for it: opening a shop needs to know who is there.
+  const [sellWaits, setSellWaits] = useState(false);
+  useEffect(() => {
+    if (!sellWaits || !settled) return;
+    setSellWaits(false);
+    if (atMarket) onSell();
+  }, [sellWaits, settled, atMarket, onSell]);
   return (
     <div className="market-layer" data-covered={atMarket ? undefined : "true"}>
       <LazyModuleErrorBoundary moduleKey={appRouteModuleKeys.market} label="The market">
@@ -130,8 +147,9 @@ export function MarketLayer({
               me={marketBuyer(session)}
               hidden={!atMarket}
               useModel={session !== null}
+              settled={settled}
               shop={shop}
-              onSell={onSell}
+              onSell={() => (settled ? onSell() : setSellWaits(true))}
               onPanel={onPanel}
             />
           ) : null}
