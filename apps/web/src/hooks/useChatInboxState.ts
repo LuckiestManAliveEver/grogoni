@@ -331,7 +331,7 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
     if (requestedAt !== threadLoadGeneration.current) return;
     const nextMessages =
       mapped.length > 0
-        ? withoutSettledApprovals(mapped)
+        ? mapped
         : createInitialChatMessages(
             conversationTitle(view, session.account.id, deps.assistantName)
           );
@@ -340,7 +340,7 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
     forgetDeliveredDeviceOnlyMessages(session.account.id, nextMessages);
     const apply = applyThreadRead({ conversationId, serverMessages: nextMessages, known, waiting });
     setChatMessages((current) => {
-      const merged = apply(current);
+      const merged = withoutSettledApprovals(apply(current));
       return chatMessagesEqual(current, merged) ? current : merged;
     });
     if (document.visibilityState === "visible") {

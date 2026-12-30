@@ -19,9 +19,9 @@ const owned = {
 };
 const mama = { agentId: "grogoni.mama1", grogoniId: "grogoni.mama1", businessName: "Mama Mboga" };
 
-async function openChat(page: Page, owner: boolean) {
+async function openChat(page: Page, owner: boolean, earlier: Array<Record<string, unknown>> = []) {
   const sent: Array<{ path: string; body: Record<string, unknown> }> = [];
-  const messages: Array<Record<string, unknown>> = [];
+  const messages = [...earlier];
   const conversation = {
     id: chatId,
     accountId: account.id,
@@ -59,6 +59,15 @@ async function openChat(page: Page, owner: boolean) {
         messages.push(message);
         return json(message);
       }
+      if (path.endsWith("/runtime/turns"))
+        return json({
+          session: { id: "r-1", turnCount: 2 },
+          turn: {
+            status: "completed",
+            response: "Akinyi is now a customer.",
+            plan: { toolName: "customer.create", confirmationToken: null }
+          }
+        });
       if (path.endsWith("/runtime/sessions"))
         return json({ id: "r-1", businessId: shop.id, conversationId: chatId, status: "active" });
       if (path.endsWith("/sessions")) return json({ capabilityToken: "token" });
@@ -165,4 +174,40 @@ test("an owner's shop has one assistant, and a tag reaches it from the market", 
     agent: { businessId: shop.id, message: "/products_list sugar" }
   });
   expect(sent.some((item) => item.path.startsWith("/public/storefronts"))).toBe(false);
+});
+
+test("a change confirmed in the chat stays confirmed after a reload", async ({ page }) => {
+  const sent = await openChat(page, true, [
+    {
+      id: "asked-1",
+      conversationId: chatId,
+      clientMessageId: "agent-reply-m-0",
+      idempotencyKey: "agent-reply-m-0",
+      author: "agent",
+      authorId: "agent",
+      status: "sent",
+      createdAt: "2026-10-23T00:00:01Z",
+      content: {
+        type: "confirmation",
+        confirmationToken: "t1",
+        prompt: "Ready to create customer: Akinyi.",
+        approvalScope: { businessId: shop.id, runtimeSessionId: "r-1", conversationId: chatId }
+      }
+    }
+  ]);
+  const confirm = page.getByRole("button", { name: "Confirm", exact: true });
+  await confirm.click({ timeout: 30_000 });
+  const outcome = page.locator(".message.grogoniclaw", { hasText: "Akinyi is now a customer." });
+  await expect(outcome).toHaveCount(1, { timeout: 20_000 });
+  await expect(confirm).toHaveCount(0);
+  await expect.poll(() => sent.filter((item) => item.path === "/v1/messages").length).toBe(2);
+  // From the server alone, as on another device.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith("grogoni.device-only-messages")) localStorage.removeItem(key);
+  });
+  await page.reload();
+  await expect(outcome).toHaveCount(1, { timeout: 30_000 });
+  await expect(confirm).toHaveCount(0);
+  await page.screenshot({ path: "test-results/confirmed-in-chat.png" });
 });

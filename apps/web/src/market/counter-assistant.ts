@@ -2,7 +2,7 @@ import { runtimeSessionTurnLimit } from "@grogoni/shared-types";
 import type { ProcessedConversationMessageResponse } from "../grogoni-application-shared";
 import { ApiRequestError } from "../lib/api";
 import { agentTurnLongPollWaitMs, waitForAgentTurn } from "../messaging/agent-turn";
-import { settledApprovalId } from "../messaging/settled-approvals";
+import { saveSettledApproval, type ApprovalTap } from "../messaging/settled-approvals";
 import type { KeeperAnswer, KeeperApi } from "./market-keeper";
 
 /** A list reads as sentences: bullets and line ends are not said aloud. */
@@ -52,19 +52,8 @@ export function createCounterAssistant(options: {
   };
 
   /** Records the tap in the chat, and what came of it. The change itself is already settled. */
-  const record = (asked: Prepared, tap: string, outcome: string | null) => {
-    const save = (author: "user" | "agent", text: string) =>
-      api.post("/v1/messages", {
-        conversationId: asked.conversationId,
-        clientMessageId: settledApprovalId(asked.messageId, author),
-        ...(author === "agent" ? { author } : {}),
-        content: { type: "text", text },
-        replyToMessageId: asked.messageId
-      });
-    saving = (async () => {
-      await save("user", tap);
-      if (outcome !== null && outcome.trim() !== "") await save("agent", outcome);
-    })().catch(() => {
+  const record = (asked: Prepared, tap: ApprovalTap, outcome: string | null) => {
+    saving = saveSettledApproval(api.post, asked, tap, outcome).catch(() => {
       // Not a failure of what was done, so it is never told as one at the counter.
       console.warn("The counter's answer could not be saved in the chat.");
     });

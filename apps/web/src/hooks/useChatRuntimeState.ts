@@ -131,6 +131,7 @@ import type { SendOptions } from "../chat-surface-contracts";
 import { localAgentReply } from "../messaging/local-agent-reply";
 import { unsentSendStatus } from "../messaging/unsent-send-status";
 import { loadSendTarget } from "../messaging/send-target";
+import { findApproval, settleInChat } from "../messaging/settled-approvals";
 import { withShopPageLink } from "../shop-page-copy";
 import {
   clearAgentReplyPlaceholders,
@@ -2200,24 +2201,28 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     );
   }
 
+  const settlementOf = (asked?: ChatMessage, conversationId?: string | null) =>
+    settleInChat({
+      post: postJson,
+      accountId: session?.account.id ?? null,
+      conversationId: conversationId ?? activeConversationId,
+      asked,
+      // A tap answered after another thread was opened is not shown there.
+      setChatMessages: (update) => {
+        if (currentConversationRef.current === activeConversationId) setChatMessages(update);
+      }
+    });
+
   async function confirmRuntimeAction(confirmationToken: string) {
     if (business === null) {
       return;
     }
 
-    const content = chatMessages.find(
-      (item) => item.confirmationToken === confirmationToken
-    )?.content;
-    const scope = content?.type === "confirmation" ? content.approvalScope : undefined;
+    const { asked, scope } = findApproval(chatMessages, confirmationToken);
     if (scope && scope.businessId !== business.id) return;
     if (!scope && runtimeSessionId === null) return;
-    const merchantMessage: ChatMessage = {
-      id: `merchant-${Date.now()}`,
-      author: "merchant",
-      body: "Confirm"
-    };
-
-    setChatMessages((messages) => [...messages, merchantMessage]);
+    const settlement = settlementOf(asked, scope?.conversationId);
+    settlement.show("Confirm");
 
     try {
       const result = await withAgentTurnPreview({
@@ -2247,14 +2252,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         );
       }
       clearApproval(confirmationToken);
-      setChatMessages((messages) => [
-        ...messages,
-        {
-          id: `grogoniclaw-${Date.now()}`,
-          author: "grogoniclaw",
-          body: withShopPageLink(result.turn)
-        }
-      ]);
+      settlement.done("Confirm", withShopPageLink(result.turn));
 
       if (result.turn.plan.toolName === "product.create") void loadProducts(business.id);
 
@@ -2273,16 +2271,14 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       void loadRuntimeSessions(business.id);
       setStatusMessage(`Runtime ${result.turn.status.replace("_", " ")}`);
     } catch (error) {
+      settlement.undo();
       setStatusMessage(getErrorMessage(error));
     }
   }
 
   async function rejectRuntimeAction(confirmationToken: string) {
     if (business === null) return;
-    const content = chatMessages.find(
-      (item) => item.confirmationToken === confirmationToken
-    )?.content;
-    const scope = content?.type === "confirmation" ? content.approvalScope : undefined;
+    const { asked, scope } = findApproval(chatMessages, confirmationToken);
     if (scope && scope.businessId !== business.id) return;
     if (!scope && runtimeSessionId === null) return;
     try {
@@ -2294,6 +2290,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
           : {})
       });
       clearApproval(confirmationToken);
+      settlementOf(asked, scope?.conversationId).done("Reject", null);
       setStatusMessage("Approval rejected. No action was executed.");
     } catch (error) {
       setStatusMessage(getErrorMessage(error));

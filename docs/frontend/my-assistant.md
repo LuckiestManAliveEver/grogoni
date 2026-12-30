@@ -21,9 +21,12 @@ be renamed, and cannot see or change the permanent chat's agent or model. Their 
 "My Assistant" below means that permanent chat.
 
 At the market's counter the shop's assistant is the same one, in the same permanent chat
-(`market/counter-assistant.ts`): what is said there and its answers are messages here, and a change
-approved there shows the tap and its result, with no buttons left on the request
-(`messaging/settled-approvals.ts`).
+(`market/counter-assistant.ts`): what is said there and its answers are messages here.
+
+A tap on Confirm or Reject, in the chat or at the counter, is saved in the chat with its result, and
+the request then has no buttons on any device (`messaging/settled-approvals.ts`). If saving fails
+twice, the device that tapped keeps showing it for a day. An approval answered elsewhere (the Kazi
+screen) is not recorded this way.
 
 ## Tagging a shop: `@shop_name`
 

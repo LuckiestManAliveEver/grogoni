@@ -48,6 +48,8 @@ describe("the counter and the chat share one conversation", () => {
     }).business;
     const app = buildApi({ cp2: { store }, webRoot: false });
     const call = async (method: "GET" | "POST", url: string, payload?: Record<string, unknown>) => {
+      // As over a network, two requests never share a millisecond: messages sort by that time.
+      await new Promise((resolve) => setTimeout(resolve, 5));
       const response = await app.inject({
         method,
         url,
