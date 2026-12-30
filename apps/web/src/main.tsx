@@ -1,3 +1,5 @@
+// First: adds what an old Android WebView lacks before anything else runs.
+import "./old-webview";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { AppRouter } from "./AppRouter";
