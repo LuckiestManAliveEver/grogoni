@@ -100,7 +100,7 @@ export function ChatComposer({
       ? []
       : sellerHashtagCapabilities.filter(
           (capability) =>
-            capability.toolName.replaceAll("_", ".").includes(hashtagQuery.replaceAll("_", ".")) ||
+            capability.toolName.replace(/_/gu, ".").includes(hashtagQuery.replace(/_/gu, ".")) ||
             capability.module.includes(hashtagQuery)
         );
   const sendViaLabel = sendViaBluetooth

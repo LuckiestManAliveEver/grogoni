@@ -45,9 +45,12 @@ export const runtimeHashtagCapabilities: RuntimeHashtagCapability[] = (
   };
 });
 
+// Not replaceAll: this runs as the app loads, and Android 11's first WebView (Chrome 83) has none.
+const underscored = (toolName: string) => toolName.replace(/\./gu, "_");
+
 /** `/products_list` is `/products.list`: people type a tool's name either way. */
 const toolNameBySpelling = new Map<string, RuntimeToolName>(
-  runtimeHashtagCapabilities.map(({ toolName }) => [toolName.replaceAll(".", "_"), toolName])
+  runtimeHashtagCapabilities.map(({ toolName }) => [underscored(toolName), toolName])
 );
 
 /** The prefix of an explicit tool command. `#` is still read as a legacy alias. */
@@ -82,7 +85,7 @@ export function parseRuntimeHashtagInvocation(message: string): RuntimeHashtagIn
   }
 
   const typed = (match[1] ?? "").toLowerCase();
-  const command = toolNameBySpelling.get(typed.replaceAll(".", "_")) ?? typed;
+  const command = toolNameBySpelling.get(underscored(typed)) ?? typed;
   if (!legacy && command.length > 0 && !command.includes(".")) return null;
   if (command.length === 0) {
     return invalidInvocation(
