@@ -33,6 +33,7 @@ import {
   readDeviceOnlyMessages,
   updateDeviceOnlyMessage
 } from "../chat-device-only-messages";
+import { withoutSettledApprovals } from "../messaging/settled-approvals";
 import { chatMessagesEqual } from "../chat-messages-equal";
 import {
   agentProcessingFailureMessage,
@@ -330,7 +331,7 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
     if (requestedAt !== threadLoadGeneration.current) return;
     const nextMessages =
       mapped.length > 0
-        ? mapped
+        ? withoutSettledApprovals(mapped)
         : createInitialChatMessages(
             conversationTitle(view, session.account.id, deps.assistantName)
           );

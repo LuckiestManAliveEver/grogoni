@@ -20,6 +20,11 @@ be renamed, and cannot see or change the permanent chat's agent or model. Their 
 
 "My Assistant" below means that permanent chat.
 
+At the market's counter the shop's assistant is the same one, in the same permanent chat
+(`market/counter-assistant.ts`): what is said there and its answers are messages here, and a change
+approved there shows the tap and its result, with no buttons left on the request
+(`messaging/settled-approvals.ts`).
+
 ## Tagging a shop: `@shop_name`
 
 Typing `@` in an assistant chat lists shops, the person's own first. A shop's tag is its name with

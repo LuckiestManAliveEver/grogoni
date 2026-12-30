@@ -6,9 +6,10 @@ import {
   createKeeperRuntime,
   keeperShelves,
   keeperToday,
-  shelfField,
-  spokenReply
+  shelfField
 } from "../apps/web/src/market/market-keeper";
+import { spokenReply } from "../apps/web/src/market/counter-assistant";
+import { withoutSettledApprovals } from "../apps/web/src/messaging/settled-approvals";
 import { createGrogoniMarketRuntime } from "../apps/web/src/market/grogoni-market";
 import { marketSell, marketShop } from "../apps/web/src/market/MarketShell";
 
@@ -392,55 +393,156 @@ function emptyDay() {
 }
 
 describe("the shop's assistant at the counter", () => {
-  const keeper = (answers: Array<{ response: string; token?: string }>) => {
-    const post = vi.fn<(path: string, body: Record<string, unknown>) => Promise<unknown>>(
-      async () => {
-        const answer = answers.shift();
-        return {
-          session: { id: "s1" },
-          turn: {
-            response: answer?.response ?? "",
-            plan: { confirmationToken: answer?.token ?? null }
+  const reply = (id: string, response: string, token?: string) => ({
+    id: `m-${id}`,
+    conversationId: "chat-1",
+    agentMessage: {
+      id,
+      conversationId: "chat-1",
+      content: token
+        ? {
+            type: "confirmation",
+            confirmationToken: token,
+            prompt: response,
+            approvalScope: {
+              businessId: "b1",
+              runtimeSessionId: "s1",
+              conversationId: "chat-1"
+            }
           }
-        };
-      }
-    );
+        : { type: "text", text: response }
+    },
+    runtime: { session: { id: "s1", turnCount: 1 } },
+    processing: { status: "completed" }
+  });
+  const keeper = (answers: unknown[], polled: unknown[] = []) => {
+    const post = vi.fn(async (path: string, body: Record<string, unknown>) => {
+      if (path === "/v1/messages" && body.agent === undefined) return { id: "saved" };
+      if (path.endsWith("/reject")) return { status: "REJECTED" };
+      const answer = answers.shift();
+      if (answer instanceof Error) throw answer;
+      return answer;
+    });
+    const get = vi.fn(async () => polled.shift());
     const none = vi.fn();
     const runtime = createKeeperRuntime({
       businessId: "b1",
       shopId: "s",
       name: "Kwa Mama",
       language: () => "en",
-      api: { get: none, post: post as never, patch: none, put: none, del: none }
+      api: { get: get as never, post: post as never, patch: none, put: none, del: none }
     });
-    return { runtime, post };
+    return { runtime, post, get };
   };
 
-  it("keeps one conversation, and confirms only what was prepared last, once", async () => {
+  it("talks in the permanent chat, and saves a tap and its outcome there once", async () => {
     const { runtime, post } = keeper([
-      { response: "Copy 1 product.", token: "t1" },
-      { response: "Done." }
+      reply("a1", "Copy 1 product.", "t1"),
+      { session: { id: "s1", turnCount: 2 }, turn: { response: "Done." } },
+      reply("a2", "Anything else?")
     ]);
     expect(await runtime.ask("  copy   rice ")).toEqual({ text: "Copy 1 product.", asks: true });
     expect(await runtime.settle(true)).toEqual({ text: "Done.", asks: false });
     expect(await runtime.settle(true)).toEqual({ text: "", asks: false });
-    expect(post.mock.calls.map(([path, body]) => [path, body])).toEqual([
-      ["/businesses/b1/runtime/turns", { message: "copy rice" }],
-      [
-        "/businesses/b1/runtime/turns",
-        { runtimeSessionId: "s1", message: "confirm", confirmationToken: "t1" }
-      ]
+    expect(await runtime.ask("thanks")).toEqual({ text: "Anything else?", asks: false });
+    const calls = post.mock.calls;
+    expect(calls).toHaveLength(5);
+    expect(calls[0]!.slice(0, 2)).toMatchObject([
+      "/v1/messages",
+      { content: { type: "text", text: "copy rice" }, agent: { businessId: "b1" } }
     ]);
+    // The server picks the account's own chat the first time.
+    expect(calls[0]![1]).not.toHaveProperty("conversationId");
+    expect(calls[1]!.slice(0, 2)).toEqual([
+      "/businesses/b1/runtime/turns",
+      {
+        runtimeSessionId: "s1",
+        conversationId: "chat-1",
+        message: "confirm",
+        confirmationToken: "t1"
+      }
+    ]);
+    expect(calls[2]![1]).toMatchObject({
+      conversationId: "chat-1",
+      clientMessageId: "settled-a1",
+      content: { text: "Confirm" }
+    });
+    expect(calls[3]![1]).toMatchObject({
+      clientMessageId: "agent-reply-settled-a1",
+      author: "agent",
+      content: { text: "Done." }
+    });
+    expect(calls[4]![1]).toMatchObject({
+      conversationId: "chat-1",
+      agent: { runtimeSessionId: "s1" }
+    });
   });
 
-  it("a no withdraws the prepared change on the server", async () => {
-    const { runtime, post } = keeper([{ response: "Copy 1 product.", token: "t1" }]);
+  it("a no withdraws the prepared change on the server and is saved in the chat", async () => {
+    const { runtime, post } = keeper([reply("a1", "Copy 1 product.", "t1")]);
     await runtime.ask("copy rice");
     await runtime.settle(false);
-    expect(post).toHaveBeenLastCalledWith("/businesses/b1/runtime/approvals/reject", {
-      runtimeSessionId: "s1",
-      confirmationToken: "t1"
+    expect(post.mock.calls[1]).toEqual([
+      "/businesses/b1/runtime/approvals/reject",
+      { runtimeSessionId: "s1", conversationId: "chat-1", confirmationToken: "t1" }
+    ]);
+    expect(post.mock.calls[2]![1]).toMatchObject({
+      clientMessageId: "settled-a1",
+      content: { text: "Reject" }
     });
+  });
+
+  it("a change that was made is told as made even when the chat cannot save it", async () => {
+    const { runtime, post } = keeper([
+      reply("a1", "Copy 1 product.", "t1"),
+      { session: { id: "s1" }, turn: { response: "Done." } },
+      reply("a2", "Yes?")
+    ]);
+    await runtime.ask("copy rice");
+    const answer = post.getMockImplementation()!;
+    post.mockImplementation(async (path, body) => {
+      if (body.clientMessageId === "settled-a1") throw new Error("offline");
+      return answer(path, body);
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(await runtime.settle(true)).toEqual({ text: "Done.", asks: false });
+    expect(await runtime.ask("hello")).toEqual({ text: "Yes?", asks: false });
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it("waits for a reply that runs after its message was accepted", async () => {
+    const accepted = { ...reply("a1", ""), agentMessage: undefined };
+    const { runtime, get } = keeper(
+      [{ ...accepted, runtime: null, processing: { status: "pending", turnId: "turn-1" } }],
+      [reply("a1", "You have 4 left.")]
+    );
+    expect(await runtime.ask("how much sugar")).toEqual({ text: "You have 4 left.", asks: false });
+    expect(get).toHaveBeenCalledWith(
+      expect.stringContaining("/v1/agent-turns/turn-1"),
+      expect.anything()
+    );
+  });
+
+  it("a turn that failed is a failure, not an empty answer", async () => {
+    const failed = { ...reply("a1", ""), agentMessage: undefined };
+    const { runtime } = keeper([
+      { ...failed, runtime: null, processing: { status: "failed", errorCode: "AGENT_TURN_FAILED" } }
+    ]);
+    await expect(runtime.ask("hello")).rejects.toThrow();
+  });
+
+  it("an approval settled at the counter offers no buttons in the chat", () => {
+    const asked = {
+      id: "a1",
+      author: "grogoniclaw",
+      body: "Copy?",
+      confirmationToken: "t1"
+    } as const;
+    const other = { ...asked, id: "a2", confirmationToken: "t2" };
+    const tap = { id: "m2", author: "merchant", body: "Confirm", clientMessageId: "settled-a1" };
+    const shown = withoutSettledApprovals([asked, other, tap] as never);
+    expect(shown.map((message) => message.confirmationToken)).toEqual([undefined, "t2", undefined]);
   });
 
   it("says a list as sentences", () => {

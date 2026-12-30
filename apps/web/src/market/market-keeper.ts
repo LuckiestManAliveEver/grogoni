@@ -1,4 +1,4 @@
-import { ApiRequestError } from "../lib/api";
+import { createCounterAssistant } from "./counter-assistant";
 import { orderDelivery } from "./market-orders";
 import type {
   InvoiceSummary,
@@ -93,29 +93,14 @@ export interface KeeperRuntime {
   findGoods: (words: string) => Promise<Array<{ id: string; name: string }>>;
   moveGoods: (ids: string[], shelf: string) => Promise<void>;
   setOpen: (open: boolean) => Promise<void>;
-  /** Asks the shop's own assistant, in one conversation for as long as the market is open. */
+  /** Asks the shop's own assistant, in the same chat as Grogoni's messages. */
   ask: (words: string) => Promise<KeeperAnswer>;
   /** The shopkeeper's tap on what the assistant prepared last. */
   settle: (yes: boolean) => Promise<KeeperAnswer>;
 }
 
-interface AssistantTurn {
-  session: { id: string };
-  turn: { response: string; plan: { confirmationToken: string | null } };
-}
-
-/** A list reads as sentences: bullets and line ends are not said aloud. */
-export function spokenReply(text: string): string {
-  return text
-    .split(/\n+/u)
-    .map((line) => line.replace(/^\s*[•*-]\s*/u, "").trim())
-    .filter(Boolean)
-    .map((line) => (/[.!?:;,]$/u.test(line) ? line : `${line}.`))
-    .join(" ");
-}
-
 export interface KeeperApi {
-  get: <T>(path: string) => Promise<T>;
+  get: <T>(path: string, options?: { timeoutMs?: number }) => Promise<T>;
   post: <T>(
     path: string,
     body: Record<string, unknown>,
@@ -322,19 +307,6 @@ export function createKeeperRuntime(options: {
     return { field: updated, all: next, name };
   };
 
-  let assistantSession: string | null = null;
-  let pending: string | null = null;
-  const turn = async (body: Record<string, unknown>): Promise<KeeperAnswer> => {
-    const result = await api.post<AssistantTurn>(
-      `${base}/runtime/turns`,
-      { ...(assistantSession === null ? {} : { runtimeSessionId: assistantSession }), ...body },
-      { timeoutMs: 90_000 }
-    );
-    assistantSession = result.session.id;
-    pending = result.turn.plan.confirmationToken;
-    return { text: spokenReply(result.turn.response), asks: pending !== null };
-  };
-
   return {
     shopId: options.shopId,
     name: options.name,
@@ -438,26 +410,10 @@ export function createKeeperRuntime(options: {
     async setOpen(open) {
       await api.patch(`${base}/presence`, { status: open ? "online" : "offline" });
     },
-    async ask(words) {
-      try {
-        return await turn({ message: tidy(words).slice(0, 2000) });
-      } catch (error) {
-        // The server's own reason (no working model yet, say) beats "check your connection".
-        if (error instanceof ApiRequestError && error.status === 409)
-          return { text: spokenReply(error.message), asks: false };
-        throw error;
-      }
-    },
-    async settle(yes) {
-      const confirmationToken = pending;
-      pending = null;
-      if (confirmationToken === null) return { text: "", asks: false };
-      if (yes) return turn({ message: "confirm", confirmationToken });
-      await api.post(`${base}/runtime/approvals/reject`, {
-        runtimeSessionId: assistantSession,
-        confirmationToken
-      });
-      return { text: "", asks: false };
-    }
+    ...createCounterAssistant({
+      businessId: options.businessId,
+      language: options.language,
+      api
+    })
   };
 }

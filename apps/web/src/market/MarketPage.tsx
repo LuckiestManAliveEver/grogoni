@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { NativeLaunchScreen } from "../BuildIdentity";
-import { deleteJson, fetchFreshJson, getJson, patchJson, postJson, putJson } from "../api-helpers";
+import { deleteJson, getJson, patchJson, postJson, putJson } from "../api-helpers";
 import { navigateToBrowserUrl } from "../browser-navigation";
 import { apiFetch } from "../lib/api";
 import { routes } from "../routes";
@@ -159,7 +159,7 @@ function keeperFor(shop: MarketShop | null) {
       }
     },
     api: {
-      get: (path) => fetchFreshJson(path),
+      get: (path, options) => apiFetch(path, { priority: true, ...options }),
       post: (path, body, options) => postJson(path, body, options),
       patch: (path, body) => patchJson(path, body),
       put: (path, body) => putJson(path, body),
