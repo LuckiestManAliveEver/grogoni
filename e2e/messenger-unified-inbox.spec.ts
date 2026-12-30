@@ -288,7 +288,9 @@ for (const width of [1280, 390])
     const author = page.locator(".message.grogoniclaw .message-author").first();
     await expect(author).toContainText("Marketplace assistant", { timeout: 20000 });
     await expect(author).not.toContainText("daemon");
-    await author.getByRole("button", { name: "Open Marketplace assistant details", exact: true }).click();
+    await author
+      .getByRole("button", { name: "Open Marketplace assistant details", exact: true })
+      .click();
     await expect(details).toBeVisible();
     await expect(agent).toHaveValue("pi");
     await expect(model).toHaveValue("model-b");
