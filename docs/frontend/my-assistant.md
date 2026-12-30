@@ -23,10 +23,11 @@ be renamed, and cannot see or change the permanent chat's agent or model. Their 
 At the market's counter the shop's assistant is the same one, in the same permanent chat
 (`market/counter-assistant.ts`): what is said there and its answers are messages here.
 
-A tap on Confirm or Reject, in the chat or at the counter, is saved in the chat with its result, and
-the request then has no buttons on any device (`messaging/settled-approvals.ts`). If saving fails
-twice, the device that tapped keeps showing it for a day. An approval answered elsewhere (the Kazi
-screen) is not recorded this way.
+A request for approval can be answered in the chat, at the counter or on the Kazi screen. The server
+(`MessagingDomain.recordApprovalAnswer`) then marks the message that asked (`answeredAt`), so it has
+no buttons on any device, and saves the tap and its result in the chat. In a chat someone else reads
+(a customer's, a WhatsApp contact's) it only marks the request and writes nothing. The chat shows the
+answer at once, before the refresh (`messaging/settled-approvals.ts`).
 
 ## Tagging a shop: `@shop_name`
 

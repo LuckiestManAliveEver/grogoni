@@ -2203,7 +2203,6 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
 
   const settlementOf = (asked?: ChatMessage, conversationId?: string | null) =>
     settleInChat({
-      post: postJson,
       accountId: session?.account.id ?? null,
       conversationId: conversationId ?? activeConversationId,
       asked,
@@ -2252,7 +2251,9 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         );
       }
       clearApproval(confirmationToken);
-      settlement.done("Confirm", withShopPageLink(result.turn));
+      const { response } = result.turn;
+      const note = withShopPageLink(result.turn).slice(response.length).trim();
+      settlement.done("Confirm", response, note);
 
       if (result.turn.plan.toolName === "product.create") void loadProducts(business.id);
 

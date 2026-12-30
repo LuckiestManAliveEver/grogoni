@@ -591,6 +591,14 @@ describe("Linked Devices authenticated HTTP and canonical inbox", () => {
       expect(accepted.statusCode, accepted.body).toBe(200);
       expect(accepted.json().turn.status).toBe("completed");
       expect(f.store.snapshot().products).toHaveLength(1);
+      // The request is answered, and nothing about it is written into the contact's chat.
+      const contactChat = f.store
+        .snapshot()
+        .conversationMessages.filter((item) => item.conversationId === ownerCard.conversationId);
+      expect(contactChat.find((item) => item.id === ownerCard.id)?.content).toHaveProperty(
+        "answeredAt"
+      );
+      expect(contactChat.some((item) => item.clientMessageId.includes("settled-"))).toBe(false);
       await f.store.ingestLinkedWhatsAppMessage({
         ...source,
         id: "revoked-draft",

@@ -656,6 +656,8 @@ export type ConversationMessageContent =
         runtimeSessionId: string;
         conversationId: string | null;
       };
+      /** Set by the server once the approval was confirmed or rejected, on any screen. */
+      answeredAt?: string;
     }
   | { type: "product-capture-progress"; captureJobId: string }
   | { type: "status-broadcast"; statusBroadcastId: string }
@@ -5148,6 +5150,15 @@ export interface RuntimeTelemetryEvent {
   risk: RuntimePlannedAction["risk"] | null;
   status: RuntimeTurnStatus | RuntimePlanStatus;
   metadata: Record<string, string | number | boolean | null>;
+}
+
+/**
+ * The client message id of an approval's answer in the chat: the tap ("user") and its result
+ * ("agent"), made from the id of the message that asked, so an answer is saved once. The shop
+ * assistant's own replies start with "agent-reply-".
+ */
+export function settledApprovalId(messageId: string, author: "user" | "agent"): string {
+  return `${author === "agent" ? "agent-reply-" : ""}settled-${messageId}`;
 }
 
 export const runtimeSessionTurnLimit = 20;

@@ -331,13 +331,6 @@ test("a shopkeeper talks to their assistant, and a copy waits for a tap", async 
     message: "confirm",
     confirmationToken: "t1"
   });
-  await expect.poll(() => sent().length).toBe(4);
-  expect(sent()[2]?.body).toMatchObject({ clientMessageId: "settled-a1" });
-  expect(sent()[3]?.body).toMatchObject({
-    author: "agent",
-    content: { text: "Done. 1 product is in your shop: Mchele." }
-  });
-
   // From the counter itself, without opening the assistant first.
   await say(page, "back to my shop");
   await expect(said).toContainText("Welcome to your shop");

@@ -59,7 +59,28 @@ async function openChat(page: Page, owner: boolean, earlier: Array<Record<string
         messages.push(message);
         return json(message);
       }
-      if (path.endsWith("/runtime/turns"))
+      if (path.endsWith("/runtime/turns")) {
+        // As the API does: the request is marked answered, and the answer saved in the chat.
+        const asked = messages[0]!;
+        messages[0] = {
+          ...asked,
+          content: { ...(asked.content as object), answeredAt: new Date().toISOString() }
+        };
+        for (const [author, id, text] of [
+          ["user", "settled-asked-1", "Confirm"],
+          ["agent", "agent-reply-settled-asked-1", "Akinyi is now a customer."]
+        ])
+          messages.push({
+            id: `m-${messages.length + 1}`,
+            conversationId: chatId,
+            clientMessageId: id,
+            idempotencyKey: id,
+            author,
+            authorId: author === "agent" ? "agent" : "tag-user",
+            content: { type: "text", text },
+            status: "sent",
+            createdAt: new Date().toISOString()
+          });
         return json({
           session: { id: "r-1", turnCount: 2 },
           turn: {
@@ -68,6 +89,7 @@ async function openChat(page: Page, owner: boolean, earlier: Array<Record<string
             plan: { toolName: "customer.create", confirmationToken: null }
           }
         });
+      }
       if (path.endsWith("/runtime/sessions"))
         return json({ id: "r-1", businessId: shop.id, conversationId: chatId, status: "active" });
       if (path.endsWith("/sessions")) return json({ capabilityToken: "token" });
@@ -177,7 +199,7 @@ test("an owner's shop has one assistant, and a tag reaches it from the market", 
 });
 
 test("a change confirmed in the chat stays confirmed after a reload", async ({ page }) => {
-  const sent = await openChat(page, true, [
+  await openChat(page, true, [
     {
       id: "asked-1",
       conversationId: chatId,
@@ -200,7 +222,6 @@ test("a change confirmed in the chat stays confirmed after a reload", async ({ p
   const outcome = page.locator(".message.grogoniclaw", { hasText: "Akinyi is now a customer." });
   await expect(outcome).toHaveCount(1, { timeout: 20_000 });
   await expect(confirm).toHaveCount(0);
-  await expect.poll(() => sent.filter((item) => item.path === "/v1/messages").length).toBe(2);
   // From the server alone, as on another device.
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage))

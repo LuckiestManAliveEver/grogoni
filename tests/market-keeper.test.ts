@@ -416,13 +416,14 @@ describe("the shop's assistant at the counter", () => {
     processing: { status: "completed" }
   });
   const keeper = (answers: unknown[], polled: unknown[] = []) => {
-    const post = vi.fn(async (path: string, body: Record<string, unknown>) => {
-      if (path === "/v1/messages" && body.agent === undefined) return { id: "saved" };
-      if (path.endsWith("/reject")) return { status: "REJECTED" };
-      const answer = answers.shift();
-      if (answer instanceof Error) throw answer;
-      return answer;
-    });
+    const post = vi.fn<(path: string, body: Record<string, unknown>) => Promise<unknown>>(
+      async (path) => {
+        if (path.endsWith("/reject")) return { status: "REJECTED" };
+        const answer = answers.shift();
+        if (answer instanceof Error) throw answer;
+        return answer;
+      }
+    );
     const get = vi.fn(async () => polled.shift());
     const none = vi.fn();
     const runtime = createKeeperRuntime({
@@ -435,7 +436,7 @@ describe("the shop's assistant at the counter", () => {
     return { runtime, post, get };
   };
 
-  it("talks in the permanent chat, and saves a tap and its outcome there once", async () => {
+  it("talks in the permanent chat, and confirms only what was prepared last, once", async () => {
     const { runtime, post } = keeper([
       reply("a1", "Copy 1 product.", "t1"),
       { session: { id: "s1", turnCount: 2 }, turn: { response: "Done." } },
@@ -446,7 +447,8 @@ describe("the shop's assistant at the counter", () => {
     expect(await runtime.settle(true)).toEqual({ text: "", asks: false });
     expect(await runtime.ask("thanks")).toEqual({ text: "Anything else?", asks: false });
     const calls = post.mock.calls;
-    expect(calls).toHaveLength(5);
+    // The server records the tap and its result in the chat.
+    expect(calls).toHaveLength(3);
     expect(calls[0]!.slice(0, 2)).toMatchObject([
       "/v1/messages",
       { content: { type: "text", text: "copy rice" }, agent: { businessId: "b1" } }
@@ -464,21 +466,11 @@ describe("the shop's assistant at the counter", () => {
     ]);
     expect(calls[2]![1]).toMatchObject({
       conversationId: "chat-1",
-      clientMessageId: "settled-a1",
-      content: { text: "Confirm" }
-    });
-    expect(calls[3]![1]).toMatchObject({
-      clientMessageId: "agent-reply-settled-a1",
-      author: "agent",
-      content: { text: "Done." }
-    });
-    expect(calls[4]![1]).toMatchObject({
-      conversationId: "chat-1",
       agent: { runtimeSessionId: "s1" }
     });
   });
 
-  it("a no withdraws the prepared change on the server and is saved in the chat", async () => {
+  it("a no withdraws the prepared change on the server", async () => {
     const { runtime, post } = keeper([reply("a1", "Copy 1 product.", "t1")]);
     await runtime.ask("copy rice");
     await runtime.settle(false);
@@ -486,29 +478,6 @@ describe("the shop's assistant at the counter", () => {
       "/businesses/b1/runtime/approvals/reject",
       { runtimeSessionId: "s1", conversationId: "chat-1", confirmationToken: "t1" }
     ]);
-    expect(post.mock.calls[2]![1]).toMatchObject({
-      clientMessageId: "settled-a1",
-      content: { text: "Reject" }
-    });
-  });
-
-  it("a change that was made is told as made even when the chat cannot save it", async () => {
-    const { runtime, post } = keeper([
-      reply("a1", "Copy 1 product.", "t1"),
-      { session: { id: "s1" }, turn: { response: "Done." } },
-      reply("a2", "Yes?")
-    ]);
-    await runtime.ask("copy rice");
-    const answer = post.getMockImplementation()!;
-    post.mockImplementation(async (path, body) => {
-      if (body.clientMessageId === "settled-a1") throw new Error("offline");
-      return answer(path, body);
-    });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    expect(await runtime.settle(true)).toEqual({ text: "Done.", asks: false });
-    expect(await runtime.ask("hello")).toEqual({ text: "Yes?", asks: false });
-    expect(warn).toHaveBeenCalledTimes(1);
-    warn.mockRestore();
   });
 
   it("waits for a reply that runs after its message was accepted", async () => {

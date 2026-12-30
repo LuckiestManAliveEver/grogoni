@@ -70,7 +70,7 @@ describe.skipIf(!databaseUrl)("other shops through the Edge runtime on PostgreSQ
       client.release();
     }
   }
-  const call = async (method: string, path: string, body?: unknown) => {
+  const call = async (method: string, path: string, body?: unknown, as = seller) => {
     const { routes } = await createEdgeDomainRoutes({
       transaction,
       approvalTransaction: transaction
@@ -79,7 +79,7 @@ describe.skipIf(!databaseUrl)("other shops through the Edge runtime on PostgreSQ
       new Request(`https://grogoni.com${path}`, {
         method,
         headers: {
-          cookie: `grogoni_session=${seller.owner.session.id}`,
+          cookie: `grogoni_session=${as.owner.session.id}`,
           "content-type": "application/json",
           origin: "https://grogoni.com"
         },
@@ -180,5 +180,69 @@ describe.skipIf(!databaseUrl)("other shops through the Edge runtime on PostgreSQ
     expect((await ask("list shops in the marketplace")).plan.toolName).toBe(
       "catalogue.marketplace.search"
     );
+  }, 60_000);
+
+  it("saves an answer from the Kazi screen in the chat that asked", async () => {
+    // A shop that has copied nothing yet, so a copy has something to ask about.
+    const request = (method: string, path: string, body?: unknown) =>
+      call(method, path, body, open);
+    const shopPath = `/businesses/${open.business.id}`;
+    const ask = async (id: string) => {
+      const message = `copy sukari ${run} from Mshiriki ${run}`;
+      const accepted = await request("POST", "/v1/messages", {
+        clientMessageId: `kazi-${run}-${id}`,
+        content: { type: "text", text: message },
+        agent: { businessId: open.business.id, message }
+      });
+      expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
+      const chat = `/v1/conversations/${accepted.body.conversationId}`;
+      const job = async () => {
+        const { body } = await request("GET", `${shopPath}/runtime/jobs`);
+        return body.jobs.find((item: { state: string }) => item.state === "waiting");
+      };
+      await vi.waitFor(async () => expect(await job()).toBeDefined(), {
+        timeout: 20_000,
+        interval: 250
+      });
+      return { chat, job: await job() };
+    };
+    const answers = async (chat: string) => {
+      const { body } = await request("GET", chat);
+      type Message = { author: string; clientMessageId: string; content: { text?: string } };
+      return {
+        requests: body.messages.filter(
+          (message: { content: { type: string } }) => message.content.type === "confirmation"
+        ),
+        said: (body.messages as Message[])
+          .filter((message) => message.clientMessageId.includes("settled-"))
+          .map((message) => [message.author, message.content.text])
+      };
+    };
+    const approval = (job: Record<string, unknown>) => ({
+      runtimeSessionId: job.runtimeSessionId,
+      conversationId: job.conversationId,
+      confirmationToken: job.confirmationToken
+    });
+
+    const refused = await ask("refuse");
+    const no = await request("POST", `${shopPath}/runtime/approvals/reject`, approval(refused.job));
+    expect(no.status, JSON.stringify(no.body)).toBe(200);
+    expect((await answers(refused.chat)).said).toEqual([["user", "Reject"]]);
+
+    const allowed = await ask("allow");
+    const yes = await request("POST", `${shopPath}/runtime/turns`, {
+      ...approval(allowed.job),
+      message: "confirm"
+    });
+    expect(yes.status, JSON.stringify(yes.body)).toBe(200);
+    const after = await answers(allowed.chat);
+    expect(after.said).toEqual([
+      ["user", "Reject"],
+      ["user", "Confirm"],
+      ["agent", yes.body.turn.response]
+    ]);
+    expect(after.requests).toHaveLength(2);
+    for (const asked of after.requests)
+      expect(asked.content.answeredAt).toEqual(expect.any(String));
   }, 60_000);
 });

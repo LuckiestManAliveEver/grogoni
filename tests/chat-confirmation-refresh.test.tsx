@@ -9,6 +9,7 @@ vi.mock("../apps/web/src/api-helpers", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   postJson: mocks.post
 }));
+import { mapConversationMessage } from "../apps/web/src/chat-message-plumbing";
 import type { ChatMessage } from "../apps/web/src/app-shell";
 import {
   keepDeviceOnlyMessages,
@@ -125,15 +126,13 @@ describe("chat confirmation completion", () => {
       turn: { status: "completed", response: "Added.", plan: { toolName: "customer.create" } }
     };
 
-    it("saves Confirm and its result, and takes the buttons away for good", async () => {
+    it("shows Confirm and its result, and takes the buttons away for good", async () => {
       const chat = await tap(
         (hook) => hook.confirmRuntimeAction("t1"),
         async (path) => (path === "/v1/messages" ? { id: "x" } : done)
       );
-      expect(chat.saved()).toMatchObject([
-        { conversationId: "chat", clientMessageId: "settled-a1", content: { text: "Confirm" } },
-        { clientMessageId: "agent-reply-settled-a1", author: "agent", content: { text: "Added." } }
-      ]);
+      // The server saves both; this device only shows them until then.
+      expect(chat.saved()).toEqual([]);
       expect(chat.messages().map((message) => message.body)).toEqual([
         "Add Akinyi?",
         "Confirm",
@@ -148,14 +147,14 @@ describe("chat confirmation completion", () => {
       expect(chat.refreshed()[0]).not.toHaveProperty("confirmationToken");
     });
 
-    it("saves Reject", async () => {
+    it("shows Reject", async () => {
       const chat = await tap(
         (hook) => hook.rejectRuntimeAction("t1"),
         async () => ({})
       );
-      expect(chat.saved()).toMatchObject([
-        { clientMessageId: "settled-a1", content: { text: "Reject" } }
-      ]);
+      // The server saves both; this device only shows them until then.
+      expect(chat.saved()).toEqual([]);
+      expect(chat.messages().map((message) => message.body)).toEqual(["Add Akinyi?", "Reject"]);
       expect(chat.refreshed()[0]).not.toHaveProperty("confirmationToken");
     });
 
@@ -171,22 +170,19 @@ describe("chat confirmation completion", () => {
       expect(chat.refreshed()).toEqual([asked]);
     });
 
-    it("tries a failed save again", async () => {
-      let failures = 1;
-      const chat = await tap(
-        (hook) => hook.confirmRuntimeAction("t1"),
-        async (path) => {
-          if (path !== "/v1/messages") return done;
-          if (failures-- > 0) throw new Error("offline");
-          return { id: "x" };
-        }
-      );
-      await vi.waitFor(() => expect(chat.saved()).toHaveLength(3), { timeout: 3000 });
-      expect(chat.saved().map((body) => body.clientMessageId)).toEqual([
-        "settled-a1",
-        "settled-a1",
-        "agent-reply-settled-a1"
-      ]);
+    it("offers no buttons once the server says the request was answered, on any screen", () => {
+      const message = {
+        id: "a1",
+        clientMessageId: "agent-reply-m1",
+        author: "agent",
+        authorId: "agent",
+        createdAt: "2026-12-30T00:00:00Z",
+        content: { ...asked.content, answeredAt: "2026-12-30T00:01:00Z" }
+      };
+      const shown = (value: unknown) =>
+        mapConversationMessage(value as never, [], { account: {}, user: { id: "u" } } as never);
+      expect(shown(message)).not.toHaveProperty("confirmationToken");
+      expect(shown({ ...message, content: asked.content }).confirmationToken).toBe("t1");
     });
   });
 });

@@ -191,7 +191,7 @@ export function mapConversationMessage(
           }))
         }
       : {}),
-    ...(message.content.type === "confirmation"
+    ...(message.content.type === "confirmation" && message.content.answeredAt === undefined
       ? { confirmationToken: message.content.confirmationToken }
       : {}),
     createdAt: message.createdAt,

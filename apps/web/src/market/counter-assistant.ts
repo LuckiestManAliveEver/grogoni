@@ -2,7 +2,6 @@ import { runtimeSessionTurnLimit } from "@grogoni/shared-types";
 import type { ProcessedConversationMessageResponse } from "../grogoni-application-shared";
 import { ApiRequestError } from "../lib/api";
 import { agentTurnLongPollWaitMs, waitForAgentTurn } from "../messaging/agent-turn";
-import { saveSettledApproval, type ApprovalTap } from "../messaging/settled-approvals";
 import type { KeeperAnswer, KeeperApi } from "./market-keeper";
 
 /** A list reads as sentences: bullets and line ends are not said aloud. */
@@ -19,13 +18,11 @@ interface Prepared {
   confirmationToken: string;
   runtimeSessionId: string;
   conversationId: string;
-  /** The assistant's message in the chat that asked for the tap. */
-  messageId: string;
 }
 
 /**
  * The shop's assistant at the counter, in the same permanent chat as the messenger: what is said
- * here, the answers, and what a tap did are messages there (docs/frontend/my-assistant.md).
+ * here, the answers, and what a tap did (the server records it) are messages there (docs/frontend/my-assistant.md).
  */
 export function createCounterAssistant(options: {
   businessId: string;
@@ -41,8 +38,6 @@ export function createCounterAssistant(options: {
   let conversationId: string | null = null;
   let runtimeSessionId: string | null = null;
   let prepared: Prepared | null = null;
-  // What a tap did is saved behind the answer; the next question waits, to stay in order.
-  let saving: Promise<void> = Promise.resolve();
 
   const keepSession = (session: { id: string; turnCount?: number } | undefined) => {
     runtimeSessionId =
@@ -51,17 +46,8 @@ export function createCounterAssistant(options: {
         : session.id;
   };
 
-  /** Records the tap in the chat, and what came of it. The change itself is already settled. */
-  const record = (asked: Prepared, tap: ApprovalTap, outcome: string | null) => {
-    saving = saveSettledApproval(api.post, asked, tap, outcome).catch(() => {
-      // Not a failure of what was done, so it is never told as one at the counter.
-      console.warn("The counter's answer could not be saved in the chat.");
-    });
-  };
-
   return {
     async ask(words) {
-      await saving;
       prepared = null;
       const message = words.replace(/\s+/gu, " ").trim().slice(0, 2000);
       try {
@@ -106,8 +92,7 @@ export function createCounterAssistant(options: {
           prepared = {
             confirmationToken,
             runtimeSessionId: session,
-            conversationId: approvalScope?.conversationId ?? reply.conversationId,
-            messageId: reply.id
+            conversationId: approvalScope?.conversationId ?? reply.conversationId
           };
           return { text: spokenReply(prompt), asks: true };
         }
@@ -128,22 +113,15 @@ export function createCounterAssistant(options: {
       const asked = prepared;
       prepared = null;
       if (asked === null) return { text: "", asks: false };
-      const approval = {
-        runtimeSessionId: asked.runtimeSessionId,
-        conversationId: asked.conversationId,
-        confirmationToken: asked.confirmationToken
-      };
       if (!yes) {
-        await api.post(`${base}/runtime/approvals/reject`, approval);
-        record(asked, "Reject", null);
+        await api.post(`${base}/runtime/approvals/reject`, { ...asked });
         return { text: "", asks: false };
       }
       const result = await api.post<{
         session: { id: string; turnCount?: number };
         turn: { response: string };
-      }>(`${base}/runtime/turns`, { ...approval, message: "confirm" }, { timeoutMs: 90_000 });
+      }>(`${base}/runtime/turns`, { ...asked, message: "confirm" }, { timeoutMs: 90_000 });
       keepSession(result.session);
-      record(asked, "Confirm", result.turn.response);
       return { text: spokenReply(result.turn.response), asks: false };
     }
   };
