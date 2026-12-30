@@ -19,15 +19,18 @@ service are retired.
 
 `.github/workflows/deploy-api.yml` runs after CI passes on `main`: it migrates, deploys a candidate, runs
 a live business test against it, and only then replaces production. It is **off** until configured, and
-while off every run shows as "skipped". In the repository's `production` environment set:
+while off every run shows as "skipped". In the repository's Actions settings set:
 
-| Kind     | Name                      | Value                                    |
-| -------- | ------------------------- | ---------------------------------------- |
-| Secret   | `SUPABASE_ACCESS_TOKEN`   | Supabase personal access token           |
-| Secret   | `DATABASE_URL`            | Neon pooled address                      |
-| Secret   | `DIRECT_DATABASE_URL`     | Neon direct address; migrations need it  |
-| Variable | `VOICE_CALL_ROLLOUT`      | `off`, `on` or a percentage such as `5%` |
-| Variable | `API_AUTO_DEPLOY_ENABLED` | `true`, set last                         |
+| Kind     | Name                             | Value                                                   |
+| -------- | -------------------------------- | ------------------------------------------------------- |
+| Secret   | `SUPABASE_ACCESS_TOKEN`          | Supabase personal access token                          |
+| Secret   | `PRODUCTION_DATABASE_URL`        | Neon pooled address (the maintenance jobs use it too)   |
+| Secret   | `PRODUCTION_DIRECT_DATABASE_URL` | Neon direct address; migrations need it                 |
+| Variable | `VOICE_CALL_ROLLOUT`             | `off`, `on` or a percentage such as `5%`                |
+| Variable | `API_AUTO_DEPLOY_ENABLED`        | `true`, set last; a **repository** variable, not secret |
+
+Before it changes anything, the run checks that both addresses lead to the same database and that it
+already holds shops and the hand-applied migration 108, and stops if not.
 
 Then run **Deploy API** by hand from the Actions tab once. Type secrets into GitHub's own settings; never
 put them in a chat, a commit or a `VITE_*` variable, which every visitor can read.

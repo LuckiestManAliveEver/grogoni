@@ -81,9 +81,12 @@ only then the production `api` function. Any failed step stops the run before pr
 Deployments run one at a time, and a run skips itself when `main` has already moved to a newer
 commit, so an older commit never replaces a newer one.
 
-It does nothing until the repository variable `API_AUTO_DEPLOY_ENABLED` is `true`. Configure the
+It does nothing until the repository variable `API_AUTO_DEPLOY_ENABLED` is `true` (a repository
+variable: a secret, or a variable of the `production` environment, is not seen). Configure the
 `production` environment (or the repository) with the secrets `SUPABASE_ACCESS_TOKEN`,
-`DATABASE_URL` and `DIRECT_DATABASE_URL`, and the variable `VOICE_CALL_ROLLOUT`. The secrets
+`PRODUCTION_DATABASE_URL` and `PRODUCTION_DIRECT_DATABASE_URL`, and the variable
+`VOICE_CALL_ROLLOUT`. Before the migrations, `check-release-database.mjs` reads both addresses and
+stops the run unless they lead to one database that already holds shops and migration 108. The secrets
 `VOICE_CALL_ACCOUNTS` and `WEB_ORIGINS` are optional and behave as they do locally: an unset
 `WEB_ORIGINS` allows the three production origins plus localhost. The optional messaging and
 mailbox settings are not passed, so the function keeps its existing values for them. Add

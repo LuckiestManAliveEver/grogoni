@@ -43,4 +43,14 @@ describe("API deploy workflow", () => {
       "for name in SUPABASE_ACCESS_TOKEN DATABASE_URL DIRECT_DATABASE_URL VOICE_CALL_ROLLOUT"
     );
   });
+
+  it("uses the maintenance jobs' database, and checks it before changing anything", () => {
+    const secrets = [...workflow.matchAll(/secrets\.(\w*DATABASE_URL)/gu)].map(([, name]) => name);
+    expect(new Set(secrets)).toEqual(
+      new Set(["PRODUCTION_DATABASE_URL", "PRODUCTION_DIRECT_DATABASE_URL"])
+    );
+    const check = workflow.indexOf("check-release-database.mjs");
+    expect(check).toBeGreaterThan(0);
+    expect(check).toBeLessThan(workflow.indexOf("pnpm db:migrate"));
+  });
 });
