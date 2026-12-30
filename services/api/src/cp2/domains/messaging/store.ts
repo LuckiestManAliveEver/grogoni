@@ -68,7 +68,11 @@ import type { LinkedMutation } from "../../../messaging/whatsapp-linked/connecto
 import { linkedOptOutCommand } from "../../../messaging/whatsapp-linked/opt-out.js";
 import { isDeepStrictEqual } from "node:util";
 import { contactIsBlocked } from "../network/shared.js";
-import { estimateSmsSegments, type SmsDeliveryState } from "@grogoni/shared-types";
+import {
+  estimateSmsSegments,
+  settledApprovalId,
+  type SmsDeliveryState
+} from "@grogoni/shared-types";
 import {
   agentIdempotencyKey,
   normalizeSmsPhone,
@@ -4728,7 +4732,7 @@ export class MessagingDomain {
         : task.status === "cancelled"
           ? "This task was cancelled."
           : this.conversations.get(origin.id)?.isPermanentDaemon
-            ? `${permanentDaemonDisplayName} could not finish this task. You can retry it here.`
+            ? "Your assistant could not finish this task. You can retry it here."
             : "This background task could not finish. You can retry it here.";
     // Never dated before the message it answers: a voice call's reply can finish while that
     // message is still being saved (it runs alongside the save), so the message may be newer.
@@ -4942,7 +4946,8 @@ export class MessagingDomain {
         businessId: input.businessId,
         conversationId: conversation.id,
         messageId: message.id,
-        text: message.content.text
+        // "@my_shop …": the owner's app takes the tag off the request, not off what was typed.
+        text: message.content.text.replace(/^\s*@\S+\s+/u, "")
       });
       if (handled) {
         const agentMessage = this.createConversationMessage({
@@ -5213,6 +5218,64 @@ export class MessagingDomain {
     };
   }
 
+  /**
+   * An approval was answered, on whichever screen: the message that asked offers it no more, and
+   * the person's private assistant chat gets the tap and its result. Nothing is written into a chat
+   * someone else reads (a customer's, a WhatsApp contact's, a direct chat).
+   */
+  recordApprovalAnswer(input: {
+    sessionId: string | null;
+    conversationId: string;
+    confirmationToken: string;
+    tap: "Confirm" | "Reject";
+    /** What came of it; null when nothing is to be said. */
+    outcome: string | null;
+    now?: Date;
+  }): void {
+    const now = input.now ?? new Date();
+    const asked = this.messagesForConversation(input.conversationId).find(
+      (message) =>
+        message.content.type === "confirmation" &&
+        message.content.confirmationToken === input.confirmationToken
+    );
+    const conversation = this.conversations.get(input.conversationId);
+    if (asked?.content.type !== "confirmation" || conversation === undefined) return;
+    if (asked.content.answeredAt === undefined) {
+      const answered: ConversationMessageSummary = {
+        ...asked,
+        content: { ...asked.content, answeredAt: now.toISOString() }
+      };
+      this.conversationMessages.set(answered.id, answered);
+      this.recordConversationSyncForParticipants(
+        conversation.id,
+        "conversation_messages",
+        answered.id,
+        answered,
+        now
+      );
+    }
+    if (
+      asked.deletedAt ||
+      conversation.kind !== "personal" ||
+      this.humanConversationAccountIds(conversation.id).length !== 1
+    )
+      return;
+    const save = (author: "user" | "agent", text: string, at: Date) =>
+      this.createConversationMessage({
+        sessionId: input.sessionId,
+        conversationId: conversation.id,
+        clientMessageId: settledApprovalId(asked.id, author),
+        author,
+        content: { type: "text", text },
+        ...(author === "agent" ? { agentTurnEffect: "action" as const } : {}),
+        replyToMessageId: asked.id,
+        now: at
+      });
+    save("user", input.tap, now);
+    // A millisecond later, so the two always sort in this order.
+    if (input.outcome?.trim()) save("agent", input.outcome, new Date(now.getTime() + 1));
+  }
+
   private markAgentProcessedMessageDelivered(
     message: ConversationMessageSummary,
     now: Date
@@ -5449,7 +5512,7 @@ export class MessagingDomain {
       throw new Cp2Error(
         400,
         "daemon_conversation_permanent",
-        "My Assistant remains available in the messenger."
+        "Your assistant remains available in the messenger."
       );
     if (
       conversation.helpTopic &&
@@ -5546,7 +5609,7 @@ export class MessagingDomain {
     const session = this.deps.requirePinVerifiedSession(input.sessionId, now);
     const conversation = this.requireAccountConversation(input.conversationId, session.account.id);
     if (conversation.isPermanentDaemon)
-      throw new Cp2Error(400, "daemon_conversation_permanent", "My Assistant cannot be deleted.");
+      throw new Cp2Error(400, "daemon_conversation_permanent", "Your assistant cannot be deleted.");
     if (conversation.helpTopic)
       throw new Cp2Error(
         400,

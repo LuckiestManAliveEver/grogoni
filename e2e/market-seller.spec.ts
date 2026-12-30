@@ -47,20 +47,44 @@ async function openAsShopkeeper(page: Page) {
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (method !== "GET" && path.startsWith(`/businesses/${shop.id}`)) {
       writes.push({ method, path, body: request.postDataJSON() });
-      if (path.endsWith("/runtime/turns")) {
-        const { message } = request.postDataJSON() as { message: string };
-        const [response, confirmationToken] = message.startsWith("copy")
-          ? ["Copy 1 product from Duka Bora: Mchele. Tap Confirm to add them to your shop.", "t1"]
-          : message === "confirm"
-            ? ["Done. 1 product is in your shop: Mchele.", null]
-            : ["1 shop in the marketplace:\n• Duka Bora: 1 product, can be copied", null];
-        return json({ session: { id: "s1" }, turn: { response, plan: { confirmationToken } } });
-      }
+      if (path.endsWith("/runtime/turns"))
+        return json({
+          session: { id: "s1", turnCount: 3 },
+          turn: { response: "Done. 1 product is in your shop: Mchele." }
+        });
       return json({});
     }
     if (method === "POST" && path === "/v1/messages") {
-      writes.push({ method, path, body: request.postDataJSON() });
-      return json({ id: "m1" });
+      const body = request.postDataJSON() as { agent?: { message: string } };
+      writes.push({ method, path, body });
+      if (body.agent === undefined) return json({ id: "m1" });
+      const copies = body.agent.message.startsWith("copy");
+      return json({
+        id: "m1",
+        conversationId: "my-chat",
+        agentMessage: {
+          id: "a1",
+          conversationId: "my-chat",
+          content: copies
+            ? {
+                type: "confirmation",
+                confirmationToken: "t1",
+                prompt:
+                  "Copy 1 product from Duka Bora: Mchele. Tap Confirm to add them to your shop.",
+                approvalScope: {
+                  businessId: shop.id,
+                  runtimeSessionId: "s1",
+                  conversationId: "my-chat"
+                }
+              }
+            : {
+                type: "text",
+                text: "1 shop in the marketplace:\n• Duka Bora: 1 product, can be copied"
+              }
+        },
+        runtime: { session: { id: "s1", turnCount: 1 } },
+        processing: { correlationId: "m1", status: "completed", errorCode: null, retryable: false }
+      });
     }
     if (path === "/session" || path === "/auth/bootstrap")
       return json({
@@ -289,20 +313,24 @@ test("a shopkeeper talks to their assistant, and a copy waits for a tap", async 
   await expect(said).toContainText("Copy 1 product from Duka Bora");
   await say(page, "yes");
   await expect(said).toContainText("on the screen");
-  const turns = () =>
-    writes.filter((write) => write.path.endsWith("/runtime/turns")).map((write) => write.body);
-  expect(turns()).toEqual([
-    { message: "which shops are there" },
-    { runtimeSessionId: "s1", message: "copy rice from Duka Bora" }
+  const sent = () => writes.filter((write) => write.path === "/v1/messages");
+  // Said in the person's own chat with their assistant, where every message is saved.
+  expect(sent().map((write) => write.body)).toMatchObject([
+    { content: { text: "which shops are there" }, agent: { businessId: shop.id } },
+    {
+      conversationId: "my-chat",
+      content: { text: "copy rice from Duka Bora" },
+      agent: { runtimeSessionId: "s1" }
+    }
   ]);
   await chip(page, "Confirm").click();
   await expect(said).toContainText("Done. 1 product is in your shop");
-  expect(turns()[2]).toEqual({
+  expect(writes.find((write) => write.path.endsWith("/runtime/turns"))?.body).toEqual({
     runtimeSessionId: "s1",
+    conversationId: "my-chat",
     message: "confirm",
     confirmationToken: "t1"
   });
-
   // From the counter itself, without opening the assistant first.
   await say(page, "back to my shop");
   await expect(said).toContainText("Welcome to your shop");

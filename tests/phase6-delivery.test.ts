@@ -195,10 +195,10 @@ describe("Phase 6 durable daemon message projection", () => {
       retryable: true,
       errorCode: "PROVIDER_UNAVAILABLE"
     });
-    // The permanent conversation is "My Assistant" in every reply, never "the daemon".
+    // The permanent conversation is "your assistant" in every reply, never "the daemon".
     expect(view.messages[1]!.content).toEqual({
       type: "text",
-      text: "My Assistant could not finish this task. You can retry it here."
+      text: "Your assistant could not finish this task. You can retry it here."
     });
     expect(view.messages[0]!.execution?.status).toBe("completed");
     store.deliverDaemonTask(

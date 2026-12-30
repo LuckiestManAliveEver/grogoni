@@ -4690,7 +4690,7 @@ export class Cp2Store {
       throw new Cp2Error(
         403,
         "assistant_permission_denied",
-        "Turn on Set up a store in My Assistant details, or use the Set up your shop button."
+        "Turn on Set up a store in your assistant's details, or use the Set up your shop button."
       );
     }
 
@@ -5300,8 +5300,58 @@ export class Cp2Store {
   ): ReturnType<AgentRuntimeDomain["createRuntimeTurn"]> {
     const { principal, ...turn } = input;
     return this.mcpPrincipalContext.run(principal, () =>
-      this.agentRuntimeDomain.createRuntimeTurn({ ...turn, sessionId: null })
+      this.runtimeTurnWithAnswer({ ...turn, sessionId: null })
     );
+  }
+
+  /** Runs the turn; when it confirms an approval, the chat that asked records the answer. */
+  private async runtimeTurnWithAnswer(
+    input: Parameters<AgentRuntimeDomain["createRuntimeTurn"]>[0]
+  ): ReturnType<AgentRuntimeDomain["createRuntimeTurn"]> {
+    const token = input.confirmationToken;
+    let outcome: string | null = null;
+    try {
+      const result = await this.agentRuntimeDomain.createRuntimeTurn(input);
+      outcome = result.turn.response;
+      return result;
+    } finally {
+      // Also after a failure that used the approval up; not when it was refused as invalid.
+      if (
+        token !== undefined &&
+        [...this.agentRuntimeDomain.runtimeTurnsMap.values()].some(
+          (turn) =>
+            turn.businessId === input.businessId &&
+            turn.plan.confirmationToken === token &&
+            turn.approvalResolvedAt !== undefined
+        )
+      )
+        this.recordApprovalAnswer(input, "Confirm", outcome);
+    }
+  }
+
+  private recordApprovalAnswer(
+    input: { sessionId: string | null; conversationId?: string; confirmationToken?: string },
+    tap: "Confirm" | "Reject",
+    outcome: string | null
+  ): void {
+    if (input.conversationId === undefined || input.confirmationToken === undefined) return;
+    try {
+      this.messagingDomain.recordApprovalAnswer({
+        sessionId: input.sessionId,
+        conversationId: input.conversationId,
+        confirmationToken: input.confirmationToken,
+        tap,
+        outcome
+      });
+    } catch (error) {
+      // The action itself is settled; a chat that cannot record it must not report it as failed.
+      console.warn(
+        JSON.stringify({
+          event: "approval_answer_not_recorded",
+          errorCode: error instanceof Cp2Error ? error.code : "UNKNOWN"
+        })
+      );
+    }
   }
 
   runFulfillmentForMcp<T>(principal: McpPrincipal, operation: () => Promise<T>): Promise<T> {
@@ -8190,7 +8240,7 @@ export class Cp2Store {
     const actor = this.requireMcpAwareSession(sessionId, new Date());
     return assistantToolAllowed(this.accountAssistantPermissions(actor.account.id), tool)
       ? []
-      : [`Assistant permission denied for ${tool}. Review My Assistant details.`];
+      : [`Assistant permission denied for ${tool}. Review your assistant's details.`];
   }
 
   /**
@@ -13904,8 +13954,10 @@ export class Cp2Store {
   ): ReturnType<AgentRuntimeDomain["listRuntimeTurns"]> {
     return this.agentRuntimeDomain.listRuntimeTurns(...args);
   }
-  rejectRuntimeAction(...args: Parameters<AgentRuntimeDomain["rejectRuntimeAction"]>) {
-    return this.agentRuntimeDomain.rejectRuntimeAction(...args);
+  async rejectRuntimeAction(input: Parameters<AgentRuntimeDomain["rejectRuntimeAction"]>[0]) {
+    const result = await this.agentRuntimeDomain.rejectRuntimeAction(input);
+    this.recordApprovalAnswer(input, "Reject", null);
+    return result;
   }
   listAgentJobs(
     ...args: Parameters<AgentRuntimeDomain["listAgentJobs"]>
@@ -13998,7 +14050,7 @@ export class Cp2Store {
       businessId: input.businessId
     });
     const catalog = this.agentSkills.catalog(input, profile.agentId);
-    return this.agentRuntimeDomain.createRuntimeTurn({
+    return this.runtimeTurnWithAnswer({
       ...input,
       ...(catalog.length ? { portableCatalog: JSON.stringify(catalog) } : {})
     });

@@ -24,6 +24,12 @@ export const ChatHashtagCapabilityPicker = lazy(() =>
     () => import("./ChatHashtagCapabilityPicker")
   ).then((module) => ({ default: module.ChatHashtagCapabilityPicker }))
 );
+
+export const ShopTagPicker = lazy(() =>
+  loadLazyModuleWithRecovery("composer-shop-tags", () => import("./ShopTagPicker")).then(
+    (module) => ({ default: module.ShopTagPicker })
+  )
+);
 export function ChatComposerLazyPanel({
   children,
   label,

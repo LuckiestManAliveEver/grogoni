@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { NativeLaunchScreen } from "../BuildIdentity";
-import { deleteJson, fetchFreshJson, getJson, patchJson, postJson, putJson } from "../api-helpers";
+import { deleteJson, getJson, patchJson, postJson, putJson } from "../api-helpers";
 import { navigateToBrowserUrl } from "../browser-navigation";
 import { apiFetch } from "../lib/api";
 import { routes } from "../routes";
+import { storefrontSessions } from "../storefront-sessions";
 import { readStorefrontVisitorId } from "../storefront-visitor";
 import "./market-host.css";
 import { MarketHome } from "./MarketHome";
@@ -105,6 +106,7 @@ export function GrogoniMarket({
               priority: true
             }),
           visitorId: readStorefrontVisitorId,
+          sessions: storefrontSessions,
           sample: whenSettled.current!.promise.then(() =>
             latest.current.useModel ? marketSample(post) : null
           ),
@@ -157,7 +159,7 @@ function keeperFor(shop: MarketShop | null) {
       }
     },
     api: {
-      get: (path) => fetchFreshJson(path),
+      get: (path, options) => apiFetch(path, { priority: true, ...options }),
       post: (path, body, options) => postJson(path, body, options),
       patch: (path, body) => patchJson(path, body),
       put: (path, body) => putJson(path, body),

@@ -45,6 +45,14 @@ export const runtimeHashtagCapabilities: RuntimeHashtagCapability[] = (
   };
 });
 
+// Not replaceAll: this runs as the app loads, and Android 11's first WebView (Chrome 83) has none.
+const underscored = (toolName: string) => toolName.replace(/\./gu, "_");
+
+/** `/products_list` is `/products.list`: people type a tool's name either way. */
+const toolNameBySpelling = new Map<string, RuntimeToolName>(
+  runtimeHashtagCapabilities.map(({ toolName }) => [underscored(toolName), toolName])
+);
+
 /** The prefix of an explicit tool command. `#` is still read as a legacy alias. */
 export const runtimeCommandPrefix = "/";
 
@@ -56,7 +64,7 @@ export function runtimeHashtagQuery(message: string): string | null {
 
 /**
  * Parse a leading / command (for example `/products.list sugar`) into a server-authorizable
- * runtime proposal. Tool names always contain a dot, so other slash commands (`/skill`,
+ * runtime proposal. Tool names always contain a dot (`_` is read as one), so other slash commands (`/skill`,
  * `/skills`, `/pos`) and paths fall through untouched (null). A leading `#` is accepted as the
  * legacy prefix. JSON is the universal input form; tools with a `query` field or one required
  * string field additionally accept convenient plain text.
@@ -76,7 +84,8 @@ export function parseRuntimeHashtagInvocation(message: string): RuntimeHashtagIn
     );
   }
 
-  const command = (match[1] ?? "").toLowerCase();
+  const typed = (match[1] ?? "").toLowerCase();
+  const command = toolNameBySpelling.get(underscored(typed)) ?? typed;
   if (!legacy && command.length > 0 && !command.includes(".")) return null;
   if (command.length === 0) {
     return invalidInvocation(

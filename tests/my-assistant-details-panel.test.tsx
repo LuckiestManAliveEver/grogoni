@@ -78,7 +78,7 @@ describe("My Assistant details panel", () => {
     vi.mocked(fetchFreshJson).mockResolvedValue(selection());
     await render();
     expect(fetchFreshJson).toHaveBeenCalledWith(`/v1/conversations/${conversationId}/model`);
-    expect(text()).toContain("My Assistant details");
+    expect(text()).toContain("Marketplace assistant details");
     expect(text()).toContain(conversationId);
     expect(select("assistant-agent").value).toBe("grogoni");
     expect(select("assistant-model").value).toBe("gpt-6-luna");
@@ -104,7 +104,7 @@ describe("My Assistant details panel", () => {
       agentId: "pi"
     });
     expect(select("assistant-agent").value).toBe("pi");
-    expect(text()).toContain("My Assistant now runs on Pi agent.");
+    expect(text()).toContain("Marketplace assistant now runs on Pi agent.");
 
     await choose("assistant-model", "model-b");
     expect(putJson).toHaveBeenLastCalledWith(`/v1/conversations/${conversationId}/model`, {
@@ -112,7 +112,7 @@ describe("My Assistant details panel", () => {
     });
     expect(select("assistant-model").value).toBe("model-b");
     expect(select("assistant-agent").value).toBe("pi");
-    expect(text()).toContain("My Assistant now runs on Model B.");
+    expect(text()).toContain("Marketplace assistant now runs on Model B.");
   });
 
   it("keeps the previous choice and shows the error when a switch fails", async () => {
@@ -144,7 +144,7 @@ describe("My Assistant details panel", () => {
     );
     await render();
     await choose("assistant-model", "model-b");
-    expect(text()).toContain("My Assistant now runs on Model B with the Grogoni agent.");
+    expect(text()).toContain("Marketplace assistant now runs on Model B with the Grogoni agent.");
   });
 
   it("explains an unavailable current model and an empty model catalogue", async () => {
@@ -249,9 +249,9 @@ describe("My Assistant details panel while saving or failing", () => {
 });
 
 describe("conversation titles", () => {
-  it("always names the daemon conversation My Assistant and leaves other titles alone", () => {
+  it("always names the daemon conversation after its assistant and leaves other titles alone", () => {
     expect(conversationTitle({ isPermanentDaemon: true, title: "Your daemon" })).toBe(
-      "My Assistant"
+      "Marketplace assistant"
     );
     // conversationType DAEMON also covers help topics and owner-named agent sessions.
     expect(conversationTitle({ conversationType: "DAEMON", title: "Restock maize" })).toBe(

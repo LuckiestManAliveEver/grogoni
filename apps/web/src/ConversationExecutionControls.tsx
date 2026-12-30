@@ -19,7 +19,7 @@ export function DaemonExecutionStatus({
   label
 }: {
   execution: ConversationExecutionSummary;
-  /** Who ran it: "My Assistant" in the permanent conversation, a neutral word elsewhere. */
+  /** Who ran it: the assistant in its permanent conversation, a neutral word elsewhere. */
   label: string;
 }) {
   // A background task still working keeps the screen awake while its status is on screen.

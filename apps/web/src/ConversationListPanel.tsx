@@ -2,11 +2,12 @@ import { HelpConversations } from "./HelpConversations";
 import {
   conversationTitle,
   conversationTypeBadge,
-  isAssistantConversation
+  isAssistantConversation,
+  marketplaceAssistantName
 } from "./conversation-title";
 import type { Dispatch, SetStateAction } from "react";
 
-import { permanentDaemonDisplayName, type ConversationInboxItem } from "@grogoni/shared-types";
+import type { ConversationInboxItem } from "@grogoni/shared-types";
 
 import { conversationMessageText } from "./chat-message-plumbing";
 import { formatMessageTime } from "./formatters";
@@ -26,7 +27,9 @@ export interface ConversationListPanelProps {
   // "Chats"/"Messages" title in its own heading bar (see ChatSurface).
   showHeading: boolean;
   pinnedAgent?: ConversationInboxItem | undefined;
-  /** Opens ID, agent and model details for the permanent daemon conversation ("My Assistant"). */
+  /** The assistant that answers this person now: their shop's, or the market's. */
+  assistantName?: string;
+  /** Opens ID, agent and model details for the permanent daemon conversation (the assistant). */
   onOpenAssistantDetails?: (conversationId: string) => void;
   isSessionListView: boolean;
   isAuthenticated: boolean;
@@ -76,6 +79,7 @@ function readInboxSort(): "important" | "newest" {
 export function ConversationListPanel({
   showHeading,
   pinnedAgent,
+  assistantName = marketplaceAssistantName,
   onOpenAssistantDetails,
   isSessionListView,
   isAuthenticated,
@@ -102,7 +106,7 @@ export function ConversationListPanel({
   onDeleteConversation,
   ownBusinessId = null
 }: ConversationListPanelProps) {
-  // Before sign-in (no pinned chat yet) the row is the way into My Assistant. A fallback agent
+  // Before sign-in (no pinned chat yet) the row is the way to the assistant. A fallback agent
   // chat (the permanent one missing from the inbox) keeps its own name.
   // Wateja sorted by money (inbox-priority.ts): only for a seller's message list.
   const valueSortAvailable = ownBusinessId !== null && !isSessionListView;
@@ -127,7 +131,7 @@ export function ConversationListPanel({
       : listedConversations;
   const pinnedTitle =
     pinnedAgent === undefined || isAssistantConversation(pinnedAgent)
-      ? permanentDaemonDisplayName
+      ? assistantName
       : conversationDisplayTitle(pinnedAgent, devicePhonebook ?? []);
   const openAssistant = () => {
     if (!isAuthenticated) {
@@ -291,7 +295,11 @@ export function ConversationListPanel({
             </span>
           </button>
           {pinnedAgent && isAssistantConversation(pinnedAgent) && onOpenAssistantDetails ? (
-            <div className="conversation-actions" role="group" aria-label="My Assistant actions">
+            <div
+              className="conversation-actions"
+              role="group"
+              aria-label={`${pinnedTitle} actions`}
+            >
               <button type="button" onClick={() => onOpenAssistantDetails(pinnedAgent.id)}>
                 Details
               </button>

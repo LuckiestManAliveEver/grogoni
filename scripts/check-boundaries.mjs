@@ -259,7 +259,8 @@ const lineBudgets = new Map([
   // hands the thread; the logic lives in seller-menu-turn.tsx.
   // -23 (2026-12-16): the bottom bar and the canvas switch are gone (Seller canvas, PR 5).
   // +1 (2026-12-16): a history card that cannot be posted sends the words instead (PR 8).
-  ["apps/web/src/GrogoniApplication.tsx", 2241],
+  // +2 (2026-12-30): the name of the one assistant that answers, for notifications.
+  ["apps/web/src/GrogoniApplication.tsx", 2243],
   ["apps/web/src/OwnerWorkspace.tsx", 800],
   // Bumped for the offline human-chat SMS fallback: passing the selected human recipient's
   // smsFallbackRecipient into useChatComposerState is cohesive with the surrounding composer
@@ -292,7 +293,8 @@ const lineBudgets = new Map([
   // +9 (2026-12-16): the shop session's clock beside the call, and its card (seller-session.tsx).
   // +12 (2026-12-16): the history card as a turn in the thread (seller-history.tsx, PR 8).
   ["apps/web/src/ChatSurface.tsx", 1348],
-  ["apps/web/src/ChatComposer.tsx", 375],
+  // +14 (2026-12-30): who answers and the "@shop" picker, in ComposerAudience.tsx.
+  ["apps/web/src/ChatComposer.tsx", 389],
   ["apps/web/src/StackedModule.tsx", 180],
   // Bumped for the reviewed offline SMS fallback branch in sendLiveDraft (openSmsHandoff).
   // The send-route decision belongs beside the other provider branches, not a helper hook.
@@ -308,7 +310,8 @@ const lineBudgets = new Map([
   // The replay lives in messaging/usePreparingSendReplay.ts.
   // +33: a call's reply starts alongside saving its message and streams into a live bubble; the
   // runner and the bubble hold live in messaging/call-reply.ts, the ordering stays inline.
-  ["apps/web/src/hooks/useChatRuntimeState.ts", 2282],
+  // +38 (2026-12-30): routing "@shop" and a tool called without a shop (shop-tag-turn.ts).
+  ["apps/web/src/hooks/useChatRuntimeState.ts", 2320],
   // Bumped for setAgentModelBillingMode (BYO Hugging Face credential billing mode) - cohesive with
   // the rest of the agent-model-binding activation logic already in this file, not worth splitting
   // out on its own.

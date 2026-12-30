@@ -16,7 +16,7 @@ export function AgentTitleRow({
   presence,
   onPresenceChange
 }: {
-  /** Set for My Assistant, the account's own agent, which is not the shop's profile. */
+  /** Set in the assistant's permanent chat, whose details open from the name. */
   assistantName: string | null;
   agentName: string;
   hasBusiness: boolean;
@@ -33,7 +33,7 @@ export function AgentTitleRow({
         <button
           className="message-author-link"
           type="button"
-          aria-label="Open My Assistant details"
+          aria-label={`Open ${assistantName} details`}
           onClick={onOpenAssistant}
         >
           {assistantName}

@@ -24,6 +24,7 @@ const RecipientPicker = lazy(async () => {
 export function NewMessageWindow({
   contacts,
   recent,
+  assistantName,
   onChoose,
   onOpen,
   onSms,
@@ -31,6 +32,7 @@ export function NewMessageWindow({
 }: {
   contacts: readonly DevicePhonebookContact[];
   recent: readonly ConversationInboxItem[];
+  assistantName: string;
   /** Opens a chat with this person. False: the chat did not open and this window should stay. */
   onChoose: (recipient: string, name: string) => Promise<boolean>;
   onOpen: (conversationId: string) => void;
@@ -101,6 +103,7 @@ export function NewMessageWindow({
           <RecipientPicker
             contacts={contacts}
             recent={recent}
+            assistantName={assistantName}
             busy={opening !== null}
             onChoose={(recipient, name) => void choose(recipient, name)}
             onOpen={onOpen}

@@ -1,3 +1,4 @@
+import { asksOtherShop, isShopTagged, readShopTag } from "../shop-tags";
 import { daemonChatReply } from "../daemon-chat-text";
 import { submitBuyerShoppingChat, isBuyerShoppingRequest } from "../buyer-shopping-chat";
 import { loadLazyModuleWithRecovery } from "../lazy-module-recovery";
@@ -130,6 +131,7 @@ import type { SendOptions } from "../chat-surface-contracts";
 import { localAgentReply } from "../messaging/local-agent-reply";
 import { unsentSendStatus } from "../messaging/unsent-send-status";
 import { loadSendTarget } from "../messaging/send-target";
+import { findApproval, settleInChat } from "../messaging/settled-approvals";
 import { withShopPageLink } from "../shop-page-copy";
 import {
   clearAgentReplyPlaceholders,
@@ -522,10 +524,15 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       const current = chatDraftRef.current.trim();
       if (current.length === 0 || current === typedText) setChatDraft("");
     };
-    const helpCommand = extractAgentHelpCommand(message);
+    // "@shop …" (shop-tags.ts): tagging your own shop asks its assistant from anywhere.
+    const shopTag = readShopTag(message);
+    const ownShopTagged =
+      shopTag !== null && business !== null && isShopTagged(business, shopTag.handle);
+    const request = ownShopTagged ? shopTag.words(business.name) || message : message;
+    const helpCommand = extractAgentHelpCommand(request);
     const agentRequest =
       business === null || helpCommand === undefined || helpCommand === null
-        ? message
+        ? request
         : helpCommand;
     let runtimeMessage = appendAttachmentSummary(agentRequest, attachments);
 
@@ -570,6 +577,39 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       (!navigator.onLine || isExplicitOfflineMode())
     ) {
       return returnUnsentMessage(unsentSendStatus.attachmentsOffline);
+    }
+    // Explicit capabilities must reach the authorized runtime, including from buyer mode.
+    const explicitCapability = parseRuntimeHashtagInvocation(request) !== null;
+    const forOwnShop = explicitCapability || ownShopTagged;
+    const inShop = mode === "seller" && business !== null;
+    const otherShop = !ownShopTagged && asksOtherShop(shopTag, inShop) ? shopTag : null;
+    if (!hasHumanRecipient && (otherShop !== null || (explicitCapability && business === null))) {
+      try {
+        const { runShopTagTurn } = await loadLazyModuleWithRecovery(
+          "shop-tag-turn",
+          () => import("../shop-tag-turn")
+        );
+        const handled = await runShopTagTurn({
+          tag: otherShop,
+          conversationId: activeConversationId,
+          message,
+          clientMessageId: optimistic?.id ?? createClientMessageId("message"),
+          replyToMessageId,
+          hasAttachments: attachments.length > 0,
+          onStart: () => {
+            handOff();
+            clearSentDraft();
+            setReplyToMessageId(null);
+          },
+          onAccepted,
+          onUnsent: restoreDraft,
+          setChatMessages,
+          setStatusMessage
+        });
+        if (handled) return;
+      } catch (error) {
+        return returnUnsentMessage(getErrorMessage(error));
+      }
     }
     const receiptDrafts: ReceiptOCRJobSummary[] = [];
     if (!hasHumanRecipient && attachments.length > 0) {
@@ -646,9 +686,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       return;
     }
     const reminder =
-      !hasHumanRecipient && attachments.length === 0 ? parseReminderIntent(message) : null;
-    // Explicit capabilities must reach the authorized runtime, including from buyer mode.
-    const explicitCapability = parseRuntimeHashtagInvocation(message) !== null;
+      !hasHumanRecipient && attachments.length === 0 ? parseReminderIntent(request) : null;
     const shopScope = { accountId: activeSession.account.id, threadId: activeConversationId };
     // A call turn never enters (or continues) shop registration; see SendOptions.
     if (options?.voiceCall) rememberShopStep(shopScope, null);
@@ -663,7 +701,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     if (
       shopRegistration === null &&
       reminder === null &&
-      !explicitCapability &&
+      !forOwnShop &&
       !hasHumanRecipient &&
       attachments.length === 0 &&
       onboardingTurnApplies(shopScope, message) &&
@@ -683,7 +721,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     if (
       business === null &&
       !options?.voiceCall &&
-      !explicitCapability &&
+      !forOwnShop &&
       !hasHumanRecipient &&
       attachments.length === 0 &&
       reminder === null &&
@@ -704,7 +742,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       });
       return;
     }
-    const buyerAssistant = !explicitCapability && (mode !== "seller" || business === null);
+    const buyerAssistant = !forOwnShop && (mode !== "seller" || business === null);
     const tracking =
       buyerAssistant && attachments.length === 0 && isDeliveryTrackingIntent(message);
     const marketplaceSearch =
@@ -728,7 +766,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       activeConversationId !== null &&
       marketplaceSearch &&
       !options?.voiceCall &&
-      !explicitCapability &&
+      !forOwnShop &&
       reminder === null &&
       !tracking &&
       !continuingGuestConversation
@@ -945,7 +983,9 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
 
     // Someone with a shop asking to buy: the buy phrase is searched (a guest is handled above).
     const buyQuery =
-      marketplaceSearch && !options?.voiceCall ? parseMarketplaceBuyIntent(message) : null;
+      marketplaceSearch && !forOwnShop && !options?.voiceCall
+        ? parseMarketplaceBuyIntent(message)
+        : null;
     if (marketplaceSearch && buyQuery !== null) {
       const searched = describeMarketplaceSearch(buyQuery, await marketplaceSearch(buyQuery));
       const createdAt = new Date().toISOString();
@@ -1063,7 +1103,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     setReplyToMessageId(null);
 
     const localModuleCommand =
-      !hasHumanRecipient && attachments.length === 0 ? parseChatModuleCommand(message) : null;
+      !hasHumanRecipient && attachments.length === 0 ? parseChatModuleCommand(request) : null;
     if (localModuleCommand !== null) {
       if (business === null) {
         setChatMessages((messages) => [
@@ -2161,24 +2201,27 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     );
   }
 
+  const settlementOf = (asked?: ChatMessage, conversationId?: string | null) =>
+    settleInChat({
+      accountId: session?.account.id ?? null,
+      conversationId: conversationId ?? activeConversationId,
+      asked,
+      // A tap answered after another thread was opened is not shown there.
+      setChatMessages: (update) => {
+        if (currentConversationRef.current === activeConversationId) setChatMessages(update);
+      }
+    });
+
   async function confirmRuntimeAction(confirmationToken: string) {
     if (business === null) {
       return;
     }
 
-    const content = chatMessages.find(
-      (item) => item.confirmationToken === confirmationToken
-    )?.content;
-    const scope = content?.type === "confirmation" ? content.approvalScope : undefined;
+    const { asked, scope } = findApproval(chatMessages, confirmationToken);
     if (scope && scope.businessId !== business.id) return;
     if (!scope && runtimeSessionId === null) return;
-    const merchantMessage: ChatMessage = {
-      id: `merchant-${Date.now()}`,
-      author: "merchant",
-      body: "Confirm"
-    };
-
-    setChatMessages((messages) => [...messages, merchantMessage]);
+    const settlement = settlementOf(asked, scope?.conversationId);
+    settlement.show("Confirm");
 
     try {
       const result = await withAgentTurnPreview({
@@ -2208,14 +2251,9 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
         );
       }
       clearApproval(confirmationToken);
-      setChatMessages((messages) => [
-        ...messages,
-        {
-          id: `grogoniclaw-${Date.now()}`,
-          author: "grogoniclaw",
-          body: withShopPageLink(result.turn)
-        }
-      ]);
+      const { response } = result.turn;
+      const note = withShopPageLink(result.turn).slice(response.length).trim();
+      settlement.done("Confirm", response, note);
 
       if (result.turn.plan.toolName === "product.create") void loadProducts(business.id);
 
@@ -2234,16 +2272,14 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       void loadRuntimeSessions(business.id);
       setStatusMessage(`Runtime ${result.turn.status.replace("_", " ")}`);
     } catch (error) {
+      settlement.undo();
       setStatusMessage(getErrorMessage(error));
     }
   }
 
   async function rejectRuntimeAction(confirmationToken: string) {
     if (business === null) return;
-    const content = chatMessages.find(
-      (item) => item.confirmationToken === confirmationToken
-    )?.content;
-    const scope = content?.type === "confirmation" ? content.approvalScope : undefined;
+    const { asked, scope } = findApproval(chatMessages, confirmationToken);
     if (scope && scope.businessId !== business.id) return;
     if (!scope && runtimeSessionId === null) return;
     try {
@@ -2255,6 +2291,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
           : {})
       });
       clearApproval(confirmationToken);
+      settlementOf(asked, scope?.conversationId).done("Reject", null);
       setStatusMessage("Approval rejected. No action was executed.");
     } catch (error) {
       setStatusMessage(getErrorMessage(error));

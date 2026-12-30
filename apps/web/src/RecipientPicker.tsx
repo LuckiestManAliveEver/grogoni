@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ConversationInboxItem } from "@grogoni/shared-types";
 import { deviceContactsAdapter, type ContactsAccessAdapter } from "./contacts-access";
-import { conversationTitle } from "./conversation-title";
+import { conversationTitle, marketplaceAssistantName } from "./conversation-title";
 import { normalizedRecipient } from "./recipient-phone";
 import type { DevicePhonebookContact } from "./phonebook-device-cache";
 
@@ -9,6 +9,7 @@ import type { DevicePhonebookContact } from "./phonebook-device-cache";
 export function RecipientPicker({
   contacts,
   recent,
+  assistantName = marketplaceAssistantName,
   onChoose,
   onOpen,
   onSms,
@@ -17,6 +18,7 @@ export function RecipientPicker({
 }: {
   contacts: readonly DevicePhonebookContact[];
   recent: readonly ConversationInboxItem[];
+  assistantName?: string;
   onChoose: (recipient: string, name: string) => void;
   onOpen: (id: string) => void;
   onSms: (recipient: string, name: string) => void;
@@ -33,7 +35,9 @@ export function RecipientPicker({
   const digits = query.replace(/\D/gu, "");
   const recentMatches = recent
     .filter(
-      (item) => !item.helpTopic && (conversationTitle(item) ?? "").toLowerCase().includes(query)
+      (item) =>
+        !item.helpTopic &&
+        (conversationTitle(item, assistantName) ?? "").toLowerCase().includes(query)
     )
     .slice(0, 12);
   const contactMatches = [...contacts, ...picked]
@@ -121,7 +125,7 @@ export function RecipientPicker({
           key={item.id}
           onClick={() => onOpen(item.id)}
         >
-          {conversationTitle(item) ?? "Conversation"}
+          {conversationTitle(item, assistantName) ?? "Conversation"}
         </button>
       ))}
       {contactMatches.length > 0 ? <h4>Contacts</h4> : null}
