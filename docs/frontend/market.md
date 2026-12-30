@@ -227,6 +227,12 @@ shelves and words are the shopkeeper's own, and nothing changes until they say y
 - **Today's count**: sales confirmed in Grogoni today, orders answered, what sold most, what is
   running low and what shoppers asked for that the shop does not list (with "Add it"), then
   Listen and "Close the shop for today" (or Open). Money taken outside Grogoni is not counted.
+- **Talk to my assistant** is a conversation with the shop's own assistant, spoken and answered
+  aloud (`keeper.ask`, `POST /businesses/:id/runtime/turns`, one runtime session per visit). The
+  chip also turns the microphone on. At the counter, any request that is not one of the counter's
+  own jobs goes to the assistant too; only walking the market, buying, and a good or shop said by
+  its name alone stay with the market. Marketplace words ("marketplace", "shops", "copy",
+  "sokoni", "maduka", "nakili") always reach the assistant. What it prepares needs a tap on "Confirm": a spoken yes only says where to tap, because a microphone in a shop hears everyone.
 - **Go shopping** turns them into a shopper; "my shop" (or Sell) goes back behind the counter.
 
 On the shopper's side, a good a shop does not list is said in the market as before, and its words

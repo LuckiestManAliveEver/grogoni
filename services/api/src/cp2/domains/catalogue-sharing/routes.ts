@@ -44,7 +44,7 @@ export function registerCatalogueSharingRoutes(app: FastifyInstance, store: Cp2S
           request.query.limit === undefined
             ? undefined
             : parseIntegerString(request.query.limit, "limit");
-        return store.listShareableCatalogues({
+        return await store.listShareableCatalogues({
           sessionId: readSessionCookie(request.headers.cookie),
           viewerBusinessId: request.params.businessId,
           ...(search === undefined ? {} : { search }),
@@ -66,7 +66,7 @@ export function registerCatalogueSharingRoutes(app: FastifyInstance, store: Cp2S
       reply
     ) => {
       try {
-        return store.listShareableCatalogueProducts({
+        return await store.listShareableCatalogueProducts({
           sessionId: readSessionCookie(request.headers.cookie),
           viewerBusinessId: request.params.businessId,
           sourceBusinessId: request.params.sourceBusinessId,
@@ -114,7 +114,7 @@ export function registerCatalogueSharingRoutes(app: FastifyInstance, store: Cp2S
       reply
     ) => {
       try {
-        return store.duplicateCatalogueProducts({
+        return await store.duplicateCatalogueProducts({
           sessionId: readSessionCookie(request.headers.cookie),
           viewerBusinessId: request.params.businessId,
           sourceBusinessId: request.params.sourceBusinessId,

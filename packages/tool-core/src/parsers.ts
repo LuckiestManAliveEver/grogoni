@@ -19,6 +19,7 @@ export {
   renderRuntimeModelFewShotExamples,
   renderRuntimeModelOutputInstructions
 } from "./parsers/runtime-proposals.js";
+export * from "./parsers/marketplace-command.js";
 export { parseMerchantCommand, shouldUseStructuredFallback } from "./parsers/merchant-command.js";
 export * from "./parsers/product-context.js";
 export * from "./parsers/receipt-context.js";

@@ -5,7 +5,7 @@ export const productsRuntimeTools = {
     name: "catalogue.marketplace.search",
     hub: null,
     description:
-      "Find global starter datasets and catalogues shared by other shops to prepopulate inventory. Search by dataset, product, shop name or Grogoni ID.",
+      "List the shops in the marketplace, with the starter dataset and Grogoni Shop. Each result says whether its stock list can be copied (canCopy). Search by shop name, Grogoni ID or product.",
     risk: "low",
     requiresConfirmation: false,
     readOnly: true,
@@ -16,6 +16,10 @@ export const productsRuntimeTools = {
         search: {
           type: "string",
           description: "Optional dataset, product, shop name or Grogoni ID."
+        },
+        copyableOnly: {
+          type: "boolean",
+          description: "Only sources whose stock list can be copied into this shop."
         }
       }
     },
@@ -25,7 +29,7 @@ export const productsRuntimeTools = {
     name: "catalogue.marketplace.products",
     hub: null,
     description:
-      "Read products in a shared catalogue or global starter dataset before importing. Seed products use generic units and require owner review. Results are bounded; use search and offset to find more.",
+      "Read products for sale in the marketplace: across every shop, in one named shop, or in the starter dataset. Seed products use generic units and have no price. Results are bounded; use search and offset to find more.",
     risk: "low",
     requiresConfirmation: false,
     readOnly: true,
@@ -35,12 +39,12 @@ export const productsRuntimeTools = {
       properties: {
         sourceBusinessId: {
           type: "string",
-          required: true,
           description:
-            "Source identifier returned by catalogue.marketplace.search; may be a dataset: ID."
+            "Optional source identifier returned by catalogue.marketplace.search; may be a dataset: ID."
         },
-        search: { type: "string", description: "Filter seed products by name or category." },
-        offset: { type: "number", description: "Zero-based seed product offset (default 0)." },
+        shop: { type: "string", description: "Optional shop name, when its ID is not known." },
+        search: { type: "string", description: "Filter by product name or category." },
+        offset: { type: "number", description: "Zero-based product offset (default 0)." },
         limit: { type: "number", description: "Maximum results (1–100, default 50)." }
       }
     },
@@ -50,7 +54,7 @@ export const productsRuntimeTools = {
     name: "catalogue.marketplace.import",
     hub: null,
     description:
-      "Prepopulate inventory with 1–50 selected shared or global seed catalogue products. Imports start at zero stock and no buying cost. Seed imports also leave selling price unset and reuse products already imported from that dataset. Ask the owner to review units, selections and prices. Never invent source IDs.",
+      "Copy 1–50 products into this shop from a shop that shares its stock list, Grogoni Shop or the starter dataset. Name the source by sourceBusinessId or shop, and the products by productIds or items (names); with neither, the next products not copied yet. Copies start at zero stock and no buying cost; dataset copies also have no selling price. The owner confirms the exact list. Never invent source IDs.",
     risk: "high",
     requiresConfirmation: true,
     readOnly: false,
@@ -60,14 +64,15 @@ export const productsRuntimeTools = {
       properties: {
         sourceBusinessId: {
           type: "string",
-          required: true,
           description: "Source shop or dataset: identifier returned by search."
         },
+        shop: { type: "string", description: "Source shop's name, when its ID is not known." },
         productIds: {
           type: "array",
-          required: true,
           description: "1–50 product IDs returned by catalogue.marketplace.products."
-        }
+        },
+        items: { type: "array", description: "1–12 product names to look for in that source." },
+        count: { type: "number", description: "How many products to copy (1–50)." }
       }
     },
     mcpExposable: false

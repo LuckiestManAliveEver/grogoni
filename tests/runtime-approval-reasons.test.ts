@@ -93,7 +93,7 @@ describe("runtime approval reasons", () => {
       }
     });
     expect(reply).toBe(
-      "I prepared payment.record. Confirm before I run it. This kind of action always needs a person to confirm."
+      "Ready to record payment. Tap Confirm and I will do it. This kind of action always needs a person to confirm."
     );
   });
 });

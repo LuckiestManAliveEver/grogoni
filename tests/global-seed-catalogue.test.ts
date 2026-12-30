@@ -32,24 +32,24 @@ describe("global starter catalogue", () => {
     expect(seedCatalogue.sourceWorkbookSha256).toBe(source.dataset.sourceWorkbookSha256);
   });
 
-  it("discovers and searches all products independently of any source shop", () => {
+  it("discovers and searches all products independently of any source shop", async () => {
     const { store, context } = fixture();
-    expect(store.listShareableCatalogues({ ...context, search: "kenyan" })).toEqual([
+    expect(await store.listShareableCatalogues({ ...context, search: "kenyan" })).toEqual([
       expect.objectContaining({
         businessId: seedCatalogueSourceId,
         sourceKind: "seed",
         productCount: 713
       })
     ]);
-    expect(store.listShareableCatalogues({ ...context, search: "Colgate" })[0]?.businessId).toBe(
-      seedCatalogueSourceId
-    );
-    const first = store.listShareableCatalogueProducts({
+    expect(
+      (await store.listShareableCatalogues({ ...context, search: "Colgate" }))[0]?.businessId
+    ).toBe(seedCatalogueSourceId);
+    const first = await store.listShareableCatalogueProducts({
       ...context,
       sourceBusinessId: seedCatalogueSourceId,
       limit: 10
     });
-    const next = store.listShareableCatalogueProducts({
+    const next = await store.listShareableCatalogueProducts({
       ...context,
       sourceBusinessId: seedCatalogueSourceId,
       offset: 10,
@@ -58,7 +58,7 @@ describe("global starter catalogue", () => {
     expect(first).toHaveLength(10);
     expect(next).toHaveLength(10);
     expect(new Set([...first, ...next].map((p) => p.id)).size).toBe(20);
-    const found = store.listShareableCatalogueProducts({
+    const found = await store.listShareableCatalogueProducts({
       ...context,
       sourceBusinessId: seedCatalogueSourceId,
       search: "colgate"
@@ -66,7 +66,7 @@ describe("global starter catalogue", () => {
     expect(found.length).toBeGreaterThan(0);
     expect(found.every((p) => p.name.toLowerCase().includes("colgate"))).toBe(true);
     expect(
-      store.listShareableCatalogueProducts({
+      await store.listShareableCatalogueProducts({
         ...context,
         sourceBusinessId: seedCatalogueSourceId,
         search: "no-such-product-xyz"
@@ -74,10 +74,10 @@ describe("global starter catalogue", () => {
     ).toEqual([]);
   });
 
-  it("imports with zero stock, unknown prices, durable provenance and repeat protection", () => {
+  it("imports with zero stock, unknown prices, durable provenance and repeat protection", async () => {
     const { store, context, business } = fixture();
     const ids = seedCatalogue.products.slice(0, 2).map((p) => p.id);
-    const created = store.duplicateCatalogueProducts({
+    const created = await store.duplicateCatalogueProducts({
       ...context,
       sourceBusinessId: seedCatalogueSourceId,
       productIds: ids
@@ -102,7 +102,7 @@ describe("global starter catalogue", () => {
     });
     const restored = createCp2Store();
     restored.hydrateSnapshot(store.snapshot());
-    const repeated = restored.duplicateCatalogueProducts({
+    const repeated = await restored.duplicateCatalogueProducts({
       ...context,
       sourceBusinessId: seedCatalogueSourceId,
       productIds: ids
@@ -123,7 +123,7 @@ describe("global starter catalogue", () => {
     expect(seedCatalogue.products).toHaveLength(713);
   });
 
-  it("validates the whole selection before writing and preserves tenant authorization", () => {
+  it("validates the whole selection before writing and preserves tenant authorization", async () => {
     const { store, context, business } = fixture();
     const stranger = store.signupWithPhonePin({ destination: "+254712346792", pin: "3927" });
     for (const productIds of [
@@ -131,29 +131,29 @@ describe("global starter catalogue", () => {
       Array(51).fill(seedCatalogue.products[0]!.id),
       [seedCatalogue.products[0]!.id, "invented"]
     ])
-      expect(() =>
+      await expect(
         store.duplicateCatalogueProducts({
           ...context,
           sourceBusinessId: seedCatalogueSourceId,
           productIds
         })
-      ).toThrow();
-    expect(() =>
+      ).rejects.toThrow();
+    await expect(
       store.listShareableCatalogueProducts({
         ...context,
         sessionId: stranger.session.id,
         sourceBusinessId: seedCatalogueSourceId
       })
-    ).toThrow();
-    expect(() =>
+    ).rejects.toThrow();
+    await expect(
       store.duplicateCatalogueProducts({
         ...context,
         sessionId: stranger.session.id,
         sourceBusinessId: seedCatalogueSourceId,
         productIds: [seedCatalogue.products[0]!.id]
       })
-    ).toThrow();
-    expect(() => store.listShareableCatalogues({ ...context, sessionId: null })).toThrow();
+    ).rejects.toThrow();
+    await expect(store.listShareableCatalogues({ ...context, sessionId: null })).rejects.toThrow();
     expect(
       store.listProducts({ sessionId: context.sessionId, businessId: business.id })
     ).toHaveLength(0);

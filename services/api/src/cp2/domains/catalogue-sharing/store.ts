@@ -5,8 +5,8 @@
  * collection, since it is one more fact about the same "how is my shop presented to other shops"
  * entity `setShopPresence`/`getShopPresence` already own).
  *
- * This domain owns no persisted state of its own: browsing reads live off `businesses`,
- * `quarantinedBusinessIds`, and the sales domain's product list; duplicating calls straight into
+ * This domain owns no persisted state of its own: other shops are read through the market
+ * directory (market-directory.ts, which the Edge API reads in SQL); duplicating calls straight into
  * `SalesDomain.createProduct` so every product created this way gets the exact same validation,
  * normalization, eventing, and `product:write` permission check as one added by hand through
  * ProductManagementCard - deliberately not a parallel product-creation path.
@@ -33,6 +33,12 @@ import {
   stockGroupFor
 } from "@grogoni/shared-types";
 import { assertValid, Cp2Error } from "../../cp2-error.js";
+import {
+  createStoreMarketDirectory,
+  type MarketDirectory,
+  type MarketDirectoryProduct,
+  type MarketDirectoryShop
+} from "./market-directory.js";
 import {
   seedCatalogue,
   seedCatalogueSourceId,
@@ -64,7 +70,6 @@ export interface CatalogueSharingDomainDeps {
   quarantinedBusinessIds: Set<string>;
   shopPresenceForBusiness: (businessId: string) => ShopPresenceSummary;
   productsForBusiness: (businessId: string) => ProductSummary[];
-  requireProduct: (businessId: string, productId: string) => ProductSummary;
   publicProductImage: (product: ProductSummary) => string | null;
   createProduct: (input: {
     sessionId: string | null;
@@ -75,6 +80,8 @@ export interface CatalogueSharingDomainDeps {
   }) => ProductSummary;
   /** Jane's Shop exists (loaded here, or known provisioned by the deployment). */
   systemShopListed?: () => boolean;
+  /** Other shops, when this store holds only some of them (Edge). Default: this store's shops. */
+  marketDirectory?: MarketDirectory;
   /** Every shop's products (to work out usual market prices when no faster source is given). */
   allProducts: () => Iterable<ProductSummary>;
   /** Usual prices read straight from the database (Edge loads only some shops' products). */
@@ -103,15 +110,19 @@ function seedDepartmentFor(product: ProductSummary): string | null {
 }
 
 export class CatalogueSharingDomain {
-  constructor(private readonly deps: CatalogueSharingDomainDeps) {}
+  private readonly directory: MarketDirectory;
 
-  listShareableCatalogues(input: {
+  constructor(private readonly deps: CatalogueSharingDomainDeps) {
+    this.directory = deps.marketDirectory ?? createStoreMarketDirectory(deps);
+  }
+
+  async listShareableCatalogues(input: {
     sessionId: string | null;
     viewerBusinessId: string;
     search?: string;
     limit?: number;
     now?: Date;
-  }): ShareableCatalogueSummary[] {
+  }): Promise<ShareableCatalogueSummary[]> {
     this.deps.requireAuthorizedSession(
       input.sessionId,
       input.viewerBusinessId,
@@ -121,19 +132,14 @@ export class CatalogueSharingDomain {
     const search = input.search?.trim().toLowerCase().slice(0, 120) ?? "";
     const limit = Math.min(50, Math.max(1, input.limit ?? 24));
 
-    const shops = [...this.deps.businesses.values()]
-      .filter((business) => business.id !== input.viewerBusinessId)
-      .filter((business) => !isSystemShopBusinessId(business.id))
-      .filter((business) => !this.deps.quarantinedBusinessIds.has(business.id))
-      .filter((business) => this.deps.shopPresenceForBusiness(business.id).catalogueShareable)
-      .map((business) => this.shareableCatalogueSummary(business))
-      .filter((summary) => {
-        if (search.length === 0) return true;
-        return [summary.businessName, summary.grogoniId].some((value) =>
-          value.toLowerCase().includes(search)
-        );
+    const shops = (
+      await this.directory.shops({
+        viewerBusinessId: input.viewerBusinessId,
+        shareableOnly: true,
+        search,
+        limit
       })
-      .sort((left, right) => left.businessName.localeCompare(right.businessName));
+    ).map(shareableCatalogueSummary);
     // Jane's Shop leads the list, then the starter dataset, then other shops.
     const janeMatches =
       this.deps.systemShopListed?.() === true &&
@@ -150,7 +156,7 @@ export class CatalogueSharingDomain {
     ].slice(0, limit);
   }
 
-  listCatalogueProducts(input: {
+  async listCatalogueProducts(input: {
     sessionId: string | null;
     viewerBusinessId: string;
     sourceBusinessId: string;
@@ -158,7 +164,7 @@ export class CatalogueSharingDomain {
     offset?: number;
     limit?: number;
     now?: Date;
-  }): ShareableCatalogueProductSummary[] {
+  }): Promise<ShareableCatalogueProductSummary[]> {
     this.deps.requireAuthorizedSession(
       input.sessionId,
       input.viewerBusinessId,
@@ -230,10 +236,7 @@ export class CatalogueSharingDomain {
           pack: packSizeFromName(product.name)
         }));
     }
-    const business = this.requireShareableSourceBusiness(
-      input.sourceBusinessId,
-      input.viewerBusinessId
-    );
+    const shop = await this.requireShareableSource(input.sourceBusinessId, input.viewerBusinessId);
     const search = input.search?.trim().toLowerCase().slice(0, 120) ?? "";
     const offset = input.offset ?? 0;
     if (
@@ -244,22 +247,83 @@ export class CatalogueSharingDomain {
         (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 1000))
     )
       throw new Cp2Error(400, "catalogue_page_invalid", "Choose a valid catalogue page.");
-    return this.deps
-      .productsForBusiness(business.id)
-      .filter((product) => product.name.toLowerCase().includes(search))
-      .slice(offset, input.limit === undefined ? undefined : offset + input.limit)
-      .map((product) => ({
-        id: product.id,
-        name: product.name,
-        unit: product.unit,
-        sellingPrice: product.sellingPrice,
-        image: this.deps.publicProductImage(product),
-        group: stockGroupFor(product.name, seedDepartmentFor(product)),
-        pack: packSizeFromName(product.name)
-      }));
+    const products = await this.directory.products({
+      viewerBusinessId: input.viewerBusinessId,
+      shopId: shop.id,
+      shareableOnly: true,
+      search,
+      offset,
+      limit: input.limit ?? 10_000
+    });
+    return products.map(({ product }) => ({
+      id: product.id,
+      name: product.name,
+      unit: product.unit,
+      sellingPrice: product.sellingPrice,
+      image: this.deps.publicProductImage(product),
+      group: stockGroupFor(product.name, seedDepartmentFor(product)),
+      pack: packSizeFromName(product.name)
+    }));
   }
 
-  duplicateProducts(input: {
+  /** Shops a seller sees in the marketplace: every open shop, and any that shares its list. */
+  async listMarketShops(input: {
+    sessionId: string | null;
+    viewerBusinessId: string;
+    /** One shop, by ID. */
+    shopId?: string;
+    search?: string;
+    shareableOnly?: boolean;
+    limit?: number;
+    now?: Date;
+  }): Promise<MarketDirectoryShop[]> {
+    this.deps.requireAuthorizedSession(
+      input.sessionId,
+      input.viewerBusinessId,
+      "product:read",
+      input.now
+    );
+    return this.directory.shops({
+      viewerBusinessId: input.viewerBusinessId,
+      ...(input.shopId === undefined ? {} : { shopId: input.shopId }),
+      shareableOnly: input.shareableOnly === true,
+      search: input.search?.trim().toLowerCase().slice(0, 120) ?? "",
+      inProducts: true,
+      limit: input.limit ?? 50
+    });
+  }
+
+  /** What is for sale in the marketplace, or in one shop, as buyers see it. */
+  async listMarketProducts(input: {
+    sessionId: string | null;
+    viewerBusinessId: string;
+    shopId?: string;
+    search?: string;
+    offset?: number;
+    limit?: number;
+    now?: Date;
+  }): Promise<MarketDirectoryProduct[]> {
+    this.deps.requireAuthorizedSession(
+      input.sessionId,
+      input.viewerBusinessId,
+      "product:read",
+      input.now
+    );
+    return this.directory.products({
+      viewerBusinessId: input.viewerBusinessId,
+      ...(input.shopId === undefined ? {} : { shopId: input.shopId }),
+      shareableOnly: false,
+      search: input.search?.trim().toLowerCase().slice(0, 120) ?? "",
+      offset: input.offset ?? 0,
+      limit: input.limit ?? 50
+    });
+  }
+
+  /**
+   * Copies products into the viewer's shop. A product the shop already has under the same name is
+   * returned as it is instead of being added twice, so copying again only adds what is missing.
+   */
+  async duplicateProducts(input: {
     sessionId: string | null;
     viewerBusinessId: string;
     sourceBusinessId: string;
@@ -267,7 +331,7 @@ export class CatalogueSharingDomain {
     /** Copy the source shop's selling prices; false starts every copy with no price. */
     copyPrices?: boolean;
     now?: Date;
-  }): ProductSummary[] {
+  }): Promise<ProductSummary[]> {
     const now = input.now ?? new Date();
     const session = this.deps.requireAuthorizedSession(
       input.sessionId,
@@ -284,10 +348,7 @@ export class CatalogueSharingDomain {
         throw new Cp2Error(400, "catalogue_self_duplicate", "You already own this catalogue.");
       return this.importSystemShopProducts(input, session.user.id, now);
     }
-    const business = this.requireShareableSourceBusiness(
-      input.sourceBusinessId,
-      input.viewerBusinessId
-    );
+    const shop = await this.requireShareableSource(input.sourceBusinessId, input.viewerBusinessId);
 
     const uniqueProductIds = [...new Set(input.productIds)];
     if (
@@ -301,9 +362,25 @@ export class CatalogueSharingDomain {
       );
     }
 
-    const sourceProducts = uniqueProductIds.map((productId) =>
-      this.deps.requireProduct(business.id, productId)
+    const found = new Map(
+      (
+        await this.directory.products({
+          viewerBusinessId: input.viewerBusinessId,
+          shopId: shop.id,
+          shareableOnly: true,
+          search: "",
+          productIds: uniqueProductIds,
+          offset: 0,
+          limit: uniqueProductIds.length
+        })
+      ).map(({ product }) => [product.id, product])
     );
+    const sourceProducts = uniqueProductIds.map((productId) => {
+      const product = found.get(productId);
+      if (product === undefined)
+        throw new Cp2Error(404, "product_not_found", "Product was not found.");
+      return product;
+    });
 
     const drafts = sourceProducts.map((product): ProductInput => ({
       name: product.name,
@@ -321,14 +398,26 @@ export class CatalogueSharingDomain {
       assertValid(validateProductInput(draft));
     }
 
-    const created = drafts.map((draft) =>
-      this.deps.createProduct({
+    const owned = new Map(
+      this.deps
+        .productsForBusiness(input.viewerBusinessId)
+        .map((product) => [sameProductName(product.name), product])
+    );
+    let createdCount = 0;
+    const copies = drafts.map((draft) => {
+      const name = sameProductName(draft.name);
+      const existing = owned.get(name);
+      if (existing !== undefined) return existing;
+      const product = this.deps.createProduct({
         sessionId: input.sessionId,
         businessId: input.viewerBusinessId,
         product: draft,
         now
-      })
-    );
+      });
+      owned.set(name, product);
+      createdCount += 1;
+      return product;
+    });
 
     this.deps.recordAuditEvent({
       type: "catalogue.products_duplicated",
@@ -337,12 +426,12 @@ export class CatalogueSharingDomain {
       actorId: session.user.id,
       occurredAt: now.toISOString(),
       payload: {
-        sourceBusinessId: business.id,
-        productCount: created.length
+        sourceBusinessId: shop.id,
+        productCount: createdCount
       }
     });
 
-    return created;
+    return copies;
   }
 
   /**
@@ -472,17 +561,6 @@ export class CatalogueSharingDomain {
     return result;
   }
 
-  private shareableCatalogueSummary(business: BusinessSummary): ShareableCatalogueSummary {
-    const presence = this.deps.shopPresenceForBusiness(business.id);
-    return {
-      businessId: business.id,
-      grogoniId: business.grogoniId,
-      businessName: business.name,
-      productCount: this.deps.productsForBusiness(business.id).length,
-      updatedAt: presence.updatedAt
-    };
-  }
-
   /** Jane's Shop is browsable and copyable only once it exists (or is known to on Edge). */
   private requireSystemShopListed(): void {
     if (this.deps.systemShopListed?.() !== true)
@@ -577,29 +655,44 @@ export class CatalogueSharingDomain {
     return marketPriceRanges(prices);
   }
 
-  private requireShareableSourceBusiness(
+  private async requireShareableSource(
     sourceBusinessId: string,
     viewerBusinessId: string
-  ): BusinessSummary {
+  ): Promise<MarketDirectoryShop> {
     if (sourceBusinessId === viewerBusinessId) {
       throw new Cp2Error(400, "catalogue_self_duplicate", "You already own this catalogue.");
     }
-
-    const business = this.deps.businesses.get(sourceBusinessId);
-    if (
-      business === undefined ||
-      this.deps.quarantinedBusinessIds.has(sourceBusinessId) ||
-      !this.deps.shopPresenceForBusiness(sourceBusinessId).catalogueShareable
-    ) {
+    const [shop] = await this.directory.shops({
+      viewerBusinessId,
+      shareableOnly: true,
+      search: "",
+      shopId: sourceBusinessId,
+      limit: 1
+    });
+    if (shop === undefined) {
       throw new Cp2Error(
         404,
         "shareable_catalogue_not_found",
         "This shop's catalogue isn't available to duplicate."
       );
     }
-
-    return business;
+    return shop;
   }
+}
+
+/** Whether two product names are the same product to a shopkeeper: case and spacing aside. */
+export function sameProductName(name: string): string {
+  return name.replace(/\s+/gu, " ").trim().toLowerCase();
+}
+
+function shareableCatalogueSummary(shop: MarketDirectoryShop): ShareableCatalogueSummary {
+  return {
+    businessId: shop.id,
+    grogoniId: shop.grogoniId,
+    businessName: shop.name,
+    productCount: shop.productCount,
+    updatedAt: shop.updatedAt
+  };
 }
 
 /** Jane's Shop as a shared catalogue, from the seed plan alone (see listShareableCatalogues). */

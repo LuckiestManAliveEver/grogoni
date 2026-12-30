@@ -158,7 +158,7 @@ function keeperFor(shop: MarketShop | null) {
     },
     api: {
       get: (path) => fetchFreshJson(path),
-      post: (path, body) => postJson(path, body),
+      post: (path, body, options) => postJson(path, body, options),
       patch: (path, body) => patchJson(path, body),
       put: (path, body) => putJson(path, body),
       del: (path) => deleteJson(path)

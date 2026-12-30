@@ -344,6 +344,8 @@ import {
 } from "./account-ai-asset-store.js";
 import { SalesDomain } from "./domains/sales/store.js";
 import { type ProductMediaRecord } from "./domains/sales/shared.js";
+import { MarketAssistant } from "./domains/catalogue-sharing/market-assistant.js";
+import type { MarketDirectory } from "./domains/catalogue-sharing/market-directory.js";
 import { CatalogueSharingDomain } from "./domains/catalogue-sharing/store.js";
 import { SystemShopDomain, type SystemShopProvisionReport } from "./domains/system-shop/store.js";
 import { OnboardingDomain } from "./domains/onboarding/store.js";
@@ -1128,6 +1130,8 @@ export interface Cp2StoreOptions {
   systemShopProvisioned?: boolean;
   /** Usual market-list prices read from the database (Edge only; see catalogue-sharing). */
   marketPriceRanges?: () => Map<string, MarketPriceRange>;
+  /** Other shops read from the database (Edge only; see catalogue-sharing/market-directory.ts). */
+  marketDirectory?: MarketDirectory;
   /** M-Pesa STK push (payments/mpesa-daraja.ts); tests pass a fake. Defaults to Daraja itself. */
   mpesaGateway?: MpesaGateway;
   /** Public https base for Daraja callbacks; defaults to API_PUBLIC_URL. */
@@ -1743,8 +1747,9 @@ export class Cp2Store {
       quarantinedBusinessIds: this.quarantinedBusinessIds,
       shopPresenceForBusiness: (businessId) => this.shopPresenceForBusiness(businessId),
       productsForBusiness: (businessId) => this.salesDomain.productsForBusiness(businessId),
-      requireProduct: (businessId, productId) =>
-        this.salesDomain.requireProduct(businessId, productId),
+      ...(this.options.marketDirectory === undefined
+        ? {}
+        : { marketDirectory: this.options.marketDirectory }),
       publicProductImage: (product) => this.salesDomain.publicProductImage(product),
       createProduct: (input) => this.salesDomain.createProduct(input),
       systemShopListed: () =>
@@ -2314,27 +2319,32 @@ export class Cp2Store {
       addManualIdentity: (input) => this.networkDomain.addManualIdentity(input),
       searchBuyFeed: (input) => this.commerce.searchBuyFeed(input),
       sourceCommerce: (input) => this.executeSourceCommerce(input, input.operation, input.values),
-      marketCatalogue: ({ sessionId, businessId, action, now }) => {
-        const context = { sessionId, viewerBusinessId: businessId, now };
+      marketCatalogue: async ({ sessionId, businessId, action, now }) => {
+        // Last in every spread: tool input never decides whose shop or session this is.
+        const scope = { sessionId, viewerBusinessId: businessId, now };
+        const market = this.marketAssistant();
         if (action.toolName === "catalogue.marketplace.search")
-          return this.listShareableCatalogues({
-            ...context,
-            ...(typeof action.input.search === "string" ? { search: action.input.search } : {})
-          });
-        const sourceBusinessId = String(action.input.sourceBusinessId);
+          return market.shops({ ...action.input, ...scope });
         if (action.toolName === "catalogue.marketplace.products")
-          return this.listShareableCatalogueProducts({
-            ...context,
-            sourceBusinessId,
-            ...(typeof action.input.search === "string" ? { search: action.input.search } : {}),
-            ...(typeof action.input.offset === "number" ? { offset: action.input.offset } : {}),
-            limit: typeof action.input.limit === "number" ? action.input.limit : 50
-          });
+          return market.products({ ...action.input, ...scope });
+        // Exact IDs were confirmed; names are resolved here only for a step planned ahead.
+        const { sourceBusinessId, productIds } =
+          Array.isArray(action.input.productIds) && action.input.sourceBusinessId !== undefined
+            ? action.input
+            : await market.prepareCopy({ ...action.input, ...scope });
         return this.duplicateCatalogueProducts({
-          ...context,
-          sourceBusinessId,
-          productIds: action.input.productIds as string[]
+          ...scope,
+          sourceBusinessId: String(sourceBusinessId),
+          productIds: productIds as string[],
+          // Another shop's price is its own decision; the owner sets theirs (stock-sources.md).
+          copyPrices: false
         });
+      },
+      prepareMarketAction: ({ toolName, sessionId, businessId, values, now }) => {
+        const input = { ...values, sessionId, viewerBusinessId: businessId, now };
+        return toolName === "catalogue.marketplace.import"
+          ? this.marketAssistant().prepareCopy(input)
+          : this.marketAssistant().prepareProducts(input, values);
       },
       listSourceCommerce: (input) => this.listCommerceSources(input),
       discoverCommerceOffers: (input) => this.searchPublishedOffers(input),
@@ -9847,6 +9857,12 @@ export class Cp2Store {
     ...args: Parameters<StaffDomain["declineStaffInvitation"]>
   ): ReturnType<StaffDomain["declineStaffInvitation"]> {
     return this.staffDomain.declineStaffInvitation(...args);
+  }
+
+  private marketAssistant(): MarketAssistant {
+    return new MarketAssistant(this.catalogueSharing, (businessId) =>
+      this.salesDomain.productsForBusiness(businessId)
+    );
   }
 
   listShareableCatalogues(

@@ -59,6 +59,14 @@ export interface AgentRuntimeCommerceDeps {
     action: RuntimePlannedAction;
     now: Date;
   }) => unknown;
+  /** Turns shops and products named in words into exact IDs, or says why it cannot. */
+  prepareMarketAction?: (input: {
+    toolName: "catalogue.marketplace.products" | "catalogue.marketplace.import";
+    sessionId: string | null;
+    businessId: string;
+    values: Record<string, unknown>;
+    now: Date;
+  }) => Promise<object>;
 
   sourceCommerce?: (input: {
     sessionId: string | null;

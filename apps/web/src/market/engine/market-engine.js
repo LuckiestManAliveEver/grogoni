@@ -50,6 +50,9 @@ const KP=(()=>{const k=claude&&claude.keeper;return k&&typeof k.today==='functio
 let kp=null;
 const KYES=/ (yes|yeah|ok|okay|sure|ndio|ndiyo|sawa|ongeza|add it|send it|tuma|go ahead) /,KNO=/ (no|hapana|cancel|ghairi|acha|leave it|stop) /;
 function kpSay(text){say(text,null);$('who').textContent=T('You · seller','Wewe · muuzaji')}
+// The shop's own assistant (keeper.ask): anything said here that is not one of the counter's own jobs.
+const KASK=/ (assistant|msaidizi|marketplace|market place|market list|sokoni|shops|maduka|copy|nakili) /,KWALK=/ (where|wapi|iko|go to|take me|show me|nipeleke|twende|onyesha|look at|visit|tembelea|host|mwenyeji|world|dunia|live|mubashara|basket|kikapu|buy|nunua|nataka|help|saidia) /;
+const kpHasAsk=()=>!!KP&&typeof KP.ask==='function';
 const kpStall=()=>KP&&ALL().find(x=>x.spec&&x.spec.grogoni&&x.spec.grogoni.id===KP.shopId);
 const kpBusy=async(f,wait)=>{kp.busy=true;if(wait)kpSay(wait);else chips();try{return await f()}finally{if(kp)kp.busy=false;badge()}};
 const kpFail=()=>{if(kp){kp.busy=false;kpSay(T('That did not go through. Check your connection and try again.','Haikufaulu. Angalia mtandao kisha jaribu tena.'))}};
@@ -76,8 +79,10 @@ function kpSteps(){const d=kp.d||{orders:[],shoppers:[]},c=kp.card;if(kp.busy)re
  if(c&&c.kind==='shopper')return c.v.taken?[[T('Let the helper answer','Msaidizi ajibu'),()=>kpTake(false)],[T('Back','Rudi'),kpHome]]:[[T('Talk to them','Ongea naye'),()=>kpTake(true)],[T('Next shopper','Mteja anayefuata'),()=>kpShopper(c.i+1)],[T('Back','Rudi'),kpHome]];
  if(c&&c.kind==='move')return[[T('Yes, move them','Ndiyo, hamisha'),kpMoveYes],[T('No','Hapana'),kpHome]];
  if(c&&(c.kind==='newshelf'||c.kind==='ask'))return[[T('Back','Rudi'),kpHome]];
+ if(c&&c.kind==='talk')return[...(c.asks?[['Confirm',()=>kpSettle(true)],[T('No','Hapana'),()=>kpSettle(false)]]:[]),[T('Back to my shop','Rudi dukani'),kpHome]];
  const L=[];if(d.orders.length)L.push([T(`Orders (${d.orders.length})`,`Oda (${d.orders.length})`),()=>kpOrder(0)]);
  if(d.shoppers.length)L.push([T(`${d.shoppers.length} at your stall`,`Mteja ${d.shoppers.length} dukani`),()=>kpShopper(0)]);
+ if(kpHasAsk())L.push([T('Talk to my assistant','Ongea na msaidizi'),kpTalk]);
  L.push([T('Add goods','Ongeza bidhaa'),()=>kpAddAsk()],[T('My shelves','Rafu zangu'),kpShelves],[T("Today's count",'Hesabu ya leo'),kpDay],[T('Go shopping','Nenda ununue'),kpLeave]);return L}
 
 /* Orders: what was asked, what is short, and the shop's answer. Nothing is charged here. */
@@ -183,12 +188,18 @@ async function kpOpen(open){try{await kpBusy(()=>KP.setOpen(open))}catch(e){retu
 
 /* What the shopkeeper says or types, while behind the counter. */
 const KEN=/ (i|the|my|have|go|open|close|orders|each|price|add|show|move|put|what|how|order|yes|to|on|at|today|shelf|shelves) /;
+/* The assistant: one conversation, spoken and answered aloud. What it prepares needs a tap, never a
+   spoken yes, because a microphone in a shop hears everyone. */
+function kpTalk(){kp.card={kind:'talk',asks:false};kpSay(T('Your assistant is listening. Ask about your shop or the marketplace, like "list shops in the marketplace".','Msaidizi wako anasikiliza. Uliza kuhusu duka lako au soko, kama "nionyeshe maduka sokoni".'));if(dict&&!live.on&&!listening)toggleMic()}
+async function kpAssist(raw){let a;try{a=await kpBusy(()=>KP.ask(raw),T('Let me check…','Ngoja niangalie…'))}catch(e){return kpFail()}if(!kp)return;kp.card={kind:'talk',asks:a.asks};kpSay(a.text||T('Say that again?','Sema tena?'))}
+async function kpSettle(yes){let a;try{a=await kpBusy(()=>KP.settle(yes),yes?T('Doing it…','Nafanya…'):undefined)}catch(e){return kpFail()}if(!kp)return;kp.card={kind:'talk',asks:a.asks};if(yes){kp.shelves=null;try{kp.d=await KP.today()}catch(e){}if(!kp)return}kpSay(yes?a.text||T('Done.','Tayari.'):T('OK, I left it.','Sawa, nimeacha.'))}
 function kpRun(raw){const n=' '+norm(raw)+' ',c=kp.card;
  // They are answered in the language they speak; goods' names alone ("Kabras sugar 2 kg") do not change it.
  if(!(c&&c.kind==='shopper'&&c.v.taken)){if(KSW.test(n)||n.split(' ').some(x=>SW.has(x)&&x!=='kilo'))setLang('sw');else if(KEN.test(n))setLang('en');badge()}
  if(/ (go shopping|nenda ununue|nataka kununua|be a shopper|shop as a customer) /.test(n))return kpLeave(),true;
  if(kp.busy)return true;
  if(c&&c.kind==='shopper'&&c.v.taken){if(/ (let the helper|helper answer|msaidizi ajibu|nimemaliza|stop talking) /.test(n))return kpTake(false),true;if(/^ (back|rudi) $/.test(n))return kpHome(),true;return kpReply(raw),true}
+ if(c&&c.kind==='talk'){if(/^ (back|back to my shop|my shop|rudi|rudi dukani|duka langu) $/.test(n))return kpHome(),true;if(c.asks&&/^ (yes|yeah|ok|okay|sure|ndio|ndiyo|sawa|confirm|go ahead|do it|yes do it|yes please|thibitisha) $/.test(n))return kpSay(T('Tap Confirm on the screen, so I know it is you.','Gusa Confirm kwenye skrini, ili nijue ni wewe.')),true;if(c.asks&&/^ (no|no thanks|hapana|cancel|ghairi|acha) $/.test(n))return kpSettle(false),true;return kpAssist(raw),true}
  if(c&&c.kind==='add'){if(KYES.test(n)&&!kpNums(norm(raw).split(' ')).length)return kpAddYes(),true;if(KNO.test(n))return kpHome(),true;if(/ (change|badilisha) /.test(n)&&n.split(' ').length<5)return kpAddChange(),true;if(kpAmend(raw))return true}
  if(c&&c.kind==='tell'){if(KYES.test(n))return kpTellYes(),true;if(KNO.test(n))return(c.back?c.back():kpHome()),true}
  if(c&&c.kind==='move'){if(KYES.test(n))return kpMoveYes(),true;if(KNO.test(n))return kpHome(),true}
@@ -196,6 +207,7 @@ function kpRun(raw){const n=' '+norm(raw)+' ',c=kp.card;
  if(c&&c.kind==='shopper'){if(/ (talk|ongea|answer|jibu) /.test(n))return kpTake(true),true;if(/ (next|anayefuata) /.test(n))return kpShopper(c.i+1),true}
  if(c&&c.kind==='newshelf'&&!/ (back|rudi) /.test(n))return kpNewShelf(String(raw).replace(/^(it is called|call it|iite|jina ni|rafu ya|rafu la)\s+/i,'')),true;
  if(/^ (add goods|ongeza bidhaa|add stock) $/.test(n))return kpAddAsk(),true;
+ if(kpHasAsk()&&KASK.test(n)&&!(c&&c.kind==='ask'))return kpAssist(raw),true;
  // A stock line names its shelf too ("nina … weka kwenye rafu ya sukari"), so it is read as stock first.
  if(/^ (nina|nimeleta|nimepokea|nimenunua|ongeza|i have|i got|i ve got|ive got|add|received|restock) /.test(n))return kpAdd(raw),true;
  let m=n.match(/ (?:move|hamisha|weka|put) (.+?) (?:to|kwenda|kwenye|on|in|into) (?:the )?(?:rafu (?:ya |la )?|shelf )?(.+?)(?: shelf)? $/);if(m&&!/ (kwanza|first) /.test(n))return kpMove(m[1],m[2]),true;
@@ -210,8 +222,9 @@ function kpRun(raw){const n=' '+norm(raw)+' ',c=kp.card;
  if(/ (nina|nimeleta|nimepokea|nimenunua|ongeza|i have|i got|i ve got|add|received|restock) /.test(n)||c&&c.kind==='ask')return kpAdd(raw),true;
  if(/ (my shop|duka langu|home|nyumbani|back|rudi) /.test(n))return kpHome(),true;
  if(/^ (help|saidia|msaada|what can i do|nifanye nini) $/.test(n)){kpSay(T('Behind your counter you can add goods, answer orders, see who is at your stall, arrange your shelves and see today\'s count. Say "go shopping" to shop.','Dukani kwako unaweza kuongeza bidhaa, kujibu oda, kuona wateja walio dukani, kupanga rafu na kuona hesabu ya leo. Sema "nenda ununue" kununua.'));return true}
- // Anything else is the market's as usual: asking where a good is, its price, another shop.
- return false}
+ // Walking the market, a good by its name alone and buying are the market's as usual.
+ // Any other request is for the shop's own assistant.
+ if(!kpHasAsk()||KWALK.test(n)||n.trim().split(' ').length<3||WORLDRE.test(raw))return false;return kpAssist(raw),true}
 function kpCard(c){const k=kp&&kp.card;c.className='';if(!k||!['add','order','tell'].includes(k.kind))return false;c.className='kp';c.hidden=false;c.dataset.id='';
  const row=(a,b,cl)=>[el('dt',{textContent:a}),el('dd',{textContent:b,className:cl||''})];
  if(k.kind==='add'){const p=k.p;c.replaceChildren(el('h3',{textContent:p.name}),el('dl',{},...row(T('Price','Bei'),p.price!=null?T(`${ksh(p.price)} each`,`${ksh(p.price)} kila moja`):T('Not said yet','Bado hujasema'),p.price==null?'warn':''),...row(T('How many','Idadi'),p.quantity!=null?String(p.quantity):T('Not said yet','Bado hujasema'),p.quantity==null?'warn':''),...row(T('Shelf','Rafu'),p.shelf||T('None','Hakuna'))),el('p',{textContent:T('Prices and counts are yours; I did not make them up. Nothing is added yet.','Bei na idadi ni zako; sikuzibuni. Hakuna kitu kimeongezwa bado.')}));return true}

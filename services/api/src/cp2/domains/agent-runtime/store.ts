@@ -143,6 +143,7 @@ import {
 import * as regeneration from "./regeneration.js";
 import * as standing from "./standing-delegations.js";
 import { fastPathForTurn, fastPathTelemetry } from "./fast-path.js";
+import * as marketplace from "./marketplace-turn.js";
 import * as voiceTurn from "./voice-evidence-turn.js";
 import { queryCatalogueProducts, roleCan, type BusinessPermission } from "@grogoni/business-core";
 import { Cp2Error } from "../../cp2-error.js";
@@ -2373,8 +2374,10 @@ export class AgentRuntimeDomain {
     const hashtagInvocation = input.plannedStep
       ? null
       : parseRuntimeHashtagInvocation(input.message);
+    const marketplaceProposal = marketplace.marketplaceProposalForTurn(input);
+    const modelFree = hashtagInvocation !== null || marketplaceProposal !== null;
     const storedAgentProfile = this.currentAgentProfile(input.businessId, now);
-    if (input.confirmationToken === undefined && hashtagInvocation === null) {
+    if (input.confirmationToken === undefined && !modelFree) {
       await this.ensureDefaultRuntimeForTurn({
         ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId }),
         businessId: input.businessId,
@@ -2396,7 +2399,7 @@ export class AgentRuntimeDomain {
       nativeResolution === null &&
       activeBinding === null &&
       input.confirmationToken === undefined &&
-      hashtagInvocation === null
+      !modelFree
     ) {
       throw new Cp2Error(
         409,
@@ -2595,11 +2598,10 @@ export class AgentRuntimeDomain {
         ...(input.conversationId === undefined ? {} : { conversationId: input.conversationId })
       });
     }
-    const documentImportProposal = createRuntimeDocumentImportProposal(
-      this.deps,
-      input.businessId,
-      input.message
-    );
+    const documentImportProposal =
+      marketplaceProposal === null
+        ? createRuntimeDocumentImportProposal(this.deps, input.businessId, input.message)
+        : null;
     const messagingProposal = createRuntimeMessagingProposal(
       this.deps,
       input.businessId,
@@ -2662,6 +2664,7 @@ export class AgentRuntimeDomain {
       input.voiceEvidenceOnly === true ||
       (input.plannedStep === undefined &&
         hashtagInvocation === null &&
+        marketplaceProposal === null &&
         documentImportProposal === null &&
         messagingProposal === null &&
         networkProposal === null &&
@@ -2769,19 +2772,21 @@ export class AgentRuntimeDomain {
           ? "business_task"
           : hashtagInvocation !== null
             ? "hashtag"
-            : documentImportProposal !== null
-              ? "document_import"
-              : messagingProposal !== null
-                ? "messaging"
-                : networkProposal !== null
-                  ? "network"
-                  : commerceProposal !== null
-                    ? "commerce"
-                    : effectiveContextScriptMatch === null
-                      ? modelRoute.proposal === null
-                        ? "parser"
-                        : "local_model"
-                      : "context_script",
+            : marketplaceProposal !== null
+              ? "marketplace"
+              : documentImportProposal !== null
+                ? "document_import"
+                : messagingProposal !== null
+                  ? "messaging"
+                  : networkProposal !== null
+                    ? "network"
+                    : commerceProposal !== null
+                      ? "commerce"
+                      : effectiveContextScriptMatch === null
+                        ? modelRoute.proposal === null
+                          ? "parser"
+                          : "local_model"
+                        : "context_script",
       scriptId: effectiveContextScriptMatch?.scriptId ?? null,
       matchedPhrase: effectiveContextScriptMatch?.matchedPhrase ?? null,
       canonicalIntent: effectiveContextScriptMatch?.intent ?? null,
@@ -2803,6 +2808,7 @@ export class AgentRuntimeDomain {
             )
           }) ??
       hashtagInvocation?.proposal ??
+      marketplaceProposal ??
       documentImportProposal ??
       messagingProposal ??
       networkProposal ??
@@ -2828,13 +2834,18 @@ export class AgentRuntimeDomain {
     // for a task whose recipe requires evidence that wasn't actually resolved, it must never reach
     // the merchant. Forcing `validation.ok = false` here turns it into an ordinary, already-handled
     // `clarification_required` plan whose response is the deterministic grounding message instead.
-    const proposal: typeof resolvedProposal =
+    const groundedProposal: typeof resolvedProposal =
       safeProposal.toolName === "unknown.clarify" && grounding.status !== "grounded"
         ? {
             ...safeProposal,
             validation: { ok: false, errors: [groundingAbstentionMessage(grounding)] }
           }
         : safeProposal;
+    const proposal = await marketplace.resolveMarketAction(
+      this.deps,
+      { sessionId: input.sessionId, businessId: input.businessId, now },
+      groundedProposal
+    );
     if (input.channelDelegation && proposal.toolName !== "unknown.clarify")
       this.deps.channelToolGrants!(input.businessId, input.channelDelegation, proposal.toolName);
     const definition = runtimeToolRegistry[proposal.toolName];
@@ -3321,7 +3332,8 @@ export class AgentRuntimeDomain {
           executionError !== null
             ? runtimeExecutionFailureResponse(executionError)
             : executed
-              ? confirmedReply(action.toolName, toolResult)
+              ? (marketplace.marketplaceReply(action.toolName, action.input, toolResult) ??
+                confirmedReply(action.toolName, toolResult))
               : "I could not execute the confirmed action.",
         toolResult,
         ...(receipt === null ? {} : { receipt }),
