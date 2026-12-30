@@ -4,6 +4,8 @@ import {
   type VoiceDestination
 } from "./voice-navigation";
 import {
+  detectSpokenYes,
+  tapToConfirmText,
   callFarewellText,
   callFarewellTimeoutMs,
   detectCallEnd,
@@ -1123,6 +1125,8 @@ export function createCallVoice(
     agentNames?: () => ReadonlyArray<string | null | undefined>;
     /** Where this person can go by voice right now, and how to get there. */
     navigation?: () => CallNavigation | undefined;
+    /** Whether the agent's last message is a change waiting for its Confirm tap. */
+    awaitingConfirmation?: () => boolean;
   }
 ): ConversationVoice {
   // The Silero detector (silero-activity.ts) loads while the call starts, never on data saver;
@@ -1135,7 +1139,7 @@ export function createCallVoice(
         return module.preloadSilero();
       })
       .catch(() => {});
-  const { agentNames, navigation, transcribe, ...rest } = deps;
+  const { agentNames, awaitingConfirmation, navigation, transcribe, ...rest } = deps;
   const voice: ConversationVoice = new ConversationVoice({
     ...rest,
     endsCall: (text) => {
@@ -1143,6 +1147,10 @@ export function createCallVoice(
       return decision.end ? decision.language : null;
     },
     navigate: (text) => {
+      // A change needs a tap (a microphone hears everyone), so a spoken yes says where to tap
+      // instead of going to the agent as a new request.
+      const yes = awaitingConfirmation?.() ? detectSpokenYes(text) : null;
+      if (yes !== null) return tapToConfirmText[yes];
       const host = navigation?.();
       if (!host) return null;
       const command = detectNavigation(text, new Set(host.available), agentNames?.() ?? []);
@@ -1262,6 +1270,7 @@ export function beginCall(host: CallHost, module: typeof Self): void {
     speech: host.speech,
     agentNames: () => host.chat().agentNames ?? [],
     navigation: () => host.chat().navigation,
+    awaitingConfirmation: () => host.chat().messages.at(-1)?.confirmationToken !== undefined,
     changed: (next, reason) => {
       host.changed(next, reason);
       // "failed", or "off" when the person ended the call by voice (hanging up by hand clears

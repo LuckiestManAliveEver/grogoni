@@ -57,7 +57,8 @@ async function runTurn(
     method: "POST",
     url: `/businesses/${businessId}/runtime/turns`,
     headers: { cookie },
-    payload: { message: "Help me stock my shop from another shop's catalogue" }
+    // Needs the model: marketplace requests themselves are answered without one.
+    payload: { message: "What should I think about before the holidays?" }
   });
   expect(turn.statusCode, turn.body).toBe(200);
 }

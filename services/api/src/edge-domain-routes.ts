@@ -1,3 +1,4 @@
+import { createEdgeMarketDirectory } from "./edge-market-directory.js";
 import { liveHostConfiguration } from "./live-host/config.js";
 import { liveHostPathPattern, registerLiveHostRoutes } from "./live-host/routes.js";
 import {
@@ -808,6 +809,7 @@ export async function createEdgeDomainRoutes(
       const store: Cp2Store = createCp2Store({
         ...attemptDependencies(ledger),
         ...(systemShopReady ? { systemShopProvisioned: true } : {}),
+        marketDirectory: createEdgeMarketDirectory(client),
         ...(marketPrices === null ? {} : { marketPriceRanges: () => marketPrices }),
         ...(takenGrogoniIds === null
           ? {}

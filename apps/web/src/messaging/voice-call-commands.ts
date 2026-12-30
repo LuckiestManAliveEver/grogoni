@@ -232,3 +232,42 @@ export const callFarewellText: Readonly<Record<CallEndLanguage, string>> = {
 
 /** The longest a farewell may hold the call open; past it the call ends anyway. */
 export const callFarewellTimeoutMs = 2_500;
+
+const yesWords: Readonly<Record<string, CallEndLanguage>> = {
+  yes: "en",
+  yeah: "en",
+  yep: "en",
+  sure: "en",
+  ok: "en",
+  okay: "en",
+  confirm: "en",
+  "go ahead": "en",
+  "do it": "en",
+  ndio: "sw",
+  ndiyo: "sw",
+  sawa: "sw",
+  thibitisha: "sw",
+  endelea: "sw",
+  fanya: "sw"
+};
+
+/** The language of an utterance that says nothing but yes ("yes please", "ndiyo, sawa"), or null. */
+export function detectSpokenYes(text: string): CallEndLanguage | null {
+  const tokens = words(normalizeSpeech(text));
+  let language: CallEndLanguage | null = null;
+  for (let at = 0; at < tokens.length; at += 1) {
+    const pair = `${tokens[at]} ${tokens[at + 1] ?? ""}`;
+    const heard = yesWords[pair] ?? yesWords[tokens[at]!];
+    if (heard !== undefined) {
+      language ??= heard;
+      if (yesWords[pair] !== undefined) at += 1;
+    } else if (!fillers.has(tokens[at]!)) return null;
+  }
+  return language;
+}
+
+/** What the call says when a yes is spoken to a change that needs a tap. */
+export const tapToConfirmText: Readonly<Record<CallEndLanguage, string>> = {
+  en: "Tap Confirm on the screen and I will do it.",
+  sw: "Gusa Confirm kwenye skrini, nami nitafanya."
+};

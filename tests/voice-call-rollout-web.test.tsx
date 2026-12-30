@@ -50,6 +50,8 @@ describe("voice call rollout in the app", () => {
     const { container, root } = await renderTitle();
     expect(container.querySelector(".voice-call-button")).toBeNull();
     expect(container.textContent).toContain("Shopkeeper");
+    // Said, not silently missing.
+    expect(container.querySelector('[role="note"]')?.textContent).toMatch(/calls are off/iu);
     act(() => root.unmount());
   });
 

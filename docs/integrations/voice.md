@@ -389,7 +389,10 @@ of their own, so a shop's shared Wi-Fi is not limited as one person; the API-wid
 
 `POST /v1/voice/status` with `{}` returns `{ calls, transcription, speech }` for the signed-in
 account (401 otherwise, `cache-control: no-store`). The app shows the call icon only when
-`calls` is true; a call already running keeps its button so it can be ended. `calls` follows
+`calls` is true; a call already running keeps its button so it can be ended. Otherwise the title
+row says that calls are off and that the owner can talk at their market counter (which uses the
+browser's own speech). A change the agent prepared in a call needs a tap on Confirm; a spoken yes
+is answered with where to tap and is not sent to the agent (`detectSpokenYes`). `calls` follows
 `VOICE_CALL_ROLLOUT` and `VOICE_CALL_ACCOUNTS` (`voice-rollout.ts`): percentages use a stable hash
 of the account id, so raising the percentage only adds accounts. It is a rollout control, not a
 permission: a call sends ordinary messages under the usual authorization and confirmations. An

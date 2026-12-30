@@ -21,39 +21,13 @@ export function validateRuntimeToolInput(
   if (shopBooks !== null) return shopBooks;
   switch (toolName) {
     case "catalogue.marketplace.search":
-      return input.search === undefined || typeof input.search === "string"
+      return (input.search === undefined || typeof input.search === "string") &&
+        (input.copyableOnly === undefined || typeof input.copyableOnly === "boolean")
         ? valid()
         : invalid("Search must be text.");
     case "catalogue.marketplace.products":
-    case "catalogue.marketplace.import": {
-      if (typeof input.sourceBusinessId !== "string" || !input.sourceBusinessId.trim())
-        return invalid("Choose a source shop or dataset from catalogue search results.");
-      if (
-        toolName === "catalogue.marketplace.products" &&
-        ((input.search !== undefined &&
-          (typeof input.search !== "string" || input.search.length > 120)) ||
-          (input.offset !== undefined &&
-            (typeof input.offset !== "number" ||
-              !Number.isInteger(input.offset) ||
-              input.offset < 0 ||
-              input.offset > 10000)) ||
-          (input.limit !== undefined &&
-            (typeof input.limit !== "number" ||
-              !Number.isInteger(input.limit) ||
-              input.limit < 1 ||
-              input.limit > 100)))
-      )
-        return invalid("Use a text search, nonnegative offset, and a limit between 1 and 100.");
-      if (
-        toolName === "catalogue.marketplace.import" &&
-        (!Array.isArray(input.productIds) ||
-          input.productIds.length < 1 ||
-          input.productIds.length > 50 ||
-          input.productIds.some((id) => typeof id !== "string" || !id.trim()))
-      )
-        return invalid("Select between 1 and 50 market catalogue product IDs.");
-      return valid();
-    }
+    case "catalogue.marketplace.import":
+      return validateMarketplaceSelection(toolName, input);
 
     case "procurement.submit": {
       const allowed = [
@@ -758,4 +732,43 @@ function contactUpdateErrors(input: Record<string, unknown>, kind: "customer" | 
   if (changed.some((field) => typeof input[field] !== "string"))
     errors.push(`New ${kind} details must be text.`);
   return errors.length === 0 ? valid() : invalid(...errors);
+}
+
+/**
+ * Reading needs no source (then it is the whole market). Copying needs one, by the ID a search
+ * returned or by the shop's name; what to copy is exact IDs, item names, or everything not
+ * copied yet. The server turns names into exact IDs before the owner is asked to confirm.
+ */
+function validateMarketplaceSelection(
+  toolName: "catalogue.marketplace.products" | "catalogue.marketplace.import",
+  input: Record<string, unknown>
+): ValidationResult {
+  const text = (value: unknown, maximum = 120) =>
+    typeof value === "string" && value.trim() !== "" && value.length <= maximum;
+  const whole = (value: unknown, minimum: number, maximum: number) =>
+    typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum;
+  if (input.sourceBusinessId !== undefined && !text(input.sourceBusinessId))
+    return invalid("Choose a source shop or dataset from catalogue search results.");
+  if (input.shop !== undefined && !text(input.shop)) return invalid("Name the shop to look in.");
+  if (toolName === "catalogue.marketplace.products")
+    return (input.search === undefined ||
+      (typeof input.search === "string" && input.search.length <= 120)) &&
+      (input.offset === undefined || whole(input.offset, 0, 10000)) &&
+      (input.limit === undefined || whole(input.limit, 1, 100))
+      ? valid()
+      : invalid("Use a text search, nonnegative offset, and a limit between 1 and 100.");
+  if (input.sourceBusinessId === undefined && input.shop === undefined)
+    return invalid("Which shop should I copy from? You can also copy from the market list.");
+  const list = (value: unknown, maximum: number) =>
+    Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= maximum &&
+    value.every((item) => text(item));
+  if (input.productIds !== undefined && !list(input.productIds, 50))
+    return invalid("Select between 1 and 50 market catalogue product IDs.");
+  if (input.items !== undefined && !list(input.items, 12))
+    return invalid("Name between 1 and 12 products to copy.");
+  if (input.count !== undefined && !whole(input.count, 1, 50))
+    return invalid("Copy between 1 and 50 products at a time.");
+  return valid();
 }

@@ -4,6 +4,15 @@ The existing catalogue tools now expose the Kenyan Commerce Seed Catalog (713 pr
 
 ## Agent flow
 
+The owner can also just ask. "List shops in the marketplace", "which shops sell sugar", "copy sugar
+and rice from the market list" and "copy products from Kwa Mama" (and the same in Kiswahili) are
+recognised without a model (`packages/tool-core/src/parsers/marketplace-command.ts`), resolved to
+exact shops and products (`services/api/src/cp2/domains/catalogue-sharing/market-assistant.ts`) and
+answered in plain words. `catalogue.marketplace.search` lists every open shop with `canCopy`;
+`catalogue.marketplace.products` without a source lists goods across the market; and
+`catalogue.marketplace.import` also takes `shop`, `items` and `count` in place of IDs. The owner is
+shown the product names before confirming. A model uses the same tools as follows.
+
 1. Call `catalogue.marketplace.search` with `{"search":"kenyan"}` (or a product name).
 2. Use the returned source identifier `dataset:kenyan-commerce-v1` with `catalogue.marketplace.products`. Optional `search` filters product name/category/department; `offset` and `limit` page results. Agent reads default to 50 items, with a maximum of 100 per call.
 3. Present real selections and obtain the owner's existing import confirmation.

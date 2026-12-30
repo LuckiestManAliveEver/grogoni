@@ -53,3 +53,17 @@ sends `POST /businesses/:id/catalogue-marketplace/requests` with `recipient` set
 - If the shop already shares, the answer is `already_shared` and the app says to find it above.
 - Unknown addresses, Jane's Shop and quarantined shops answer 404; asking yourself answers 400.
 - Refused while an account is on recovery probation: it messages another shop in this shop's name.
+
+## Where other shops are read from
+
+Every read of another shop goes through `MarketDirectory`
+(`services/api/src/cp2/domains/catalogue-sharing/market-directory.ts`). The Node API reads its own
+store. The Edge API loads only the asking seller's shop into its store, so there the directory is
+SQL (`services/api/src/edge-market-directory.ts`); without it no other shop was ever listed in
+production and every copy from one was refused as not found. Both show the same thing: never the
+asker's own shop, a private shop (unless it shares its list) or a quarantined one; a shared list in
+full; any other shop only as buyers see it, in stock. Copying still needs the owner's sharing switch.
+
+A product the shop already has under the same name is not added again, so copying a list twice only
+adds what is missing. Tests: `tests/marketplace-assistant.test.ts` and, on PostgreSQL through the
+Edge routes, `tests/marketplace-edge-postgres.test.ts`.

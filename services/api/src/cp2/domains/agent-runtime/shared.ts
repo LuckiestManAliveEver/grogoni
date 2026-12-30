@@ -66,6 +66,8 @@
  * `createCustomer`, `listPurchaseReceipts`, `confirmProductImport`, `confirmSupplierImport`,
  * `sendChannelMessage`).
  */
+import { plannedActionInWords } from "./planned-action-words.js";
+import { marketplaceConfirmation, marketplaceReply } from "./marketplace-turn.js";
 import { createHash, randomUUID } from "node:crypto";
 import type {
   AgentContextSource,
@@ -384,11 +386,18 @@ export function createRuntimeResponse(input: {
   }
 
   if (input.plan.status === "needs_confirmation") {
-    const prepared = `I prepared ${input.plan.toolName}. Confirm before I run it.`;
+    const copy = marketplaceConfirmation(input.plan);
+    if (copy !== null) return copy;
+    const prepared = `Ready to ${plannedActionInWords(input.plan)}. Tap Confirm and I will do it.`;
     return input.plan.approvalReason === undefined
       ? prepared
       : `${prepared} ${runtimeApprovalReasonSentence(input.plan.approvalReason)}`;
   }
+
+  const market = /^Explicit chat capability [/#]/.test(input.proposalReason)
+    ? null
+    : marketplaceReply(input.plan.toolName, input.plan.input, input.toolResult);
+  if (market !== null) return market;
 
   if (input.plan.toolName === "products.list" && isCatalogueQueryResult(input.toolResult)) {
     if (input.toolResult.total === 0) {

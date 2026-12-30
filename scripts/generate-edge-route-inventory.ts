@@ -12,7 +12,13 @@ const target = fileURLToPath(
 export async function renderEdgeRouteInventory(
   inventory: Awaited<ReturnType<typeof collectEdgeRouteInventory>>
 ): Promise<string> {
-  const rows = inventory.map((entry) => `  ${JSON.stringify(entry)}`).join(",\n");
+  // One string per route: repeated keys cost the size-limited Edge upload about 50 bytes a route.
+  const rows = inventory
+    .map(
+      ({ method, path, websocket }) =>
+        `  ${JSON.stringify(`${method} ${path}${websocket ? " websocket" : ""}`)}`
+    )
+    .join(",\n");
   // Formatted with the repository's Prettier config so `pnpm format` accepts the file as written.
   const options = (await prettier.resolveConfig(target)) ?? {};
   return prettier.format(
@@ -22,7 +28,10 @@ import type { EdgeRouteInventoryEntry } from "./edge-route-inventory.js";
 
 export const edgeRouteInventory: readonly EdgeRouteInventoryEntry[] = [
 ${rows}
-];
+].map((route) => {
+  const [method, path, websocket] = route.split(" ");
+  return { method: method!, path: path!, websocket: websocket !== undefined };
+});
 `,
     { ...options, filepath: target }
   );

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import * as DeferredPanels from "./chat-deferred-panels";
 import type { useConversationVoice } from "./hooks/useConversationVoice";
+import { merchantCopy } from "./merchant-copy";
 import { useVoiceCallsOffered } from "./messaging/voice-rollout";
 
 type Voice = ReturnType<typeof useConversationVoice>;
@@ -71,13 +72,18 @@ export function VoiceCallTitle(button: {
   available: boolean;
   agentName: string;
 }) {
-  // Staged rollout (voice-rollout.ts): no icon for an account not offered calls yet, but a call
+  // Staged rollout (voice-rollout.ts): no icon for an account not offered calls yet; it says so
+  // instead, because an icon that is just missing reads as a broken app. A call
   // already running keeps its button so it can always be ended.
   const offered = useVoiceCallsOffered();
   return (
     <div className="voice-call-title">
       <strong>{button.agentName}</strong>
-      {offered || button.voice.enabled ? <VoiceCallButton {...button} /> : null}
+      {offered || button.voice.enabled ? (
+        <VoiceCallButton {...button} />
+      ) : (
+        <small role="note">{merchantCopy().voiceCallsOff}</small>
+      )}
     </div>
   );
 }

@@ -47,6 +47,15 @@ async function openAsShopkeeper(page: Page) {
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     if (method !== "GET" && path.startsWith(`/businesses/${shop.id}`)) {
       writes.push({ method, path, body: request.postDataJSON() });
+      if (path.endsWith("/runtime/turns")) {
+        const { message } = request.postDataJSON() as { message: string };
+        const [response, confirmationToken] = message.startsWith("copy")
+          ? ["Copy 1 product from Duka Bora: Mchele. Tap Confirm to add them to your shop.", "t1"]
+          : message === "confirm"
+            ? ["Done. 1 product is in your shop: Mchele.", null]
+            : ["1 shop in the marketplace:\n• Duka Bora: 1 product, can be copied", null];
+        return json({ session: { id: "s1" }, turn: { response, plan: { confirmationToken } } });
+      }
       return json({});
     }
     if (method === "POST" && path === "/v1/messages") {
@@ -262,4 +271,41 @@ test("today's count, shelves, and stepping out to shop", async ({ page }) => {
   await expect(page.locator("#who")).not.toHaveText(/seller/u);
   await say(page, "my shop");
   await expect(page.locator("#who")).toHaveText(/You · seller/u);
+});
+
+test("a shopkeeper talks to their assistant, and a copy waits for a tap", async ({ page }) => {
+  const writes = await openAsShopkeeper(page);
+  const said = page.locator("#said");
+  await expect(said).toContainText("1 order is waiting for you");
+  await chip(page, "Talk to my assistant").click();
+  // The chip also turns the microphone on; a test browser has no speech service to listen with, so
+  // what is said is typed here, which takes the same path.
+  await expect(chip(page, "Back to my shop")).toBeVisible();
+
+  await say(page, "which shops are there");
+  // Read aloud, so a list is said as sentences.
+  await expect(said).toHaveText("1 shop in the marketplace: Duka Bora: 1 product, can be copied.");
+  await say(page, "copy rice from Duka Bora");
+  await expect(said).toContainText("Copy 1 product from Duka Bora");
+  await say(page, "yes");
+  await expect(said).toContainText("on the screen");
+  const turns = () =>
+    writes.filter((write) => write.path.endsWith("/runtime/turns")).map((write) => write.body);
+  expect(turns()).toEqual([
+    { message: "which shops are there" },
+    { runtimeSessionId: "s1", message: "copy rice from Duka Bora" }
+  ]);
+  await chip(page, "Confirm").click();
+  await expect(said).toContainText("Done. 1 product is in your shop");
+  expect(turns()[2]).toEqual({
+    runtimeSessionId: "s1",
+    message: "confirm",
+    confirmationToken: "t1"
+  });
+
+  // From the counter itself, without opening the assistant first.
+  await say(page, "back to my shop");
+  await expect(said).toContainText("Welcome to your shop");
+  await say(page, "list products from the marketplace");
+  await expect(said).toContainText("1 shop in the marketplace");
 });

@@ -6,7 +6,8 @@ import {
   createKeeperRuntime,
   keeperShelves,
   keeperToday,
-  shelfField
+  shelfField,
+  spokenReply
 } from "../apps/web/src/market/market-keeper";
 import { createGrogoniMarketRuntime } from "../apps/web/src/market/grogoni-market";
 import { marketSell, marketShop } from "../apps/web/src/market/MarketShell";
@@ -389,3 +390,62 @@ function emptyDay() {
     now
   };
 }
+
+describe("the shop's assistant at the counter", () => {
+  const keeper = (answers: Array<{ response: string; token?: string }>) => {
+    const post = vi.fn<(path: string, body: Record<string, unknown>) => Promise<unknown>>(
+      async () => {
+        const answer = answers.shift();
+        return {
+          session: { id: "s1" },
+          turn: {
+            response: answer?.response ?? "",
+            plan: { confirmationToken: answer?.token ?? null }
+          }
+        };
+      }
+    );
+    const none = vi.fn();
+    const runtime = createKeeperRuntime({
+      businessId: "b1",
+      shopId: "s",
+      name: "Kwa Mama",
+      language: () => "en",
+      api: { get: none, post: post as never, patch: none, put: none, del: none }
+    });
+    return { runtime, post };
+  };
+
+  it("keeps one conversation, and confirms only what was prepared last, once", async () => {
+    const { runtime, post } = keeper([
+      { response: "Copy 1 product.", token: "t1" },
+      { response: "Done." }
+    ]);
+    expect(await runtime.ask("  copy   rice ")).toEqual({ text: "Copy 1 product.", asks: true });
+    expect(await runtime.settle(true)).toEqual({ text: "Done.", asks: false });
+    expect(await runtime.settle(true)).toEqual({ text: "", asks: false });
+    expect(post.mock.calls.map(([path, body]) => [path, body])).toEqual([
+      ["/businesses/b1/runtime/turns", { message: "copy rice" }],
+      [
+        "/businesses/b1/runtime/turns",
+        { runtimeSessionId: "s1", message: "confirm", confirmationToken: "t1" }
+      ]
+    ]);
+  });
+
+  it("a no withdraws the prepared change on the server", async () => {
+    const { runtime, post } = keeper([{ response: "Copy 1 product.", token: "t1" }]);
+    await runtime.ask("copy rice");
+    await runtime.settle(false);
+    expect(post).toHaveBeenLastCalledWith("/businesses/b1/runtime/approvals/reject", {
+      runtimeSessionId: "s1",
+      confirmationToken: "t1"
+    });
+  });
+
+  it("says a list as sentences", () => {
+    expect(spokenReply("2 shops:\n• Kwa Mama: 3 products\n• Baraka\n\nAsk again?")).toBe(
+      "2 shops: Kwa Mama: 3 products. Baraka. Ask again?"
+    );
+  });
+});

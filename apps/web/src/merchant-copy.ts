@@ -253,6 +253,7 @@ const en = {
     payNote: "This brain is paid by your shop. Saving it means you accept that cost.",
     none: "No other brains are set up on Grogoni yet."
   },
+  voiceCallsOff: "Calls are off for now. You can talk at your market counter.",
   helperCard: {
     role: "Your shop helper",
     message: "Ujumbe · Message",
@@ -793,6 +794,7 @@ const sw: typeof en = {
     payNote: "Akili hii inalipiwa na duka lako. Ukihifadhi, unakubali gharama hiyo.",
     none: "Hakuna akili nyingine iliyowekwa kwenye Grogoni bado."
   },
+  voiceCallsOff: "Simu zimezimwa kwa sasa. Unaweza kuongea dukani kwako sokoni.",
   helperCard: {
     role: "Msaidizi wa duka lako",
     message: "Ujumbe",

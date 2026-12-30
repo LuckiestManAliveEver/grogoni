@@ -14,7 +14,15 @@ describe("agent market catalogue", () => {
         }).ok
       ).toBe(false);
     }
-    expect(validateRuntimeToolInput("catalogue.marketplace.products", {}).ok).toBe(false);
+    // Reading without a source is the whole market; copying always needs one.
+    expect(validateRuntimeToolInput("catalogue.marketplace.products", {}).ok).toBe(true);
+    expect(validateRuntimeToolInput("catalogue.marketplace.import", {}).ok).toBe(false);
+    expect(
+      validateRuntimeToolInput("catalogue.marketplace.import", { shop: "Kwa Mama", items: [""] }).ok
+    ).toBe(false);
+    expect(validateRuntimeToolInput("catalogue.marketplace.import", { shop: "Kwa Mama" }).ok).toBe(
+      true
+    );
     expect(
       validateRuntimeToolInput("catalogue.marketplace.import", {
         sourceBusinessId: "source",

@@ -1,4 +1,4 @@
-import { parseMerchantCommand } from "@grogoni/tool-core";
+import { parseMarketplaceCommand, parseMerchantCommand } from "@grogoni/tool-core";
 import type { Cp2Snapshot } from "../cp2/store.js";
 import { createCp2Store } from "../cp2/store.js";
 import type { DaemonTask } from "./task-store.js";
@@ -26,7 +26,7 @@ export async function executeDaemonBusinessSkill(
 /**
  * A plain "My Assistant" message that is clearly a shop instruction (the shop runtime's own
  * deterministic parser recognises it with high confidence: "add 10 bags of sugar", "record a
- * payment of 5000 from Amina") goes to the owner's shop agent, which has the tools.
+ * payment of 5000 from Amina", "list shops in the marketplace") goes to the owner's shop agent, which has the tools.
  * It runs exactly as if the owner had typed it to that agent: the normal message route rechecks
  * the live PIN-verified session, membership, role, confirmations and standing delegations.
  *
@@ -43,7 +43,10 @@ export async function forwardDaemonShopInstruction(input: BridgeInput & { messag
   const owned = bridge.snapshot.memberships.filter(
     (membership) => membership.userId === task.owner_user_id && membership.role === "owner"
   );
-  if (owned.length !== 1) return null;
+  // With several shops only a look at the marketplace is the same from any of them.
+  const market = parseMarketplaceCommand(input.message);
+  if (owned.length === 0 || (owned.length > 1 && (market === null || market.kind === "copy")))
+    return null;
   const business = bridge.snapshot.businesses.find((item) => item.id === owned[0]!.businessId);
   if (!business) return null;
   const outcome = await postToShopAgent(input, bridge.sessionId, business.id, input.message);
@@ -58,6 +61,8 @@ export async function forwardDaemonShopInstruction(input: BridgeInput & { messag
 export function isShopInstruction(message: string): boolean {
   const text = message.trim();
   if (!text || text.startsWith("/") || text.startsWith("#")) return false;
+  // "What shops are in the marketplace?" is a question only the shop agent can look up.
+  if (parseMarketplaceCommand(text) !== null) return true;
   if (/^(?:how|why|what\s+is|what's|explain|tell\s+me\s+about|can\s+you\s+explain)\b/iu.test(text))
     return false;
   const parsed = parseMerchantCommand(text);

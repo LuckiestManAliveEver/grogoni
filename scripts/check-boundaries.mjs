@@ -240,7 +240,8 @@ for (const file of apiFiles.filter((candidate) => candidate.startsWith(fulfillme
 
 const lineBudgets = new Map([
   ["packages/tool-core/src/index.ts", 25],
-  ["packages/tool-core/src/parsers.ts", 25],
+  // +1 (2026-12-30) for one export: marketplace requests are parsed in marketplace-command.ts.
+  ["packages/tool-core/src/parsers.ts", 26],
   ["packages/tool-core/src/parsers/merchant-command.ts", 700],
   ["packages/tool-core/src/parsers/product-context.ts", 1150],
   ["packages/tool-core/src/parsers/receipt-context.ts", 350],
@@ -328,7 +329,9 @@ const lineBudgets = new Map([
   // sites, which must record whatever path runs a tool (docs/agents/agent-jobs.md).
   // +5 (2026-12-06) for team work totals: counting lives in agent-jobs.ts; the store keeps one
   // delegate and its import.
-  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4092],
+  // +10 (2026-12-30) for marketplace requests: recognising, resolving and answering them live in
+  // marketplace-turn.ts; the store keeps its import and the four places a turn calls it.
+  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4102],
   ["services/api/src/cp2/domains/agent-runtime/domain-deps.ts", 325],
   ["services/api/src/cp2/domains/agent-runtime/runtime-context.ts", 300],
   ["services/api/src/cp2/domains/agent-runtime/runtime-model-routing.ts", 550],
