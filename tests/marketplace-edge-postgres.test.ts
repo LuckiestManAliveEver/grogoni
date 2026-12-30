@@ -3,6 +3,7 @@ import { randomInt } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Pool as PgPool, PoolClient } from "pg";
 import { deleteLiveFixtureAccounts } from "../scripts/live-fixture-cleanup.mjs";
+import { allocateOfflineSequences } from "../services/api/src/cp2/edge-snapshot-scope";
 import { saveTransactionalCp2Snapshot } from "../services/api/src/cp2/postgres-store";
 import { createCp2Store } from "../services/api/src/cp2/store";
 import { createEdgeDomainRoutes } from "../services/api/src/edge-domain-routes";
@@ -91,7 +92,12 @@ describe.skipIf(!databaseUrl)("other shops through the Edge runtime on PostgreSQ
   const base = `/businesses/${seller.business.id}/catalogue-marketplace/shops`;
 
   beforeAll(async () => {
-    await transaction((client) => saveTransactionalCp2Snapshot(client, store.snapshot(), baseline));
+    await transaction(async (client) => {
+      const snapshot = store.snapshot();
+      // This store numbers its sync changes from 1; other tests' rows may already hold those.
+      await allocateOfflineSequences(client, snapshot, baseline, new Map());
+      await saveTransactionalCp2Snapshot(client, snapshot, baseline);
+    });
   });
   afterAll(async () => {
     await transaction((client) =>
