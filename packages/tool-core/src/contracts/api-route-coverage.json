@@ -66,8 +66,8 @@
       "reason": "Approving corrections to the agent's own model template; self-modification."
     },
     "credit-requests": {
-      "status": "gap",
-      "reason": "Pay-later requests and the owner's decision. Deciding is a payment-adjacent action the owner keeps (payments are never delegated); recording a request should become a helper tool."
+      "status": "tool",
+      "tools": ["credit.request", "credit.list"]
     },
     "customer-debts": {
       "status": "tool",
@@ -75,7 +75,7 @@
     },
     "customers": {
       "status": "tool",
-      "tools": ["customer.create", "customer.update"]
+      "tools": ["customer.create", "customer.update", "customers.list"]
     },
     "datasets": {
       "status": "exempt",
@@ -115,7 +115,7 @@
     },
     "invoices": {
       "status": "tool",
-      "tools": ["invoice.draft", "invoices.list"]
+      "tools": ["invoice.draft", "invoices.list", "invoice.confirm", "sale.return", "sale.returns"]
     },
     "knowledge": {
       "status": "exempt",
@@ -127,7 +127,7 @@
     },
     "logistics": {
       "status": "tool",
-      "tools": ["logistics.update_status"]
+      "tools": ["logistics.update_status", "logistics.list"]
     },
     "mailboxes": {
       "status": "exempt",
@@ -169,7 +169,10 @@
       "status": "exempt",
       "reason": "The owner's own model key (docs/agents/own-model-key.md). Owner only, on the screen: a key must never pass through a helper's chat."
     },
-    "pages": { "status": "tool", "tools": ["pages.make"] },
+    "pages": {
+      "status": "tool",
+      "tools": ["pages.make"]
+    },
     "payment-settings": {
       "status": "gap",
       "reason": "Where the shop's money goes: its till or paybill and its Daraja keys (docs/commerce/payments.md). The owner sets them on the screen; a helper tool should at most read whether M-Pesa is set up, never change it."
@@ -180,7 +183,7 @@
     },
     "payments": {
       "status": "tool",
-      "tools": ["payment.record"]
+      "tools": ["payment.record", "payments.list"]
     },
     "presence": {
       "status": "gap",
@@ -192,7 +195,17 @@
     },
     "products": {
       "status": "tool",
-      "tools": ["products.list", "product.create", "product.update", "product.stock_adjust"]
+      "tools": [
+        "products.list",
+        "product.create",
+        "product.update",
+        "product.stock_adjust",
+        "stock.low",
+        "stock.history",
+        "stock.count",
+        "stock.write_off",
+        "stock.reorder_level.set"
+      ]
     },
     "purchase-receipts": {
       "status": "tool",
@@ -200,7 +213,7 @@
     },
     "purchases": {
       "status": "tool",
-      "tools": ["purchase.record", "purchase.history"]
+      "tools": ["purchase.record", "purchase.history", "stock.receive"]
     },
     "receipt-ocr": {
       "status": "tool",
@@ -208,7 +221,7 @@
     },
     "reports": {
       "status": "tool",
-      "tools": ["reports.summary"]
+      "tools": ["reports.summary", "reports.profit"]
     },
     "routes": {
       "status": "tool",
@@ -260,7 +273,13 @@
     },
     "suppliers": {
       "status": "tool",
-      "tools": ["supplier.create", "supplier.update"]
+      "tools": [
+        "supplier.create",
+        "supplier.update",
+        "suppliers.list",
+        "supplier.payment.record",
+        "supplier.balances"
+      ]
     },
     "sync-queue": {
       "status": "exempt",

@@ -280,6 +280,7 @@ import { notificationRuleKey, summarizeNotifications } from "./domains/notificat
 import { NetworkDomain, type NetworkDomainDeps } from "./domains/network/store.js";
 import { BusinessShareLinksDomain } from "./domains/business-share-links/store.js";
 import { ShopPagesDomain, type ShopPageRecord } from "./domains/shop-pages/store.js";
+import { ShopBooksDomain } from "./domains/shop-books/store.js";
 import { OwnModelKeyDomain, type OwnModelKeyRecord } from "./domains/own-model-key/store.js";
 import {
   checkOpenRouterKey,
@@ -473,6 +474,7 @@ import type {
   ContactHistorySummary,
   MerchantBriefing,
   CreditRequestSummary,
+  ShopBookRecord,
   CustomerProfileSummary,
   OfferAudience,
   OfferSendResult,
@@ -1052,6 +1054,7 @@ export interface Cp2Snapshot
   payLinks?: PayLinkRecord[];
   /** Shop pages (domains/shop-pages, migration 153): snapshots with hashed link tokens. */
   shopPages?: ShopPageRecord[];
+  shopBooks?: ShopBookRecord[];
   ownModelKeys?: OwnModelKeyRecord[];
   /** WhatsApp Linked Devices outbox for phone-hosted sessions (device-outbox.ts). */
   whatsappLinkedDeviceOutbox?: LinkedDeviceOutboxEntry[];
@@ -1630,7 +1633,27 @@ export class Cp2Store {
       isQuarantined: (businessId) => this.quarantinedBusinessIds.has(businessId),
       recordAuditEvent: (event) => this.recordAuditEvent(event)
     });
+    this.shopBooksDomain = new ShopBooksDomain({
+      requireAuthorizedSession: (sessionId, businessId, permission, now) =>
+        this.requireAuthorizedActor(sessionId, businessId, permission, now),
+      recordAuditEvent: (event) => this.recordAuditEvent(event),
+      requireProduct: (businessId, productId) =>
+        this.salesDomain.requireProduct(businessId, productId),
+      requireSupplier: (businessId, supplierId) =>
+        this.supplierDomain.requireSupplier(businessId, supplierId),
+      productsForBusiness: (businessId) => this.salesDomain.productsForBusiness(businessId),
+      invoicesForBusiness: (businessId) => this.salesDomain.invoicesForBusiness(businessId),
+      paymentsForBusiness: (businessId) => this.salesDomain.paymentsForBusiness(businessId),
+      movementsForBusiness: (businessId) =>
+        this.salesDomain.inventoryMovementsForBusiness(businessId),
+      invoicePayment: (invoice) => this.salesDomain.buildInvoicePaymentSummary(invoice),
+      adjustProductStock: (input) => this.salesDomain.adjustProductStock(input),
+      purchases: () => this.commercialRecordsDomain.purchasesMap.values(),
+      purchasePrices: () => this.commercialRecordsDomain.purchasePricesMap.values()
+    });
     this.salesDomain = new SalesDomain({
+      returnCredit: (businessId, invoiceId) =>
+        this.shopBooksDomain.returnCredit(businessId, invoiceId),
       requireAuthorizedSession: (sessionId, businessId, permission, now) =>
         this.requireAuthorizedActor(sessionId, businessId, permission, now),
       recordAuditEvent: (input) => this.recordAuditEvent(input),
@@ -2330,6 +2353,14 @@ export class Cp2Store {
       createInvoice: (input) => this.salesDomain.createInvoice(input),
       recordPayment: (input) => this.salesDomain.recordPayment(input),
       createShopPage: (input) => this.shopPagesDomain.createPage(input),
+      shopBooks: this.shopBooksDomain,
+      listCustomers: (input) => this.salesDomain.listCustomers(input),
+      listSuppliers: (input) => this.supplierDomain.listSuppliers(input),
+      listPayments: (input) => this.salesDomain.listPayments(input),
+      listLogistics: (input) => this.logisticsDomain.listLogistics(input),
+      listCreditRequests: (input) => this.listCreditRequests(input),
+      createCreditRequest: (input) => this.createCreditRequest(input),
+      confirmInvoice: (input) => this.salesDomain.confirmInvoice(input),
       listPurchaseReceipts: (input) => this.listPurchaseReceipts(input),
       listContacts: (input) => this.commercialRecordsDomain.listContacts(input),
       attachSupplierContact: (input) => this.commercialRecordsDomain.attachSupplierContact(input),
@@ -3077,6 +3108,7 @@ export class Cp2Store {
   private readonly networkDomain: NetworkDomain;
   private readonly businessShareLinksDomain: BusinessShareLinksDomain;
   private readonly shopPagesDomain: ShopPagesDomain;
+  private readonly shopBooksDomain: ShopBooksDomain;
   private readonly ownModelKeyDomain: OwnModelKeyDomain;
   private readonly auditEvents: BusinessEvent[] = [];
 
@@ -10742,8 +10774,11 @@ export class Cp2Store {
       businesses: this.businesses,
       products: this.salesDomain.productsMap,
       invoices: this.salesDomain.invoicesMap,
-      payments: [...this.salesDomain.paymentsMap.values()].filter((payment) =>
-        invoiceIds.has(payment.invoiceId)
+      payments: this.shopBooksDomain.settlements(
+        [...this.salesDomain.paymentsMap.values()].filter((payment) =>
+          invoiceIds.has(payment.invoiceId)
+        ),
+        invoiceIds
       )
     });
   }
@@ -11173,6 +11208,7 @@ export class Cp2Store {
     const paid = [...this.salesDomain.paymentsMap.values()]
       .filter((payment) => payment.invoiceId === order.invoiceId)
       .reduce((sum, payment) => sum + payment.amount, 0);
+    const returned = this.shopBooksDomain.returnCredit(order.businessId, order.invoiceId);
     const total =
       invoice?.total ?? order.items.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
     return {
@@ -11181,7 +11217,7 @@ export class Cp2Store {
       business,
       invoice,
       total,
-      balance: Math.max(0, Math.round((total - paid) * 100) / 100),
+      balance: Math.max(0, Math.round((total - returned - paid) * 100) / 100),
       settings: this.paymentSettings.get(order.businessId)
     };
   }
@@ -11521,14 +11557,11 @@ export class Cp2Store {
       this.quarantinedBusinessIds.has(business.id)
     )
       throw new Cp2Error(404, "pay_link_not_found", "This pay link is not valid any more.");
-    const paid = [...this.salesDomain.paymentsMap.values()]
-      .filter((payment) => payment.invoiceId === invoice.id)
-      .reduce((sum, payment) => sum + payment.amount, 0);
     return {
       link,
       invoice,
       business,
-      balance: Math.max(0, Math.round((invoice.total - paid) * 100) / 100),
+      balance: this.salesDomain.buildInvoicePaymentSummary(invoice).balanceDue,
       settings: this.paymentSettings.get(business.id)
     };
   }
@@ -11745,10 +11778,14 @@ export class Cp2Store {
       if (product?.businessId !== input.businessId)
         throw new Cp2Error(404, "product_not_found", "Product not found.");
     }
+    const invoices = this.salesDomain.invoicesForBusiness(input.businessId);
     return selectOfferAudience({
       customers: this.salesDomain.customersForBusiness(input.businessId),
-      invoices: this.salesDomain.invoicesForBusiness(input.businessId),
-      payments: this.readablePayments(input.sessionId, input.businessId, now),
+      invoices,
+      payments: this.shopBooksDomain.settlements(
+        this.readablePayments(input.sessionId, input.businessId, now),
+        new Set(invoices.map((invoice) => invoice.id))
+      ),
       endpoints: this.messagingDomain.listCustomerChannelEndpoints({
         sessionId: input.sessionId,
         businessId: input.businessId
@@ -11931,12 +11968,15 @@ export class Cp2Store {
   }): Array<CreditRequestSummary & { record: CustomerProfileSummary["credit"] | null }> {
     const now = input.now ?? new Date();
     this.requireAuthorizedActor(input.sessionId, input.businessId, "payment:read", now);
-    const payments = this.salesDomain.listPayments({
-      sessionId: input.sessionId,
-      businessId: input.businessId,
-      now
-    });
     const invoices = this.salesDomain.invoicesForBusiness(input.businessId);
+    const payments = this.shopBooksDomain.settlements(
+      this.salesDomain.listPayments({
+        sessionId: input.sessionId,
+        businessId: input.businessId,
+        now
+      }),
+      new Set(invoices.map((invoice) => invoice.id))
+    );
     const all = [...this.creditRequests.values()].filter(
       (request) => request.businessId === input.businessId
     );
@@ -12013,10 +12053,14 @@ export class Cp2Store {
     const customer = this.salesDomain.customersMap.get(input.customerId);
     if (!customer || customer.businessId !== input.businessId)
       throw new Cp2Error(404, "customer_not_found", "Customer not found.");
+    const invoices = this.salesDomain.invoicesForBusiness(input.businessId);
     return customerProfile({
       customer,
-      invoices: this.salesDomain.invoicesForBusiness(input.businessId),
-      payments: this.readablePayments(input.sessionId, input.businessId, now),
+      invoices,
+      payments: this.shopBooksDomain.settlements(
+        this.readablePayments(input.sessionId, input.businessId, now),
+        new Set(invoices.map((invoice) => invoice.id))
+      ),
       requests: [...this.creditRequests.values()].filter(
         (request) => request.businessId === input.businessId
       ),
@@ -14805,6 +14849,7 @@ export class Cp2Store {
       mpesaPayments: [...this.mpesaPayments.values()],
       payLinks: [...this.payLinks.values()],
       shopPages: this.shopPagesDomain.snapshot(),
+      shopBooks: this.shopBooksDomain.snapshot(),
       ownModelKeys: this.ownModelKeyDomain.snapshot(),
       whatsappLinkedDeviceOutbox: [...this.linkedDeviceOutbox.values()],
       accountDeletionRequests: [...this.accountDeletionRequests.values()],
@@ -14914,6 +14959,7 @@ export class Cp2Store {
     this.mpesaPayments.clear();
     this.payLinks.clear();
     this.shopPagesDomain.clear();
+    this.shopBooksDomain.clear();
     this.ownModelKeyDomain.clear();
     this.linkedReadReceipts.clear();
     this.linkedDeviceOutbox.clear();
@@ -15120,6 +15166,7 @@ export class Cp2Store {
     for (const record of snapshot.payLinks ?? [])
       if (isPayLinkRecord(record)) this.payLinks.set(record.id, record);
     this.shopPagesDomain.hydrate(snapshot.shopPages);
+    this.shopBooksDomain.hydrate(snapshot.shopBooks);
     this.ownModelKeyDomain.hydrate(snapshot.ownModelKeys);
     for (const entry of snapshot.whatsappLinkedDeviceOutbox ?? [])
       if (isLinkedDeviceOutboxEntry(entry)) this.linkedDeviceOutbox.set(entry.id, entry);
@@ -18387,8 +18434,8 @@ export class Cp2Store {
         : roundMoney(Math.max(0, (sessionEventCount - crashEventCount) / sessionEventCount));
     const reconciliationMismatchCount = paymentSummaries.filter(
       (summary) =>
-        roundMoney(summary.invoiceTotal - summary.paidTotal) !== summary.balanceDue ||
-        summary.paidTotal > summary.invoiceTotal + 0.01
+        roundMoney(summary.invoiceTotal - (summary.returnCredit ?? 0) - summary.paidTotal) !==
+          summary.balanceDue || summary.paidTotal > summary.invoiceTotal + 0.01
     ).length;
     const offlineTestedSurfaceCount =
       (offlineSnapshot.products.length > 0 ? 1 : 0) +
@@ -18547,8 +18594,8 @@ export class Cp2Store {
         : roundMoney(Math.max(0, (sessionEventCount - crashEventCount) / sessionEventCount));
     const reconciliationMismatchCount = paymentSummaries.filter(
       (summary) =>
-        roundMoney(summary.invoiceTotal - summary.paidTotal) !== summary.balanceDue ||
-        summary.paidTotal > summary.invoiceTotal + 0.01
+        roundMoney(summary.invoiceTotal - (summary.returnCredit ?? 0) - summary.paidTotal) !==
+          summary.balanceDue || summary.paidTotal > summary.invoiceTotal + 0.01
     ).length;
     const activeQueueCount =
       syncSummary.pending + syncSummary.processing + syncSummary.failed + syncSummary.conflict;
@@ -19241,6 +19288,7 @@ export class Cp2Store {
     for (const [id, link] of this.payLinks)
       if (link.businessId === businessId) this.payLinks.delete(id);
     this.shopPagesDomain.deleteBusiness(businessId);
+    this.shopBooksDomain.deleteBusiness(businessId);
     this.ownModelKeyDomain.deleteBusiness(businessId);
     for (const [id, entry] of this.linkedReadReceipts.entries()) {
       if (entry.businessId === businessId) this.linkedReadReceipts.delete(id);
@@ -19534,6 +19582,7 @@ export class Cp2Store {
       deletedRecordCount += deleteScopedMapRecords(this.mpesaPayments, scope);
       deletedRecordCount += deleteScopedMapRecords(this.payLinks, scope);
       deletedRecordCount += deleteScopedMapRecords(this.shopPagesDomain.pages, scope);
+      deletedRecordCount += deleteScopedMapRecords(this.shopBooksDomain.records, scope);
       deletedRecordCount += deleteScopedMapRecords(this.ownModelKeyDomain.keys, scope);
       deletedRecordCount += deleteScopedMapRecords(this.linkedDeviceOutbox, scope);
       deletedRecordCount += deleteScopedMapRecords(this.accountDeletionRequests, scope);

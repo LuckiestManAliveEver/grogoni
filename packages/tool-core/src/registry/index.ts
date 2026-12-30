@@ -18,6 +18,7 @@ import { messagingRuntimeTools } from "../domains/messaging.js";
 import { smsRuntimeTools } from "../domains/sms.js";
 import { workspaceRuntimeTools } from "../domains/workspace.js";
 import { computerRuntimeTools } from "../domains/computer.js";
+import { shopBooksRuntimeTools } from "../domains/shop-books.js";
 import { sharedRuntimeTools } from "../domains/shared.js";
 
 /**
@@ -44,5 +45,6 @@ export const runtimeToolRegistry: Record<RuntimeToolName, RuntimeToolDefinition>
   ...smsRuntimeTools,
   ...workspaceRuntimeTools,
   ...computerRuntimeTools,
+  ...shopBooksRuntimeTools,
   ...sharedRuntimeTools
 };

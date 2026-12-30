@@ -3,12 +3,15 @@ import type {
   CatalogueQueryResult,
   ChannelProvider,
   ClientWorkspaceFileTransfer,
+  CreditRequestSummary,
+  CustomerCreditRecord,
   CustomerSummary,
   DocumentImportJobSummary,
   FulfillmentStatus,
   InvoiceSummary,
   LogisticsSummary,
   NotificationInbox,
+  PaymentSummary,
   ProductFieldDefinition,
   ProductFieldSchemaSummary,
   ProductSummary,
@@ -22,13 +25,34 @@ import type {
 } from "@grogoni/shared-types";
 import type { InvoiceInput, PaymentInput } from "@grogoni/business-core";
 
+import type { ShopBooksPort } from "../shop-books/port.js";
+
 /**
  * Business record CRUD, receipts, imports, channel messaging, and workspace file delivery -
  * split out of AgentRuntimeDomainDeps (see domain-deps.ts) purely to keep that file under its
  * modularity budget. Split along the existing commerce-capabilities.ts/receipt-capabilities.ts
  * boundary; no behavior changes, this is the same flat dependency shape as before.
  */
+interface ShopScope {
+  sessionId: string | null;
+  businessId: string;
+  now?: Date;
+}
+
 export interface AgentRuntimeCommerceDeps {
+  /** Returns, stock control, expenses, supplier balances, cash and profit (domains/shop-books). */
+  shopBooks: ShopBooksPort;
+  listCustomers: (input: ShopScope) => CustomerSummary[];
+  listSuppliers: (input: ShopScope) => SupplierSummary[];
+  listPayments: (input: ShopScope) => PaymentSummary[];
+  listLogistics: (input: ShopScope) => LogisticsSummary[];
+  listCreditRequests: (
+    input: ShopScope
+  ) => Array<CreditRequestSummary & { record: CustomerCreditRecord | null }>;
+  createCreditRequest: (
+    input: ShopScope & { body: Record<string, unknown>; requestedBy: "helper" }
+  ) => CreditRequestSummary;
+  confirmInvoice: (input: ShopScope & { invoiceId: string }) => { invoice: InvoiceSummary };
   marketCatalogue?: (input: {
     sessionId: string | null;
     businessId: string;

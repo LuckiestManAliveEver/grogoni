@@ -106,6 +106,8 @@ export interface SalesDomainDeps {
     accountId: string,
     now: Date
   ) => void;
+  /** What returned goods took off an invoice (domains/shop-books). */
+  returnCredit?: (businessId: string, invoiceId: string) => number;
   businesses: Map<string, BusinessSummary>;
   quarantinedBusinessIds: Set<string>;
   /** Called after an invoice is confirmed, on every confirmation path (fulfillment intake). */
@@ -1871,7 +1873,8 @@ export class SalesDomain {
       invoice,
       payments: [...this.payments.values()].filter(
         (payment) => payment.businessId === invoice.businessId
-      )
+      ),
+      returnCredit: this.deps.returnCredit?.(invoice.businessId, invoice.id) ?? 0
     });
   }
 

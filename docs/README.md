@@ -20,6 +20,7 @@ works and what is left. If two documents disagree, the code wins, then this page
 **Agents and models**
 
 - [Agent jobs, receipts and undo](agents/agent-jobs.md), [standing permissions](agents/delegated-authority.md)
+- [Shop ERP tools](agents/shop-erp-tools.md)
 - [Business runtime](agent-business-runtime.md), [security](agent-runtime-security.md)
 - [Runtime bindings](architecture/native-runtime-bindings.md), [own model key](agents/own-model-key.md)
 - [Voice](integrations/voice.md)

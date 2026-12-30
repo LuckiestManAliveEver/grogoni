@@ -130,6 +130,12 @@ const runtimeEntityReferenceFields: Partial<
     noun: "product",
     find: findRuntimeProductByName
   },
+  "stock.write_off": { field: "productName", noun: "product", find: findRuntimeProductByName },
+  "stock.reorder_level.set": {
+    field: "productName",
+    noun: "product",
+    find: findRuntimeProductByName
+  },
   "product.delete": { field: "productName", noun: "product", find: findRuntimeProductByName },
   "customer.update": { field: "customerName", noun: "customer", find: findRuntimeCustomerByName },
   "supplier.update": { field: "supplierName", noun: "supplier", find: findRuntimeSupplierByName }

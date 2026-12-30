@@ -616,13 +616,16 @@ export function calculateInvoicePaymentStatus(input: {
 export function createInvoicePaymentSummary(input: {
   invoice: InvoiceSummary;
   payments: PaymentSummary[];
+  /** Value of returned goods taken off the balance (never what was refunded). */
+  returnCredit?: number;
 }): InvoicePaymentSummary {
+  const returnCredit = roundMoney(input.returnCredit ?? 0);
   const paidTotal = roundMoney(
     input.payments
       .filter((payment) => payment.invoiceId === input.invoice.id)
       .reduce((sum, payment) => sum + payment.amount, 0)
   );
-  const balanceDue = roundMoney(Math.max(0, input.invoice.total - paidTotal));
+  const balanceDue = roundMoney(Math.max(0, input.invoice.total - returnCredit - paidTotal));
 
   return {
     invoiceId: input.invoice.id,
@@ -632,11 +635,13 @@ export function createInvoicePaymentSummary(input: {
     customerName: input.invoice.customerName,
     invoiceTotal: input.invoice.total,
     paidTotal,
+    ...(returnCredit > 0 ? { returnCredit } : {}),
     balanceDue,
-    status: calculateInvoicePaymentStatus({
-      invoiceTotal: input.invoice.total,
-      paidTotal
-    })
+    // Nothing left to pay is settled, however much of it was goods brought back.
+    status:
+      returnCredit > 0 && balanceDue === 0
+        ? "paid"
+        : calculateInvoicePaymentStatus({ invoiceTotal: input.invoice.total, paidTotal })
   };
 }
 

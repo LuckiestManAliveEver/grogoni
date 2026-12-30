@@ -245,7 +245,8 @@ const lineBudgets = new Map([
   ["packages/tool-core/src/parsers/product-context.ts", 1150],
   ["packages/tool-core/src/parsers/receipt-context.ts", 350],
   ["packages/tool-core/src/parsers/runtime-proposals.ts", 275],
-  ["packages/tool-core/src/registry/index.ts", 50],
+  // +2: the import and the spread of the shop books tools (domains/shop-books.ts).
+  ["packages/tool-core/src/registry/index.ts", 52],
   // Bumped to match the existing size at this baseline (pre-existing, unrelated debt surfaced by the
   // CI gate); the application shell and chat runtime have absorbed cohesive wiring over several PRs.
   // +12: hands voice navigation the shell's state and actions (messaging/voice-destinations.ts).

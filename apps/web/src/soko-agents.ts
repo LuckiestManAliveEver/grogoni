@@ -23,6 +23,8 @@ const toolModuleAgent: Record<string, SokoAgent> = {
   receipt: "instinct",
   procurement: "instinct",
   supplier: "instinct",
+  suppliers: "instinct",
+  stock: "instinct",
   document_import: "instinct",
   // Duets talks: messages, SMS, the storefront and checkout, the marketplace.
   messaging: "duets",

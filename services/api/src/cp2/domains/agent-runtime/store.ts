@@ -189,6 +189,7 @@ import {
 } from "./native-runtime-routing.js";
 import { projectActiveNativeBinding, projectNativeBinding } from "./native-binding-projection.js";
 import { executeRuntimeCapabilityWithReceipt } from "./runtime-action-receipts.js";
+import { confirmedReply } from "./shop-books-capabilities.js";
 import { runtimeActionPolicyErrors } from "./runtime-action-policy.js";
 import {
   createRuntimeDocumentImportProposal,
@@ -3320,9 +3321,7 @@ export class AgentRuntimeDomain {
           executionError !== null
             ? runtimeExecutionFailureResponse(executionError)
             : executed
-              ? action.toolName === "pages.make"
-                ? "Ukurasa uko tayari · Your page is ready. Share the link now: it is shown once."
-                : `Confirmed and executed ${action.toolName}.`
+              ? confirmedReply(action.toolName, toolResult)
               : "I could not execute the confirmed action.",
         toolResult,
         ...(receipt === null ? {} : { receipt }),

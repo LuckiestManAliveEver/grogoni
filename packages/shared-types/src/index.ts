@@ -16,6 +16,7 @@ export * from "./computer-runtime.js";
 export * from "./fulfillment.js";
 export * from "./grams.js";
 export * from "./shop-pages.js";
+export * from "./shop-books.js";
 export * from "./stock-groups.js";
 export * from "./own-model-key.js";
 export * from "./live-host.js";
@@ -3206,6 +3207,8 @@ export interface InvoicePaymentSummary {
   customerName: string | null;
   invoiceTotal: number;
   paidTotal: number;
+  /** Taken off the balance for goods the customer brought back; absent when none. */
+  returnCredit?: number;
   balanceDue: number;
   status: InvoicePaymentStatus;
 }
@@ -4687,6 +4690,28 @@ export type RuntimeToolName =
   | "payment.record"
   | "pages.make"
   | "logistics.update_status"
+  | "customers.list"
+  | "suppliers.list"
+  | "payments.list"
+  | "logistics.list"
+  | "credit.list"
+  | "invoice.confirm"
+  | "credit.request"
+  | "sale.return"
+  | "sale.returns"
+  | "stock.low"
+  | "stock.history"
+  | "stock.reorder_level.set"
+  | "stock.count"
+  | "stock.write_off"
+  | "stock.receive"
+  | "expense.record"
+  | "expenses.list"
+  | "supplier.payment.record"
+  | "supplier.balances"
+  | "cash.close"
+  | "cash.history"
+  | "reports.profit"
   | "receipt.scan"
   | "receipt.review"
   | "receipt.confirm"
