@@ -27,7 +27,7 @@ describe("seller chat module commands", () => {
     const runtimeHook = readFileSync("apps/web/src/hooks/useChatRuntimeState.ts", "utf8");
 
     expect(composer).toContain("...chatModuleCommands");
-    expect(runtimeHook).toContain("parseChatModuleCommand(message)");
+    expect(runtimeHook).toContain("parseChatModuleCommand(request)");
     expect(runtimeHook).toContain('mode === "seller"');
     expect(runtimeHook).toContain("navigateToView(localModuleCommand.view");
   });

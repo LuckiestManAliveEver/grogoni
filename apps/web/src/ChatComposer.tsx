@@ -3,6 +3,7 @@ import { runtimeHashtagCapabilities, runtimeHashtagQuery } from "@grogoni/tool-c
 import { readCurrentOwnerRoute } from "./browser-navigation";
 import { SmsComposerNotices } from "./messaging/SmsComposerNotices";
 import { chatAttachmentAccept } from "./grogoni-application-shared";
+import { ComposerAudience } from "./ComposerAudience";
 import { chatModuleCommands } from "./chat-module-commands";
 import { useComposerVoiceInput } from "./hooks/useVoiceInput";
 import { VoiceLanguageSelect } from "./VoiceLanguageSelect";
@@ -88,14 +89,19 @@ export function ChatComposer({
     )
       sendLiveDraft();
   }, [sendWhenOpen, isOpening, isSending, sendLiveDraft, activeConversationId]);
-  const hashtagQuery = agentControlsAvailable ? runtimeHashtagQuery(liveDraft) : null;
+  // Tools act on a shop's records, so a shopper without one is not offered them.
+  const hashtagQuery =
+    agentControlsAvailable && (mode === "seller" || business !== null)
+      ? runtimeHashtagQuery(liveDraft)
+      : null;
   const sellerHashtagCapabilities = [...chatModuleCommands, ...runtimeHashtagCapabilities];
   const matchingHashtagCapabilities =
     hashtagQuery === null
       ? []
       : sellerHashtagCapabilities.filter(
           (capability) =>
-            capability.toolName.includes(hashtagQuery) || capability.module.includes(hashtagQuery)
+            capability.toolName.replaceAll("_", ".").includes(hashtagQuery.replaceAll("_", ".")) ||
+            capability.module.includes(hashtagQuery)
         );
   const sendViaLabel = sendViaBluetooth
     ? "Send via · Bluetooth"
@@ -147,9 +153,17 @@ export function ChatComposer({
             />
           </ChatComposerLazyPanel>
         ) : null}
-        <small className="composer-agent-indicator">
-          {audienceLabel ?? `${activeAgentName} will answer`}
-        </small>
+        <ComposerAudience
+          draft={liveDraft}
+          business={business}
+          inShop={mode === "seller" && business !== null}
+          tagsAvailable={agentControlsAvailable}
+          label={audienceLabel ?? `${activeAgentName} will answer`}
+          onDraft={(draft) => {
+            updateLiveDraft(draft);
+            messageInputRef.current?.focus();
+          }}
+        />
         <input
           ref={fileInputRef}
           className="chat-file-input"

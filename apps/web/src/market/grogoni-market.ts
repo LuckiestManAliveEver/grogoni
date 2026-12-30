@@ -187,9 +187,11 @@ export function createGrogoniMarketRuntime(options: {
   /** The market's model, or null without one; a promise when that waits for sign-in. */
   sample?: ReturnType<typeof marketSample> | null | Promise<ReturnType<typeof marketSample> | null>;
   keeper?: KeeperRuntime | null;
+  /** Sessions shared with the chat (storefront-sessions.ts); its own when left out. */
+  sessions?: Map<string, Promise<string>>;
 }): GrogoniMarketRuntime {
   let details: BuyerDetails | null = options.me;
-  const sessions = new Map<string, Promise<string>>();
+  const sessions = options.sessions ?? new Map<string, Promise<string>>();
   const storefrontSession = (shopId: string) => {
     let token = sessions.get(shopId);
     if (token === undefined) {
@@ -238,6 +240,8 @@ export function createGrogoniMarketRuntime(options: {
         visitorId: options.visitorId(),
         displayName: details.name
       });
+      // It replaced the earlier session with this shop.
+      sessions.set(request.shopId, Promise.resolve(session.capabilityToken));
       const order = await options.post<{ id: string }>(`${path}/orders`, {
         capabilityToken: session.capabilityToken,
         customerName: details.name,

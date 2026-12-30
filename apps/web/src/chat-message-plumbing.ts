@@ -1,3 +1,4 @@
+import { marketplaceAssistantName } from "./conversation-title";
 import type {
   ReceiptOCRJobSummary,
   ConversationAttachment,
@@ -7,11 +8,7 @@ import type {
   ConversationView,
   E2eeDeviceSummary
 } from "@grogoni/shared-types";
-import {
-  permanentDaemonDisplayName,
-  replyRegenerationBlock,
-  replyVersionsOf
-} from "@grogoni/shared-types";
+import { replyRegenerationBlock, replyVersionsOf } from "@grogoni/shared-types";
 import { type ChatAttachment, type ChatMessage } from "./app-shell";
 import { looksLikeBusinessRecordsRequest, parseInventoryTaskObjective } from "@grogoni/tool-core";
 
@@ -64,8 +61,12 @@ export function logClientEvent(event: string, metadata: Record<string, unknown> 
   console.info(JSON.stringify(buildClientLogPayload(event, metadata, import.meta.env.PROD)));
 }
 
-export function conversationTitle(view: ConversationView, accountId: string): string {
-  if (view.conversation.isPermanentDaemon) return permanentDaemonDisplayName;
+export function conversationTitle(
+  view: ConversationView,
+  accountId: string,
+  assistantName: string = marketplaceAssistantName
+): string {
+  if (view.conversation.isPermanentDaemon) return assistantName;
   if (view.conversation.title?.trim()) return view.conversation.title;
   return (
     view.participants.find(

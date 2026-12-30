@@ -237,18 +237,18 @@ for (const width of [1280, 390])
       await openInboxFromMenu(page);
     }
     const item = page.locator(`[data-conversation-id="${assistantId}"]`).first();
-    await expect(item).toContainText("My Assistant", { timeout: 20000 });
+    await expect(item).toContainText("Marketplace assistant", { timeout: 20000 });
     await expect(item).toContainText("ASSISTANT");
     await expect(item).not.toContainText("daemon");
     await expect(item).toHaveClass(/pinned-agent/);
     const sessionItem = page.locator(`[data-conversation-id="${sessionChat.id}"]`).first();
     await expect(sessionItem).toContainText("Restock maize");
-    await expect(sessionItem).not.toContainText("My Assistant");
+    await expect(sessionItem).not.toContainText("Marketplace assistant");
     await expect(sessionItem.getByRole("button", { name: "Details" })).toHaveCount(0);
 
     // Entry point 1: the pinned inbox row, reachable even while the empty chat shows the home view.
     await item.getByRole("button", { name: "Details" }).click();
-    const details = page.getByRole("dialog", { name: "My Assistant details" });
+    const details = page.getByRole("dialog", { name: "Marketplace assistant details" });
     await expect(details).toBeVisible();
     await expect(details).toContainText(assistantId);
     const agent = details.getByLabel("Agent");
@@ -256,14 +256,14 @@ for (const width of [1280, 390])
     await expect(agent).toHaveValue("grogoni");
     await expect(model).toHaveValue("gpt-6-luna");
     await agent.selectOption("pi");
-    await expect(details).toContainText("My Assistant now runs on Pi agent.");
+    await expect(details).toContainText("Marketplace assistant now runs on Pi agent.");
     await model.selectOption("model-b");
-    await expect(details).toContainText("My Assistant now runs on Model B.");
+    await expect(details).toContainText("Marketplace assistant now runs on Model B.");
     expect(puts).toEqual([{ agentId: "pi" }, { modelId: "model-b" }]);
     await expect(agent).toHaveValue("pi");
     await expect(model).toHaveValue("model-b");
     await page.screenshot({ path: `test-results/my-assistant-details-inbox-${width}.png` });
-    await details.getByRole("button", { name: "Close My Assistant details" }).click();
+    await details.getByRole("button", { name: "Close Marketplace assistant details" }).click();
     await expect(details).toHaveCount(0);
 
     // Entry point 2: the author name on an assistant message, once the chat has messages.
@@ -286,9 +286,9 @@ for (const width of [1280, 390])
     // Agent chats share the home shell (no thread header): the author name opens the details.
     await expect(page.locator(".messenger-thread-header")).toHaveCount(0);
     const author = page.locator(".message.grogoniclaw .message-author").first();
-    await expect(author).toContainText("My Assistant", { timeout: 20000 });
+    await expect(author).toContainText("Marketplace assistant", { timeout: 20000 });
     await expect(author).not.toContainText("daemon");
-    await author.getByRole("button", { name: "Open My Assistant details", exact: true }).click();
+    await author.getByRole("button", { name: "Open Marketplace assistant details", exact: true }).click();
     await expect(details).toBeVisible();
     await expect(agent).toHaveValue("pi");
     await expect(model).toHaveValue("model-b");

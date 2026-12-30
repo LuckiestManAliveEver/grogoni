@@ -1,6 +1,7 @@
+import { marketplaceAssistantName } from "./conversation-title";
 import type { ReactNode } from "react";
 
-import { permanentDaemonDisplayName, type ConversationInboxItem } from "@grogoni/shared-types";
+import type { ConversationInboxItem } from "@grogoni/shared-types";
 
 import { conversationMessageText } from "./chat-message-plumbing";
 import { buildContactBook } from "./contact-book";
@@ -34,8 +35,9 @@ export interface TodayInboxProps {
   /** The assistant's first message: Leo for a shop owner, the welcome for a buyer. */
   children: ReactNode;
   role: "seller" | "buyer";
+  assistantName?: string;
   conversations: readonly ConversationInboxItem[];
-  /** The home chat itself (My Assistant), which is never listed below its own message. */
+  /** The home chat itself (the assistant's), which is never listed below its own message. */
   homeConversationId: string | null;
   devicePhonebook?: readonly DevicePhonebookContact[];
   ownBusinessId?: string | null;
@@ -59,6 +61,7 @@ export interface TodayInboxProps {
 export function TodayInbox({
   children,
   role,
+  assistantName = marketplaceAssistantName,
   conversations,
   homeConversationId,
   devicePhonebook = [],
@@ -111,13 +114,13 @@ export function TodayInbox({
         </button>
       </div>
 
-      <article className="today-assistant-message" aria-label={permanentDaemonDisplayName}>
+      <article className="today-assistant-message" aria-label={assistantName}>
         <header className="today-assistant-header">
           <span className="conversation-avatar" data-conversation-type="DAEMON" aria-hidden="true">
-            {permanentDaemonDisplayName.slice(0, 1)}
+            {assistantName.slice(0, 1)}
           </span>
           <span>
-            <strong>{permanentDaemonDisplayName}</strong>
+            <strong>{assistantName}</strong>
             <small>{role === "seller" ? copy.assistantRole : copy.buyerAssistantRole}</small>
           </span>
         </header>

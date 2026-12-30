@@ -5,6 +5,7 @@ import { deleteJson, fetchFreshJson, getJson, patchJson, postJson, putJson } fro
 import { navigateToBrowserUrl } from "../browser-navigation";
 import { apiFetch } from "../lib/api";
 import { routes } from "../routes";
+import { storefrontSessions } from "../storefront-sessions";
 import { readStorefrontVisitorId } from "../storefront-visitor";
 import "./market-host.css";
 import { MarketHome } from "./MarketHome";
@@ -105,6 +106,7 @@ export function GrogoniMarket({
               priority: true
             }),
           visitorId: readStorefrontVisitorId,
+          sessions: storefrontSessions,
           sample: whenSettled.current!.promise.then(() =>
             latest.current.useModel ? marketSample(post) : null
           ),

@@ -82,6 +82,8 @@ interface UseChatInboxStateDeps {
   session: SessionResponse | null;
   e2eeIdentity: E2eeIdentity | null;
   mode: GrogoniMode;
+  /** The assistant that answers this person now (ChatSurface shows the same name). */
+  assistantName?: string;
   setStatusMessage: (message: string) => void;
   setView: (view: ShellView) => void;
   applySessionContextForConversation: (conversationId: string) => Promise<GrogoniMode | null>;
@@ -329,7 +331,9 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
     const nextMessages =
       mapped.length > 0
         ? mapped
-        : createInitialChatMessages(conversationTitle(view, session.account.id));
+        : createInitialChatMessages(
+            conversationTitle(view, session.account.id, deps.assistantName)
+          );
     const known = readDeviceOnlyMessages(session.account.id);
     const waiting = readMessagingOutbox(session.account.id);
     forgetDeliveredDeviceOnlyMessages(session.account.id, nextMessages);
@@ -352,7 +356,7 @@ export function useChatInboxState(deps: UseChatInboxStateDeps) {
         Notification.permission === "granted"
       ) {
         void showMessageNotification({
-          title: conversationTitle(view, session.account.id),
+          title: conversationTitle(view, session.account.id, deps.assistantName),
           body: conversationMessageText(newest),
           tag: `grogoni-message-${newest.id}`,
           conversationId

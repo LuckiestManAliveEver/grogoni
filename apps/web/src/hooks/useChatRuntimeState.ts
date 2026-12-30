@@ -1,3 +1,4 @@
+import { asksOtherShop, isShopTagged, readShopTag } from "../shop-tags";
 import { daemonChatReply } from "../daemon-chat-text";
 import { submitBuyerShoppingChat, isBuyerShoppingRequest } from "../buyer-shopping-chat";
 import { loadLazyModuleWithRecovery } from "../lazy-module-recovery";
@@ -522,10 +523,15 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       const current = chatDraftRef.current.trim();
       if (current.length === 0 || current === typedText) setChatDraft("");
     };
-    const helpCommand = extractAgentHelpCommand(message);
+    // "@shop …" (shop-tags.ts): tagging your own shop asks its assistant from anywhere.
+    const shopTag = readShopTag(message);
+    const ownShopTagged =
+      shopTag !== null && business !== null && isShopTagged(business, shopTag.handle);
+    const request = ownShopTagged ? shopTag.words(business.name) || message : message;
+    const helpCommand = extractAgentHelpCommand(request);
     const agentRequest =
       business === null || helpCommand === undefined || helpCommand === null
-        ? message
+        ? request
         : helpCommand;
     let runtimeMessage = appendAttachmentSummary(agentRequest, attachments);
 
@@ -570,6 +576,39 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       (!navigator.onLine || isExplicitOfflineMode())
     ) {
       return returnUnsentMessage(unsentSendStatus.attachmentsOffline);
+    }
+    // Explicit capabilities must reach the authorized runtime, including from buyer mode.
+    const explicitCapability = parseRuntimeHashtagInvocation(request) !== null;
+    const forOwnShop = explicitCapability || ownShopTagged;
+    const inShop = mode === "seller" && business !== null;
+    const otherShop = !ownShopTagged && asksOtherShop(shopTag, inShop) ? shopTag : null;
+    if (!hasHumanRecipient && (otherShop !== null || (explicitCapability && business === null))) {
+      try {
+        const { runShopTagTurn } = await loadLazyModuleWithRecovery(
+          "shop-tag-turn",
+          () => import("../shop-tag-turn")
+        );
+        const handled = await runShopTagTurn({
+          tag: otherShop,
+          conversationId: activeConversationId,
+          message,
+          clientMessageId: optimistic?.id ?? createClientMessageId("message"),
+          replyToMessageId,
+          hasAttachments: attachments.length > 0,
+          onStart: () => {
+            handOff();
+            clearSentDraft();
+            setReplyToMessageId(null);
+          },
+          onAccepted,
+          onUnsent: restoreDraft,
+          setChatMessages,
+          setStatusMessage
+        });
+        if (handled) return;
+      } catch (error) {
+        return returnUnsentMessage(getErrorMessage(error));
+      }
     }
     const receiptDrafts: ReceiptOCRJobSummary[] = [];
     if (!hasHumanRecipient && attachments.length > 0) {
@@ -646,9 +685,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       return;
     }
     const reminder =
-      !hasHumanRecipient && attachments.length === 0 ? parseReminderIntent(message) : null;
-    // Explicit capabilities must reach the authorized runtime, including from buyer mode.
-    const explicitCapability = parseRuntimeHashtagInvocation(message) !== null;
+      !hasHumanRecipient && attachments.length === 0 ? parseReminderIntent(request) : null;
     const shopScope = { accountId: activeSession.account.id, threadId: activeConversationId };
     // A call turn never enters (or continues) shop registration; see SendOptions.
     if (options?.voiceCall) rememberShopStep(shopScope, null);
@@ -663,7 +700,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     if (
       shopRegistration === null &&
       reminder === null &&
-      !explicitCapability &&
+      !forOwnShop &&
       !hasHumanRecipient &&
       attachments.length === 0 &&
       onboardingTurnApplies(shopScope, message) &&
@@ -683,7 +720,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     if (
       business === null &&
       !options?.voiceCall &&
-      !explicitCapability &&
+      !forOwnShop &&
       !hasHumanRecipient &&
       attachments.length === 0 &&
       reminder === null &&
@@ -704,7 +741,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       });
       return;
     }
-    const buyerAssistant = !explicitCapability && (mode !== "seller" || business === null);
+    const buyerAssistant = !forOwnShop && (mode !== "seller" || business === null);
     const tracking =
       buyerAssistant && attachments.length === 0 && isDeliveryTrackingIntent(message);
     const marketplaceSearch =
@@ -728,7 +765,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
       activeConversationId !== null &&
       marketplaceSearch &&
       !options?.voiceCall &&
-      !explicitCapability &&
+      !forOwnShop &&
       reminder === null &&
       !tracking &&
       !continuingGuestConversation
@@ -945,7 +982,9 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
 
     // Someone with a shop asking to buy: the buy phrase is searched (a guest is handled above).
     const buyQuery =
-      marketplaceSearch && !options?.voiceCall ? parseMarketplaceBuyIntent(message) : null;
+      marketplaceSearch && !forOwnShop && !options?.voiceCall
+        ? parseMarketplaceBuyIntent(message)
+        : null;
     if (marketplaceSearch && buyQuery !== null) {
       const searched = describeMarketplaceSearch(buyQuery, await marketplaceSearch(buyQuery));
       const createdAt = new Date().toISOString();
@@ -1063,7 +1102,7 @@ export function useChatRuntimeState(deps: UseChatRuntimeStateDeps) {
     setReplyToMessageId(null);
 
     const localModuleCommand =
-      !hasHumanRecipient && attachments.length === 0 ? parseChatModuleCommand(message) : null;
+      !hasHumanRecipient && attachments.length === 0 ? parseChatModuleCommand(request) : null;
     if (localModuleCommand !== null) {
       if (business === null) {
         setChatMessages((messages) => [

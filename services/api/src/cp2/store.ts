@@ -4690,7 +4690,7 @@ export class Cp2Store {
       throw new Cp2Error(
         403,
         "assistant_permission_denied",
-        "Turn on Set up a store in My Assistant details, or use the Set up your shop button."
+        "Turn on Set up a store in your assistant's details, or use the Set up your shop button."
       );
     }
 
@@ -8190,7 +8190,7 @@ export class Cp2Store {
     const actor = this.requireMcpAwareSession(sessionId, new Date());
     return assistantToolAllowed(this.accountAssistantPermissions(actor.account.id), tool)
       ? []
-      : [`Assistant permission denied for ${tool}. Review My Assistant details.`];
+      : [`Assistant permission denied for ${tool}. Review your assistant's details.`];
   }
 
   /**

@@ -1,5 +1,6 @@
 import type { ChannelProvider, InferenceProvider } from "@grogoni/shared-types";
-import { type ChatAttachment } from "./app-shell";
+import { type ChatAttachment, type GrogoniMode } from "./app-shell";
+import { marketplaceAssistantName } from "./conversation-title";
 
 import {
   type AgentSettings,
@@ -113,6 +114,17 @@ export function formatAttachmentCategory(category: ChatAttachment["category"]): 
 
 export function formatAgentDisplayName(agent: AgentSettings): string {
   return agent.name.trim().length === 0 ? "Your agent" : agent.name.trim();
+}
+
+/** The one assistant for where the person is: their shop's in the shop, the market's elsewhere. */
+export function currentAssistantName(
+  mode: GrogoniMode,
+  hasBusiness: boolean,
+  agent: AgentSettings
+): string {
+  return mode === "seller" && hasBusiness
+    ? formatAgentDisplayName(agent)
+    : marketplaceAssistantName;
 }
 
 export function formatInferenceRuntimeLabel(runtime: InferenceProvider["runtime"]): string {

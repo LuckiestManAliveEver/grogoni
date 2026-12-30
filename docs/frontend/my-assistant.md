@@ -1,28 +1,62 @@
-# My Assistant
+# The assistant
 
-"My Assistant" is the user-facing name of each account's permanent daemon conversation. It used to
-be called "Your daemon". The internal type, routes and table names still say "daemon". Only the
-text people see changed.
+People talk to one assistant at a time, and it has one name on every screen:
 
-Only `isPermanentDaemon: true` identifies it. `conversationType: "DAEMON"` is broader: the server
-gives it to every personal chat with one person in it, so help topics and agent sessions the owner
-started ("Restock maize") are DAEMON too. Those keep their own titles, can still be renamed, and
-cannot see or change My Assistant's agent or model. Their inbox badge reads `ASSISTANT` (the kind
-of chat), not their title.
+| Where the person is              | Who answers               | Name shown                               |
+| -------------------------------- | ------------------------- | ---------------------------------------- |
+| In their shop (seller mode)      | The shop's assistant      | The name in the shop's assistant profile |
+| Anywhere else, or without a shop | The marketplace assistant | "Marketplace assistant"                  |
+
+`currentAssistantName` (`apps/web/src/formatters.ts`) decides the name. Both answer in the account's
+one permanent chat, which used to be called "My Assistant" and "Your daemon". The internal type,
+routes, table names and the stored title keep the old words; only what people see changed. In the
+market, a reply written by the owner's own shop assistant carries the shop assistant's name.
+
+Only `isPermanentDaemon: true` identifies the permanent chat. `conversationType: "DAEMON"` is
+broader: the server gives it to every personal chat with one person in it, so help topics and agent
+sessions the owner started ("Restock maize") are DAEMON too. Those keep their own titles, can still
+be renamed, and cannot see or change the permanent chat's agent or model. Their inbox badge reads
+`ASSISTANT` (the kind of chat), not their title.
+
+"My Assistant" below means that permanent chat.
+
+## Tagging a shop: `@shop_name`
+
+Typing `@` in an assistant chat lists shops, the person's own first. A shop's tag is its name with
+spaces and signs as `_` (`@mama_mboga`), or its Grogoni ID, which the list uses when two shops share a
+name. The line above the box says who will answer.
+
+- **Another shop**: that shop's own assistant answers in the same chat ("Mama Mboga: ..."). It gets
+  only those words, as from any visitor to its storefront, never the conversation. The shop sees the
+  message among its storefront chats. Text only.
+- **Your own shop**: its assistant answers with its tools, from the market too. `@my_shop /products.list`
+  works.
+- **In your shop, a tag inside a sentence stays there** ("Sold 5 bags to @mama_mboga on credit"). Only a
+  message that starts with the tag goes to the other shop. In the market a tag anywhere does.
+
+Code: `shop-tags.ts` (reading and finding tags), `shop-tag-turn.ts` (asking and saving both sides),
+`ComposerAudience.tsx` and `ShopTagPicker.tsx`. The chat and the 3D market share storefront sessions
+(`storefront-sessions.ts`), because opening a second one ends the first.
+
+## Calling a tool: `/tool_name`
+
+A message that starts with a tool's name (`/products.list sugar`, or `/products_list sugar`) runs that
+tool in the person's own shop and answers in the chat. Roles, confirmations and receipts apply as
+always. It needs a shop: without one the assistant says so, and a tool cannot be run in a tagged shop.
 
 ## Where people see it
 
-| Surface                                    | What it shows                                                                                                                                                                                                                                                                                                              |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Inbox pinned row (`ConversationListPanel`) | "My Assistant", badge `ASSISTANT`, a **Details** action that is always visible (no hover needed)                                                                                                                                                                                                                           |
-| Thread header (`ChatSurface`)              | Title "My Assistant". Clicking the title or **Details** opens the details panel (no rename)                                                                                                                                                                                                                                |
-| Replies in the thread                      | Author label "My Assistant" (plain text, not the shop agent's profile link), and the typing indicator                                                                                                                                                                                                                      |
-| Message notifications                      | Title "My Assistant" (`chat-message-plumbing.ts` `conversationTitle`)                                                                                                                                                                                                                                                      |
-| Background task status                     | "My Assistant: running" in My Assistant, "Background task: running" in other agent chats; toasts say "Background task failed. You can retry it here." A failed task posts "My Assistant could not finish this task. You can retry it here." (other chats: "This background task could not finish. You can retry it here.") |
+| Surface                                    | What it shows                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inbox pinned row (`ConversationListPanel`) | The assistant's name, badge `ASSISTANT`, a **Details** action that is always visible (no hover needed)                                                                                                                                                                                                                            |
+| Thread header (`ChatSurface`)              | The assistant's name. Clicking the title or **Details** opens the details panel (no rename)                                                                                                                                                                                                                                       |
+| Replies in the thread                      | The assistant's name (opens the details), and the typing indicator                                                                                                                                                                                                                                                                |
+| Message notifications                      | The assistant's name (`chat-message-plumbing.ts` `conversationTitle`)                                                                                                                                                                                                                                                             |
+| Background task status                     | "<assistant>: running" in the permanent chat, "Background task: running" in other agent chats; toasts say "Background task failed. You can retry it here." A failed task posts "Your assistant could not finish this task. You can retry it here." (other chats: "This background task could not finish. You can retry it here.") |
 
 `apps/web/src/conversation-title.ts` is the one place that maps a conversation to its display title,
-so a stored title of "Your daemon" (or any other) still shows as "My Assistant". The name itself
-is `permanentDaemonDisplayName` in `packages/shared-types`.
+so the stored title (`permanentDaemonDisplayName` in `packages/shared-types`) is never what people
+see.
 
 An empty assistant chat renders as the home screen ("Karibu. What do you need?") with no thread
 header, so the inbox **Details** action is the entry point that always works.

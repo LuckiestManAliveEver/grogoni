@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  permanentDaemonDisplayName,
-  type ConversationRuntimeSelection
-} from "@grogoni/shared-types";
+import type { ConversationRuntimeSelection } from "@grogoni/shared-types";
+import { marketplaceAssistantName } from "./conversation-title";
 import { fetchFreshJson, putJson } from "./api-helpers";
 import { getErrorMessage } from "./chat-message-plumbing";
 import { StackedModule } from "./StackedModule";
@@ -10,14 +8,16 @@ import { AssistantPermissionsChecklist } from "./AssistantPermissionsChecklist";
 import { AssistantTasksPanel } from "./AssistantTasksPanel";
 
 /**
- * Details for the permanent daemon conversation ("My Assistant"): its ID, plus the agent engine
+ * Details for the permanent daemon conversation (the assistant): its ID, plus the agent engine
  * and model it runs on, each switchable from a list of choices the server can actually execute.
  */
 export function AssistantDetailsPanel({
   conversationId,
+  assistantName = marketplaceAssistantName,
   onClose
 }: {
   conversationId: string;
+  assistantName?: string;
   onClose: () => void;
 }) {
   const path = `/v1/conversations/${encodeURIComponent(conversationId)}/model`;
@@ -66,8 +66,8 @@ export function AssistantDetailsPanel({
         field === "model" && result.selectedAgentId !== selection.selectedAgentId && agentLabel;
       setNotice(
         agentChanged
-          ? `${permanentDaemonDisplayName} now runs on ${label ?? id} with the ${agentLabel}.`
-          : `${permanentDaemonDisplayName} now runs on ${label ?? id}.`
+          ? `${assistantName} now runs on ${label ?? id} with the ${agentLabel}.`
+          : `${assistantName} now runs on ${label ?? id}.`
       );
       window.dispatchEvent(new Event("grogoni:conversation-updated"));
     } catch (cause) {
@@ -89,7 +89,7 @@ export function AssistantDetailsPanel({
       moduleId="assistant-details"
       className="assistant-details"
       open
-      title={`${permanentDaemonDisplayName} details`}
+      title={`${assistantName} details`}
       onClose={onClose}
     >
       <dl className="assistant-details-list">

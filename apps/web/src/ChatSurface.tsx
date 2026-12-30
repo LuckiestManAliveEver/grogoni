@@ -7,7 +7,6 @@ import { chatSwipeEnabled } from "./swipe-navigation";
 import { Fragment, Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { CountryCode } from "libphonenumber-js";
 import type { Scope } from "@grogoni/offline-runtime";
-import { permanentDaemonDisplayName } from "@grogoni/shared-types";
 import { readStableDeviceId } from "./lib/api";
 import { detectCapabilitySettings } from "./capability-profile";
 import { useChatReadiness, useEscapeKey, useScrollThreadToEnd } from "./hooks/useChatThreadView";
@@ -18,6 +17,7 @@ import { useChatComposerState } from "./hooks/useChatComposerState";
 import { useCompactViewport } from "./hooks/useCompactViewport";
 import * as DeferredPanels from "./chat-deferred-panels";
 import { conversationTitle, isAssistantConversation } from "./conversation-title";
+import { currentAssistantName, formatAgentDisplayName } from "./formatters";
 import { ChatComposer } from "./ChatComposer";
 import { readCurrentOwnerRoute } from "./browser-navigation";
 import { ConversationAttachmentCard } from "./ConversationAttachmentCard";
@@ -271,7 +271,14 @@ export function ChatSurface({
   const selectedConversation = conversations.find(
     (conversation) => conversation.id === activeConversationId
   );
-  const selectedTitle = conversationTitle(selectedConversation);
+  // One assistant at a time: the shop's in the shop, the market's elsewhere.
+  const assistantName = currentAssistantName(mode, hasBusiness, agent);
+  // The shop's assistant also answers in the market when its owner tags the shop or calls a tool.
+  const authorName = (message: { clientMessageId?: string }) =>
+    hasBusiness && message.clientMessageId?.startsWith("agent-reply-")
+      ? formatAgentDisplayName(agent)
+      : assistantName;
+  const selectedTitle = conversationTitle(selectedConversation, assistantName);
   // Design D: the other shop's kanga avatar in a customer's shop chat, and the owner's own shop sign
   // in their shop's customer chats. A customer never sees another shop's live presence here: the
   // presence route is members-only (CP2Store.getShopPresence).
@@ -282,8 +289,6 @@ export function ChatSurface({
     selectedConversation?.conversationType === "BUSINESS" &&
     selectedConversation.activeShopId === businessId;
   const isAssistantSelected = isAssistantConversation(selectedConversation);
-  // Replies in the permanent daemon conversation come from "My Assistant", not the shop agent.
-  const threadAgentName = isAssistantSelected ? permanentDaemonDisplayName : agent.name;
   const isHumanConversation =
     selectedConversation !== undefined &&
     (selectedConversation.hasHumanRecipient ||
@@ -342,7 +347,7 @@ export function ChatSurface({
     busy: isSending || isBrowserGenerating,
     messages,
     send: (text, options) => onSend(text, "grogoni", undefined, undefined, options),
-    agentNames: [threadAgentName, agent.name],
+    agentNames: [assistantName, agent.name],
     ...(voiceNavigation ? { navigation: voiceNavigation } : {}),
     stopOtherPlayback: () => {
       if (readAloud.speakingId) readAloud.toggle(readAloud.speakingId, "");
@@ -355,7 +360,9 @@ export function ChatSurface({
         const query = inboxSearch.trim().toLowerCase();
         if (!query || conversation.helpTopic) return true;
         return (
-          (conversationTitle(conversation) ?? "Grogoni agent").toLowerCase().includes(query) ||
+          (conversationTitle(conversation, assistantName) ?? "Grogoni agent")
+            .toLowerCase()
+            .includes(query) ||
           (conversation.lastMessage === null
             ? false
             : conversationMessageText(conversation.lastMessage).toLowerCase().includes(query))
@@ -408,6 +415,7 @@ export function ChatSurface({
 
   const conversationListPanelProps = {
     ownBusinessId: businessId,
+    assistantName,
     onOpenAssistantDetails: setAssistantDetailsId,
     pinnedAgent:
       conversations.find((conversation) => isAssistantConversation(conversation)) ??
@@ -483,6 +491,7 @@ export function ChatSurface({
   const todayInboxProps = {
     conversations,
     homeConversationId: activeConversationId,
+    assistantName,
     devicePhonebook: networkDevicePhonebook,
     ownBusinessId: businessId,
     onSelectConversation,
@@ -565,6 +574,7 @@ export function ChatSurface({
           <NewMessageWindow
             contacts={networkDevicePhonebook}
             recent={conversations}
+            assistantName={assistantName}
             onChoose={newMessage.choose}
             onOpen={newMessage.select}
             onSms={(recipient, label) => openSmsHandoff(recipient, label, "")}
@@ -623,7 +633,7 @@ export function ChatSurface({
                   disabled={selectedConversation === undefined || !!selectedConversation.helpTopic}
                   aria-label={
                     isAssistantSelected
-                      ? "Open My Assistant details"
+                      ? `Open ${assistantName} details`
                       : selectedConversation?.helpTopic
                         ? "Help topic"
                         : "Edit conversation topic"
@@ -683,7 +693,7 @@ export function ChatSurface({
                 pendingAttachments.length === 0 &&
                 liveDraft.trim() === ""
               }
-              agentName={threadAgentName}
+              agentName={assistantName}
             />
           ) : null}
           {/* An owner sees waiting orders and customers on home in either mode. */}
@@ -753,8 +763,8 @@ export function ChatSurface({
                       (message.authorLabel ?? "Contact")
                     ) : (
                       <AgentTitleRow
-                        assistantName={isAssistantSelected ? permanentDaemonDisplayName : null}
-                        agentName={agent.name}
+                        assistantName={isAssistantSelected ? authorName(message) : null}
+                        agentName={authorName(message)}
                         hasBusiness={hasBusiness}
                         onOpenAssistant={() => setAssistantDetailsId(activeConversationId)}
                         onOpenAgentProfile={onOpenAgentProfile}
@@ -779,7 +789,7 @@ export function ChatSurface({
                   {message.execution ? (
                     <DaemonExecutionStatus
                       execution={message.execution}
-                      label={isAssistantSelected ? permanentDaemonDisplayName : "Background task"}
+                      label={isAssistantSelected ? assistantName : "Background task"}
                     />
                   ) : null}
                   {message.author === "grogoniclaw" ? (
@@ -1024,7 +1034,7 @@ export function ChatSurface({
                               setForwardingMessageId(null);
                             }}
                           >
-                            {conversationTitle(conversation) ?? "Grogoni agent"}
+                            {conversationTitle(conversation, assistantName) ?? "Grogoni agent"}
                           </button>
                         ))}
                       <button type="button" onClick={() => setForwardingMessageId(null)}>
@@ -1044,7 +1054,7 @@ export function ChatSurface({
               </Fragment>
             )
           )}
-          <GuestTypingIndicator thread={activeConversationId} name={threadAgentName} />
+          <GuestTypingIndicator thread={activeConversationId} name={assistantName} />
         </div>
         <StackedModule
           moduleId="owner-management"
@@ -1195,6 +1205,7 @@ export function ChatSurface({
           <DeferredPanels.AssistantDetailsPanel
             key={assistantDetailsId}
             conversationId={assistantDetailsId}
+            assistantName={assistantName}
             onClose={() => setAssistantDetailsId(null)}
           />
         ) : null}
@@ -1202,6 +1213,7 @@ export function ChatSurface({
           <DeferredPanels.ChatParticipantsPanel
             key={activeConversationId}
             conversationId={activeConversationId}
+            assistantName={assistantName}
             contacts={networkDevicePhonebook}
             onClose={() => setParticipantsOpen(false)}
             onUpdated={onParticipantsUpdated ?? onSelectConversation}
@@ -1210,7 +1222,7 @@ export function ChatSurface({
         <VoiceCallSlot
           hidden={isNewMessageOpen}
           voice={conversationVoice}
-          agentName={threadAgentName}
+          agentName={assistantName}
         >
           <ChatOrderSuggestion
             {...{
@@ -1239,7 +1251,7 @@ export function ChatSurface({
                   : "Discussion · messages go to participants"
                 : undefined
             }
-            activeAgentName={agent.name}
+            activeAgentName={assistantName}
             agent={agentSettings}
             business={business}
             channelEndpoints={channelEndpoints}

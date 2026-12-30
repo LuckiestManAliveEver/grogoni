@@ -1,3 +1,4 @@
+import { currentAssistantName } from "./formatters";
 import { useInboxRefresh } from "./hooks/useInboxRefresh";
 import { OfflineRuntimeNotice } from "./OfflineRuntimeNotice";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -742,6 +743,7 @@ export function OwnerApp() {
     mode,
     setStatusMessage,
     setView,
+    assistantName: currentAssistantName(mode, business !== null, agentSettings),
     applySessionContextForConversation,
     requireMessagingSignIn,
     chatMessages,

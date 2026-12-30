@@ -214,11 +214,11 @@ describe("new message recipient picker", () => {
     try {
       const listed = picker.buttons();
       expect(listed).not.toContain("How do I add stock?");
-      expect(listed).toContain("My Assistant");
+      expect(listed).toContain("Marketplace assistant");
       expect(listed).not.toContain("Your daemon");
       // My Assistant plus the first 11 others: twelve recents at most.
       expect(
-        listed.filter((label) => label === "My Assistant" || /^Jane \d+$/u.test(label!))
+        listed.filter((label) => label === "Marketplace assistant" || /^Jane \d+$/u.test(label!))
       ).toHaveLength(12);
       picker.type("jane 13");
       expect(picker.buttons().filter((label) => /^Jane/u.test(label!))).toEqual(["Jane 13"]);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { permanentDaemonDisplayName, type ConversationView } from "@grogoni/shared-types";
+import { marketplaceAssistantName } from "./conversation-title";
+import type { ConversationView } from "@grogoni/shared-types";
 import { fetchFreshJson, postJson } from "./api-helpers";
 import { getErrorMessage } from "./chat-message-plumbing";
 import { StackedModule } from "./StackedModule";
@@ -8,11 +9,13 @@ import type { DevicePhonebookContact } from "./phonebook-device-cache";
 export function ChatParticipantsPanel({
   conversationId,
   contacts,
+  assistantName = marketplaceAssistantName,
   onClose,
   onUpdated
 }: {
   conversationId: string | null;
   contacts: readonly DevicePhonebookContact[];
+  assistantName?: string;
   onClose: () => void;
   onUpdated: (conversationId: string) => void;
 }) {
@@ -82,7 +85,7 @@ export function ChatParticipantsPanel({
           {view.participants.map((participant) => (
             <li key={participant.id}>
               {participant.role === "agent" && view.conversation.isPermanentDaemon
-                ? permanentDaemonDisplayName
+                ? assistantName
                 : (participant.displayName ?? participant.role)}
               {participant.role === "agent" ? " · Agent" : ""}
             </li>
