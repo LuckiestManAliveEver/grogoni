@@ -169,7 +169,9 @@ describe("GET /businesses/:businessId/capabilities", () => {
 
     const viewOnly = await hubFor("view_only");
     expect(findModule(viewOnly, "catalog")?.tools.map((tool) => tool.name)).toEqual([
-      "products.list"
+      "products.list",
+      "stock.low",
+      "stock.history"
     ]);
     expect(moduleIds(viewOnly)).not.toContain("payments");
 

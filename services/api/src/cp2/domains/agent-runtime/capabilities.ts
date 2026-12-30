@@ -23,6 +23,7 @@ import { executeNetworkCapability } from "./network-capabilities.js";
 import { executeCoreReadCapability } from "./core-read-capabilities.js";
 import { executeCommerceCapability } from "./commerce-capabilities.js";
 import { executeCommercialRecordsCapability } from "./commercial-records-capabilities.js";
+import { executeShopBooksCapability, shopBooksToolNames } from "./shop-books-capabilities.js";
 import { executeProcurementCapability } from "./procurement-capabilities.js";
 import {
   editedContact,
@@ -104,6 +105,7 @@ export async function executeRuntimeCapability(
         : "ComputerRuntime is registered as a capability, but no isolated browser provider is configured for this API process."
     );
   }
+  if (shopBooksToolNames.has(input.action.toolName)) return executeShopBooksCapability(deps, input);
   switch (input.action.toolName) {
     case "procurement.quote.record":
     case "procurement.prepare":

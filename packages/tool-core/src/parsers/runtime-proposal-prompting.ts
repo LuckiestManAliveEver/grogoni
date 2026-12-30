@@ -1,6 +1,7 @@
 import type { RuntimeToolName } from "../contracts/runtime.js";
 import { productsRuntimeTools } from "../domains/products.js";
 import { procurementRuntimeTools } from "../domains/procurement.js";
+import { shopBooksRuntimeTools } from "../domains/shop-books.js";
 
 /** Canonical structured-output contract shared by server and on-device model adapters. */
 export function renderRuntimeModelOutputInstructions(
@@ -36,6 +37,21 @@ export function renderRuntimeModelOutputInstructions(
       .map((name) => {
         const tool = procurementRuntimeTools[name as keyof typeof procurementRuntimeTools];
         return `Tool ${name}: ${tool.description} Input contract: ${JSON.stringify(tool.inputSchema)}. Include only these input properties; source observations and constraints are not tool arguments.`;
+      }),
+    // Compact on purpose: this list is sent on every full turn (docs/performance/fast-path.md).
+    ...allowedTools
+      .filter((name) => Object.hasOwn(shopBooksRuntimeTools, name))
+      .map((name) => {
+        const { properties } =
+          shopBooksRuntimeTools[name as keyof typeof shopBooksRuntimeTools].inputSchema;
+        const fields = Object.entries(properties)
+          .map(([field, { type, required, description }]) => {
+            // The server refuses any other list shape or payment method, so the model must see them.
+            const shape = type === "array" || /method$/iu.test(field) ? ` (${description})` : "";
+            return `${field}${required ? "" : "?"}:${type}${shape}`;
+          })
+          .join(", ");
+        return `Tool ${name}(${fields})`;
       }),
     "A tool proposal is only a request; the Grogoni server validates permissions and confirmation before execution.",
     "Propose a tool only when the merchant clearly asks for exactly what that tool does and gave the details it needs. Never propose a tool that does not match the request.",

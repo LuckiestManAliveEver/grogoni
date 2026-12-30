@@ -4,6 +4,7 @@ import {
   type RuntimeToolName,
   type ValidationResult
 } from "../contracts/runtime.js";
+import { validateShopBooksInput } from "./shop-books.js";
 
 export function validateRuntimeToolInput(
   toolName: RuntimeToolName,
@@ -16,6 +17,8 @@ export function validateRuntimeToolInput(
   ) {
     return invalid("Choose a computer session first. Use #computer.session.create to open one.");
   }
+  const shopBooks = validateShopBooksInput(toolName, input);
+  if (shopBooks !== null) return shopBooks;
   switch (toolName) {
     case "catalogue.marketplace.search":
       return input.search === undefined || typeof input.search === "string"
@@ -169,6 +172,28 @@ export function validateRuntimeToolInput(
     case "purchase.history":
     case "sales.history":
     case "route.history":
+    case "customers.list":
+    case "suppliers.list":
+    case "payments.list":
+    case "logistics.list":
+    case "credit.list":
+    case "sale.returns":
+    case "stock.low":
+    case "stock.history":
+    case "supplier.balances":
+    case "cash.history":
+    case "invoice.confirm":
+    case "credit.request":
+    case "sale.return":
+    case "stock.reorder_level.set":
+    case "stock.count":
+    case "stock.write_off":
+    case "stock.receive":
+    case "expense.record":
+    case "expenses.list":
+    case "supplier.payment.record":
+    case "cash.close":
+    case "reports.profit":
     case "unknown.clarify":
     case "computer.observe":
     case "computer.scroll":

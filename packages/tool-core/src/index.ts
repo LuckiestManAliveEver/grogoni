@@ -8,3 +8,4 @@ export * from "./environments/registry.js";
 export * from "./environments/tasks.js";
 export * from "./environments/inventory-objective.js";
 export * from "./environments/business-records-request.js";
+export { isCalendarDay } from "./validation/shop-books.js";
