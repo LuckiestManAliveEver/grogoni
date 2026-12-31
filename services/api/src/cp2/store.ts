@@ -226,7 +226,7 @@ import {
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { verifyAuthenticationResponse } from "@simplewebauthn/server";
 import type { BusinessEvent } from "@grogoni/event-core";
-import { runtimeToolRegistry } from "@grogoni/tool-core";
+import { runtimeToolRegistry, type BusinessTaskPlanStep } from "@grogoni/tool-core";
 import {
   defaultAgentDefinition,
   defaultAgentDefinitionId,
@@ -316,6 +316,14 @@ import {
   type MessageNotificationDelivery
 } from "./domains/messaging/shared.js";
 import { AgentRuntimeDomain } from "./domains/agent-runtime/store.js";
+import {
+  checkoutStepInput,
+  outsideAgentApprovalError,
+  outsideAgentRequestStatus,
+  outsideAgentStep,
+  withoutApprovalToken
+} from "./domains/agent-runtime/outside-agent.js";
+import { stableUuid } from "./domains/agent-runtime/shared.js";
 import { createDefaultAgentRuntimeAdapterRegistry } from "../agent-harness/default-agent-runtime-adapters.js";
 import { connectedAgentRuntimeAdapterId } from "../agent-harness/retired-agent-runtimes.js";
 import type { LocalModelCatalog } from "../inference/ollama-model-catalog.js";
@@ -426,8 +434,11 @@ import type {
   CountryTaxConfigSummary,
   ContactHashSummary,
   ConversationChannelSummary,
+  BuyCheckoutItemInput,
   ConversationMessageContent,
   ConversationMessageSummary,
+  OutsideAgentRequestStatus,
+  RuntimeOutsideAgent,
   MessageDeliveryAttemptSummary,
   ConversationParticipantSummary,
   ConversationSummary,
@@ -2184,6 +2195,10 @@ export class Cp2Store {
         this.deliverLinkedDelegationResult(resolution),
       assistantPermissionErrors: (sessionId, tool) =>
         this.assistantPermissionErrors(sessionId, tool),
+      assertPersonApproves: () => {
+        if (this.mcpPrincipalContext.getStore() !== undefined) throw outsideAgentApprovalError();
+      },
+      sendOutsideAgentMessage: (input) => this.postOutsideAgentMessage(input),
       assertPortableSkillAction: (input, ref, tool, agentId) =>
         this.agentSkills.assertAction(input, ref, tool, agentId),
       ...(options.businessTaskEvaluations === undefined
@@ -5188,34 +5203,183 @@ export class Cp2Store {
     );
   }
 
-  createCheckoutForMcp(
-    input: Omit<Parameters<CommerceDomain["createUnifiedCheckout"]>[0], "sessionId"> & {
-      principal: McpPrincipal;
-    }
-  ) {
-    const { principal, ...checkout } = input;
-    return this.mcpPrincipalContext.run(principal, () =>
-      this.commerce.createUnifiedCheckout({ ...checkout, sessionId: null })
+  /**
+   * An outside agent's purchase, as a request in Kazi: the owner sees the items, sellers and total
+   * from the current records, and the order is made only when they approve.
+   */
+  proposeCheckoutForMcp(input: {
+    principal: McpPrincipal;
+    shopId: string | null;
+    items: BuyCheckoutItemInput[];
+    idempotencyKey: string;
+    now?: Date;
+  }): Promise<OutsideAgentRequestStatus> {
+    return this.mcpPrincipalContext.run(input.principal, async () => {
+      const businessId = this.outsideAgentShop(input.principal, input.shopId);
+      const quote = this.commerce.quoteBuyerCheckout({ sessionId: null, items: input.items });
+      return this.proposeOutsideAgentStep({
+        principal: input.principal,
+        businessId,
+        step: outsideAgentStep(
+          "commerce.checkout",
+          checkoutStepInput(quote.items),
+          `mcp:${input.principal.accountId}:checkout:${input.idempotencyKey}`
+        ),
+        summary: quote.summary,
+        message: `Order ${quote.items.map((item) => `${item.quantity} × ${item.title}`).join(", ")}`,
+        ...(input.now === undefined ? {} : { now: input.now })
+      });
+    });
+  }
+
+  /**
+   * An outside agent's message. A note in the account's own agent chat reaches nobody and is
+   * written at once; a message to anyone else waits for the owner in Kazi. It returns the message
+   * when it is already sent, else the request.
+   */
+  sendMessageForMcp(input: {
+    principal: McpPrincipal;
+    shopId?: string | null;
+    conversationId: string;
+    content: ConversationMessageContent;
+    idempotencyKey: string;
+    now?: Date;
+  }): Promise<ConversationMessageSummary | OutsideAgentRequestStatus> {
+    return this.mcpPrincipalContext.run(input.principal, async () => {
+      const { principal, conversationId, content, idempotencyKey } = input;
+      const now = input.now ?? new Date();
+      const route = this.messagingDomain.outsideAgentMessageRoute({
+        conversationId,
+        content,
+        idempotencyKey,
+        now
+      });
+      if (route.sent !== null) return route.sent;
+      const message = { conversationId, content, idempotencyKey };
+      if (route.kind === "own")
+        return this.postOutsideAgentMessage({ sessionId: null, message, now });
+      const text = content.type === "text" ? content.text : "(encrypted message)";
+      return this.proposeOutsideAgentStep({
+        principal,
+        // A customer's channel belongs to its shop; any other message is asked about in the
+        // shop the agent names, or the only one it has.
+        businessId: this.outsideAgentShop(
+          principal,
+          route.kind === "customer" ? route.shopId : (input.shopId ?? null)
+        ),
+        step: outsideAgentStep(
+          "messaging.send",
+          { conversationId, recipientName: route.recipientName, text },
+          `mcp:${principal.accountId}:message:${conversationId}:${idempotencyKey}`
+        ),
+        ...(route.kind === "customer" ? {} : { outgoing: message }),
+        message: `Send a message to ${route.recipientName}`,
+        now
+      });
+    });
+  }
+
+  private postOutsideAgentMessage(input: {
+    sessionId: string | null;
+    message: NonNullable<RuntimeOutsideAgent["message"]>;
+    now: Date;
+  }): ConversationMessageSummary {
+    const { conversationId, content, idempotencyKey } = input.message;
+    return this.messagingDomain.createConversationMessage({
+      sessionId: input.sessionId,
+      conversationId,
+      clientMessageId: idempotencyKey,
+      idempotencyKey,
+      ...(content.type === "encrypted" ? { author: "agent" as const } : {}),
+      content,
+      now: input.now
+    });
+  }
+
+  /** The shop whose Kazi list holds an outside agent's request. */
+  private outsideAgentShop(principal: McpPrincipal, requested: string | null): string {
+    const shops = [...this.memberships.values()].filter(
+      (membership) =>
+        membership.userId === principal.userId &&
+        !this.quarantinedBusinessIds.has(membership.businessId)
+    );
+    const shopId =
+      requested ?? principal.shopId ?? (shops.length === 1 ? shops[0]!.businessId : null);
+    if (shopId === null)
+      throw new Cp2Error(
+        409,
+        "mcp_shop_required",
+        shops.length === 0
+          ? "Messages to people and purchases wait for the owner in a shop's Kazi list, and this account has no shop."
+          : "Say which shop with shopId: the request waits for the owner in that shop's Kazi list."
+      );
+    this.requireMcpBusinessAccess(principal, shopId, "business:read", new Date());
+    return shopId;
+  }
+
+  private outsideAgentName(principal: McpPrincipal): string {
+    return (
+      this.mcpTokensDomain.mcpAccessTokensMap.get(principal.tokenId)?.name.trim() ||
+      "A connected agent"
     );
   }
 
-  sendMessageForMcp(input: {
+  private async proposeOutsideAgentStep(input: {
     principal: McpPrincipal;
-    conversationId: string;
-    text: string;
-    idempotencyKey: string;
+    businessId: string;
+    step: BusinessTaskPlanStep;
+    outgoing?: NonNullable<RuntimeOutsideAgent["message"]>;
+    summary?: string;
+    message: string;
     now?: Date;
-  }) {
-    return this.mcpPrincipalContext.run(input.principal, () =>
-      this.messagingDomain.createConversationMessage({
-        sessionId: null,
-        conversationId: input.conversationId,
-        clientMessageId: input.idempotencyKey,
-        idempotencyKey: input.idempotencyKey,
-        content: { type: "text", text: input.text },
-        ...(input.now === undefined ? {} : { now: input.now })
-      })
-    );
+  }): Promise<OutsideAgentRequestStatus> {
+    const now = input.now ?? new Date();
+    const turns = this.agentRuntimeDomain.runtimeTurnsMap;
+    const actionId = stableUuid(input.step.idempotencyKey);
+    // A repeated call finds its request, whatever the answer; one nobody answered asks again.
+    const earlier = [...turns.values()]
+      .filter(
+        (turn) =>
+          turn.plan.id === actionId &&
+          turn.businessId === input.businessId &&
+          turn.status === "needs_confirmation"
+      )
+      .map((turn) => outsideAgentRequestStatus(turns.values(), turn, now))
+      .find((request) => request.status !== "expired" && request.status !== "not_done");
+    if (earlier !== undefined) return earlier;
+    const { turn } = await this.agentRuntimeDomain.createRuntimeTurn({
+      sessionId: null,
+      businessId: input.businessId,
+      message: input.message,
+      plannedStep: input.step,
+      outsideAgent: {
+        name: this.outsideAgentName(input.principal),
+        ...(input.outgoing === undefined ? {} : { message: input.outgoing }),
+        ...(input.summary === undefined ? {} : { summary: input.summary })
+      },
+      now
+    });
+    return outsideAgentRequestStatus(turns.values(), turn, now);
+  }
+
+  getOutsideAgentRequestForMcp(input: {
+    principal: McpPrincipal;
+    businessId: string;
+    requestId: string;
+    now?: Date;
+  }): OutsideAgentRequestStatus {
+    const now = input.now ?? new Date();
+    this.requireMcpBusinessAccess(input.principal, input.businessId, "business:read", now);
+    const turns = this.agentRuntimeDomain.runtimeTurnsMap;
+    const turn = turns.get(input.requestId);
+    if (
+      turn === undefined ||
+      turn.businessId !== input.businessId ||
+      turn.actorId !== input.principal.userId ||
+      turn.plan.outsideAgent === undefined
+    )
+      throw new Cp2Error(404, "mcp_request_not_found", "Request was not found.");
+    return outsideAgentRequestStatus(turns.values(), turn, now);
   }
 
   registerSecureEndpointForMcp(input: {
@@ -5273,34 +5437,20 @@ export class Cp2Store {
     }));
   }
 
-  sendSecureMessageForMcp(input: {
-    principal: McpPrincipal;
-    conversationId: string;
-    content: Extract<ConversationMessageContent, { type: "encrypted" }>;
-    idempotencyKey: string;
-    now?: Date;
-  }) {
-    return this.mcpPrincipalContext.run(input.principal, () =>
-      this.messagingDomain.createConversationMessage({
-        sessionId: null,
-        conversationId: input.conversationId,
-        clientMessageId: input.idempotencyKey,
-        idempotencyKey: input.idempotencyKey,
-        author: "agent",
-        content: input.content,
-        ...(input.now === undefined ? {} : { now: input.now })
-      })
-    );
-  }
-
   createRuntimeTurnForMcp(
     input: Omit<Parameters<AgentRuntimeDomain["createRuntimeTurn"]>[0], "sessionId"> & {
       principal: McpPrincipal;
     }
-  ): ReturnType<AgentRuntimeDomain["createRuntimeTurn"]> {
+  ): Promise<ReturnType<typeof withoutApprovalToken>> {
     const { principal, ...turn } = input;
-    return this.mcpPrincipalContext.run(principal, () =>
-      this.runtimeTurnWithAnswer({ ...turn, sessionId: null })
+    return this.mcpPrincipalContext.run(principal, async () =>
+      withoutApprovalToken(
+        await this.runtimeTurnWithAnswer({
+          ...turn,
+          outsideAgent: { name: this.outsideAgentName(principal) },
+          sessionId: null
+        })
+      )
     );
   }
 

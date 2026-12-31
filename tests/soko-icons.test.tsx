@@ -47,7 +47,7 @@ describe("AgentGlyph", () => {
     }
   });
 
-  it("fills the dots and dashes Dots's line", () => {
+  it("fills the dots and dashes Daftari's line", () => {
     act(() => root.render(<AgentGlyph agent="dots" />));
     const paths = [...container.querySelectorAll("path")];
     expect(paths.filter((path) => path.getAttribute("fill") === "currentColor")).toHaveLength(3);
@@ -55,17 +55,17 @@ describe("AgentGlyph", () => {
   });
 
   it("can stand alone as a labelled image", () => {
-    act(() => root.render(<AgentGlyph agent="instinct" label="Instinct" />));
+    act(() => root.render(<AgentGlyph agent="instinct" label="Stoo" />));
     const svg = container.querySelector("svg");
     expect(svg?.getAttribute("role")).toBe("img");
-    expect(svg?.getAttribute("aria-label")).toBe("Instinct");
+    expect(svg?.getAttribute("aria-label")).toBe("Stoo");
     expect(svg?.hasAttribute("aria-hidden")).toBe(false);
   });
 
   it("names every agent with a Swahili role", () => {
-    expect(agentRoles.dots.role.sw).toBe("Mtunza daftari");
-    expect(agentRoles.duets.role.sw).toBe("Msemaji");
-    expect(agentRoles.instinct.role.sw).toBe("Mlinzi wa stoo");
+    expect(agentRoles.dots.role.sw).toBe("Anatunza hesabu");
+    expect(agentRoles.duets.role.sw).toBe("Anaongea na wateja");
+    expect(agentRoles.instinct.role.sw).toBe("Anaangalia bidhaa");
   });
 });
 

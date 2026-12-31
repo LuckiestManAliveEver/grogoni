@@ -67,7 +67,7 @@ no platform key.
 
 ## Which chats use it
 
-Every model call that runs for the shop: its helpers (Dots, Duets and Instinct are names on the
+Every model call that runs for the shop: its helpers (Daftari, Msemaji and Stoo are names on the
 shop's one agent, not separate engines), its storefront replies, shop skills and shop
 instructions run by the background lane, and My Assistant while a shop is active (model choice
 there is My Assistant's own picker). Every hosted result carries `billedTo` (`owner_key` or

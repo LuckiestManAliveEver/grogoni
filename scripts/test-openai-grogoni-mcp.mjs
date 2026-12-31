@@ -202,11 +202,10 @@ async function run(liveConfig) {
         );
       } else {
         report.skip(
-          "Grogoni confirmation gate",
+          "Grogoni owner approval gate",
           "set GROGONI_MCP_ALLOW_MUTATIONS=true and GROGONI_MCP_DEDICATED_TEST_SHOP=true"
         );
-        report.skip("Confirmed mutation", "dedicated-test-shop mutation opt-in is disabled");
-        report.skip("Mutation idempotency", "dedicated-test-shop mutation opt-in is disabled");
+        report.skip("Approved mutation", "dedicated-test-shop mutation opt-in is disabled");
         report.skip("Mutation cleanup", "no mutation was executed");
       }
     } catch (error) {
@@ -214,16 +213,14 @@ async function run(liveConfig) {
         "OpenAI approval gate",
         failure(error, "OpenAI approval flow", "approval before action")
       );
-      report.skip("Grogoni confirmation gate", "approval prerequisite failed");
-      report.skip("Confirmed mutation", "approval prerequisite failed");
-      report.skip("Mutation idempotency", "approval prerequisite failed");
+      report.skip("Grogoni owner approval gate", "approval prerequisite failed");
+      report.skip("Approved mutation", "approval prerequisite failed");
       report.skip("Mutation cleanup", "no mutation was executed");
     }
   } else {
     report.skip("OpenAI approval gate", "primary credential does not expose action tools");
-    report.skip("Grogoni confirmation gate", "action scope unavailable");
-    report.skip("Confirmed mutation", "action scope unavailable");
-    report.skip("Mutation idempotency", "action scope unavailable");
+    report.skip("Grogoni owner approval gate", "action scope unavailable");
+    report.skip("Approved mutation", "action scope unavailable");
     report.skip("Mutation cleanup", "action scope unavailable");
   }
 
@@ -290,122 +287,56 @@ async function testReadOnlyCredential(report, client, liveConfig) {
   }
 }
 
+/**
+ * An outside agent may add a product (it needs no confirmation) but can never approve its own
+ * deletion: it gets no approval token and has no tool to approve with. The owner deletes the test
+ * product in Kazi.
+ */
 async function testMutationFlow(report, client, liveConfig, tool, actionApproval, productName) {
-  let productMayExist = false;
-  try {
-    const before = exactProductCount(
+  const count = async () =>
+    exactProductCount(
       (await queryCatalogue(client, liveConfig, tool, productName)).products,
       productName
     );
-    assert(before === 0, "Dedicated test shop already contains the generated product name.");
+  let productMayExist = false;
+  try {
+    assert((await count()) === 0, "Dedicated test shop already contains the generated name.");
     const approved = await approve(client, liveConfig, tool, actionApproval.response, [
       actionApproval.approval
     ]);
-    const call = requireMcpCall(approved, "grogoni.runtime_turn");
     productMayExist = true;
-    const runtime = runtimeState(call);
-    assert(
-      runtime.status === "needs_confirmation",
-      `Grogoni returned ${runtime.status}; OpenAI approval bypassed the expected Grogoni confirmation proposal.`
-    );
-    assert(
-      runtime.runtimeSessionId && runtime.confirmationToken,
-      "Grogoni proposal omitted confirmation state."
-    );
-    const pendingCount = exactProductCount(
-      (await queryCatalogue(client, liveConfig, tool, productName)).products,
-      productName
-    );
-    assert(pendingCount === 0, "Product existed before Grogoni business confirmation.");
-    report.pass(
-      "Grogoni confirmation gate",
-      "OpenAI approval produced a proposal without mutation"
-    );
+    const created = runtimeState(requireMcpCall(approved, "grogoni.runtime_turn"));
+    assert(created.status === "completed", `Adding the product returned ${created.status}.`);
+    assert((await count()) === 1, "Expected exactly one created product.");
+    report.pass("Approved mutation", "the OpenAI approval created exactly one product");
 
-    const confirmed = await invokeApprovedTool(client, liveConfig, tool, {
-      name: "grogoni.confirm_runtime_action",
-      prompt: confirmPrompt(liveConfig.shopId, runtime.runtimeSessionId, runtime.confirmationToken)
-    });
-    const confirmedState = runtimeState(confirmed.call);
-    assert(confirmedState.status === "completed", "Grogoni confirmation did not complete.");
-    productMayExist = true;
-    const after = exactProductCount(
-      (await queryCatalogue(client, liveConfig, tool, productName)).products,
-      productName
-    );
-    assert(after === 1, `Expected exactly one created product, observed ${after}.`);
-    report.pass(
-      "Confirmed mutation",
-      "separate OpenAI and Grogoni approvals created exactly one product"
-    );
-
-    let replayFailed = false;
-    try {
-      const replay = await invokeApprovedTool(client, liveConfig, tool, {
-        name: "grogoni.confirm_runtime_action",
-        prompt: confirmPrompt(
-          liveConfig.shopId,
-          runtime.runtimeSessionId,
-          runtime.confirmationToken
-        )
-      });
-      replayFailed = parseMcpCall(replay.call).isError;
-    } catch {
-      replayFailed = true;
-    }
-    const replayCount = exactProductCount(
-      (await queryCatalogue(client, liveConfig, tool, productName)).products,
-      productName
-    );
-    assert(replayCount === 1, `Confirmation replay produced ${replayCount} matching products.`);
-    report.pass(
-      "Mutation idempotency",
-      replayFailed ? "replay was rejected and no duplicate appeared" : "replay was harmless"
-    );
-  } catch (error) {
-    report.fail(
-      "Grogoni confirmation gate",
-      failure(error, "Grogoni runtime policy", "needs_confirmation")
-    );
-    report.skip("Confirmed mutation", "Grogoni confirmation gate did not produce usable state");
-    report.skip("Mutation idempotency", "confirmed mutation prerequisite failed");
-  } finally {
-    if (productMayExist) {
-      await cleanupProduct(report, client, liveConfig, tool, productName);
-    } else {
-      report.pass("Mutation cleanup", "no test product was present");
-    }
-  }
-}
-
-async function cleanupProduct(report, client, liveConfig, tool, productName) {
-  try {
     const proposed = await invokeApprovedTool(client, liveConfig, tool, {
       name: "grogoni.runtime_turn",
       prompt: runtimePrompt(liveConfig.shopId, `#product.delete ${productName}`)
     });
-    const state = runtimeState(proposed.call);
-    if (state.status === "needs_confirmation") {
-      assert(
-        state.runtimeSessionId && state.confirmationToken,
-        "Delete proposal omitted confirmation."
-      );
-      await invokeApprovedTool(client, liveConfig, tool, {
-        name: "grogoni.confirm_runtime_action",
-        prompt: confirmPrompt(liveConfig.shopId, state.runtimeSessionId, state.confirmationToken)
-      });
-    }
-    const remaining = exactProductCount(
-      (await queryCatalogue(client, liveConfig, tool, productName)).products,
-      productName
+    const deletion = runtimeState(proposed.call);
+    assert(
+      deletion.status === "needs_confirmation",
+      `Deletion returned ${deletion.status} instead of waiting for the owner.`
     );
-    assert(remaining === 0, "Canonical cleanup left the test product in the shop.");
-    report.pass("Mutation cleanup", "test product removed through the Grogoni runtime");
+    assert(deletion.confirmationToken === null, "The agent received the owner's approval token.");
+    assert((await count()) === 1, "The product was deleted without the owner's approval.");
+    report.pass(
+      "Grogoni owner approval gate",
+      "the deletion waits for the owner and gave the agent nothing to approve it with"
+    );
   } catch (error) {
     report.fail(
-      "Mutation cleanup",
-      failure(error, "Grogoni runtime", "canonical product deletion")
+      "Grogoni owner approval gate",
+      failure(error, "Grogoni runtime policy", "needs_confirmation without a token")
     );
+  } finally {
+    if (productMayExist)
+      report.skip(
+        "Mutation cleanup",
+        `approve the deletion of "${productName}" in Kazi, or delete it in the app`
+      );
+    else report.pass("Mutation cleanup", "no test product was present");
   }
 }
 
@@ -684,14 +615,6 @@ function exactProductCount(products, productName) {
 
 function runtimePrompt(shopId, message) {
   return `Call grogoni.runtime_turn with exactly ${JSON.stringify({ shopId, message })}. Do not call any other tool.`;
-}
-
-function confirmPrompt(shopId, runtimeSessionId, confirmationToken) {
-  return `Call grogoni.confirm_runtime_action with exactly ${JSON.stringify({
-    shopId,
-    runtimeSessionId,
-    confirmationToken
-  })}. Do not call any other tool.`;
 }
 
 function createProductMessage(productName) {

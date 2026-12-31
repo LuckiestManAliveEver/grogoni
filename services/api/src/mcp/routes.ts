@@ -9,6 +9,7 @@ import type {
   RuntimeSwapDimension
 } from "@grogoni/shared-types";
 import { Cp2Error, readSessionCookie, type Cp2Store } from "../cp2/store.js";
+import { outsideAgentApprovalError } from "../cp2/domains/agent-runtime/outside-agent.js";
 import type { FulfillmentService } from "../cp2/domains/fulfillment/service.js";
 import {
   mcpOAuthChallenge,
@@ -38,7 +39,6 @@ export interface McpRouteOptions {
 export interface McpRouteState {
   sessions: Map<string, McpSession>;
   rateWindows: Map<string, { startedAt: number; requests: number }>;
-  pendingCheckouts: Map<string, PendingCheckout>;
   oauth: McpOAuthState;
 }
 
@@ -46,7 +46,6 @@ export function createMcpRouteState(): McpRouteState {
   return {
     sessions: new Map(),
     rateWindows: new Map(),
-    pendingCheckouts: new Map(),
     oauth: createMcpOAuthState()
   };
 }
@@ -63,16 +62,23 @@ interface JsonRpcRequest {
   params?: unknown;
 }
 
-interface PendingCheckout {
-  tokenId: string;
-  items: BuyCheckoutItemInput[];
-  idempotencyKey: string;
-  expiresAt: number;
-}
+/** Tools that let an agent approve its own request. Only a person approves now. */
+const retiredApprovalTools = new Set([
+  "grogoni.confirm_runtime_action",
+  "grogoni.confirm_checkout",
+  "fulfillment.decide_dispatch_approval"
+]);
+
+const approvalShopSchema = {
+  type: "string",
+  format: "uuid",
+  description:
+    "The shop whose Kazi list holds the request for the owner. Needed only when the account has several shops."
+};
 
 export function registerMcpRoutes(app: FastifyInstance, options: McpRouteOptions): void {
   const allowedOrigins = new Set(options.allowedOrigins);
-  const { sessions, rateWindows, pendingCheckouts, oauth } = options.state ?? createMcpRouteState();
+  const { sessions, rateWindows, oauth } = options.state ?? createMcpRouteState();
   registerMcpOAuthRoutes(app, {
     store: options.store,
     publicOrigin: options.publicOrigin,
@@ -180,7 +186,7 @@ export function registerMcpRoutes(app: FastifyInstance, options: McpRouteOptions
             capabilities: { tools: { listChanged: false } },
             serverInfo: { name: "grogoni", version: "0.1.0" },
             instructions:
-              "Grogoni tools act as the authenticated account. Read credentials can browse shops, the marketplace, messages, and notifications. Act credentials can send messages, run permission-checked shop activities, and prepare purchases; checkout requires a separate confirmation call. fulfillment.* mutations run directly under the account's role permissions; each tool's description states what repeating it does, and tools that replay from an idempotency record require an idempotencyKey. Grams are decimal strings."
+              "Grogoni tools act as the authenticated account. Read credentials can browse shops, the marketplace, messages, and notifications. Act credentials can propose shop activities, messages and purchases. You cannot approve your own requests: record changes that need confirmation, messages to people and purchases wait for the owner, who approves or refuses them in Kazi in the Grogoni app. Tell the user to look there, and check a request with grogoni.get_request_status. fulfillment.* mutations run directly under the account's role permissions; each tool's description states what repeating it does, and tools that replay from an idempotency record require an idempotencyKey. Grams are decimal strings."
           }
         });
       }
@@ -209,8 +215,7 @@ export function registerMcpRoutes(app: FastifyInstance, options: McpRouteOptions
           principal,
           rpc.params,
           options.publicOrigin,
-          options.fulfillmentService,
-          pendingCheckouts
+          options.fulfillmentService
         );
         const params = rpc.params as { name?: unknown } | undefined;
         if (typeof params?.name === "string") {
@@ -351,7 +356,7 @@ function mcpToolsForPrincipal(principal: McpPrincipal, fulfillmentAvailable: boo
       {
         name: "grogoni.runtime_turn",
         description:
-          "Propose a deterministic Grogoni runtime action. Business mutations return needs_confirmation and are not executed yet.",
+          "Ask the shop's Grogoni runtime to read or change something. A change that needs confirmation returns needs_confirmation and approval.requestId: nothing happens until the owner approves it in Kazi.",
         securitySchemes: mcpSecuritySchemes(["mcp:act"]),
         inputSchema: {
           type: "object",
@@ -366,25 +371,25 @@ function mcpToolsForPrincipal(principal: McpPrincipal, fulfillmentAvailable: boo
         annotations: { readOnlyHint: false, destructiveHint: false }
       },
       {
-        name: "grogoni.confirm_runtime_action",
-        description: "Explicitly confirm one previously proposed Grogoni runtime action.",
+        name: "grogoni.get_request_status",
+        description:
+          "Check a request that waits for the owner: waiting_for_owner, done, not_done, refused or expired.",
         securitySchemes: mcpSecuritySchemes(["mcp:act"]),
         inputSchema: {
           type: "object",
           additionalProperties: false,
-          required: ["shopId", "runtimeSessionId", "confirmationToken"],
+          required: ["shopId", "requestId"],
           properties: {
             shopId: { type: "string", format: "uuid" },
-            runtimeSessionId: { type: "string", format: "uuid" },
-            confirmationToken: { type: "string", minLength: 1 }
+            requestId: { type: "string", format: "uuid" }
           }
         },
-        annotations: { readOnlyHint: false, destructiveHint: true }
+        annotations: { readOnlyHint: true, destructiveHint: false }
       },
       {
         name: "grogoni.send_message",
         description:
-          "Send a text message in an existing conversation owned by the authenticated account. Repeating the same idempotencyKey does not duplicate the message.",
+          "Ask to send a text message in an existing conversation. A message to a person waits for the owner to approve it in Kazi; a note in the account's own agent chat is written at once. Repeating the same idempotencyKey does not duplicate it.",
         securitySchemes: mcpSecuritySchemes(["mcp:act"]),
         inputSchema: {
           type: "object",
@@ -393,6 +398,7 @@ function mcpToolsForPrincipal(principal: McpPrincipal, fulfillmentAvailable: boo
           properties: {
             conversationId: { type: "string", format: "uuid" },
             text: { type: "string", minLength: 1, maxLength: 4000 },
+            shopId: approvalShopSchema,
             idempotencyKey: { type: "string", minLength: 8, maxLength: 120 }
           }
         },
@@ -435,7 +441,7 @@ function mcpToolsForPrincipal(principal: McpPrincipal, fulfillmentAvailable: boo
       {
         name: "grogoni.send_secure_message",
         description:
-          "Send a replay-safe E2EE message from the authenticated agent or model runtime. Encrypt locally for exactly the endpoints returned by grogoni.get_secure_channel, one envelope each. On e2ee_device_set_changed, refresh the channel and re-encrypt; on e2ee_recipient_unavailable, a participant has no endpoint yet.",
+          "Ask to send a replay-safe E2EE message from the authenticated agent or model runtime. It waits for the owner to approve it in Kazi. Encrypt locally for exactly the endpoints returned by grogoni.get_secure_channel, one envelope each. On e2ee_device_set_changed, refresh the channel and re-encrypt; on e2ee_recipient_unavailable, a participant has no endpoint yet.",
         securitySchemes: mcpSecuritySchemes(["mcp:act"]),
         inputSchema: {
           type: "object",
@@ -444,7 +450,8 @@ function mcpToolsForPrincipal(principal: McpPrincipal, fulfillmentAvailable: boo
           properties: {
             conversationId: { type: "string", format: "uuid" },
             idempotencyKey: { type: "string", minLength: 8, maxLength: 120 },
-            content: encryptedContentSchema()
+            content: encryptedContentSchema(),
+            shopId: approvalShopSchema
           }
         },
         annotations: { readOnlyHint: false, destructiveHint: false }
@@ -452,23 +459,10 @@ function mcpToolsForPrincipal(principal: McpPrincipal, fulfillmentAvailable: boo
       {
         name: "grogoni.prepare_checkout",
         description:
-          "Stage a buyer's selected marketplace items and return a short-lived confirmation token. This does not create an order; stock and prices are validated during confirmation.",
+          "Ask to order a buyer's selected marketplace items. The owner sees the items and total in Kazi; the order is made, with stock checked again, only when they approve it. Repeating the same idempotencyKey returns the same request.",
         securitySchemes: mcpSecuritySchemes(["mcp:act"]),
         inputSchema: checkoutInputSchema(),
         annotations: { readOnlyHint: false, destructiveHint: false }
-      },
-      {
-        name: "grogoni.confirm_checkout",
-        description:
-          "Create the previously prepared buyer checkout after explicit user confirmation. Stock and authoritative prices are revalidated by Grogoni.",
-        securitySchemes: mcpSecuritySchemes(["mcp:act"]),
-        inputSchema: {
-          type: "object",
-          additionalProperties: false,
-          required: ["confirmationToken"],
-          properties: { confirmationToken: { type: "string", format: "uuid" } }
-        },
-        annotations: { readOnlyHint: false, destructiveHint: true }
       },
       {
         name: "grogoni.runtime_checkpoint",
@@ -573,8 +567,7 @@ async function callMcpTool(
   principal: McpPrincipal,
   params: unknown,
   publicOrigin: string,
-  fulfillmentService: FulfillmentService | undefined,
-  pendingCheckouts: Map<string, PendingCheckout>
+  fulfillmentService: FulfillmentService | undefined
 ) {
   const record = objectValue(params, "params");
   const name = stringValue(record.name, "name");
@@ -738,23 +731,25 @@ async function callMcpTool(
           ? {}
           : { runtimeSessionId: stringValue(args.runtimeSessionId, "runtimeSessionId") })
       });
-    } else if (name === "grogoni.confirm_runtime_action") {
+    } else if (name === "grogoni.get_request_status") {
       requireScope(principal, "mcp:act");
-      const shopId = requiredShop(principal, args.shopId);
-      result = await store.createRuntimeTurnForMcp({
+      result = store.getOutsideAgentRequestForMcp({
         principal,
-        businessId: shopId,
-        runtimeSessionId: stringValue(args.runtimeSessionId, "runtimeSessionId"),
-        confirmationToken: stringValue(args.confirmationToken, "confirmationToken"),
-        message: "Confirm the previously proposed MCP action."
+        businessId: requiredShop(principal, args.shopId),
+        requestId: stringValue(args.requestId, "requestId")
       });
+    } else if (retiredApprovalTools.has(name)) {
+      // Clients that remember the old tool list are told who approves now.
+      requireScope(principal, "mcp:act");
+      throw outsideAgentApprovalError();
     } else if (name === "grogoni.send_message") {
       requireScope(principal, "mcp:act");
-      result = store.sendMessageForMcp({
+      result = await store.sendMessageForMcp({
         principal,
+        shopId: optionalShop(principal, args.shopId),
         conversationId: stringValue(args.conversationId, "conversationId"),
-        text: stringValue(args.text, "text"),
-        idempotencyKey: stringValue(args.idempotencyKey, "idempotencyKey")
+        content: { type: "text", text: stringValue(args.text, "text") },
+        idempotencyKey: idempotencyKeyValue(args.idempotencyKey)
       });
     } else if (name === "grogoni.register_secure_endpoint") {
       requireScope(principal, "mcp:act");
@@ -776,52 +771,21 @@ async function callMcpTool(
       });
     } else if (name === "grogoni.send_secure_message") {
       requireScope(principal, "mcp:act");
-      result = store.sendSecureMessageForMcp({
+      result = await store.sendMessageForMcp({
         principal,
+        shopId: optionalShop(principal, args.shopId),
         conversationId: stringValue(args.conversationId, "conversationId"),
-        idempotencyKey: stringValue(args.idempotencyKey, "idempotencyKey"),
+        idempotencyKey: idempotencyKeyValue(args.idempotencyKey),
         content: encryptedContentValue(args.content)
       });
     } else if (name === "grogoni.prepare_checkout") {
       requireScope(principal, "mcp:act");
-      const confirmationToken = randomUUID();
-      const items = checkoutItemsValue(args.items);
-      const idempotencyKey = stringValue(args.idempotencyKey, "idempotencyKey");
-      const expiresAt = Date.now() + 10 * 60_000;
-      pendingCheckouts.set(confirmationToken, {
-        tokenId: principal.tokenId,
-        items,
-        idempotencyKey,
-        expiresAt
-      });
-      result = {
-        status: "needs_confirmation",
-        confirmationToken,
-        expiresAt: new Date(expiresAt).toISOString(),
-        items
-      };
-    } else if (name === "grogoni.confirm_checkout") {
-      requireScope(principal, "mcp:act");
-      const confirmationToken = stringValue(args.confirmationToken, "confirmationToken");
-      const pending = pendingCheckouts.get(confirmationToken);
-      if (
-        pending === undefined ||
-        pending.tokenId !== principal.tokenId ||
-        pending.expiresAt <= Date.now()
-      ) {
-        pendingCheckouts.delete(confirmationToken);
-        throw new Cp2Error(
-          409,
-          "mcp_checkout_confirmation_invalid",
-          "Checkout confirmation is invalid or expired. Prepare the checkout again."
-        );
-      }
-      result = store.createCheckoutForMcp({
+      result = await store.proposeCheckoutForMcp({
         principal,
-        items: pending.items,
-        idempotencyKey: pending.idempotencyKey
+        shopId: optionalShop(principal, args.shopId),
+        items: checkoutItemsValue(args.items),
+        idempotencyKey: idempotencyKeyValue(args.idempotencyKey)
       });
-      pendingCheckouts.delete(confirmationToken);
     } else {
       throw new Cp2Error(404, "mcp_tool_not_found", "MCP tool was not found.");
     }
@@ -961,6 +925,21 @@ function requiredShop(principal: McpPrincipal, value: unknown): string {
     throw new Cp2Error(403, "mcp_shop_forbidden", "MCP token is bound to another shop.");
   }
   return shopId;
+}
+
+function optionalShop(principal: McpPrincipal, value: unknown): string | null {
+  return value === undefined || value === null ? null : requiredShop(principal, value);
+}
+
+function idempotencyKeyValue(value: unknown): string {
+  const key = stringValue(value, "idempotencyKey");
+  if (key.length < 8 || key.length > 120)
+    throw new Cp2Error(
+      400,
+      "mcp_input_invalid",
+      "idempotencyKey must be between 8 and 120 characters."
+    );
+  return key;
 }
 
 function sendHttpError(reply: FastifyReply, error: unknown) {
@@ -1155,6 +1134,7 @@ function checkoutInputSchema() {
     required: ["items", "idempotencyKey"],
     properties: {
       idempotencyKey: { type: "string", minLength: 8, maxLength: 120 },
+      shopId: approvalShopSchema,
       items: {
         type: "array",
         minItems: 1,

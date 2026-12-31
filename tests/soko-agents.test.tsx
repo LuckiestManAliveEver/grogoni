@@ -36,8 +36,8 @@ describe("named agents", () => {
   });
 
   it("speaks Swahili and English", () => {
-    expect(agentLabel("instinct", "sw")).toBe("Instinct · Mlinzi wa stoo");
-    expect(agentLabel("dots", "en")).toBe("Dots · Book-keeper");
+    expect(agentLabel("instinct", "sw")).toBe("Stoo · Anaangalia bidhaa");
+    expect(agentLabel("dots", "en")).toBe("Daftari · Book-keeper");
     for (const voice of Object.values(agentVoice)) {
       expect(voice.en.length).toBeGreaterThan(0);
       expect(voice.sw.length).toBeGreaterThan(0);
@@ -50,10 +50,10 @@ describe("named agents", () => {
     document.body.append(host);
     const root = createRoot(host);
     act(() => root.render(<AgentChip agent="duets" language="sw" />));
-    expect(host.textContent).toBe("Duets · Msemaji");
+    expect(host.textContent).toBe("Msemaji · Anaongea na wateja");
     expect(host.querySelector("svg")?.getAttribute("data-agent")).toBe("duets");
     act(() => root.render(<AgentChip agent="duets" language="sw" short />));
-    expect(host.textContent).toBe("Duets");
+    expect(host.textContent).toBe("Msemaji");
     act(() => root.unmount());
     host.remove();
   });

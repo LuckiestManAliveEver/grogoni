@@ -34,7 +34,7 @@ export function useStorefrontCall(input: {
   messages: StorefrontChatMessage[];
   busy: boolean;
   send: (text: string) => void;
-  /** The shop's and helper's names, so "Duets, kwaheri" ends the call. */
+  /** The shop's and helper's names, so "Msemaji, kwaheri" ends the call. */
   names: ReadonlyArray<string | null | undefined>;
 }) {
   const [state, setState] = useState<ConversationVoiceState>("off");

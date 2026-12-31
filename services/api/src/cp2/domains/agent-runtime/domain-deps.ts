@@ -27,6 +27,7 @@ import type {
   NativeRuntimeResolutionInput,
   ResolvedNativeRuntimeBinding,
   RuntimeContextSummary,
+  RuntimeOutsideAgent,
   RuntimePlannedAction,
   RuntimeModelProvider,
   UnifiedCheckoutSummary
@@ -60,6 +61,14 @@ export interface AgentRuntimeDomainDeps extends AgentRuntimeCommerceDeps {
     tool: string,
     agentId: string
   ) => void;
+  /** Throws when the caller is an outside agent: only a person may approve (outside-agent.ts). */
+  assertPersonApproves?: () => void;
+  /** Posts an outside agent's message once the owner approved it. */
+  sendOutsideAgentMessage?: (input: {
+    sessionId: string | null;
+    message: NonNullable<RuntimeOutsideAgent["message"]>;
+    now: Date;
+  }) => unknown;
   runtimeApprovalStore?: RuntimeApprovalStore;
   inventoryProcurement?: InventoryProcurementStore;
   businessTaskEvaluations?: BusinessTaskEvaluationReader;

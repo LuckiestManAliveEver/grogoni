@@ -16,8 +16,8 @@ const helpers: readonly SokoAgent[] = ["dots", "duets", "instinct"];
 export const helperToolGrantDays = 30;
 
 /**
- * Per-helper tool permissions (the mockup's "Agent tool permissions"): for each of Dots, Duets
- * and Instinct, the tools it uses with Yes (a standing grant) or Ask (no grant), and the tools the
+ * Per-helper tool permissions (the mockup's "Agent tool permissions"): for each of Daftari, Msemaji
+ * and Stoo, the tools it uses with Yes (a standing grant) or Ask (no grant), and the tools the
  * server always confirms shown locked. Saving is the same profile PUT as the settings page, so
  * the planner, not this screen, is what enforces it.
  */

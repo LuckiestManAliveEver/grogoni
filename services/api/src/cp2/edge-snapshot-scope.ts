@@ -52,6 +52,13 @@ const taskColumn = new Map<keyof Cp2Snapshot, string>([
   ["runtimeTaskInstances", "entity_id"]
 ]);
 
+/** The arguments of a JSON-RPC tools/call body, or nothing. */
+function mcpArguments(input: Record<string, unknown>): Record<string, unknown> {
+  const params = input.params as { arguments?: unknown } | null | undefined;
+  const values = params?.arguments;
+  return values !== null && typeof values === "object" ? (values as Record<string, unknown>) : {};
+}
+
 /** CTEs shadow only loader reads. Persistence always targets the real tables by explicit IDs. */
 export async function createEdgeSnapshotScope(
   client: PoolClient,
@@ -257,13 +264,20 @@ export async function createEdgeSnapshotScope(
   const search = escapeLiteral(
     new URL(request.url).searchParams.get("query")?.trim().slice(0, 120) ?? ""
   );
-  const checkoutShops = Array.isArray(input.items)
-    ? input.items.flatMap((item) =>
+  // An outside agent's grogoni.prepare_checkout names its items inside the JSON-RPC call.
+  const requestedItems: unknown = path === "/mcp" ? mcpArguments(input).items : input.items;
+  const checkoutShops = Array.isArray(requestedItems)
+    ? requestedItems.flatMap((item) =>
         item && typeof item === "object" && typeof item.agentId === "string"
           ? [escapeLiteral(item.agentId)]
           : []
       )
     : [];
+  const approvalTokenHash =
+    /^\/businesses\/[^/]+\/runtime\/turns$/u.test(path) &&
+    typeof input.confirmationToken === "string"
+      ? createHash("sha256").update(input.confirmationToken).digest("hex")
+      : "";
   const commerceDiscovery =
     path === "/public/commerce-offers" ||
     path === "/buy/search" ||
@@ -389,6 +403,16 @@ export async function createEdgeSnapshotScope(
         // of the shops they ordered from: the 20 most recent.
         path === "/buy/home"
           ? `union select id from (select business_id as id, max(updated_at) last from public.buy_orders where account_id = ${actorAccount} and ${actorAccount} <> '' and business_id is not null group by business_id order by last desc limit 20) buyer_shops`
+          : ""
+      }
+      ${
+        // Approving an order (commerce.checkout) in Kazi: the request body holds only the approval
+        // token, so the sellers come from the caller's own waiting action.
+        approvalTokenHash !== ""
+          ? `union select b.id::text from public.business_runtime_approvals approval
+              cross join lateral jsonb_array_elements(case when approval.action->>'toolName' = 'commerce.checkout' and jsonb_typeof(approval.action->'input'->'items') = 'array' then approval.action->'input'->'items' else '[]'::jsonb end) item
+              join public.businesses b on b.grogoni_id in (item->>'agentId', item->>'sourceId') or b.id::text in (item->>'agentId', item->>'sourceId')
+              where approval.token_hash = ${escapeLiteral(approvalTokenHash)} and approval.actor_id = ${actorUser}`
           : ""
       }
       ${checkoutShops.length ? `union select id::text from public.businesses where grogoni_id in (${checkoutShops.join(",")}) or id::text in (${checkoutShops.join(",")})` : ""}

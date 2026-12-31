@@ -263,7 +263,7 @@ describe("runtime tool registry", () => {
   it("declares no tool MCP-exposable yet, matching the current MCP surface exactly", () => {
     // services/api/src/mcp/routes.ts does not call any of these RuntimeToolName tools directly -
     // it only exposes a separately curated read-only set plus the generic
-    // grogoni.runtime_turn/grogoni.confirm_runtime_action pair, which route natural-language messages
+    // grogoni.runtime_turn tool, which routes natural-language messages
     // through this same registry rather than naming a tool directly. If this test starts failing
     // because an entry flipped to true, that is a deliberate MCP-surface expansion that needs its
     // own review (adjusting mcp/routes.ts to actually call mcpSchemaForRuntimeTool for it), not an

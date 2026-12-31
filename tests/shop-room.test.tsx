@@ -112,7 +112,7 @@ describe("shop room setup", () => {
       withHelpers: true
     });
     expect(host.textContent).toContain("Chumbani: Otieno, 0722 000 000.");
-    expect(host.textContent).toContain("Dots, Duets na Instinct wako chumbani.");
+    expect(host.textContent).toContain("Daftari, Msemaji na Stoo wako chumbani.");
     expect(host.textContent).toContain(
       "Juma hakuweza kuongezwa: hayuko Grogoni bado, au huwezi kumwongeza"
     );

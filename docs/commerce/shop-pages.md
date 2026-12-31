@@ -1,7 +1,7 @@
 # Shop pages
 
-A shop page is a single page one of the shop's helpers makes: a weekly report (Dots) or a stock
-count (Instinct). It opens from one link, for anyone holding it, without the app. The owner keeps
+A shop page is a single page one of the shop's helpers makes: a weekly report (Daftari) or a stock
+count (Stoo). It opens from one link, for anyone holding it, without the app. The owner keeps
 them on the "Your pages" shelf in the Shop tab, next to the shop's price list (its storefront
 link).
 
@@ -43,7 +43,7 @@ page stops being shared, opening it clears that copy.
 
 ## Asking a helper in chat
 
-"Dots, nipe ripoti ya wiki" or "tengeneza hesabu ya stock" plans the `pages.make` tool
+"Daftari, nipe ripoti ya wiki" or "tengeneza hesabu ya stock" plans the `pages.make` tool
 (packages/tool-core/src/domains/pages.ts; intent `make_page` in the merchant-command parser,
 whose phrases outweigh Reports' bare "ripoti"). The tool needs `business:write`, is not
 delegable, so it always waits for the owner ("always_confirmed"), and runs the same

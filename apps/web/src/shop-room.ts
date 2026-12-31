@@ -61,7 +61,7 @@ export async function createShopRoom(
       result.helpersAdded = true;
     } catch (error) {
       result.notAdded.push({
-        name: "Dots, Duets, Instinct",
+        name: "Daftari, Msemaji, Stoo",
         code: errorCode(error),
         reason: getErrorMessage(error)
       });

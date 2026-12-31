@@ -93,6 +93,8 @@ export interface AgentJobSummary {
   risk: "low" | "medium" | "high" | "critical";
   /** What the owner or customer asked, as typed. */
   message: string;
+  /** The outside agent that asked, by its connection's name; null for the shop's own agent. */
+  outsideAgent: string | null;
   /** What the helper answered. */
   response: string;
   createdAt: string;

@@ -2,7 +2,7 @@ import { agentRoles, type SokoAgent } from "./soko-icons";
 
 // Named agents (docs/frontend/soko-design-system.md, "Agents and their personalities").
 //
-// Dots, Duets and Instinct are names and voices over the shop's existing jobs and tools, not new
+// Daftari, Msemaji and Stoo are names and voices over the shop's existing jobs and tools, not new
 // actors: every permission stays the job's or tool's own (docs/agents/delegated-authority.md), so
 // a personality changes words and looks, never what may be done.
 
@@ -17,7 +17,7 @@ export const agentForJob: Record<SokoAgentJob, SokoAgent> = {
 };
 
 const toolModuleAgent: Record<string, SokoAgent> = {
-  // Instinct watches the stock: products, receipts, suppliers and what to order.
+  // Stoo watches the stock: products, receipts, suppliers and what to order.
   product: "instinct",
   products: "instinct",
   receipt: "instinct",
@@ -26,12 +26,12 @@ const toolModuleAgent: Record<string, SokoAgent> = {
   suppliers: "instinct",
   stock: "instinct",
   document_import: "instinct",
-  // Duets talks: messages, SMS, the storefront and checkout, the marketplace.
+  // Msemaji talks: messages, SMS, the storefront and checkout, the marketplace.
   messaging: "duets",
   sms: "duets",
   commerce: "duets",
   catalogue: "duets",
-  // Dots keeps the book: customers, invoices, payments, reports, deliveries.
+  // Daftari keeps the book: customers, invoices, payments, reports, deliveries.
   customer: "dots",
   invoice: "dots",
   invoices: "dots",
@@ -52,7 +52,7 @@ export function agentForTool(toolName: string | null | undefined): SokoAgent {
 
 export type SokoAgentLanguage = "en" | "sw";
 
-/** Name and role line, e.g. "Instinct · Mlinzi wa stoo". */
+/** Name and role line, e.g. "Stoo · Anaangalia bidhaa". */
 export function agentLabel(agent: SokoAgent, language: SokoAgentLanguage): string {
   return `${agentRoles[agent].name} · ${agentRoles[agent].role[language]}`;
 }

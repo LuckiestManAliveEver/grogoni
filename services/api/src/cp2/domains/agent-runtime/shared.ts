@@ -67,6 +67,7 @@
  * `sendChannelMessage`).
  */
 import { plannedActionInWords } from "./planned-action-words.js";
+import { outsideAgentPrompt } from "./outside-agent.js";
 import { marketplaceConfirmation, marketplaceReply } from "./marketplace-turn.js";
 import { createHash, randomUUID } from "node:crypto";
 import type {
@@ -386,7 +387,7 @@ export function createRuntimeResponse(input: {
   }
 
   if (input.plan.status === "needs_confirmation") {
-    const copy = marketplaceConfirmation(input.plan);
+    const copy = outsideAgentPrompt(input.plan) ?? marketplaceConfirmation(input.plan);
     if (copy !== null) return copy;
     const prepared = `Ready to ${plannedActionInWords(input.plan)}. Tap Confirm and I will do it.`;
     return input.plan.approvalReason === undefined

@@ -77,7 +77,7 @@ describe("shop pages in the app", () => {
     expect(fetchFreshJson).toHaveBeenCalledWith(`/public/pages/${token}`);
     expect(host.querySelector("h1")?.textContent).toContain("Ripoti ya wiki");
     expect(host.textContent).toContain("wateja 2 · 2 customers");
-    expect(host.textContent).toContain("Imeandaliwa na Dots");
+    expect(host.textContent).toContain("Imeandaliwa na Daftari");
     expect(readCachedShopPage(token)?.shopName).toBe("Mama Njeri's Duka");
     expect(host.textContent).not.toContain("Offline copy");
 

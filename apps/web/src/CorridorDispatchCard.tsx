@@ -18,6 +18,7 @@ import { formatMoney } from "./formatters";
 import { fulfillmentCopy, formatDurationSeconds } from "./fulfillment-copy";
 import { currentManifestStopId, manifestStopState } from "./fulfillment-route";
 import { ManifestStopMarker, ManifestTripStrip } from "./ManifestRoute";
+import { DispatchApprovals } from "./DispatchApprovals";
 import { PoolLorryGauge } from "./PoolLorryGauge";
 
 type DeliveryOutcome = "ARRIVED" | "DELIVERED" | "FAILED" | "SKIPPED";
@@ -210,6 +211,12 @@ export default function CorridorDispatchCard(props: { businessId: string }) {
         )
       ) : (
         <>
+          <DispatchApprovals
+            key={props.businessId}
+            businessId={props.businessId}
+            pools={pools.pools}
+            onOutdated={() => setReload((n) => n + 1)}
+          />
           {pools.pools.length === 0 ? <p className="shell-note">{t.noPools}</p> : null}
           {pools.pools.map((pool) => (
             <article

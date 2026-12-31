@@ -5113,7 +5113,29 @@ export type RuntimeApprovalReason =
   | { kind: "standing_grant_ended"; endedAt: string }
   | { kind: "over_standing_limit"; maxAmount: number | null; maxQuantity: number | null };
 
+/**
+ * An agent from outside Grogoni (an MCP access token) that proposed an action
+ * (docs/agents/agents-working-for-you.md). Set by the server only.
+ */
+export interface RuntimeOutsideAgent {
+  /** The connection's name, as the owner sees it in "Agents working for you". */
+  name: string;
+  /** A message that is not to a shop customer's channel: what to post, and where. */
+  message?: { conversationId: string; content: ConversationMessageContent; idempotencyKey: string };
+  /** A purchase: the items, sellers and total the owner is asked to approve. */
+  summary?: string;
+}
+
+/** Where an outside agent's request stands. */
+export interface OutsideAgentRequestStatus {
+  requestId: string;
+  shopId: string;
+  status: "waiting_for_owner" | "done" | "not_done" | "refused" | "expired";
+  message: string;
+}
+
 export interface RuntimePlannedAction {
+  outsideAgent?: RuntimeOutsideAgent;
   channelDelegation?: RuntimeChannelDelegation;
   /** Set when an owner's standing delegation authorized this action without a confirmation. */
   standingDelegationId?: string;

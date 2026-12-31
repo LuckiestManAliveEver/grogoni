@@ -18,6 +18,9 @@ tools, or unchecked business mutations.
 6. Route proposed and confirmed actions through the existing Grogoniclaw runtime.
 7. Preserve deterministic RBAC, validation, idempotency, audit, and confirmation gates.
 
+> Since then: an outside agent only proposes. `grogoni.confirm_runtime_action` is gone and the owner
+> approves in Kazi. See `docs/agents/agents-working-for-you.md`.
+
 ## Exposed Tools
 
 | Tool                             | Scope      | Behavior                                                        |

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ActivePoolsSummary,
   CorridorMatchResultSummary,
+  DispatchApprovalSummary,
   ManifestSummary,
   ShopLocationStatusSummary,
   VehicleSummary
@@ -396,6 +397,140 @@ describe("corridor fulfillment cards", () => {
         (label.textContent ?? "").startsWith(en.assignDriver)
       )
     ).toBe(true);
+  });
+
+  describe("dispatch approvals", () => {
+    const approval: DispatchApprovalSummary = {
+      id: "approval-1",
+      businessId: "shop-a",
+      corridorId: "corridor-x",
+      evaluationId: "evaluation-1",
+      policyVersionId: "policy-1",
+      status: "OPEN",
+      reason: null,
+      decidedBy: null,
+      decidedAt: null,
+      createdAt: at,
+      updatedAt: at
+    };
+    let open: DispatchApprovalSummary[];
+    const load = async (path: string) =>
+      path.endsWith("/pools")
+        ? pools
+        : path.endsWith("/vehicles")
+          ? [vehicle]
+          : path.endsWith("/dispatch-approvals?status=OPEN")
+            ? open
+            : [];
+    const section = () => host.querySelector(".dispatch-approvals");
+    const giveReason = async (value: string) => {
+      const input = host.querySelector<HTMLInputElement>(".dispatch-approval input")!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(
+          input,
+          value
+        );
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    const press = async (label: string) => {
+      await act(async () => button(host, label).click());
+      await flush();
+    };
+
+    beforeEach(() => {
+      open = [approval];
+      getJson.mockImplementation(load);
+    });
+
+    it("asks a person, needs a reason, and says a trip still has to be created", async () => {
+      postJson.mockResolvedValue({ ...approval, status: "APPROVED" });
+      await render(<CorridorDispatchCard businessId="shop-a" />);
+      expect(section()?.textContent).toContain(en.approvals.question("Corridor X"));
+      expect(section()?.textContent).toContain("3 orders · 6,000 kg of 6,000 kg");
+      expect(section()?.textContent).toContain(en.approvals.effect);
+
+      await press(en.approvals.decision.APPROVE);
+      expect(postJson).not.toHaveBeenCalled();
+      expect(section()?.querySelector('[role="alert"]')?.textContent).toBe(
+        en.approvals.reasonRequired
+      );
+
+      await giveReason("  Essential route is due. ");
+      await press(en.approvals.decision.APPROVE);
+      expect(postJson).toHaveBeenCalledTimes(1);
+      expect(postJson).toHaveBeenCalledWith(`${base}/dispatch-approvals/approval-1/decision`, {
+        decision: "APPROVE",
+        reason: "Essential route is due."
+      });
+      expect(host.querySelector(".dispatch-approval")).toBeNull();
+      expect(section()?.querySelector('[role="status"]')?.textContent).toBe(
+        en.approvals.decided.APPROVE
+      );
+    });
+
+    it.each(["DEFER", "REJECT"] as const)("sends %s with its reason", async (decision) => {
+      postJson.mockResolvedValue(approval);
+      await render(<CorridorDispatchCard businessId="shop-a" />);
+      await giveReason("More orders tomorrow");
+      await press(en.approvals.decision[decision]);
+      expect(postJson).toHaveBeenCalledWith(`${base}/dispatch-approvals/approval-1/decision`, {
+        decision,
+        reason: "More orders tomorrow"
+      });
+      expect(section()?.textContent).toContain(en.approvals.decided[decision]);
+    });
+
+    it("does not offer to approve a trip for a corridor whose orders have left", async () => {
+      getJson.mockImplementation(async (path: string) =>
+        path.endsWith("/pools")
+          ? { ...pools, pools: [{ ...pools.pools[0]!, eligibleOrderCount: 0 }] }
+          : load(path)
+      );
+      await render(<CorridorDispatchCard businessId="shop-a" />);
+      expect(section()?.textContent).toContain(en.approvals.noOrdersNow);
+      const labels = [...section()!.querySelectorAll("button")].map((item) => item.textContent);
+      expect(labels).toEqual([en.approvals.decision.DEFER, en.approvals.decision.REJECT]);
+    });
+
+    it("says when someone else decided first, and keeps the question after other failures", async () => {
+      await render(<CorridorDispatchCard businessId="shop-a" />);
+      await giveReason("Due");
+      postJson.mockRejectedValueOnce(new Error("offline"));
+      await press(en.approvals.decision.APPROVE);
+      expect(host.querySelector(".dispatch-approval")).not.toBeNull();
+      expect(section()?.querySelector('[role="alert"]')).not.toBeNull();
+
+      open = [];
+      postJson.mockRejectedValueOnce(
+        new ApiRequestError(409, "Approval was already decided.", {
+          code: "dispatch_approval_decided"
+        })
+      );
+      await press(en.approvals.decision.APPROVE);
+      expect(host.querySelector(".dispatch-approval")).toBeNull();
+      expect(section()?.textContent).toContain(en.approvals.alreadyDecided);
+    });
+
+    it("shows nothing when none wait or the viewer cannot dispatch, but says when loading fails", async () => {
+      open = [];
+      await render(<CorridorDispatchCard businessId="shop-a" />);
+      expect(section()).toBeNull();
+      act(() => root.unmount());
+
+      let failure: Error = new ApiRequestError(403, "No");
+      getJson.mockImplementation(async (path: string) => {
+        if (path.includes("dispatch-approvals")) throw failure;
+        return load(path);
+      });
+      await render(<CorridorDispatchCard businessId="shop-a" />);
+      expect(section()).toBeNull();
+      act(() => root.unmount());
+
+      failure = new Error("offline");
+      await render(<CorridorDispatchCard businessId="shop-a" />);
+      expect(section()?.textContent).toContain(en.approvals.loadFailed);
+    });
   });
 
   it("shows nothing, not an error, to roles that cannot dispatch", async () => {

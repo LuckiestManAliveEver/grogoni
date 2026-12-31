@@ -18,6 +18,7 @@ const { stepsForToday, helperTools, toolCommand, agentForWorkingTask, alwaysAskT
 const { AgentStepTrace } = await import("../apps/web/src/AgentStepTrace");
 const { HelperToolPermissions, helperToolGrantDays } =
   await import("../apps/web/src/HelperToolPermissions");
+const { askedLine } = await import("../apps/web/src/agent-jobs");
 const { merchantCopy } = await import("../apps/web/src/merchant-copy");
 const { createDefaultAgent } = await import("../apps/web/src/owner-app-bootstrap");
 const { setToolPermission } = await import("../apps/web/src/agent-policy-save");
@@ -47,6 +48,7 @@ function job(overrides: Partial<AgentJobSummary>): AgentJobSummary {
     executedAt: "2026-12-11T09:00:05",
     confirmationToken: null,
     receipt: null,
+    outsideAgent: null,
     ...overrides
   };
 }
@@ -242,6 +244,33 @@ describe("step trace and permission screens", () => {
     expect(onAllow).toHaveBeenCalledWith(expect.objectContaining({ id: "w" }));
     // Done steps open their receipt instead of asking.
     expect(rows[1]!.querySelector(".merchant-allow")).toBeNull();
+  });
+
+  it("shows an outside agent's exact words beside Allow, and who asked", () => {
+    const response = "Muse wants to order for you:\nUnga × 2\nTotal: KSh 420.00";
+    const asked = job({
+      state: "waiting",
+      toolName: "commerce.checkout",
+      confirmationToken: "t",
+      outsideAgent: "Muse",
+      response
+    });
+    act(() =>
+      root.render(
+        <AgentStepTrace
+          steps={stepsForToday([asked], [], "en", now)}
+          copy={copy}
+          language="en"
+          busy={null}
+          onAllow={vi.fn()}
+          onRefuse={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      )
+    );
+    expect(host.querySelector(".merchant-job-request")?.textContent).toBe(response);
+    expect(askedLine(asked, copy)).toBe("Muse, an outside agent, asked");
+    expect(askedLine(job({}), copy)).toBe("Asked");
   });
 
   it("saves Yes as a standing grant through the settings PUT", async () => {

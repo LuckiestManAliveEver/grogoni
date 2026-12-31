@@ -1,5 +1,6 @@
 import type {
   CorridorPoolReadiness,
+  DispatchApprovalDecision,
   DispatchFallbackAction,
   FulfillmentStatus,
   ManifestStatus,
@@ -45,6 +46,28 @@ const en = {
     DISPATCH_READY: "Ready to dispatch",
     APPROVAL_REQUIRED: "Approval required"
   } satisfies Record<CorridorPoolReadiness, string>,
+  approvals: {
+    heading: "Waiting for your decision",
+    question: (corridor: string) => `${corridor}: send a trip below the target load?`,
+    why: "These orders have waited as long as your dispatch rules allow.",
+    noOrdersNow: "No orders are waiting on this corridor now.",
+    reason: "Your reason",
+    reasonRequired: "Enter a short reason first.",
+    decision: {
+      APPROVE: "Approve",
+      DEFER: "Wait for more orders",
+      REJECT: "Do not send"
+    } satisfies Record<DispatchApprovalDecision, string>,
+    effect:
+      "This does not start a trip. While orders stay here below the target, you are asked again after the next daily cutoff.",
+    decided: {
+      APPROVE: "Approved. Now choose a vehicle and create the manifest below.",
+      DEFER: "Saved. The orders keep waiting.",
+      REJECT: "Saved. No trip will be sent for now; the orders stay in the pool."
+    } satisfies Record<DispatchApprovalDecision, string>,
+    alreadyDecided: "Someone else already decided this one.",
+    loadFailed: "Could not check for dispatch decisions waiting for you."
+  },
   staleCount: (count: number) => `${count} need re-checking after a map change`,
   unknownWeightCount: (count: number) => `${count} with unknown weight`,
   cutoffIn: (text: string) => `Cutoff in ${text}`,
@@ -223,6 +246,28 @@ const sw: FulfillmentCopy = {
     DISPATCH_READY: "Tayari kutumwa",
     APPROVAL_REQUIRED: "Inahitaji idhini"
   } satisfies Record<CorridorPoolReadiness, string>,
+  approvals: {
+    heading: "Yanasubiri uamuzi wako",
+    question: (corridor: string) => `${corridor}: tuma safari chini ya mzigo lengwa?`,
+    why: "Oda hizi zimesubiri muda wote unaoruhusiwa na kanuni zako za usafirishaji.",
+    noOrdersNow: "Hakuna oda zinazosubiri kwenye njia hii sasa.",
+    reason: "Sababu yako",
+    reasonRequired: "Andika sababu fupi kwanza.",
+    decision: {
+      APPROVE: "Idhinisha",
+      DEFER: "Subiri oda zaidi",
+      REJECT: "Usitume"
+    } satisfies Record<DispatchApprovalDecision, string>,
+    effect:
+      "Hii haianzishi safari. Oda zikibaki hapa chini ya lengo, utaulizwa tena baada ya muda wa mwisho unaofuata wa siku.",
+    decided: {
+      APPROVE: "Imeidhinishwa. Sasa chagua gari na uunde orodha ya safari hapa chini.",
+      DEFER: "Imehifadhiwa. Oda zinaendelea kusubiri.",
+      REJECT: "Imehifadhiwa. Hakuna safari itakayotumwa kwa sasa; oda zinabaki zikisubiri."
+    } satisfies Record<DispatchApprovalDecision, string>,
+    alreadyDecided: "Mtu mwingine tayari ameamua hili.",
+    loadFailed: "Imeshindwa kuangalia maamuzi ya safari yanayokusubiri."
+  },
   staleCount: (count: number) => `${count} zinahitaji kukaguliwa upya baada ya ramani kubadilika`,
   unknownWeightCount: (count: number) => `${count} hazina uzito unaojulikana`,
   cutoffIn: (text: string) => `Muda wa mwisho baada ya ${text}`,

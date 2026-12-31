@@ -64,6 +64,8 @@ await build({
   format: "esm",
   target: "es2022",
   minify: true,
+  // Write “…”, — and the like as themselves (2-3 bytes) and not as six-byte \u escapes.
+  charset: "utf8",
   banner: { js: banner },
   plugins: [
     {
