@@ -47,12 +47,12 @@ No gradients for decoration. Kanga patterns are the only repeating fills.
 
 ## Who is who
 
-| Kind     | Shape                                                                  | Colour                | Example               |
-| -------- | ---------------------------------------------------------------------- | --------------------- | --------------------- |
-| Person   | Circle with initials                                                   | `person` on its tint  | Otieno, Mama Wanjiru  |
-| Business | Rounded square in a **kanga frame** with a kiosk icon on a paper plate | kanga palette (below) | Kariuki Wholesale     |
-| Agent    | Rounded square (radius ≈ 30 %) with the agent's **glyph**              | `agent` on its tint   | Dots, Duets, Instinct |
-| Model    | Circle with a 2 px ring and two letters                                | `model` ring on paper | Opus, DeepSeek, Qwen  |
+| Kind     | Shape                                                                  | Colour                | Example                |
+| -------- | ---------------------------------------------------------------------- | --------------------- | ---------------------- |
+| Person   | Circle with initials                                                   | `person` on its tint  | Otieno, Mama Wanjiru   |
+| Business | Rounded square in a **kanga frame** with a kiosk icon on a paper plate | kanga palette (below) | Kariuki Wholesale      |
+| Agent    | Rounded square (radius ≈ 30 %) with the agent's **glyph**              | `agent` on its tint   | Daftari, Msemaji, Stoo |
+| Model    | Circle with a 2 px ring and two letters                                | `model` ring on paper | Opus, DeepSeek, Qwen   |
 
 **Kanga frames** reuse Design D (`kanga-identity.ts`): the pattern is picked from the shop id, so a
 shop looks the same everywhere. The mockups use three motifs: diagonal stripes (`#C2543F` on
@@ -62,13 +62,14 @@ shop looks the same everywhere. The mockups use three motifs: diagonal stripes (
 
 Each agent is a set of jobs with a name, a glyph and a way of talking. In the app:
 `soko-agents.ts` (`agentForJob`, `agentForTool`, `agentVoice`) and `AgentChip.tsx`. Permissions stay those of
-the jobs underneath; the personality changes words, never what an agent may do.
+the jobs underneath; the personality changes words, never what an agent may do. In code their ids are still `dots`,
+`duets` and `instinct`, their first names, because shop pages store them. The ids are never shown.
 
-| Agent        | Swahili role                   | Jobs                                       | Glyph                              | Voice                                                     |
-| ------------ | ------------------------------ | ------------------------------------------ | ---------------------------------- | --------------------------------------------------------- |
-| **Dots**     | Mtunza daftari (book-keeper)   | Customer records, invoices, reports, pages | Three dots joined by a dotted line | Calm and exact. "Nimeiandika kwenye daftari la leo."      |
-| **Duets**    | Msemaji (talker)               | Answering customers, offers, calls         | Two overlapping speech bubbles     | Warm and quick, mixes Sheng. "Sawa sawa! Niachie wateja." |
-| **Instinct** | Mlinzi wa stoo (stock-watcher) | Stock, receipts, restock suggestions       | An eye with a small spark          | Brief, looks ahead. "Nimeona sukari itaisha Ijumaa."      |
+| Agent       | Swahili role                      | Jobs                                       | Glyph                              | Voice                                                     |
+| ----------- | --------------------------------- | ------------------------------------------ | ---------------------------------- | --------------------------------------------------------- |
+| **Daftari** | Anatunza hesabu (book-keeper)     | Customer records, invoices, reports, pages | Three dots joined by a dotted line | Calm and exact. "Nimeiandika kwenye daftari la leo."      |
+| **Msemaji** | Anaongea na wateja (talker)       | Answering customers, offers, calls         | Two overlapping speech bubbles     | Warm and quick, mixes Sheng. "Sawa sawa! Niachie wateja." |
+| **Stoo**    | Anaangalia bidhaa (stock-watcher) | Stock, receipts, restock suggestions       | An eye with a small spark          | Brief, looks ahead. "Nimeona sukari itaisha Ijumaa."      |
 
 Agents speak in the first person and in quotes when they suggest something. A suggestion always
 says what will happen, in steps, and what waits for the owner.
@@ -78,7 +79,7 @@ says what will happen, in steps, and what waits for the owner.
 The contact book (Daftari la anwani, `ContactBook.tsx`, `contact-book.ts`) is one A–Z list of
 everyone the shop talks to, opened from the chat list:
 
-- **Helpers** (Dots, Duets, Instinct) file under their names with their role in green; tapping
+- **Helpers** (Daftari, Msemaji, Stoo) file under their names with their role in green; tapping
   one opens the assistant chat, since the helpers are voices of that one agent.
 - **People** are chats with a person, including customers writing to the shop, and saved phone
   contacts not yet in a chat (tapping starts the chat, as the phonebook list already did).
@@ -95,7 +96,7 @@ owner, staff, suppliers and the helpers, started from the contact book (shops on
 - Members come from the phone's saved contacts or a typed phone number or email. Each is added
   with the existing participants route, so the server decides who may join (a Grogoni account the
   owner may contact). Anyone it refuses is listed with the reason; the room still opens.
-- "Add Dots, Duets and Instinct" adds the shop's one agent, which the three helpers speak for.
+- "Add Daftari, Msemaji and Stoo" adds the shop's one agent, which the three helpers speak for.
   They read the room and ask before acting, as everywhere else.
 - It is an ordinary personal discussion: encryption and history rules are those of
   `ChatParticipantsPanel.tsx`.
@@ -118,7 +119,7 @@ and replaces the action grid in place (a second sheet on top would not take focu
   product-catalogue import the Imports screen starts, then shows its review card.
 - **Duka lingine** and **Orodha ya Soko** are the shared-catalogue browser limited to shops, or
   to the starter dataset (opened straight away). Copies start with no price and a count of 0.
-- Dots' line closes the sheet: nothing is added until the owner says Ndiyo.
+- Daftari's line closes the sheet: nothing is added until the owner says Ndiyo.
 
 ## Tools in use
 
@@ -129,8 +130,8 @@ Every helper step is visible, in shop words first and the command second
   done and stopped. Each row has the plain name, the `/tool.name` that runs the same tool, the
   state in words (never colour alone) and the helper's glyph. Waiting rows keep Ruhusu / Kataa and
   say "Nothing in the shop has changed yet."
-- **Tools and permissions** (Zana na ruhusa, `HelperToolPermissions.tsx`) groups tools under Dots,
-  Duets and Instinct. Ndiyo saves a 30-day standing grant; Uliza removes it. Payments, messages,
+- **Tools and permissions** (Zana na ruhusa, `HelperToolPermissions.tsx`) groups tools under Daftari,
+  Msemaji and Stoo. Ndiyo saves a 30-day standing grant; Uliza removes it. Payments, messages,
   SMS, supplier orders and deletions are shown locked as "Huuliza kila mara", because the server
   never lets a grant cover them. Only the owner or a manager can change a switch.
 - **Hapana (no)** turns a tool off. It is saved in the agent policy's `restrictedActions`, which

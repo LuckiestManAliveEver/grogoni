@@ -42,6 +42,7 @@ function job(overrides: Partial<AgentJobSummary>): AgentJobSummary {
     executedAt: null,
     confirmationToken: "token",
     receipt: null,
+    outsideAgent: null,
     ...overrides
   };
 }
@@ -76,7 +77,7 @@ describe("inside the shop room", () => {
         />
       )
     );
-    expect(host.textContent).toBe("Njeri, Otieno, Dots, Duets, Instinct");
+    expect(host.textContent).toBe("Njeri, Otieno, Daftari, Msemaji, Stoo");
     expect(host.querySelectorAll(".discussion-members-helpers svg")).toHaveLength(3);
   });
 
@@ -108,7 +109,7 @@ describe("inside the shop room", () => {
     const cards = host.querySelectorAll(".merchant-job-card");
     expect(cards).toHaveLength(1);
     expect(cards[0]!.querySelector("code")?.textContent).toBe("/procurement.submit");
-    expect(cards[0]!.textContent).toContain("Instinct");
+    expect(cards[0]!.textContent).toContain("Stoo");
     loadAgentJobs.mockResolvedValue([]);
     await act(async () =>
       (cards[0]!.querySelector(".merchant-allow") as HTMLButtonElement).click()

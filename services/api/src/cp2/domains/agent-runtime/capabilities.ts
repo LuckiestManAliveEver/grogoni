@@ -465,6 +465,12 @@ export async function executeRuntimeCapability(
     }
 
     case "messaging.send":
+      if (input.action.outsideAgent?.message !== undefined)
+        return deps.sendOutsideAgentMessage!({
+          sessionId: input.sessionId,
+          message: input.action.outsideAgent.message,
+          now: input.now
+        });
       return await deps.sendChannelMessage({
         sessionId: input.sessionId,
         businessId: input.businessId,

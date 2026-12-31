@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
+import type { AgentJobSummary } from "../packages/shared-types/src";
 import { buildApi, getEffectiveInteractiveBudgetMs } from "../services/api/src/app";
 import { createCp2Store } from "../services/api/src/cp2/store";
 import type { FulfillmentService } from "../services/api/src/cp2/domains/fulfillment/service";
@@ -67,6 +68,7 @@ describe("CP23 MCP tool gateway", () => {
     const app = buildApi();
     const senderCookie = await createSession(app, "254700000241");
     const recipientCookie = await createSession(app, "254700000242");
+    const shopId = await createShop(app, senderCookie, "Secure Sender Shop");
     await postJson(
       app,
       "/v1/e2ee/devices",
@@ -141,11 +143,7 @@ describe("CP23 MCP tool gateway", () => {
     );
     expect(sent.json().result).toMatchObject({
       isError: false,
-      structuredContent: {
-        conversationId,
-        author: "agent",
-        content: { type: "encrypted", ciphertext: secureMessage.ciphertext }
-      }
+      structuredContent: { status: "waiting_for_owner", shopId, requestId: expect.any(String) }
     });
 
     const replayed = await mcpPost(
@@ -158,9 +156,33 @@ describe("CP23 MCP tool gateway", () => {
       }),
       sessionId
     );
-    expect(replayed.json().result.structuredContent.id).toBe(
-      sent.json().result.structuredContent.id
+    expect(replayed.json().result.structuredContent).toEqual(sent.json().result.structuredContent);
+    const readConversation = async () =>
+      (
+        await app.inject({
+          method: "GET",
+          url: `/v1/conversations/${conversationId}`,
+          headers: { cookie: recipientCookie }
+        })
+      ).json().messages as { author: string }[];
+    expect((await readConversation()).filter(({ author }) => author === "agent")).toEqual([]);
+
+    // The owner sees who asked, for whom, and that the words cannot be shown.
+    const [waiting] = await kaziJobs(app, shopId, senderCookie);
+    expect(waiting).toMatchObject({
+      state: "waiting",
+      outsideAgent: "Sender agent runtime",
+      label: { en: "Send a message" }
+    });
+    expect(waiting!.response).toContain("encrypted message");
+    await answerInKazi(app, shopId, senderCookie, waiting!.turnId, "allow");
+    const afterApproval = await mcpPost(
+      app,
+      token.accessToken,
+      toolCall(60, "grogoni.get_request_status", { shopId, requestId: waiting!.turnId }),
+      sessionId
     );
+    expect(afterApproval.json().result.structuredContent).toMatchObject({ status: "done" });
 
     // The E2EE carve-out in the messaging guard must not reopen plaintext agent posts into DMs.
     const plaintext = await mcpPost(
@@ -212,6 +234,7 @@ describe("CP23 MCP tool gateway", () => {
     const app = buildApi();
     const senderCookie = await createSession(app, "254700000243");
     const recipientCookie = await createSession(app, "254700000244");
+    const shopId = await createShop(app, senderCookie, "Envelope Shop");
     const token = await postJson<McpTokenResponse>(
       app,
       "/v1/mcp/tokens",
@@ -224,14 +247,24 @@ describe("CP23 MCP tool gateway", () => {
     let requestId = 2;
     const call = (name: string, args: Record<string, unknown>) =>
       mcpPost(app, token.accessToken, toolCall(requestId++, name, args), sessionId);
-    const send = async (idempotencyKey: string, deviceIds: string[]) =>
-      (
+    const send = async (idempotencyKey: string, deviceIds: string[]) => {
+      const result = (
         await call("grogoni.send_secure_message", {
           conversationId,
           idempotencyKey,
           content: encryptedMcpFixture(deviceIds)
         })
       ).json().result;
+      if (!result.isError)
+        await answerInKazi(
+          app,
+          shopId,
+          senderCookie,
+          result.structuredContent.requestId as string,
+          "allow"
+        );
+      return result;
+    };
     const rejected = (code: string) => ({ isError: true, structuredContent: { code } });
 
     await call("grogoni.register_secure_endpoint", {
@@ -598,8 +631,7 @@ describe("CP23 MCP tool gateway", () => {
       expect.arrayContaining([
         "grogoni.search_marketplace",
         "grogoni.send_message",
-        "grogoni.prepare_checkout",
-        "grogoni.confirm_checkout"
+        "grogoni.prepare_checkout"
       ])
     );
 
@@ -681,38 +713,121 @@ describe("CP23 MCP tool gateway", () => {
     expect(prepared.json().result).toMatchObject({
       isError: false,
       structuredContent: {
-        status: "needs_confirmation",
-        confirmationToken: expect.any(String)
+        status: "waiting_for_owner",
+        requestId: expect.any(String)
       }
     });
+    const orderRequest = prepared.json().result.structuredContent;
+    expect(JSON.stringify(orderRequest)).not.toContain("confirmationToken");
 
-    const confirmed = await mcpPost(
+    // The old self-approval call says who approves now.
+    const selfConfirmed = await mcpPost(
       app,
       token.accessToken,
-      toolCall(9, "grogoni.confirm_checkout", {
-        confirmationToken: prepared.json().result.structuredContent.confirmationToken
-      }),
+      toolCall(9, "grogoni.confirm_checkout", { confirmationToken: orderRequest.requestId }),
       sessionId
     );
-    expect(confirmed.json().result).toMatchObject({
-      isError: false,
-      structuredContent: {
-        handoffs: [expect.objectContaining({ kind: "catalogue", status: "requested" })],
-        failures: []
-      }
-    });
-    const repeatedConfirmation = await mcpPost(
-      app,
-      token.accessToken,
-      toolCall(10, "grogoni.confirm_checkout", {
-        confirmationToken: prepared.json().result.structuredContent.confirmationToken
-      }),
-      sessionId
-    );
-    expect(repeatedConfirmation.json().result).toMatchObject({
+    expect(selfConfirmed.json().result).toMatchObject({
       isError: true,
-      structuredContent: { code: "mcp_checkout_confirmation_invalid" }
+      structuredContent: { code: "mcp_owner_approval_required" }
     });
+    const orders = async () =>
+      (
+        await app.inject({
+          method: "GET",
+          url: "/v1/shop-system/orders",
+          headers: { authorization: `Bearer ${token.accessToken}` }
+        })
+      ).json().orders as unknown[];
+    expect(await orders()).toEqual([]);
+
+    const waiting = (await kaziJobs(app, shop.business.id, cookie)).find(
+      (job) => job.turnId === orderRequest.requestId
+    );
+    expect(waiting?.response).toContain("Agent Flour × 2");
+    expect(waiting?.response).toContain("Total: KSh 420.00");
+    await answerInKazi(app, shop.business.id, cookie, orderRequest.requestId, "allow");
+    expect(await orders()).toHaveLength(1);
+
+    // Asking again with the same key reports the first request; it does not order twice.
+    const repeated = await mcpPost(
+      app,
+      token.accessToken,
+      toolCall(10, "grogoni.prepare_checkout", {
+        items: [{ ...buyItem, quantity: 2 }],
+        idempotencyKey: "external-buyer-checkout-1"
+      }),
+      sessionId
+    );
+    expect(repeated.json().result.structuredContent).toMatchObject({
+      status: "done",
+      requestId: orderRequest.requestId
+    });
+    expect(await orders()).toHaveLength(1);
+    await app.close();
+  });
+
+  it("keeps a message to a customer for the owner, and needs a shop to ask in", async () => {
+    const store = createCp2Store();
+    const app = buildApi({ cp2: { store } });
+    const cookie = await createSession(app, "254700000261");
+    const peer = await createSession(app, "254700000262");
+    const connect = async (owner: string) => {
+      const token = await postJson<McpTokenResponse>(
+        app,
+        "/v1/mcp/tokens",
+        { name: "Muse", scopes: ["mcp:read", "mcp:act"], shopId: null },
+        owner
+      );
+      const initialized = await mcpPost(app, token.accessToken, initializeRequest());
+      const session = String(initialized.headers["mcp-session-id"]);
+      return async (name: string, args: Record<string, unknown>) =>
+        (await mcpPost(app, token.accessToken, toolCall(1, name, args), session)).json().result;
+    };
+    const call = await connect(cookie);
+    const item = {
+      sourceKind: "catalogue",
+      sourceId: "GR-1",
+      sourceLabel: "Shop",
+      title: "Flour",
+      quantity: 1,
+      agentId: null,
+      productId: null,
+      statusBroadcastId: null,
+      productCaptureItemId: null
+    };
+    expect(
+      await call("grogoni.prepare_checkout", { items: [item], idempotencyKey: "no-shop-1" })
+    ).toMatchObject({ isError: true, structuredContent: { code: "mcp_shop_required" } });
+
+    const shopId = await createShop(app, cookie, "Mama Amina Shop");
+    await postJson(
+      app,
+      `/businesses/${shopId}/customers`,
+      { name: "Wanjiku", phone: "254711000262" },
+      cookie
+    );
+    const proposed = await call("grogoni.runtime_turn", {
+      shopId,
+      message: "message Wanjiku that your flour is ready"
+    });
+    expect(proposed.structuredContent).toMatchObject({
+      approval: { status: "waiting_for_owner" },
+      turn: { plan: { toolName: "messaging.send", confirmationToken: null } }
+    });
+    const [job] = await kaziJobs(app, shopId, cookie);
+    expect(job?.response).toBe("Muse wants to send this message to Wanjiku: “your flour is ready”");
+    expect(store.snapshot().conversationMessages).toEqual([]);
+
+    // Another shop's or account's request cannot be looked up.
+    const strangerShop = await createShop(app, peer, "Stranger Shop");
+    const stranger = await connect(peer);
+    expect(
+      await stranger("grogoni.get_request_status", {
+        shopId: strangerShop,
+        requestId: job!.turnId
+      })
+    ).toMatchObject({ isError: true, structuredContent: { code: "mcp_request_not_found" } });
     await app.close();
   });
 
@@ -890,13 +1005,12 @@ describe("CP23 MCP tool gateway", () => {
       "grogoni.get_secure_channel",
       "grogoni.runtime_status",
       "grogoni.runtime_turn",
-      "grogoni.confirm_runtime_action",
+      "grogoni.get_request_status",
       "grogoni.send_message",
       "grogoni.register_secure_endpoint",
       "grogoni.create_secure_channel",
       "grogoni.send_secure_message",
       "grogoni.prepare_checkout",
-      "grogoni.confirm_checkout",
       "grogoni.runtime_checkpoint",
       "grogoni.runtime_resume",
       "grogoni.runtime_rollback",
@@ -942,24 +1056,81 @@ describe("CP23 MCP tool gateway", () => {
     });
     expect(store.snapshot().products[0]?.sellingPrice).not.toBe(200);
 
-    const confirmedResponse = await mcpPost(
+    // The agent never receives the approval token, and could not use it if it had it.
+    expect(proposed.turn.plan.confirmationToken).toBeNull();
+    expect(proposed.approval).toMatchObject({
+      status: "waiting_for_owner",
+      requestId: proposed.turn.id
+    });
+    const waiting = (await kaziJobs(app, shop.business.id, cookie)).find(
+      (job) => job.turnId === proposed.turn.id
+    );
+    expect(waiting).toMatchObject({ state: "waiting", outsideAgent: "Phase 4 integration" });
+    const approvalToken = waiting!.confirmationToken!;
+    expect(proposedResponse.body).not.toContain(approvalToken);
+    const selfConfirmed = await mcpPost(
       app,
       token.accessToken,
       toolCall(5, "grogoni.confirm_runtime_action", {
         shopId: shop.business.id,
         runtimeSessionId: proposed.session.id,
-        confirmationToken: proposed.turn.plan.confirmationToken
+        confirmationToken: approvalToken
       }),
       mcpSessionId
     );
-    const confirmed = confirmedResponse.json().result.structuredContent;
-    expect(confirmed.turn).toMatchObject({
-      status: "completed",
-      verification: { confirmationSatisfied: true }
+    expect(selfConfirmed.json().result).toMatchObject({
+      isError: true,
+      structuredContent: { code: "mcp_owner_approval_required" }
     });
+    // The rule is in the store, not only in the tool list.
+    await expect(
+      store.createRuntimeTurnForMcp({
+        principal: {
+          tokenId: token.token.id,
+          accountId: token.token.accountId,
+          userId: store.snapshot().users[0]!.id,
+          scopes: ["mcp:read", "mcp:act"],
+          shopId: shop.business.id,
+          expiresAt: token.token.expiresAt
+        },
+        businessId: shop.business.id,
+        runtimeSessionId: proposed.session.id,
+        confirmationToken: approvalToken,
+        message: "confirm"
+      })
+    ).rejects.toMatchObject({ statusCode: 403, code: "mcp_owner_approval_required" });
+    expect(store.snapshot().products[0]?.sellingPrice).not.toBe(200);
+
+    // The refused attempts did not use the approval up: the owner can still give it.
+    await answerInKazi(app, shop.business.id, cookie, proposed.turn.id, "allow");
     expect(store.snapshot().products).toEqual([
       expect.objectContaining({ name: "Sugar", sellingPrice: 200 })
     ]);
+
+    // And refuse one.
+    const refusedProposal = (
+      await mcpPost(
+        app,
+        token.accessToken,
+        toolCall(51, "grogoni.runtime_turn", {
+          shopId: shop.business.id,
+          message: "update product sugar ksh 900"
+        }),
+        mcpSessionId
+      )
+    ).json().result.structuredContent;
+    await answerInKazi(app, shop.business.id, cookie, refusedProposal.turn.id, "refuse");
+    const refusedStatus = await mcpPost(
+      app,
+      token.accessToken,
+      toolCall(52, "grogoni.get_request_status", {
+        shopId: shop.business.id,
+        requestId: refusedProposal.turn.id
+      }),
+      mcpSessionId
+    );
+    expect(refusedStatus.json().result.structuredContent).toMatchObject({ status: "refused" });
+    expect(store.snapshot().products[0]?.sellingPrice).toBe(200);
 
     const revoked = await app.inject({
       method: "DELETE",
@@ -1106,13 +1277,12 @@ describe("CP23 MCP tool gateway", () => {
       "grogoni.get_secure_channel",
       "grogoni.runtime_status",
       "grogoni.runtime_turn",
-      "grogoni.confirm_runtime_action",
+      "grogoni.get_request_status",
       "grogoni.send_message",
       "grogoni.register_secure_endpoint",
       "grogoni.create_secure_channel",
       "grogoni.send_secure_message",
       "grogoni.prepare_checkout",
-      "grogoni.confirm_checkout",
       "grogoni.runtime_checkpoint",
       "grogoni.runtime_resume",
       "grogoni.runtime_rollback",
@@ -1468,6 +1638,56 @@ function encryptedMcpFixture(recipientDeviceIds: string[]) {
       ciphertext: "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
     }))
   };
+}
+
+async function createShop(app: FastifyInstance, cookie: string, name: string): Promise<string> {
+  const shop = await postJson<{ business: { id: string } }>(
+    app,
+    "/businesses",
+    { name, language: "en" },
+    cookie
+  );
+  return shop.business.id;
+}
+
+async function kaziJobs(
+  app: FastifyInstance,
+  shopId: string,
+  cookie: string
+): Promise<AgentJobSummary[]> {
+  const response = await app.inject({
+    method: "GET",
+    url: `/businesses/${shopId}/runtime/jobs`,
+    headers: { cookie }
+  });
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json().jobs;
+}
+
+/** What the owner's Allow and Refuse buttons send (apps/web/src/agent-jobs.ts). */
+async function answerInKazi(
+  app: FastifyInstance,
+  shopId: string,
+  cookie: string,
+  turnId: string,
+  answer: "allow" | "refuse"
+) {
+  const job = (await kaziJobs(app, shopId, cookie)).find((item) => item.turnId === turnId);
+  expect(job?.state).toBe("waiting");
+  const approval = {
+    runtimeSessionId: job!.runtimeSessionId,
+    confirmationToken: job!.confirmationToken
+  };
+  if (answer === "refuse")
+    return postJson(app, `/businesses/${shopId}/runtime/approvals/reject`, approval, cookie);
+  const result = await postJson<{ turn: { status: string; response: string } }>(
+    app,
+    `/businesses/${shopId}/runtime/turns`,
+    { ...approval, message: "confirm" },
+    cookie
+  );
+  expect(result.turn.status, result.turn.response).toBe("completed");
+  return result;
 }
 
 async function mcpPost(

@@ -63,6 +63,7 @@ function job(overrides: Partial<AgentJobSummary>): AgentJobSummary {
     executedAt: null,
     confirmationToken: "token-1",
     receipt: null,
+    outsideAgent: null,
     ...overrides
   };
 }

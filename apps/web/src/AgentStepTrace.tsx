@@ -68,6 +68,10 @@ export function AgentStepTrace({
                   {" · "}
                   {timeOfDay(step.at)}
                 </small>
+                {/* An outside agent's words or order, in full, before Allow. */}
+                {step.state === "waiting" && step.job?.outsideAgent ? (
+                  <p className="merchant-note merchant-job-request">{step.job.response}</p>
+                ) : null}
                 {step.state === "waiting" ? (
                   <div className="merchant-job-actions">
                     <button

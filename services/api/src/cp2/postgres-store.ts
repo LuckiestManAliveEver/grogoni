@@ -349,6 +349,10 @@ const mutatingMethodNames = new Set([
   "rollbackRuntimeHandoffForMcp",
   "syncOfflineRuntimeCheckpointsForMcp",
   "mergeRuntimeHandoffsForMcp",
+  // Outside agents' requests: the owner can only answer in Kazi what was saved.
+  "createRuntimeTurnForMcp",
+  "sendMessageForMcp",
+  "proposeCheckoutForMcp",
   "adjustProductStock",
   "approveAgentRoute",
   "authenticateSocialProfile",

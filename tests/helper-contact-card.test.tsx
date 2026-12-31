@@ -114,11 +114,11 @@ describe("helper contact card", () => {
     );
     postJson.mockResolvedValue({ binding: { modelId: "big" } });
     await act(async () => {
-      root.render(<HelperBrainCard businessId="shop-1" agentId="shop-1" helperName="Duets" />);
+      root.render(<HelperBrainCard businessId="shop-1" agentId="shop-1" helperName="Msemaji" />);
       await flush();
     });
     const card = host.querySelector(".soko-brain")!;
-    expect(card.textContent).toContain("Akili · which brain should Duets use?");
+    expect(card.textContent).toContain("Akili · which brain should Msemaji use?");
     const save = card.querySelector<HTMLButtonElement>(".row-actions button")!;
     expect(save.disabled).toBe(true);
     const big = card.querySelector<HTMLInputElement>('input[value="big"]')!;
@@ -141,7 +141,7 @@ describe("helper contact card", () => {
   it("stays hidden from someone who may not manage the shop", async () => {
     fetchFreshJson.mockRejectedValue(new Error("Forbidden"));
     await act(async () => {
-      root.render(<HelperBrainCard businessId="shop-1" agentId="shop-1" helperName="Duets" />);
+      root.render(<HelperBrainCard businessId="shop-1" agentId="shop-1" helperName="Msemaji" />);
       await flush();
     });
     expect(host.querySelector(".soko-brain")).toBeNull();

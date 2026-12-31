@@ -4408,6 +4408,72 @@ export class MessagingDomain {
   }
 
   /**
+   * Where an outside agent's message would go, checked as a real send would be, without sending:
+   * - own: only this account is in the conversation, so no person is being messaged;
+   * - customer: a shop customer on a connected channel;
+   * - person: another Grogoni account, or a shop conversation.
+   * `sent` is set when this idempotency key was already used here.
+   */
+  outsideAgentMessageRoute(input: {
+    conversationId: string;
+    content: ConversationMessageContent;
+    idempotencyKey: string;
+    now: Date;
+  }): {
+    kind: "own" | "customer" | "person";
+    shopId: string | null;
+    recipientName: string;
+    sent: ConversationMessageSummary | null;
+  } {
+    const actor = this.deps.requirePinVerifiedSession(null, input.now);
+    const conversation = this.requireAccountConversation(input.conversationId, actor.account.id);
+    const others = this.humanConversationAccountIds(conversation.id).filter(
+      (accountId) => accountId !== actor.account.id
+    );
+    if (conversation.kind === "personal")
+      for (const accountId of others) this.requireContactAllowed(actor.user.id, accountId, false);
+    validateConversationMessageContent(input.content);
+    this.validateConversationEncryption(conversation.id, input.content);
+    const channels = [...this.conversationChannels.values()].filter(
+      (channel) => channel.conversationId === conversation.id
+    );
+    const sentId =
+      this.messageByIdempotencyKey.get(`${conversation.id}:${input.idempotencyKey}`) ??
+      this.messageByClientId.get(`${conversation.id}:${input.idempotencyKey}`);
+    const base = {
+      shopId: conversation.activeShopId,
+      sent: sentId === undefined ? null : (this.conversationMessages.get(sentId) ?? null)
+    };
+    if (conversation.kind === "personal" && others.length === 0 && channels.length === 0)
+      return { ...base, kind: "own", recipientName: "" };
+    if (channels.length > 0 && conversation.activeShopId !== null)
+      return {
+        ...base,
+        kind: "customer",
+        recipientName: this.resolveMessagingCustomer(conversation.activeShopId, {
+          customerId: undefined,
+          customerName: undefined,
+          conversationId: conversation.id
+        }).name
+      };
+    // Never the conversation's title: the agent itself may have chosen it.
+    const names = others.map((accountId) => {
+      const userId = this.deps.userByAccount.get(accountId);
+      return (userId && this.deps.users.get(userId)?.displayName) || "a Grogoni account";
+    });
+    const shop =
+      conversation.activeShopId === null
+        ? undefined
+        : this.deps.businesses.get(conversation.activeShopId)?.name;
+    return {
+      ...base,
+      kind: "person",
+      recipientName:
+        names.length > 0 ? names.join(", ") : shop ? `the ${shop} chat` : "this conversation"
+    };
+  }
+
+  /**
    * The one message writer. `createConversationMessage` reaches it with the caller's pinned
    * session; the daemon bridge reaches it with the session of the account that owns the task, so a
    * server-owned reply lands in the same conversation with the same checks as a typed one.

@@ -22,7 +22,11 @@ export const sokoIconPaths = {
 
 export type SokoIcon = keyof typeof sokoIconPaths;
 
-/** The three Soko agents (docs/frontend/soko-design-system.md, "Agents and their personalities"). */
+/**
+ * The three Soko agents (docs/frontend/soko-design-system.md, "Agents and their personalities"),
+ * shown as Daftari, Msemaji and Stoo. The ids are their first names and are kept: shop pages store
+ * them, and they are never shown.
+ */
 export type SokoAgent = "dots" | "duets" | "instinct";
 
 interface GlyphMark {
@@ -32,8 +36,8 @@ interface GlyphMark {
 }
 
 /**
- * Each agent's glyph: Dots joins the dots (the book), Duets is two speech bubbles (talking with
- * customers), Instinct is a watchful eye (stock).
+ * Each agent's glyph: Daftari joins the dots (the book), Msemaji is two speech bubbles (talking with
+ * customers), Stoo is a watchful eye (stock).
  */
 export const agentGlyphs: Record<SokoAgent, readonly GlyphMark[]> = {
   dots: [
@@ -55,7 +59,7 @@ export const agentGlyphs: Record<SokoAgent, readonly GlyphMark[]> = {
 
 /** Plain names and Swahili roles, for labels next to a glyph. */
 export const agentRoles: Record<SokoAgent, { name: string; role: { en: string; sw: string } }> = {
-  dots: { name: "Dots", role: { en: "Book-keeper", sw: "Mtunza daftari" } },
-  duets: { name: "Duets", role: { en: "Talks to customers", sw: "Msemaji" } },
-  instinct: { name: "Instinct", role: { en: "Watches the stock", sw: "Mlinzi wa stoo" } }
+  dots: { name: "Daftari", role: { en: "Book-keeper", sw: "Anatunza hesabu" } },
+  duets: { name: "Msemaji", role: { en: "Talks to customers", sw: "Anaongea na wateja" } },
+  instinct: { name: "Stoo", role: { en: "Watches the stock", sw: "Anaangalia bidhaa" } }
 };

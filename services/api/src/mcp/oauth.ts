@@ -241,13 +241,13 @@ function consentPage(requestId: string, scopes: McpAccessScope[]): string {
   const permissions = scopes
     .map((scope) =>
       scope === "mcp:act"
-        ? "Propose and confirm changes to your authorized shops"
+        ? "Propose changes, messages and purchases for your authorized shops"
         : "Read your authorized shops and catalogue"
     )
     .map((label) => `<li>${escapeHtml(label)}</li>`)
     .join("");
   const encodedId = encodeURIComponent(requestId);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize ChatGPT</title><style>body{font-family:system-ui,sans-serif;max-width:38rem;margin:4rem auto;padding:0 1.5rem;color:#18221d}h1{font-size:1.7rem}li{margin:.6rem 0}.actions{display:flex;gap:.75rem;margin-top:2rem}a{padding:.7rem 1rem;border:1px solid #167d5a;color:#126548;text-decoration:none}a.primary{background:#167d5a;color:white}</style></head><body><main><h1>Connect ChatGPT to Grogoni</h1><p>ChatGPT is requesting permission to:</p><ul>${permissions}</ul><p>Business changes still use Grogoni's confirmation controls.</p><div class="actions"><a class="primary" href="/oauth/authorize/decision?request_id=${encodedId}&decision=approve">Allow</a><a href="/oauth/authorize/decision?request_id=${encodedId}&decision=deny">Cancel</a></div></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Authorize ChatGPT</title><style>body{font-family:system-ui,sans-serif;max-width:38rem;margin:4rem auto;padding:0 1.5rem;color:#18221d}h1{font-size:1.7rem}li{margin:.6rem 0}.actions{display:flex;gap:.75rem;margin-top:2rem}a{padding:.7rem 1rem;border:1px solid #167d5a;color:#126548;text-decoration:none}a.primary{background:#167d5a;color:white}</style></head><body><main><h1>Connect ChatGPT to Grogoni</h1><p>ChatGPT is requesting permission to:</p><ul>${permissions}</ul><p>ChatGPT cannot approve its own requests. Changes that need confirmation, messages to people and purchases wait for you in Kazi, in the Grogoni app.</p><div class="actions"><a class="primary" href="/oauth/authorize/decision?request_id=${encodedId}&decision=approve">Allow</a><a href="/oauth/authorize/decision?request_id=${encodedId}&decision=deny">Cancel</a></div></main></body></html>`;
 }
 
 function sendAuthorizationError(reply: FastifyReply, error: unknown, publicOrigin: string) {

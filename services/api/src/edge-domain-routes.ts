@@ -1040,7 +1040,6 @@ export async function createEdgeDomainRoutes(
           const fields = {
             sessions: mcp.sessions,
             rateWindows: mcp.rateWindows,
-            pendingCheckouts: mcp.pendingCheckouts,
             pendingAuthorizations: mcp.oauth.pendingAuthorizations,
             authorizationCodes: mcp.oauth.authorizationCodes
           };
@@ -1095,7 +1094,6 @@ export async function createEdgeDomainRoutes(
             Object.entries({
               sessions: mcp.sessions,
               rateWindows: mcp.rateWindows,
-              pendingCheckouts: mcp.pendingCheckouts,
               pendingAuthorizations: mcp.oauth.pendingAuthorizations,
               authorizationCodes: mcp.oauth.authorizationCodes
             }).map(([name, map]) => [name, [...map]])

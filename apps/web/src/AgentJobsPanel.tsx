@@ -9,6 +9,7 @@ import type {
 import {
   agentJobTitle,
   allowAgentJob,
+  askedLine,
   changeValue,
   fieldLabel,
   groupAgentJobs,
@@ -282,7 +283,7 @@ export function AgentJobsPanel({
                   <strong>{agentJobTitle(job, copy, language)}</strong>
                   {/* What was asked, as typed: the reply here is the runtime's own confirmation prompt. */}
                   <p>
-                    {copy.receipt.youAsked}: “{job.message}”
+                    {askedLine(job, copy)}: “{job.message}”
                   </p>
                   <p>{job.response}</p>
                   <small>{timeOfDay(job.createdAt)}</small>
@@ -589,7 +590,7 @@ export function JobReceipt({
       </section>
 
       <p className="merchant-receipt-asked">
-        <span>{copy.receipt.youAsked}:</span> {job.message}
+        <span>{askedLine(job, copy)}:</span> {job.message}
       </p>
       {onOpenConversation !== null ? (
         <button type="button" className="secondary merchant-wide" onClick={onOpenConversation}>

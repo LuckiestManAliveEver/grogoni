@@ -55,6 +55,7 @@ function job(overrides: Partial<AgentJobSummary>): AgentJobSummary {
     executedAt: now.toISOString(),
     confirmationToken: null,
     receipt: null,
+    outsideAgent: null,
     ...overrides
   };
 }

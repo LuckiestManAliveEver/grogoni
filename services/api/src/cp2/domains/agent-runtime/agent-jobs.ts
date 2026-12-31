@@ -130,7 +130,12 @@ export function listAgentJobsForUser(
       conversationId: ownSessions.get(turn.sessionId)?.conversationId ?? null,
       state,
       toolName: turn.plan.toolName,
-      label: definition?.hub?.label ?? null,
+      // A message to another Grogoni account is not "a customer".
+      label:
+        turn.plan.outsideAgent?.message === undefined
+          ? (definition?.hub?.label ?? null)
+          : { en: "Send a message", sw: "Tuma ujumbe" },
+      outsideAgent: turn.plan.outsideAgent?.name ?? null,
       risk: turn.plan.risk,
       message: turn.message,
       response: turn.response,

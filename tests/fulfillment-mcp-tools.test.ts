@@ -55,7 +55,10 @@ describe("fulfillment MCP tools", () => {
     const mcpService = calledMethods(toolsSource, "service");
     const mcpStore = calledMethods(toolsSource, "store");
     expect(httpService.size).toBeGreaterThan(30);
-    expect([...httpService].filter((method) => !mcpService.has(method))).toEqual([]);
+    // Except an approval: a person gives it (docs/agents/agents-working-for-you.md).
+    expect([...httpService].filter((method) => !mcpService.has(method))).toEqual([
+      "decideDispatchApproval"
+    ]);
     expect([...httpStore].filter((method) => !mcpStore.has(method))).toEqual([]);
     // And MCP reaches nothing the HTTP API does not: one public surface, two transports.
     expect([...mcpService].filter((method) => !httpService.has(method))).toEqual([]);
@@ -298,7 +301,7 @@ describe("fulfillment MCP tools", () => {
       [
         "fulfillment.decide_dispatch_approval",
         { approvalId: "a", decision: "MAYBE", reason: "r", idempotencyKey: "k" },
-        "approval_decision_invalid"
+        "mcp_owner_approval_required"
       ],
       [
         "fulfillment.update_corridor",

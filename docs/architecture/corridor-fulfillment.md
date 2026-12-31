@@ -71,7 +71,8 @@ The most important findings, in order of impact:
    `sendMessage` (`services/api/src/messaging/channel-gateway.ts`). The claim in Part A that "no
    inbound adapters exist" is false.
 10. **MCP does not expose domain tools directly.** It exposes `grogoni.runtime_turn` and
-    `grogoni.confirm_runtime_action`, and `scripts/check-boundaries.mjs` **fails CI** if
+    `grogoni.confirm_runtime_action` (since removed: an outside agent only proposes, see
+    `docs/agents/agents-working-for-you.md`), and `scripts/check-boundaries.mjs` **fails CI** if
     `services/api/src/mcp/routes.ts` calls store mutations directly. The Phase 2 tools named
     `fulfillment.*` must be runtime-tool-registry entries reached through the runtime turn, not
     new MCP methods (§8 C11).

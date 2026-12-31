@@ -60,12 +60,12 @@ describe("contact book", () => {
   it("files people, businesses and helpers A-Z with # last", () => {
     expect(book.map((entry) => [entry.name, entry.kind])).toEqual([
       ["Achieng", "person"],
-      ["Dots", "helper"],
-      ["Duets", "helper"],
-      ["Instinct", "helper"],
+      ["Daftari", "helper"],
       ["Kariuki Wholesale", "business"],
       ["Mama Wanjiru", "person"],
+      ["Msemaji", "helper"],
       ["Otieno", "person"],
+      ["Stoo", "helper"],
       ["1st Choice Hardware", "person"]
     ]);
     expect(book.at(-1)?.letter).toBe("#");
@@ -91,9 +91,9 @@ describe("contact book", () => {
 
   it("filters by kind and by name", () => {
     expect(filterContacts(book, "helper", "").map((entry) => entry.name)).toEqual([
-      "Dots",
-      "Duets",
-      "Instinct"
+      "Daftari",
+      "Msemaji",
+      "Stoo"
     ]);
     expect(filterContacts(book, "all", "kari").map((entry) => entry.name)).toEqual([
       "Kariuki Wholesale"
@@ -134,12 +134,12 @@ describe("contact book screen", () => {
     const headings = [...host.querySelectorAll(".soko-contact-groups h3")].map(
       (heading) => heading.textContent
     );
-    expect(headings).toEqual(["A", "D", "I", "K", "M", "O", "#"]);
+    expect(headings).toEqual(["A", "D", "K", "M", "O", "S", "#"]);
     // The letter index offers only letters that have someone.
     expect(
       [...host.querySelectorAll(".soko-contact-letters button")].map((button) => button.textContent)
     ).toEqual(headings);
-    expect(host.querySelector(".soko-contact.helper small")?.textContent).toBe("Mtunza daftari");
+    expect(host.querySelector(".soko-contact.helper small")?.textContent).toBe("Anatunza hesabu");
 
     const helpersOnly = [...host.querySelectorAll(".soko-contact-filters button")].find(
       (button) => button.textContent === "Wasaidizi"
@@ -149,6 +149,6 @@ describe("contact book screen", () => {
     expect(host.querySelectorAll(".soko-contact")).toHaveLength(3);
 
     act(() => (host.querySelector(".soko-contact") as HTMLButtonElement).click());
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ name: "Dots" }));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ name: "Daftari" }));
   });
 });

@@ -248,6 +248,12 @@
   margin: 0;
 }
 
+.merchant-job-card.waiting p,
+.merchant-job-request {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .merchant-job-card small {
   color: var(--grogoni-ink-faint);
   font-size: 13px;

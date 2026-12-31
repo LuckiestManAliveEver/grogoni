@@ -121,6 +121,11 @@ export function agentJobTitle(
   return label ?? job.message;
 }
 
+/** Who asked: an outside agent by its connection's name, else the owner's own request. */
+export function askedLine(job: AgentJobSummary, copy: MerchantCopy): string {
+  return job.outsideAgent ? copy.receipt.outsideAsked(job.outsideAgent) : copy.receipt.youAsked;
+}
+
 export function fieldLabel(change: RuntimeActionChange, copy: MerchantCopy): string {
   return copy.receipt.field[change.field] ?? change.field;
 }

@@ -34,7 +34,7 @@ export function toolCommand(toolName: string | null | undefined): string | null 
   return toolName ? `/${toolName}` : null;
 }
 
-/** Who is doing a queued or running daemon task: replies are Duets', anything else Dots'. */
+/** Who is doing a queued or running daemon task: replies are Msemaji's, anything else Daftari's. */
 export function agentForWorkingTask(task: PublicDaemonTask): SokoAgent {
   return task.payload.kind === "agent" && task.payload.conversation?.kind !== "reminder"
     ? "duets"

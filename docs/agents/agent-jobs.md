@@ -26,6 +26,8 @@ at most 50 (`?limit=` lowers it).
   - `done`: the tool executed (`plan.executedAt` set).
   - `blocked`: the tool did not execute.
 - `label` is the tool's Shop Hub label (`{ en, sw }`) from the canonical registry, when it has one.
+- `outsideAgent` is the connection name when an outside agent asked over MCP, else `null`. Kazi says
+  who asked (`docs/agents/agents-working-for-you.md`).
 - `receipt` is present for supported product, customer and invoice tools (below).
 
 Answering a confirmation (confirm or reject) now sets `approvalResolvedAt` on the turn that asked,

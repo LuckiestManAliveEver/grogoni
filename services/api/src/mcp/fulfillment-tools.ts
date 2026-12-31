@@ -18,11 +18,9 @@ import type { McpAccessScope } from "@grogoni/shared-types";
 import { Cp2Error, type Cp2Store } from "../cp2/store.js";
 import type { FulfillmentService } from "../cp2/domains/fulfillment/service.js";
 import {
-  approvalDecisions,
   approvalStatuses,
   deliveryOutcomes,
   manifestStatuses,
-  parseApprovalDecisionBody,
   parseApprovalStatus,
   parseCorridorBody,
   parseCorridorPatch,
@@ -573,7 +571,8 @@ export const fulfillmentMcpTools: readonly FulfillmentMcpTool[] = [
   },
   {
     name: "fulfillment.list_dispatch_approvals",
-    description: "List dispatch approvals raised by policy evaluation.",
+    description:
+      "List dispatch approvals raised by policy evaluation. A person decides them; there is no tool to.",
     scope: "mcp:read",
     properties: { status: { enum: [...approvalStatuses] } },
     required: [],
@@ -584,20 +583,6 @@ export const fulfillmentMcpTools: readonly FulfillmentMcpTool[] = [
         ...(status === undefined ? {} : { status })
       });
     }
-  },
-  {
-    name: "fulfillment.decide_dispatch_approval",
-    description: "Approve, defer or reject an open dispatch approval, with a reason.",
-    scope: "mcp:act",
-    retry: "refused",
-    properties: { approvalId: uuid, decision: { enum: [...approvalDecisions] }, reason },
-    required: ["approvalId", "decision", "reason"],
-    run: ({ service, args }, actor) =>
-      service.decideDispatchApproval({
-        ...actor,
-        approvalId: id(args, "approvalId"),
-        ...parseApprovalDecisionBody(args)
-      })
   },
   {
     name: "fulfillment.list_manifests",

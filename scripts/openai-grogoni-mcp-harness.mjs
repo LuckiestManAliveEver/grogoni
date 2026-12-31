@@ -6,7 +6,7 @@ export const expectedReadTools = [
   "grogoni.query_catalogue"
 ];
 
-export const expectedActionTools = ["grogoni.runtime_turn", "grogoni.confirm_runtime_action"];
+export const expectedActionTools = ["grogoni.runtime_turn", "grogoni.get_request_status"];
 
 export class HarnessError extends Error {
   constructor(category, message, details = {}) {

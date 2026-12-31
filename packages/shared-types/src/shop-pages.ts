@@ -6,7 +6,7 @@
 
 export type ShopPageKind = "weekly-report" | "stock-count";
 
-/** The helper a page kind belongs to (Dots keeps the book, Instinct watches the stock). */
+/** The helper a page kind belongs to (Daftari keeps the book, Stoo watches the stock). */
 export const shopPageMaker: Record<ShopPageKind, "dots" | "instinct"> = {
   "weekly-report": "dots",
   "stock-count": "instinct"

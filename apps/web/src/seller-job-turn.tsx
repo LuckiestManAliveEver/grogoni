@@ -6,6 +6,7 @@ import { postJson } from "./api-helpers";
 import {
   agentJobTitle,
   allowAgentJob,
+  askedLine,
   changeValue,
   fieldLabel,
   refuseAgentJob,
@@ -157,7 +158,7 @@ export function SellerJobTurn({
       <AgentChip agent={agentForTool(job.toolName)} language={language} />
       <strong>{title}</strong>
       <p>
-        {copy.receipt.youAsked}: “{job.message}”
+        {askedLine(job, copy)}: “{job.message}”
       </p>
       {job.state === "waiting" ? (
         <>

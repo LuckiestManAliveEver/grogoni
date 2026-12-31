@@ -334,7 +334,9 @@ const lineBudgets = new Map([
   // delegate and its import.
   // +10 (2026-12-30) for marketplace requests: recognising, resolving and answering them live in
   // marketplace-turn.ts; the store keeps its import and the four places a turn calls it.
-  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4102],
+  // +7 (2026-12-31) for outside agents: the rules live in outside-agent.ts; the store keeps who
+  // asked, on the plan, and the check that only a person approves, which no entry point may skip.
+  ["services/api/src/cp2/domains/agent-runtime/store.ts", 4109],
   ["services/api/src/cp2/domains/agent-runtime/domain-deps.ts", 325],
   ["services/api/src/cp2/domains/agent-runtime/runtime-context.ts", 300],
   ["services/api/src/cp2/domains/agent-runtime/runtime-model-routing.ts", 550],

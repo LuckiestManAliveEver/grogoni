@@ -149,7 +149,7 @@ describe("shop pages", () => {
         .business.id as string;
       const turns = `/businesses/${businessId}/runtime/turns`;
 
-      const asked = (await post(turns, { message: "Dots, nipe ripoti ya wiki" })).json();
+      const asked = (await post(turns, { message: "Daftari, nipe ripoti ya wiki" })).json();
       expect(asked.turn.status).toBe("needs_confirmation");
       expect(asked.turn.plan).toMatchObject({
         toolName: "pages.make",
@@ -267,7 +267,9 @@ describe("shop pages", () => {
       const turns = `/businesses/${businessId}/runtime/turns`;
 
       // A page already waiting for a yes does not run once the tool is turned off.
-      const waiting = (await call("POST", turns, { message: "Dots, nipe ripoti ya wiki" })).json();
+      const waiting = (
+        await call("POST", turns, { message: "Daftari, nipe ripoti ya wiki" })
+      ).json();
       expect(waiting.turn.status).toBe("needs_confirmation");
       await turnOff(["pages.make"]);
       const confirmed = await call("POST", turns, {
@@ -278,7 +280,9 @@ describe("shop pages", () => {
       expect(confirmed.json().turn?.status ?? "refused").not.toBe("completed");
       expect(store.snapshot().shopPages ?? []).toHaveLength(0);
 
-      const refused = (await call("POST", turns, { message: "Dots, nipe ripoti ya wiki" })).json();
+      const refused = (
+        await call("POST", turns, { message: "Daftari, nipe ripoti ya wiki" })
+      ).json();
       expect(refused.turn.plan.toolName).toBe("pages.make");
       // Refused before anything waits or runs: no confirmation to give, nothing made.
       expect(refused.turn.status).not.toBe("needs_confirmation");

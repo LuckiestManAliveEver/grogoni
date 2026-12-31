@@ -1,4 +1,4 @@
-import type { RuntimeChannelDelegation } from "@grogoni/shared-types";
+import type { RuntimeChannelDelegation, RuntimeOutsideAgent } from "@grogoni/shared-types";
 import { withRuntimeDeadline } from "../../runtime-deadline.js";
 import type { RuntimeApprovalRejection } from "./runtime-approval-rejection.js";
 import { reportConfirmedChannelDelegation } from "./channel-delegation-result.js";
@@ -2329,6 +2329,7 @@ export class AgentRuntimeDomain {
     /** Server-only compiled task step; HTTP and MCP parsers never accept this field. */
     plannedStep?: BusinessTaskPlanStep;
     regeneration?: boolean; // Server-only: answer or read, never act (regeneration.ts).
+    outsideAgent?: RuntimeOutsideAgent; // Server-only: who asked, over MCP (outside-agent.ts).
     signal?: AbortSignal;
     now?: Date;
   }): Promise<RuntimeTurnResult> {
@@ -2354,6 +2355,7 @@ export class AgentRuntimeDomain {
         "channel_grant_invalid",
         "WhatsApp requests cannot approve business actions."
       );
+    if (input.confirmationToken !== undefined) this.deps.assertPersonApproves?.();
     const callerAudience: AgentAudience = input.channelDelegation
       ? "customer"
       : agentAudienceForBusinessRole(
@@ -2375,7 +2377,10 @@ export class AgentRuntimeDomain {
       ? null
       : parseRuntimeHashtagInvocation(input.message);
     const marketplaceProposal = marketplace.marketplaceProposalForTurn(input);
-    const modelFree = hashtagInvocation !== null || marketplaceProposal !== null;
+    const modelFree =
+      hashtagInvocation !== null ||
+      marketplaceProposal !== null ||
+      (input.outsideAgent && input.plannedStep) !== undefined;
     const storedAgentProfile = this.currentAgentProfile(input.businessId, now);
     if (input.confirmationToken === undefined && !modelFree) {
       await this.ensureDefaultRuntimeForTurn({
@@ -2917,6 +2922,7 @@ export class AgentRuntimeDomain {
         : "clarification_required"
     });
     if (input.channelDelegation) plan.channelDelegation = input.channelDelegation;
+    if (input.outsideAgent) plan.outsideAgent = input.outsideAgent;
     standing.explainApproval(plan, shopRuntime.instructions, gate, now);
     if (standingDelegation && proposalAllowed && roleAllowed) {
       plan.standingDelegationId = standingDelegation.id;
