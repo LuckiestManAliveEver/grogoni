@@ -53,7 +53,7 @@ An agent connected through `/mcp` cannot approve anything, including its own req
 Still direct, under act access: actions that need no confirmation in the app either (adding a
 product, or anything the owner's standing grants cover), notes in the owner's own agent chat, the
 shop-system catalogue and order-status API, and the `fulfillment.*` tools other than approvals. A
-dispatch approval can be decided over HTTP by a signed-in person; it has no app screen yet.
+dispatch approval is decided by a signed-in dispatcher in Logistics (`DispatchApprovals.tsx`).
 
 ## Activity
 

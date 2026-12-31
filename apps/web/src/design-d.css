@@ -309,6 +309,19 @@
   --pool-crate: var(--grogoni-accent, var(--gc-e3a13c));
 }
 
+.dispatch-approvals {
+  display: grid;
+  gap: 10px;
+}
+
+.dispatch-approvals h4 {
+  margin: 0;
+}
+
+.dispatch-approval .row-actions {
+  flex-wrap: wrap;
+}
+
 .corridor-pool[data-readiness="DISPATCH_READY"] {
   animation: pool-ready 1.8s ease-in-out infinite;
   border-color: var(--grogoni-buy, var(--gc-2f6b56));

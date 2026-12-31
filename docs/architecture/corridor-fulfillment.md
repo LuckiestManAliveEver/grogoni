@@ -833,6 +833,11 @@ A `sales_agent` can see the pools summary but not the order list or manifests' w
   transactional fulfillment outbox with event-key deduplication.
 - HTTP/service operations evaluate a corridor, list and decide approvals, and move a closed
   manifest to `DEPARTED`. An open approval takes precedence over load readiness in pool responses.
+- `DispatchApprovals.tsx`, at the top of the dispatch card in Logistics, is where a dispatcher
+  decides an open approval, with a reason. A decision is a record: it does not create a manifest,
+  and an open or refused approval does not stop a dispatcher from creating one. The corridor is
+  evaluated once per business day, after cutoff, so a corridor still under target is asked about
+  again then.
 - Planned manifests reserve their vehicle inside manifest creation. Unscheduled manifests reserve
   it inside departure. Both paths lock the vehicle first and rely on the partial unique index as
   the final concurrency invariant.
