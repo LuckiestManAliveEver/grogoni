@@ -283,7 +283,9 @@ describe("Edge-only routes and groups", () => {
     expect(methods("/internal/jobs/:jobName/run")).toEqual(["POST"]);
     expect(methods("/internal/jobs/:jobName/status")).toEqual(["GET"]);
     expect(methods("/v1/realtime/events/:eventId/ack")).toEqual(["POST"]);
-    expect(methods("/v1/shop-system/catalogue")).toEqual(["PUT"]);
+    // Tenant data belongs to the domain routes, which check who may read and change it.
+    expect(methods("/v1/shop-system/catalogue")).toEqual([]);
+    expect(methods("/v1/conversations/:conversationId")).toEqual([]);
     expect(methods("/public/storefronts")).toEqual(["GET"]);
     // The code answers /v1/realtime/connect for any method.
     expect(methods("/v1/realtime/connect")).toEqual(["*"]);

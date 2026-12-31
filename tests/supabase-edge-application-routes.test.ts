@@ -31,45 +31,20 @@ function authQuery(extra: SqlClient["query"] = vi.fn(async () => ({ rows: [] }))
 }
 
 describe("Supabase Edge application routes", () => {
-  it("exposes chat conversations and messages from durable mirror tables", async () => {
-    const query = authQuery(async (sql) => {
-      if (sql.includes("select record from cp2_conversations"))
-        return { rows: [{ record: { id: "conversation-1", title: "Buyer" } }] };
-      if (sql.includes("select record from cp2_conversation_messages"))
-        return { rows: [{ record: { id: "message-1", body: "Hello" } }] };
-      return { rows: [] };
-    });
-    const routes = setup(query);
-    const conversations = await routes(request("/v1/conversations"), "/v1/conversations");
-    expect(await conversations!.json()).toEqual({
-      conversations: [{ id: "conversation-1", title: "Buyer" }]
-    });
-    const messages = await routes(
-      request("/v1/conversations/conversation-1/messages"),
-      "/v1/conversations/conversation-1/messages"
-    );
-    expect(await messages!.json()).toEqual({ messages: [{ id: "message-1", body: "Hello" }] });
-  });
-
-  it("creates marketplace product-capture jobs without process-local state", async () => {
+  it("leaves tenant data routes to the domain, which checks membership", async () => {
     const query = authQuery();
     const routes = setup(query);
-    const response = await routes(
-      request("/businesses/shop-1/product-captures", {
-        method: "POST",
-        body: JSON.stringify({ sourceFileName: "photo.jpg" })
-      }),
-      "/businesses/shop-1/product-captures"
-    );
-    expect(response!.status).toBe(201);
-    expect(await response!.json()).toMatchObject({
-      businessId: "shop-1",
-      sourceFileName: "photo.jpg",
-      status: "pending_review"
-    });
-    expect(query.mock.calls.some(([sql]) => sql.includes("insert into product_capture_jobs"))).toBe(
-      true
-    );
+    for (const [method, path] of [
+      ["GET", "/v1/conversations"],
+      ["GET", "/v1/conversations/conversation-1"],
+      ["GET", "/v1/conversations/conversation-1/messages"],
+      ["PATCH", "/v1/conversations/conversation-1/messages/message-1"],
+      ["GET", "/businesses/shop-1/product-captures"],
+      ["PATCH", "/businesses/shop-1/product-captures/capture-1/confirm"],
+      ["GET", "/v1/shop-system/orders"]
+    ] as const)
+      expect(await routes(request(path, { method }), path), `${method} ${path}`).toBeNull();
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("maps raw WebSocket expectations to the Edge HTTP polling transport", async () => {

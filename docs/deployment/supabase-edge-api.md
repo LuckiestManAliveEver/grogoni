@@ -396,6 +396,12 @@ rate_limited` with `Retry-After`. Counters live in `cp2_edge_rate_limits` (migra
 keyed by a digest of the first `x-forwarded-for` address, which is the address Vercel's
 `/api` rewrite reports. A caller that skips Vercel and calls the function URL directly
 controls that header, so the limit protects `grogoni.com/api`, not the raw function URL.
+Login attempts are therefore also limited in ways that do not depend on it (`auth-routes.ts`): per
+account, 5 failures in 15 minutes and 20 in 24 hours; and across all accounts,
+`AUTH_GLOBAL_LOGIN_FAILURE_LIMIT` failures in 15 minutes (default 500, 0 turns it off), after which
+devices new to an account must wait. A browser that has signed in to an account holds a signed
+`grogoni_known_device` cookie: its failures are counted apart from everyone else's and the
+all-accounts limit does not apply to it, so guessing by a stranger does not lock the owner out.
 The `edge_rate_limit_retention` job deletes windows older than an hour. The `agent_turn_recovery` job (hourly,
 `ENABLE_AGENT_TURN_RECOVERY_RUNNER=false` turns it off) is described under "Agent turns".
 
@@ -407,9 +413,12 @@ address as seen through Vercel:
 
 ```bash
 curl -s https://grogoni.com/api/internal/edge/domain-startup \
-  -H "x-edge-diagnostic-token: $AUTH_AUDIT_HMAC_SECRET" | jq .forwardingHeaders
+  -H "x-edge-diagnostic-token: $EDGE_DIAGNOSTIC_TOKEN" | jq .forwardingHeaders
 curl -s https://api.ipify.org
 ```
+
+`EDGE_DIAGNOSTIC_TOKEN` is a random value of at least 32 characters, set as a function secret. While
+it is unset the diagnostic answers 401 to everyone.
 
 If the first entry is not your address (for example a Vercel or Supabase address), every
 user would share a counter: set `EDGE_RATE_LIMIT_ENABLED=false` and report it.

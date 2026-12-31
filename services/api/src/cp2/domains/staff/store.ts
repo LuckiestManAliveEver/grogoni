@@ -428,7 +428,7 @@ export class StaffDomain {
   acceptStaffInvitation(input: {
     sessionId: string | null;
     invitationId: string;
-    /** The join link's secret, when the person opened the link sent to their number. */
+    /** The join link's secret, from the message sent to the invited number. Required to join. */
     joinToken?: string | null;
     now?: Date;
   }): {
@@ -439,8 +439,8 @@ export class StaffDomain {
     const now = input.now ?? new Date();
     const actor = this.deps.requireAuthenticatedActor(input.sessionId, now);
     const invitation = this.requireMyInvitation(input.invitationId, actor.account.id);
-    // A link never grants anything by itself (the identity check above still applies), but a wrong
-    // secret is refused rather than silently accepted without proof.
+    // Sign-up does not verify phone numbers, so holding the invited identity is not proof of owning
+    // the number. The secret sent to it is, and joining needs both.
     const withLink = input.joinToken !== undefined && input.joinToken !== null;
     if (withLink && !joinTokenMatches(invitation.joinToken, input.joinToken as string)) {
       throw new Cp2Error(
@@ -466,6 +466,13 @@ export class StaffDomain {
         "You are already part of this business.",
         false,
         { membershipId: existing.id, role: existing.role }
+      );
+    }
+    if (!withLink) {
+      throw new Cp2Error(
+        403,
+        "staff_invitation_link_required",
+        "Open the invitation link that was sent to you to join. Ask for it again if you cannot find it."
       );
     }
     const membership: MembershipSummary = {
@@ -680,6 +687,8 @@ export class StaffDomain {
    * invitation is newer than the link).
    */
   private needsReinvite(invitation: StaffInvitationSummary): boolean {
+    // Created before invitations had join links: there is nothing to send, so nobody can accept it.
+    if (invitation.joinToken === undefined) return true;
     const accounts = new Set<string>();
     for (const identity of this.deps.accountIdentities()) {
       const value =

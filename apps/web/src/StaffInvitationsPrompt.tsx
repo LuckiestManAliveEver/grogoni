@@ -71,11 +71,12 @@ export default function StaffInvitationsPrompt(props: {
     void runAction(`staff-answer-${invitation.id}`, async () => {
       try {
         if (accept) {
+          if (pendingJoin?.invitationId !== invitation.id) return;
           const joined = await postJson<AccountShopSummary>(
             `/v1/staff-invitations/${invitation.id}/accept`,
-            pendingJoin?.invitationId === invitation.id ? { joinToken: pendingJoin.joinToken } : {}
+            { joinToken: pendingJoin.joinToken }
           );
-          if (pendingJoin?.invitationId === invitation.id) forgetLink();
+          forgetLink();
           setInvitations((current) => current.filter((item) => item.id !== invitation.id));
           await props.onJoined({ business: joined.business, membership: joined.membership });
           setMessage(t.joined(joined.business.name));
@@ -123,14 +124,21 @@ export default function StaffInvitationsPrompt(props: {
             )}
           </strong>
           <small>{t.roleHelp[invitation.role]}</small>
+          {pendingJoin?.invitationId === invitation.id ? null : (
+            <p className="shell-note" role="note">
+              {t.openLinkToAccept}
+            </p>
+          )}
           <div className="row-actions">
-            <button
-              type="button"
-              disabled={isPending(`staff-answer-${invitation.id}`)}
-              onClick={() => answer(invitation, true)}
-            >
-              {t.accept}
-            </button>
+            {pendingJoin?.invitationId === invitation.id ? (
+              <button
+                type="button"
+                disabled={isPending(`staff-answer-${invitation.id}`)}
+                onClick={() => answer(invitation, true)}
+              >
+                {t.accept}
+              </button>
+            ) : null}
             <button
               className="secondary"
               type="button"

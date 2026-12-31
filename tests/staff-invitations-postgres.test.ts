@@ -40,7 +40,7 @@ describePostgres("staff invitations on PostgreSQL", () => {
     const staffUrl = (path = "") => `/businesses/${owner.businessId}/staff${path}`;
 
     const pendingPhone = uniquePhone();
-    const pending = await ok<{ id: string }>(
+    const pending = await ok<{ id: string; joinToken: string }>(
       firstApp,
       "POST",
       staffUrl("/invitations"),
@@ -72,8 +72,8 @@ describePostgres("staff invitations on PostgreSQL", () => {
         "POST",
         `/v1/staff-invitations/${invitation.id}/accept`,
         person.cookie,
-        // The first joiner uses the link sent to their number; the proof must survive a restart.
-        role === "sales_agent" ? { joinToken: invitation.joinToken } : undefined
+        // Joining needs the link sent to their number; the proof must survive a restart.
+        { joinToken: invitation.joinToken }
       );
       joiners.push({ phone, ...person, membershipId: accepted.membership.id });
     }
@@ -167,7 +167,9 @@ describePostgres("staff invitations on PostgreSQL", () => {
     }
     // The still-pending invitation can be accepted after the restart.
     const late = await signUp(restoredApp, pendingPhone);
-    await ok(restoredApp, "POST", `/v1/staff-invitations/${pending.id}/accept`, late.cookie);
+    await ok(restoredApp, "POST", `/v1/staff-invitations/${pending.id}/accept`, late.cookie, {
+      joinToken: pending.joinToken
+    });
     await restoredApp.close();
   }, 60_000);
 });

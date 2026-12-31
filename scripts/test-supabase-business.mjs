@@ -191,14 +191,21 @@ try {
       "Staff invitation"
     );
     const invitationId = invitation.invitation?.id ?? invitation.id;
+    const joinToken = invitation.invitation?.joinToken ?? invitation.joinToken;
     assert.ok(invitationId);
+    assert.ok(joinToken);
     const inbox = ok(
       await call("/v1/staff-invitations", "GET", undefined, other.cookie),
       "Staff invitation restore"
     );
     assert.ok(JSON.stringify(inbox).includes(invitationId));
     ok(
-      await call(`/v1/staff-invitations/${invitationId}/accept`, "POST", {}, other.cookie),
+      await call(
+        `/v1/staff-invitations/${invitationId}/accept`,
+        "POST",
+        { joinToken },
+        other.cookie
+      ),
       "Staff join"
     );
     const joined = ok(

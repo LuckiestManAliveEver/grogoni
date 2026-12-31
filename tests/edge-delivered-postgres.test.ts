@@ -87,7 +87,11 @@ describe.skipIf(!databaseUrl)("delivered status on PostgreSQL (Edge)", () => {
         channel: "phone",
         destination: staff.account.primaryAuthDestination
       });
-      store.acceptStaffInvitation({ sessionId: staff.session.id, invitationId: invitation.id });
+      store.acceptStaffInvitation({
+        sessionId: staff.session.id,
+        invitationId: invitation.id,
+        joinToken: invitation.joinToken!
+      });
       const memberOwned = store.createConversation({
         sessionId: owner.session.id,
         kind: "storefront",
