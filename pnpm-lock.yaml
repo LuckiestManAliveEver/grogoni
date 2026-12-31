@@ -12,7 +12,7 @@ overrides:
   '@xmldom/xmldom': ^0.8.15
   brace-expansion@>=4.0.0 <5.0.11: ^5.0.11
   ip-address: ^10.7.4
-  ws@>=8.0.0 <8.23.0: ^8.23.1
+  ws@>=8.0.0 <8.23.4: ^8.23.4
   minimatch@>=11.0.0 <11.0.8: ^11.0.10
   protobufjs@>=7.0.0 <7.6.6: ^7.6.6
   semver@>=7.0.0 <7.8.6: ^7.8.6
@@ -238,10 +238,10 @@ importers:
     dependencies:
       '@earendil-works/pi-agent-core':
         specifier: 0.84.4
-        version: 0.84.4(ws@8.23.1)
+        version: 0.84.4(ws@8.23.4)
       '@earendil-works/pi-ai':
         specifier: 0.84.4
-        version: 0.84.4(ws@8.23.1)
+        version: 0.84.4(ws@8.23.4)
       '@fastify/rate-limit':
         specifier: ^11.2.0
         version: 11.2.0
@@ -2929,7 +2929,7 @@ packages:
   openai@6.40.0:
     resolution: {integrity: sha512-MWtTjd/gQt4jpbji61NTgFWJLoY/PdRJ6wG9/ZDRMYNMlBKrCrSlkLI+KgHP1vR1qT6LKSAyAqIxno6lcK9JiA==}
     peerDependencies:
-      ws: ^8.23.1
+      ws: ^8.23.4
       zod: ^3.25 || ^4.0
     peerDependenciesMeta:
       ws:
@@ -3611,8 +3611,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4031,9 +4031,9 @@ snapshots:
 
   '@drizzle-team/brocli@0.10.2': {}
 
-  '@earendil-works/pi-agent-core@0.84.4(ws@8.23.1)':
+  '@earendil-works/pi-agent-core@0.84.4(ws@8.23.4)':
     dependencies:
-      '@earendil-works/pi-ai': 0.84.4(ws@8.23.1)
+      '@earendil-works/pi-ai': 0.84.4(ws@8.23.4)
       '@earendil-works/pi-telemetry': 0.84.4
       diff: 8.0.4
       ignore: 7.0.5
@@ -4047,7 +4047,7 @@ snapshots:
       - ws
       - zod
 
-  '@earendil-works/pi-ai@0.84.4(ws@8.23.1)':
+  '@earendil-works/pi-ai@0.84.4(ws@8.23.4)':
     dependencies:
       '@anthropic-ai/sdk': 0.91.1
       '@aws-sdk/client-bedrock-runtime': 3.1048.0
@@ -4056,7 +4056,7 @@ snapshots:
       '@smithy/node-http-handler': 4.7.3
       http-proxy-agent: 7.0.2
       https-proxy-agent: 7.0.6
-      openai: 6.40.0(ws@8.23.1)
+      openai: 6.40.0(ws@8.23.4)
       partial-json: 0.1.7
       typebox: 1.3.7
     transitivePeerDependencies:
@@ -4545,7 +4545,7 @@ snapshots:
     dependencies:
       duplexify: 4.1.3
       fastify-plugin: 6.0.0
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -4555,7 +4555,7 @@ snapshots:
       google-auth-library: 10.9.1
       p-retry: 4.6.2
       protobufjs: 7.6.6
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -5947,7 +5947,7 @@ snapshots:
       whatwg-encoding: 3.1.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
-      ws: 8.23.1
+      ws: 8.23.4
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -6141,9 +6141,9 @@ snapshots:
       platform: 1.3.6
       protobufjs: 7.6.6
 
-  openai@6.40.0(ws@8.23.1):
+  openai@6.40.0(ws@8.23.4):
     optionalDependencies:
-      ws: 8.23.1
+      ws: 8.23.4
 
   opencollective-postinstall@2.0.3: {}
 
@@ -6750,7 +6750,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.23.1: {}
+  ws@8.23.4: {}
 
   xlsx@file:vendor/xlsx-0.20.3.tgz: {}
 
