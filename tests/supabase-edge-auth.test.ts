@@ -7,6 +7,7 @@ import {
   hash,
   seal,
   unseal,
+  tokenMatches,
   totpCode,
   verifyTotp
 } from "../supabase/functions/api/credentials";
@@ -86,6 +87,15 @@ function loginQuery(credential: string, attempts = 0, mfa = false) {
 }
 
 describe("Edge credential compatibility", () => {
+  it("accepts an operator token only when one is configured and it matches", () => {
+    const token = "t".repeat(32);
+    expect(tokenMatches(token, token)).toBe(true);
+    expect(tokenMatches("x".repeat(32), token)).toBe(false);
+    expect(tokenMatches(null, token)).toBe(false);
+    expect(tokenMatches("", undefined)).toBe(false);
+    expect(tokenMatches("", "")).toBe(false);
+    expect(tokenMatches("short", "short")).toBe(false);
+  });
   it("requires a secure bootstrap key before creating a device account", async () => {
     const query = vi.fn<SqlClient["query"]>(async () => ({ rows: [] }));
     const { routes } = setup(query);
@@ -286,7 +296,7 @@ describe("native Edge authentication routes", () => {
       expect(r!.status).toBe(200);
       expect((await r!.json()).account.id).toBe(id);
       const cookies = r!.headers.getSetCookie();
-      expect(cookies).toHaveLength(2);
+      expect(cookies).toHaveLength(3);
       for (const cookie of cookies) {
         expect(cookie).toContain("HttpOnly; Secure; SameSite=None");
       }
@@ -705,7 +715,7 @@ describe("native Edge MFA", () => {
     );
     expect(r!.status).toBe(200);
     expect((await r!.json()).account.id).toBe(id);
-    expect(r!.headers.getSetCookie()).toHaveLength(2);
+    expect(r!.headers.getSetCookie()).toHaveLength(3);
     expect(query.mock.calls.some(([sql]) => sql.includes("insert into cp2_mfa_factors"))).toBe(
       true
     );

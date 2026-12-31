@@ -1783,7 +1783,7 @@ describePostgres("corridor fulfillment Phase 1c on PostgreSQL", () => {
     it("clears a returning driver's stale trips on accepting, but keeps trips given after joining", async () => {
       const { owner, corridorId, vehicleId } = await setupBusiness();
       const phone = uniquePhone();
-      const firstInvite = await ok<{ id: string }>(
+      const firstInvite = await ok<{ id: string; joinToken: string }>(
         app,
         "POST",
         `/businesses/${owner.businessId}/staff/invitations`,
@@ -1791,7 +1791,9 @@ describePostgres("corridor fulfillment Phase 1c on PostgreSQL", () => {
         { phone: `+${phone}`, role: "driver", name: "Returning" }
       );
       const driver = await signUp(app, phone);
-      await ok(app, "POST", `/v1/staff-invitations/${firstInvite.id}/accept`, driver.cookie);
+      await ok(app, "POST", `/v1/staff-invitations/${firstInvite.id}/accept`, driver.cookie, {
+        joinToken: firstInvite.joinToken
+      });
       await deliveryOrder(owner, 900 * KG, alongX(0.3));
       const stale = await createManifest(owner, { corridorId, vehicleId });
       await ok(
@@ -1826,14 +1828,16 @@ describePostgres("corridor fulfillment Phase 1c on PostgreSQL", () => {
         return release;
       });
       // Invited again and accepting: the stale trip is released, not handed back.
-      const secondInvite = await ok<{ id: string }>(
+      const secondInvite = await ok<{ id: string; joinToken: string }>(
         app,
         "POST",
         `/businesses/${owner.businessId}/staff/invitations`,
         owner.cookie,
         { phone: `+${phone}`, role: "driver", name: "Returning" }
       );
-      await ok(app, "POST", `/v1/staff-invitations/${secondInvite.id}/accept`, driver.cookie);
+      await ok(app, "POST", `/v1/staff-invitations/${secondInvite.id}/accept`, driver.cookie, {
+        joinToken: secondInvite.joinToken
+      });
       await settleIntakes();
       expect(await ok<unknown[]>(app, "GET", url(owner, "my-manifests"), driver.cookie)).toEqual(
         []

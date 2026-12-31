@@ -80,13 +80,11 @@ this invitation either: the owner's staff list flags it (`needsReinvite`, "Revok
 again"), and the new invitation, being newer than the link, works. The staff list shows each
 member's sign-in phone, not the editable profile phone, so the owner sees which account joined.
 
-The remaining risk is squatting at sign-up: someone creating a Grogoni account with the invited number
-before its real owner does. Once that happens the number belongs to that account for every Grogoni
-purpose (the real person can no longer sign up with it), so the invitation adds no new exposure.
-Mitigations: nothing is granted without an explicit accept; the owner sees who joined (display
-name and sign-in phone); removal is one confirmed tap and effective immediately; invitations expire
-after 7 days and can be revoked. The 24-hour cooldown after a decline therefore cannot lock out the
-real person either.
+Sign-up does not verify phone numbers, so someone could create an account with the invited number
+before its real owner does. That account sees the invitation but cannot accept it: joining also needs
+the secret link sent to the number (below). The owner sees who joined (display name and sign-in
+phone); removal is one confirmed tap and effective immediately; invitations expire after 7 days and
+can be revoked.
 
 **Proof of possession by link.** Every invitation carries a secret join link
 (`/?staffInvite=<id>&t=<secret>`, 144 random bits) that only the business's owner and managers see.
@@ -96,11 +94,12 @@ click-to-chat), or by email for email invitations; **Copy link** shares it any o
 the link and accepting sends the secret with the acceptance; the server compares it in constant
 time and records `acceptedWithLink`, and the owner's staff list marks that member **confirmed by
 link**, meaning they received the message sent to the invited number, the possession proof that
-PIN sign-up lacks. The link never grants anything by itself: the invited sign-in identity is still
+PIN sign-up lacks. **The link is required**: accepting without it is refused with 403
+`staff_invitation_link_required`, and an invitation older than join links must be sent again
+(`needsReinvite`). The link never grants anything by itself: the invited sign-in identity is still
 required, a stranger holding it gets 404, and a wrong secret (or another invitation's) is refused
-with 403 `staff_invitation_link_invalid`. The invitee API never returns the secret. A squatter who
-registered the number first cannot get "confirmed by link" unless the real person forwards the
-message, so the owner can tell the two apart.
+with 403 `staff_invitation_link_invalid`. The invitee API never returns the secret. A person who opens
+the app without the link is told to open the message they were sent, and may still decline.
 
 ## API
 
@@ -159,7 +158,7 @@ Staff management is not exposed over MCP: granting access is deliberately a huma
   cooldown holds after it; a pending invitation is accepted after it.
 - Join links (gate): the owner gets the secret, the invitee API never returns it, a wrong or other
   invitation's secret is refused, a stranger holding the link gets 404, a valid link records
-  `confirmedByLink` and an audited `viaLink`, in-app acceptance stays unconfirmed; the proof and
+  `confirmedByLink` and an audited `viaLink`, acceptance without the link is refused; the proof and
   the secret survive a restart on PostgreSQL; `tests/staff-join-link.test.ts` covers link building,
   SMS/WhatsApp/email addressing and encoding, capture and cleanup of the address bar, and expiry;
   the cards send the secret on accept, show the wrong-number notice and the signed-out banner.

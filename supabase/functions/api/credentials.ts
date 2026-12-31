@@ -24,6 +24,12 @@ export function correlation(value: string, secret: string): string {
   return createHmac("sha256", secret).update(value).digest("hex");
 }
 
+/** Constant-time check of an operator token. An unset or short expected token never matches. */
+export function tokenMatches(presented: string | null, expected: string | undefined): boolean {
+  if (presented === null || expected === undefined || expected.length < 32) return false;
+  return timingSafeEqual(Buffer.from(hash(presented), "hex"), Buffer.from(hash(expected), "hex"));
+}
+
 export function credentialHash(accountId: string, value: string, secret: string, pin: boolean) {
   const salt = randomBytes(16);
   const cost = pin ? 16384 : 32768;

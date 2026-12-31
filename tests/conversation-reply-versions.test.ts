@@ -467,7 +467,7 @@ describe("regenerating an agent reply (API)", () => {
       (
         await t.post(
           `/v1/staff-invitations/${invitation.json<{ id: string }>().id}/accept`,
-          {},
+          { joinToken: invitation.json<{ joinToken: string }>().joinToken },
           staff
         )
       ).statusCode

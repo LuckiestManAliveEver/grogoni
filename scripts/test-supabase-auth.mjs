@@ -99,6 +99,7 @@ function capture(result) {
   if (result.result.account?.id) {
     accountIds.add(result.result.account.id);
     rateKeys.add(correlation(`account:${result.result.account.id}`));
+    rateKeys.add(correlation(`known-device:${result.result.account.id}`));
   }
   return cookies(result.response);
 }

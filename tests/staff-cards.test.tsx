@@ -327,17 +327,13 @@ describe("staff cards", () => {
     );
   });
 
-  it("keeps a way to re-send an older invitation that has no link", async () => {
-    const legacy = { ...overview.invitations[0]!, joinToken: undefined };
+  it("offers nothing to send for an older invitation that has no link", async () => {
+    const legacy = { ...overview.invitations[0]!, joinToken: undefined, needsReinvite: true };
     fetchFreshJson.mockResolvedValue({ ...overview, invitations: [legacy] });
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     await render(<StaffCard businessId="shop-a" businessName="Shop A" viewerRole="owner" />);
-    await act(async () => button(host, t.share).click());
-    await flush();
-    expect(writeText).toHaveBeenCalledWith(t.shareTextWithoutLink("Shop A", t.role.driver));
-    expect(host.textContent).toContain(t.copied);
-    Reflect.deleteProperty(navigator, "clipboard");
+    expect(host.textContent).toContain(t.needsReinvite);
+    expect(host.textContent).not.toContain(t.copyLink);
+    expect(host.textContent).toContain(t.revoke);
   });
 
   it("revokes a waiting invitation", async () => {
@@ -385,6 +381,17 @@ describe("staff cards", () => {
       expiresAt: at
     };
     fetchFreshJson.mockResolvedValue({ invitations: [invitation] });
+    // Without the link there is nothing to accept with, only how to get it.
+    await render(<StaffInvitationsPrompt accountId="me" onJoined={vi.fn()} />);
+    expect(host.textContent).toContain(t.openLinkToAccept);
+    expect([...host.querySelectorAll("button")].map((item) => item.textContent)).toEqual([
+      t.decline
+    ]);
+    act(() => root.unmount());
+    window.localStorage.setItem(
+      "grogoni.staffInvite.pending",
+      JSON.stringify({ invitationId: "inv-1", joinToken: "secret-xyz", savedAt: Date.now() })
+    );
     const shop = {
       business: { id: "shop-a", name: "Shop A", language: "en", grogoniId: "grogoni.shop-a" },
       membership: { id: "m1", businessId: "shop-a", userId: "me", role: "driver" }
@@ -396,7 +403,9 @@ describe("staff cards", () => {
     expect(postJson).not.toHaveBeenCalled();
     await act(async () => button(host, t.accept).click());
     await flush();
-    expect(postJson).toHaveBeenCalledWith("/v1/staff-invitations/inv-1/accept", {});
+    expect(postJson).toHaveBeenCalledWith("/v1/staff-invitations/inv-1/accept", {
+      joinToken: "secret-xyz"
+    });
     expect(onJoined).toHaveBeenCalledWith(shop);
     expect(host.textContent).toContain(t.joined("Shop A"));
     expect(host.textContent).not.toContain(t.accept);
@@ -413,6 +422,10 @@ describe("staff cards", () => {
     };
     fetchFreshJson.mockResolvedValue({ invitations: [invitation] });
     postJson.mockRejectedValueOnce(new Error("This invitation has expired."));
+    window.localStorage.setItem(
+      "grogoni.staffInvite.pending",
+      JSON.stringify({ invitationId: "inv-9", joinToken: "secret-xyz", savedAt: Date.now() })
+    );
     await render(<StaffInvitationsPrompt accountId="me" onJoined={vi.fn()} />);
     expect(host.textContent).toContain(t.invitationFrom("Shop B", t.role.cashier, ""));
     await act(async () => button(host, t.accept).click());

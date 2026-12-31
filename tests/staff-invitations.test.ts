@@ -43,13 +43,17 @@ async function invite(
   role: string,
   name = "New staff"
 ) {
-  return request<{ id: string; code?: string; destination: string; expiresAt: string }>(
-    app,
-    "POST",
-    staffUrl(actor, "/invitations"),
-    actor.cookie,
-    { phone: `+${phone}`, role, name }
-  );
+  return request<{
+    id: string;
+    joinToken: string;
+    code?: string;
+    destination: string;
+    expiresAt: string;
+  }>(app, "POST", staffUrl(actor, "/invitations"), actor.cookie, {
+    phone: `+${phone}`,
+    role,
+    name
+  });
 }
 
 /** Invites a fresh phone, signs that person up, and has them accept. */
@@ -62,7 +66,8 @@ async function join(app: TestApp, actor: TestOwner, role: string) {
     app,
     "POST",
     `/v1/staff-invitations/${invitation.body.id}/accept`,
-    person.cookie
+    person.cookie,
+    { joinToken: invitation.body.joinToken }
   );
   return { ...person, phone, membershipId: accepted.membership.id, businessId: actor.businessId };
 }
@@ -321,7 +326,9 @@ describe("staff invitations over HTTP", () => {
       })
     ]);
 
-    await ok(app, "POST", `/v1/staff-invitations/${invitation.body.id}/accept`, person.cookie);
+    await ok(app, "POST", `/v1/staff-invitations/${invitation.body.id}/accept`, person.cookie, {
+      joinToken: invitation.body.joinToken
+    });
     const shops = await ok<{
       shops: Array<{ business: { id: string }; membership: { role: string } }>;
     }>(app, "GET", "/v1/shops", person.cookie);
@@ -391,7 +398,9 @@ describe("staff invitations over HTTP", () => {
     expect(stolen).toMatchObject({ status: 404, body: { code: "staff_invitation_not_found" } });
 
     const person = await signUp(app, phone);
-    await ok(app, "POST", `/v1/staff-invitations/${invitation.body.id}/accept`, person.cookie);
+    await ok(app, "POST", `/v1/staff-invitations/${invitation.body.id}/accept`, person.cookie, {
+      joinToken: invitation.body.joinToken
+    });
     const again = await request<{ code: string }>(
       app,
       "POST",
@@ -809,7 +818,9 @@ describe("staff invitations over HTTP", () => {
         )
       ).invitations.map((entry) => entry.id)
     ).toEqual([invitation.body.id]);
-    await ok(app, "POST", `/v1/staff-invitations/${invitation.body.id}/accept`, person.cookie);
+    await ok(app, "POST", `/v1/staff-invitations/${invitation.body.id}/accept`, person.cookie, {
+      joinToken: invitation.body.joinToken
+    });
     // And, now a member under that number, they cannot be invited again.
     expect((await invite(app, owner, newNumber, "cashier")).body).toMatchObject({
       code: "staff_already_member"
@@ -842,7 +853,9 @@ describe("staff invitations over HTTP", () => {
     expect(after.invitations.find((entry) => entry.id === second.body.id)?.needsReinvite).toBe(
       false
     );
-    await ok(app, "POST", `/v1/staff-invitations/${second.body.id}/accept`, person.cookie);
+    await ok(app, "POST", `/v1/staff-invitations/${second.body.id}/accept`, person.cookie, {
+      joinToken: second.body.joinToken
+    });
   });
 
   it("scopes the decline cooldown to the business that was declined", async () => {
@@ -971,7 +984,7 @@ describe("staff invitations over HTTP", () => {
     ).toBe(true);
   });
 
-  it("does not accept one invitation's secret for another, and marks in-app joins unconfirmed", async () => {
+  it("does not accept one invitation's secret for another, and refuses to join without the link", async () => {
     const { app } = setup();
     const owner = await createOwner(app);
     const phone = uniquePhone();
@@ -995,10 +1008,22 @@ describe("staff invitations over HTTP", () => {
         }
       )
     ).toMatchObject({ status: 403 });
-    await ok(app, "POST", `/v1/staff-invitations/${mineInvite.body.id}/accept`, person.cookie);
-    const members = await ok<StaffOverviewSummary>(app, "GET", staffUrl(owner), owner.cookie);
-    expect(members.members.find((member) => member.userId === person.userId)).toMatchObject({
-      confirmedByLink: false
+    // Signing up with the invited number is not proof of owning it: no link, no membership.
+    for (const body of [undefined, {}, { joinToken: "" }])
+      expect(
+        await request(
+          app,
+          "POST",
+          `/v1/staff-invitations/${mineInvite.body.id}/accept`,
+          person.cookie,
+          body
+        )
+      ).toMatchObject({ status: 403, body: { code: "staff_invitation_link_required" } });
+    expect((await ok<{ shops: unknown[] }>(app, "GET", "/v1/shops", person.cookie)).shops).toEqual(
+      []
+    );
+    await ok(app, "POST", `/v1/staff-invitations/${mineInvite.body.id}/accept`, person.cookie, {
+      joinToken: mineInvite.body.joinToken
     });
   });
 

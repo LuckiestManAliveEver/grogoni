@@ -171,7 +171,8 @@ describe("Phase 6 model selection and business revocation", () => {
     });
     const joined = store.acceptStaffInvitation({
       sessionId: staff.session.id,
-      invitationId: invitation.id
+      invitationId: invitation.id,
+      joinToken: invitation.joinToken!
     });
     const thread = store.createConversation({
       sessionId: customer.session.id,

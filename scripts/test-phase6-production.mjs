@@ -461,7 +461,9 @@ try {
         })
       );
       const joined = ok(
-        await call(stranger.cookie, `/v1/staff-invitations/${invitation.id}/accept`, "POST", {})
+        await call(stranger.cookie, `/v1/staff-invitations/${invitation.id}/accept`, "POST", {
+          joinToken: invitation.joinToken
+        })
       );
       ok(await call(stranger.cookie, `/v1/conversations/${businessId}`));
       ok(

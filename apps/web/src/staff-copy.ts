@@ -47,10 +47,7 @@ const en = {
     channel === "phone"
       ? `You're invited to join ${business} on Grogoni as ${role}. Open this link and sign in with this phone number to accept: ${link}`
       : `You're invited to join ${business} on Grogoni as ${role}. Open this link and sign in with this email address to accept: ${link}`,
-  shareTextWithoutLink: (business: string, role: string) =>
-    `You're invited to join ${business} on Grogoni as ${role}. Sign in to Grogoni with the number or email this was sent to and accept the invitation.`,
   emailSubject: (business: string) => `Join ${business} on Grogoni`,
-  share: "Share",
   sendSms: "Send SMS",
   sendWhatsApp: "WhatsApp",
   sendEmail: "Email",
@@ -70,7 +67,7 @@ const en = {
   confirmRemove: (name: string) => `Remove ${name}`,
   confirmRevoke: (name: string) => `Cancel ${name}'s invitation`,
   needsReinvite:
-    "This number was added to a Grogoni account after you invited it, so this invitation can't be accepted. Revoke it and invite again.",
+    "This invitation can't be accepted: the number was added to a Grogoni account after you sent it, or it has no join link. Revoke it and invite again.",
   cancel: "Cancel",
   changeRole: "Change role",
   removed: "Removed",
@@ -85,6 +82,8 @@ const en = {
     by.trim() === ""
       ? `${business} invited you to join as ${role}.`
       : `${by} invited you to join ${business} as ${role}.`,
+  openLinkToAccept:
+    "To join, open the link in the message the shop sent you. If you cannot find it, ask them to send it again.",
   accept: "Accept",
   decline: "Decline",
   joined: (business: string) => `You joined ${business}.`
@@ -136,10 +135,7 @@ const sw: StaffCopy = {
     channel === "phone"
       ? `Umealikwa kujiunga na ${business} kwenye Grogoni kama ${role}. Fungua kiungo hiki na uingie kwa namba hii ya simu ili kukubali: ${link}`
       : `Umealikwa kujiunga na ${business} kwenye Grogoni kama ${role}. Fungua kiungo hiki na uingie kwa barua pepe hii ili kukubali: ${link}`,
-  shareTextWithoutLink: (business: string, role: string) =>
-    `Umealikwa kujiunga na ${business} kwenye Grogoni kama ${role}. Ingia Grogoni kwa namba au barua pepe ambayo ujumbe huu ulitumwa na ukubali mwaliko.`,
   emailSubject: (business: string) => `Jiunge na ${business} kwenye Grogoni`,
-  share: "Shiriki",
   sendSms: "Tuma SMS",
   sendWhatsApp: "WhatsApp",
   sendEmail: "Barua pepe",
@@ -159,7 +155,7 @@ const sw: StaffCopy = {
   confirmRemove: (name: string) => `Ondoa ${name}`,
   confirmRevoke: (name: string) => `Futa mwaliko wa ${name}`,
   needsReinvite:
-    "Namba hii iliongezwa kwenye akaunti ya Grogoni baada ya kuialika, kwa hiyo mwaliko huu hauwezi kukubaliwa. Ufute kisha ualike tena.",
+    "Mwaliko huu hauwezi kukubaliwa: namba iliongezwa kwenye akaunti ya Grogoni baada ya kuutuma, au hauna kiungo cha kujiunga. Ufute kisha ualike tena.",
   cancel: "Ghairi",
   changeRole: "Badilisha jukumu",
   removed: "Ameondolewa",
@@ -173,6 +169,8 @@ const sw: StaffCopy = {
     by.trim() === ""
       ? `${business} imekualika kujiunga kama ${role}.`
       : `${by} amekualika kujiunga na ${business} kama ${role}.`,
+  openLinkToAccept:
+    "Ili kujiunga, fungua kiungo kwenye ujumbe uliotumwa na duka. Usipokipata, waombe wakitume tena.",
   accept: "Kubali",
   decline: "Kataa",
   joined: (business: string) => `Umejiunga na ${business}.`

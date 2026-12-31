@@ -115,9 +115,8 @@ export default function StaffCard(props: {
 
   /** Copies the invitation (with its link) to the clipboard; the share sheet only as a fallback. */
   async function copyLink(invitation: StaffInvitationSummary) {
-    const text =
-      inviteMessage(invitation) ??
-      t.shareTextWithoutLink(props.businessName, t.role[invitation.role]);
+    const text = inviteMessage(invitation);
+    if (text === null) return;
     if (navigator.clipboard !== undefined) {
       await navigator.clipboard.writeText(text);
       setNotice({ kind: "status", text: t.copied });
@@ -366,15 +365,17 @@ export default function StaffCard(props: {
                         </a>
                       );
                     })()}
-                    <button
-                      className="secondary"
-                      type="button"
-                      onClick={() =>
-                        act(`staff-share-${invitation.id}`, () => copyLink(invitation))
-                      }
-                    >
-                      {invitation.joinToken === undefined ? t.share : t.copyLink}
-                    </button>
+                    {invitation.joinToken === undefined ? null : (
+                      <button
+                        className="secondary"
+                        type="button"
+                        onClick={() =>
+                          act(`staff-share-${invitation.id}`, () => copyLink(invitation))
+                        }
+                      >
+                        {t.copyLink}
+                      </button>
+                    )}
                     {confirming === `revoke-${invitation.id}` ? (
                       <>
                         <button

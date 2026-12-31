@@ -36,25 +36,12 @@ interface RouteMatch {
 }
 
 const routes = {
-  conversations: match("/v1/conversations"),
-  conversation: match("/v1/conversations/:conversationId"),
-  messages: match("/v1/messages"),
-  conversationMessages: match("/v1/conversations/:conversationId/messages"),
-  message: match("/v1/conversations/:conversationId/messages/:messageId"),
-  productCaptures: match("/businesses/:businessId/product-captures"),
-  productCapture: match("/businesses/:businessId/product-captures/:captureJobId"),
-  productCaptureReview: match("/businesses/:businessId/product-captures/:captureJobId/review"),
-  productCaptureConfirm: match("/businesses/:businessId/product-captures/:captureJobId/confirm"),
-  shopCatalogue: match("/v1/shop-system/catalogue"),
-  shopOrders: match("/v1/shop-system/orders"),
-  shopOrder: match("/v1/shop-system/orders/:orderId"),
   realtimeEvents: match("/v1/realtime/events"),
   realtimeAck: match("/v1/realtime/events/:eventId/ack"),
   jobsRun: match("/internal/jobs/:jobName/run"),
   jobsStatus: match("/internal/jobs/:jobName/status")
 };
 
-const mutableMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 /** Must match edgeJobDefinitions in services/api/src/edge-job-runner.ts (asserted by tests). */
 export const edgeBackgroundJobNames: ReadonlySet<string> = new Set([
   "account_deletion_purge",
@@ -108,36 +95,6 @@ function params(route: RouteMatch, path: string): Row | null {
   );
 }
 
-async function json(request: Request, max = 1_000_000): Promise<Row> {
-  if (
-    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json"
-  )
-    throw new EdgeRouteError(415, "content_type_invalid", "Use application/json.");
-  const reader = request.body?.getReader();
-  if (!reader) return {};
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const chunk = await reader.read();
-    if (chunk.done) break;
-    size += chunk.value.length;
-    if (size > max) {
-      await reader.cancel();
-      throw new EdgeRouteError(413, "request_too_large", "The request is too large.");
-    }
-    chunks.push(chunk.value);
-  }
-  try {
-    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
-    return parsed as Row;
-  } catch {
-    throw new EdgeRouteError(400, "request_invalid", "A JSON object is required.");
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 function ok(body: unknown, status = 200) {
   return Response.json(body, { status });
 }
@@ -182,14 +139,6 @@ async function listRecords(client: SqlClient, table: string, where: string, valu
   return result.rows.map((row) => row.record);
 }
 
-async function getRecord(client: SqlClient, table: string, id: string, businessId?: string) {
-  const result = await client.query(
-    `select record from ${table} where entity_id = $1 and ($2::text is null or business_id = $2) limit 1`,
-    [id, businessId ?? null]
-  );
-  return result.rows[0]?.record ?? null;
-}
-
 async function upsertRecord(
   client: SqlClient,
   table: string,
@@ -224,17 +173,6 @@ async function upsertRecord(
     ]
   );
   return stored;
-}
-
-function bearer(request: Request) {
-  const value = request.headers.get("authorization") ?? "";
-  if (!value.toLowerCase().startsWith("bearer ") || value.slice(7).trim() === "")
-    throw new EdgeRouteError(
-      401,
-      "shop_system_token_required",
-      "A shop-system bearer token is required."
-    );
-  return value.slice(7).trim();
 }
 
 export function createApplicationRoutes({
@@ -282,170 +220,6 @@ export function createApplicationRoutes({
       }
       if (!Object.values(routes).some((route) => route.pattern.test(path))) return null;
       return await transaction(async (client) => {
-        const captureList = params(routes.productCaptures, path);
-        if (captureList && request.method === "GET") {
-          await actor(client, request);
-          return ok({
-            jobs: await listRecords(client, "product_capture_jobs", "business_id = $1", [
-              captureList.businessId
-            ])
-          });
-        }
-        if (captureList && request.method === "POST") {
-          const user = await actor(client, request);
-          const data = await json(request, 12_000_000);
-          return ok(
-            await upsertRecord(
-              client,
-              "product_capture_jobs",
-              { ...data, businessId: captureList.businessId, status: "pending_review" },
-              {
-                businessId: String(captureList.businessId),
-                accountId: user.accountId,
-                userId: user.userId
-              }
-            ),
-            201
-          );
-        }
-        const capture = params(routes.productCapture, path);
-        if (capture && request.method === "GET") {
-          await actor(client, request);
-          const record = await getRecord(
-            client,
-            "product_capture_jobs",
-            String(capture.captureJobId),
-            String(capture.businessId)
-          );
-          return record
-            ? ok(record)
-            : ok(
-                { code: "product_capture_not_found", message: "Product capture was not found." },
-                404
-              );
-        }
-        const captureMutation =
-          params(routes.productCaptureReview, path) ?? params(routes.productCaptureConfirm, path);
-        if (captureMutation && request.method === "PATCH") {
-          const user = await actor(client, request);
-          const data = await json(request);
-          const existing = ((await getRecord(
-            client,
-            "product_capture_jobs",
-            String(captureMutation.captureJobId),
-            String(captureMutation.businessId)
-          )) ?? {}) as Row;
-          return ok(
-            await upsertRecord(
-              client,
-              "product_capture_jobs",
-              { ...existing, ...data, businessId: captureMutation.businessId },
-              {
-                id: String(captureMutation.captureJobId),
-                businessId: String(captureMutation.businessId),
-                accountId: user.accountId,
-                userId: user.userId
-              }
-            )
-          );
-        }
-        if (params(routes.conversations, path) && request.method === "GET") {
-          const user = await actor(client, request);
-          return ok({
-            conversations: await listRecords(client, "cp2_conversations", "account_id = $1", [
-              user.accountId
-            ])
-          });
-        }
-        if (params(routes.conversations, path) && request.method === "POST") {
-          const user = await actor(client, request);
-          const data = await json(request);
-          return ok(
-            await upsertRecord(client, "cp2_conversations", data, {
-              businessId: typeof data.activeShopId === "string" ? data.activeShopId : null,
-              accountId: user.accountId,
-              userId: user.userId
-            }),
-            201
-          );
-        }
-        const conversation = params(routes.conversation, path);
-        if (conversation && request.method === "GET") {
-          await actor(client, request);
-          const record = await getRecord(
-            client,
-            "cp2_conversations",
-            String(conversation.conversationId)
-          );
-          return record
-            ? ok(record)
-            : ok({ code: "conversation_not_found", message: "Conversation was not found." }, 404);
-        }
-        const messageList = params(routes.conversationMessages, path);
-        if (messageList && request.method === "GET") {
-          await actor(client, request);
-          return ok({
-            messages: await listRecords(client, "cp2_conversation_messages", "parent_id = $1", [
-              messageList.conversationId
-            ])
-          });
-        }
-        if ((messageList || params(routes.messages, path)) && request.method === "POST") {
-          const user = await actor(client, request);
-          const data = await json(request);
-          const conversationId = String(messageList?.conversationId ?? data.conversationId ?? "");
-          if (!conversationId)
-            throw new EdgeRouteError(400, "conversation_required", "conversationId is required.");
-          return ok(
-            await upsertRecord(
-              client,
-              "cp2_conversation_messages",
-              { ...data, conversationId },
-              { accountId: user.accountId, userId: user.userId, parentId: conversationId }
-            ),
-            201
-          );
-        }
-        const message = params(routes.message, path);
-        if (message && mutableMethods.has(request.method)) {
-          const user = await actor(client, request);
-          const data = request.method === "DELETE" ? { deleted: true } : await json(request);
-          const existing = ((await getRecord(
-            client,
-            "cp2_conversation_messages",
-            String(message.messageId)
-          )) ?? {}) as Row;
-          return ok(
-            await upsertRecord(
-              client,
-              "cp2_conversation_messages",
-              { ...existing, ...data },
-              {
-                id: String(message.messageId),
-                accountId: user.accountId,
-                userId: user.userId,
-                parentId: String(message.conversationId)
-              }
-            )
-          );
-        }
-        if (params(routes.shopCatalogue, path) && request.method === "PUT") {
-          bearer(request);
-          const data = await json(request, 5_000_000);
-          return ok({
-            accepted: true,
-            products: Array.isArray(data.products) ? data.products.length : 0
-          });
-        }
-        if (params(routes.shopOrders, path) && request.method === "GET") {
-          bearer(request);
-          return ok({ orders: [] });
-        }
-        const shopOrder = params(routes.shopOrder, path);
-        if (shopOrder && request.method === "PATCH") {
-          bearer(request);
-          return ok({ id: shopOrder.orderId, ...(await json(request)) });
-        }
         if (params(routes.realtimeEvents, path) && request.method === "GET") {
           const user = await actor(client, request);
           return ok({

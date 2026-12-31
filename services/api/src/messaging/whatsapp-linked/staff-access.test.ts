@@ -142,7 +142,8 @@ async function setup() {
     const accepted = await main.inject({
       method: "POST",
       url: `/v1/staff-invitations/${invited.json().id}/accept`,
-      headers: { cookie }
+      headers: { cookie },
+      payload: { joinToken: invited.json().joinToken }
     });
     expect(accepted.statusCode, accepted.body).toBe(200);
     expect(

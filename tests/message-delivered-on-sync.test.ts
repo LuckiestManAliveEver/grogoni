@@ -141,7 +141,11 @@ describe("delivered status for Grogoni messages", () => {
       channel: "phone",
       destination: staff.account.primaryAuthDestination
     });
-    store.acceptStaffInvitation({ sessionId: staff.session.id, invitationId: invitation.id });
+    store.acceptStaffInvitation({
+      sessionId: staff.session.id,
+      invitationId: invitation.id,
+      joinToken: invitation.joinToken!
+    });
     const conversationId = store.createConversation({
       sessionId: customer.session.id,
       kind: "storefront",

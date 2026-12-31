@@ -8,6 +8,7 @@ import {
   seal,
   unseal,
   verifyTotp,
+  tokenMatches,
   type AuthSecrets
 } from "./credentials.ts";
 import { iso, sessionCookie, type SqlClient, type Transaction } from "./session-routes.ts";
@@ -23,6 +24,8 @@ interface Dependencies {
   secrets: AuthSecrets;
   normalizePhone: (value: string, country?: string) => PhoneIdentity;
   passwordEnabled?: boolean;
+  /** Failed logins across all accounts in 15 minutes before new devices must wait; 0 disables. */
+  globalLoginFailureLimit?: number;
   passkeysEnabled?: () => boolean;
   /**
    * Prepares the check for an Android device key. It reads Google's revocation list, so it runs
@@ -54,6 +57,21 @@ const postPaths = new Set([
 const getPaths = new Set(["/auth/bootstrap", "/auth/credentials/status", "/auth/pin/status"]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const day = 86400000;
+/** Wrong PINs, passwords or codes one rate key may collect in 24 hours. A success does not reset it. */
+const dailyFailureLimit = 20;
+const defaultGlobalLoginFailureLimit = 500;
+const knownDeviceDays = 180;
+
+/** AUTH_GLOBAL_LOGIN_FAILURE_LIMIT: a whole number, 0 to turn it off; anything else is the default. */
+export function readGlobalLoginFailureLimit(value: string | undefined): number {
+  return /^\d{1,9}$/.test(value?.trim() ?? "")
+    ? Number(value!.trim())
+    : defaultGlobalLoginFailureLimit;
+}
+
+/** Domain routes that check a PIN or password and need the durable attempt limit. */
+const guardedCredentialPath =
+  /^(?:\/auth\/identity\/merge\/pin|\/auth\/(?:pin|password)\/change|\/auth\/password\/setup|\/account-restoration\/[^/]+|\/businesses\/[^/]+\/shop-deletion\/[^/]+\/finalize)$/;
 const accountSelect = `select a.id as account_id, a.primary_auth_channel,
   a.primary_auth_destination, a.identity_level, a.status, a.deleted_at,
   u.id as user_id, u.display_name, u.language, u.phone_number_e164,
@@ -244,6 +262,7 @@ export function createAuthRoutes({
   secrets,
   normalizePhone,
   passwordEnabled = true,
+  globalLoginFailureLimit = defaultGlobalLoginFailureLimit,
   prepareDeviceAttestation,
   deviceAttestationRequired,
   passkeysEnabled = () => false
@@ -308,7 +327,57 @@ export function createAuthRoutes({
           where metadata->>'rateKey' = $1 and event_type = 'auth.edge.login_success'), '-infinity')`,
       [key, signup ? "auth.edge.signup_attempt" : "auth.edge.login_failure"]
     );
-    return Number(result.rows[0]?.attempts ?? 0) >= (signup ? 10 : 5);
+    if (Number(result.rows[0]?.attempts ?? 0) >= (signup ? 10 : 5)) return true;
+    if (signup) return false;
+    // A 15-minute limit alone still allows hundreds of guesses a day at a 4-digit PIN.
+    const daily = await client.query(
+      `select count(*)::int as daily_attempts from auth_audit_events
+      where metadata->>'rateKey' = $1 and event_type = 'auth.edge.login_failure'
+        and created_at > now() - interval '24 hours'`,
+      [key]
+    );
+    return Number(daily.rows[0]?.daily_attempts ?? 0) >= dailyFailureLimit;
+  }
+  /**
+   * Many wrong guesses spread over many accounts stay under every per-account limit, and the
+   * per-client limit trusts a forwarded address. This count depends on neither. It applies only to
+   * devices that have not signed in to the account before, so regular users are not held up.
+   */
+  async function globallyLimited(client: SqlClient) {
+    if (globalLoginFailureLimit <= 0) return false;
+    const result = await client.query(
+      `select count(*)::int as recent_failures from auth_audit_events
+      where event_type = 'auth.edge.login_failure' and created_at > now() - interval '15 minutes'`
+    );
+    return Number(result.rows[0]?.recent_failures ?? 0) >= globalLoginFailureLimit;
+  }
+  /**
+   * Signed proof that this browser has signed in to this account. It grants no access: it only
+   * counts this browser's failures apart from everyone else's, so a stranger guessing at the
+   * account cannot lock its owner out.
+   */
+  function knownDeviceCookie(accountId: string) {
+    const expires = String(Date.now() + knownDeviceDays * day);
+    const proof = correlation(`known-device:${accountId}:${expires}`, secrets.audit);
+    return `grogoni_known_device=${expires}.${proof}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${(knownDeviceDays * day) / 1000}`;
+  }
+  function isKnownDevice(request: Request, accountId: string) {
+    const match = /(?:^|;\s*)grogoni_known_device=(\d{1,16})\.([a-f0-9]{64})(?:;|$)/.exec(
+      request.headers.get("cookie") ?? ""
+    );
+    if (!match || Number(match[1]) <= Date.now()) return false;
+    return tokenMatches(
+      match[2],
+      correlation(`known-device:${accountId}:${match[1]}`, secrets.audit)
+    );
+  }
+  /** The durable rate key for guessing at one account's login credential. */
+  function loginRateKey(request: Request, accountId: string) {
+    const known = isKnownDevice(request, accountId);
+    return {
+      known,
+      key: correlation(`${known ? "known-device" : "account"}:${accountId}`, secrets.audit)
+    };
   }
   /**
    * Step-up for an existing session, needed before sensitive changes such as adding a passkey.
@@ -777,6 +846,7 @@ export function createAuthRoutes({
       "Set-Cookie",
       `grogoni_refresh=${refresh}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${Math.max(0, Math.floor((Date.parse(iso(row.inactivity_expires_at)) - Date.now()) / 1000))}`
     );
+    headers.append("Set-Cookie", knownDeviceCookie(String(account.account_id)));
     return Response.json(
       {
         ...publicActor(account),
@@ -926,7 +996,62 @@ export function createAuthRoutes({
     return sessionResponse(account, next.row, next.refresh, true);
   }
 
-  return async (request: Request, path: string): Promise<Response | null> => {
+  /**
+   * Durable attempt limit around the domain routes that check a PIN or password. Their own counter
+   * lives in a store rebuilt for every request, so it cannot limit anything here. The attempt is
+   * counted before the check runs, so parallel guesses cannot slip past, and is given back unless
+   * the credential was wrong.
+   */
+  async function guardCredentialAttempt(
+    request: Request,
+    path: string,
+    handle: () => Promise<Response | null>
+  ): Promise<Response | null> {
+    if (request.method !== "POST" || !guardedCredentialPath.test(path)) return handle();
+    let target: ReturnType<typeof identifier> | null = null;
+    if (path === "/auth/identity/merge/pin") {
+      try {
+        target = identifier({ method: "phone", ...(await body(request.clone())) }, true);
+      } catch (cause) {
+        if (cause instanceof AuthError) return error(cause.status, cause.code, cause.message);
+        throw cause;
+      }
+    }
+    const attempt = await transaction(async (client) => {
+      const session = await activeSession(client, request);
+      // The route itself refuses a missing session, before it checks any credential.
+      if (!session) return null;
+      let rate = {
+        known: true,
+        key: correlation(`verify:${session.account_id}`, secrets.audit)
+      };
+      if (target) {
+        const account = await findAccount(client, target.type, target.value);
+        rate = account
+          ? loginRateKey(request, String(account.account_id))
+          : { known: false, key: correlation(`${target.type}:${target.value}`, secrets.audit) };
+      }
+      if ((await limited(client, rate.key)) || (!rate.known && (await globallyLimited(client))))
+        return "limited" as const;
+      const id = randomUUID();
+      await client.query(
+        `insert into auth_audit_events (id, event_type, metadata)
+        values ($1, 'auth.edge.login_failure', $2::jsonb)`,
+        [id, JSON.stringify({ rateKey: rate.key })]
+      );
+      return id;
+    });
+    if (attempt === "limited")
+      return error(429, "pin_rate_limited", "Too many attempts. Try again later.");
+    const response = await handle();
+    if (attempt !== null && response !== null && response.status !== 401)
+      await transaction((client) =>
+        client.query("delete from auth_audit_events where id = $1", [attempt])
+      );
+    return response;
+  }
+
+  const routes = async (request: Request, path: string): Promise<Response | null> => {
     if (!(
       (request.method === "POST" && postPaths.has(path)) ||
       (request.method === "GET" && getPaths.has(path))
@@ -1356,11 +1481,13 @@ export function createAuthRoutes({
                 )
               ).rows[0]
             : await findAccount(client, id.type, id.value, signup);
-        const key = correlation(
-          account ? `account:${account.account_id}` : `${id.type}:${id.value}`,
-          secrets.audit
-        );
-        if (await limited(client, key, signup))
+        const { known, key } = account
+          ? loginRateKey(request, String(account.account_id))
+          : { known: false, key: correlation(`${id.type}:${id.value}`, secrets.audit) };
+        if (
+          (await limited(client, key, signup)) ||
+          (!signup && !known && (await globallyLimited(client)))
+        )
           return error(
             429,
             signup ? "auth_rate_limited" : "pin_rate_limited",
@@ -1502,4 +1629,5 @@ export function createAuthRoutes({
       throw cause;
     }
   };
+  return Object.assign(routes, { guardCredentialAttempt });
 }

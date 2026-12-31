@@ -7,7 +7,8 @@ import {
 import { createHandler } from "./handler.ts";
 import { connectDatabase } from "./database-connection.ts";
 import { createSessionRoutes } from "./session-routes.ts";
-import { createAuthRoutes } from "./auth-routes.ts";
+import { createAuthRoutes, readGlobalLoginFailureLimit } from "./auth-routes.ts";
+import { tokenMatches } from "./credentials.ts";
 import {
   createApplicationRoutes,
   findSessionUser,
@@ -141,6 +142,9 @@ const auth = createAuthRoutes({
     audit: Deno.env.get("AUTH_AUDIT_HMAC_SECRET") ?? "",
     encryption: Deno.env.get("AUTH_TOKEN_ENCRYPTION_KEY") ?? ""
   },
+  globalLoginFailureLimit: readGlobalLoginFailureLimit(
+    Deno.env.get("AUTH_GLOBAL_LOGIN_FAILURE_LIMIT")
+  ),
   passwordEnabled: Deno.env.get("AUTH_PASSWORD_FALLBACK_ENABLED") !== "false",
   passkeysEnabled: () => Deno.env.get("AUTH_PASSKEYS_ENABLED") !== "false",
   deviceAttestationRequired: () => Deno.env.get("ANDROID_KEY_ATTESTATION_REQUIRED") === "true",
@@ -268,8 +272,9 @@ function getDomain() {
 }
 async function routeRequest(request: Request, path: string): Promise<Response | null> {
   if (path === "/internal/edge/domain-startup") {
-    const token = Deno.env.get("AUTH_AUDIT_HMAC_SECRET");
-    if (!token || request.headers.get("x-edge-diagnostic-token") !== token)
+    // A token of its own: the audit secret signs and correlates, and is never sent by a client.
+    const token = Deno.env.get("EDGE_DIAGNOSTIC_TOKEN")?.trim();
+    if (!tokenMatches(request.headers.get("x-edge-diagnostic-token"), token))
       return Response.json({ code: "auth_required" }, { status: 401 });
     return Response.json({
       ready: domain !== null,
@@ -331,7 +336,11 @@ async function routeAfterEarlyMatchers(
             (domain === null
               ? Response.json({ code: "service_unavailable" }, { status: 503 })
               : null))
-          : ((await (await timedDomain(request))?.routes(request, path)) ??
+          : ((await auth.guardCredentialAttempt(
+              request,
+              path,
+              async () => (await (await timedDomain(request))?.routes(request, path)) ?? null
+            )) ??
             (domain === null
               ? Response.json({ code: "service_unavailable" }, { status: 503 })
               : null)))
