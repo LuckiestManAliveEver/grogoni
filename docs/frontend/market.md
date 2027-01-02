@@ -40,6 +40,30 @@ regenerates:
 Both are generated, so lint and Prettier skip them. Edit the prototype and regenerate; never edit
 the generated files by hand.
 
+## How it looks
+
+The market aims to read as a real open-air market rather than a drawing. Nothing is downloaded for it: every
+surface is computed in the engine, so the content security policy and the network budget are unchanged.
+People, animals and goods are modelled shapes, not photographs.
+
+- **Materials.** Each part is given a kind (`KIND`: wood, cloth, tin, skin, peel, jute...): roughness, metalness,
+  relief and pattern. `add()` takes it from the colour (`HUE`) or from `as(kind, ...)`. `bake()` carries it per
+  vertex, so an object is still one draw call. One 256 px noise texture feeds every pattern.
+- **Light.** The sky is a shader (the world's colours, cloud, sun) and is also what smooth surfaces reflect. Rough
+  ones use three colours of soft light instead (`uA`), which costs far less. A shop has its own (`roomlight`).
+- **Corners.** `bake(group, cell)` darkens each vertex by how enclosed it is. Whoever walks carries a soft shadow
+  (`grounded`), because the sun's shadow map is only redrawn when something is built.
+- **Foliage** is cards of leaves laid over simple solids (kind `crown`).
+- **Packs in a shop** are printed with the good's own name (`sheet`, `label`).
+- **Slow devices.** The engine averages real frame times and steps down (`steps`): fine relief first, then
+  one small cut in sharpness: 0.85 on a plain screen, 0.8 of a dense one but not below 1.5. Only when
+  pictures still take over 40 ms do the surface patterns go too. A machine with no graphics chip (`SOFT`) starts
+  that way, without smoothed edges or reflections: drawn in full, one picture took it six seconds. Inside a
+  shop, where price cards are small and seen at a slant, the screen keeps every dot it has. `market.W.look()` tells the current step.
+
+A world that throws while it is built falls back to no 3D without failing anything else, so
+`e2e/market-look.spec.ts` insists the world is there, with the built-in stalls and with real shops only.
+
 ## Grogoni's shops in the market
 
 `/market` loads the public storefront directory (`GET /public/storefronts?limit=50`) before it
